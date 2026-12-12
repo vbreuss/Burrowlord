@@ -1,20 +1,21 @@
 import { BUILDINGS, CONFIG, digWorkFor } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Activity, Tile, Unit } from '../sim/types';
+import type { IconName } from '../ui/icons';
 
 const JOBS: Activity[] = ['dig', 'build', 'farm', 'repair', 'fill', 'fortify', 'mend'];
 
-export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
-  dig: '⛏️',
-  build: '🔨',
-  farm: '🍄',
-  repair: '🔧',
-  mend: '🛠️',
-  fill: '🧱',
-  fortify: '🛡️',
-  flee: '😱',
-  deliver: '📦',
-  idle: '💤',
+export const ACTIVITY_ICON: Partial<Record<Activity, IconName>> = {
+  dig: 'digling',
+  build: 'build',
+  farm: 'fungus',
+  repair: 'repair',
+  mend: 'repair',
+  fill: 'wall',
+  fortify: 'shield',
+  flee: 'flee',
+  deliver: 'storage',
+  idle: 'idle',
 };
 
 /** True while a Digling stands at its job rather than walking there. */
