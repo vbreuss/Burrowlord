@@ -20,7 +20,6 @@ const MAP = [
 
 function game(): Game {
   const g = makeGame(MAP, { resources: RICH, heroAI: false });
-  g.revealed.fill(1);
   for (const t of ['era2', 'era3', 'era4'] as const) g.techs.add(t);
   return g;
 }

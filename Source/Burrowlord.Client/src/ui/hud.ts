@@ -604,7 +604,6 @@ export class Hud {
       return `<b>${def.name}</b>${building.faction === 'hero' ? ' · heroes' : ''} · ${state}`;
     }
     if (tile < 0) return '';
-    if (!game.revealed[tile]) return game.grid.marked[tile] ? 'Unexplored · marked for digging' : 'Unexplored';
     let text = TILE_NAME[game.grid.tiles[tile] as Tile];
     if (game.grid.marked[tile]) text += ' · marked for digging';
     return text;

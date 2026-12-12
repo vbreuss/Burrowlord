@@ -219,7 +219,7 @@ export class Input {
     this.dragStart = -1;
     const game = this.getGame();
     const clicked = rect.x0 === rect.x1 && rect.y0 === rect.y1 ? game.buildingAt(game.grid.idx(rect.x0, rect.y0)) : undefined;
-    if (clicked && (this.tool === 'dig' || this.tool === 'command') && game.revealed[game.grid.idx(rect.x0, rect.y0)]) {
+    if (clicked && (this.tool === 'dig' || this.tool === 'command')) {
       this.selectedBuildingId = clicked.id;
       this.selection.clear();
       return;

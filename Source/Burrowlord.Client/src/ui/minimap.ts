@@ -20,7 +20,7 @@ const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Chasm]: [0, 0, 0],
 };
 
-/** Overview of everything explored; click or drag to move the camera. */
+/** Overview of the whole map; click or drag to move the camera. */
 export class Minimap {
   readonly canvas = document.createElement('canvas');
   private readonly ctx: CanvasRenderingContext2D;
@@ -51,7 +51,7 @@ export class Minimap {
     const game = this.getGame();
     const g = game.grid;
     const s = SIZE / g.width;
-    const key = `${g.version}/${game.visionVersion}/${game.powerVersion}/${g.width}`;
+    const key = `${g.version}/${game.powerVersion}/${g.width}`;
     if (key !== this.key) {
       this.key = key;
       this.tiles.width = g.width;
@@ -59,7 +59,7 @@ export class Minimap {
       const tctx = this.tiles.getContext('2d')!;
       const img = tctx.createImageData(g.width, g.height);
       for (let i = 0; i < g.size; i++) {
-        const [r, gr, b] = !game.revealed[i] ? [6, 4, 7] : game.isBuildable(i) ? TERRITORY_RGB : TILE_RGB[g.tiles[i] as Tile];
+        const [r, gr, b] = game.isBuildable(i) ? TERRITORY_RGB : TILE_RGB[g.tiles[i] as Tile];
         const marked = g.marked[i] ? 0.5 : 0;
         img.data.set([r + (62 - r) * marked, gr + (197 - gr) * marked, b + (255 - b) * marked, 255], i * 4);
       }
@@ -82,14 +82,12 @@ export class Minimap {
       ctx.lineWidth = 1;
     }
     for (const b of game.buildings) {
-      if (b.faction === 'hero' && !game.footprint(b).some((i) => game.revealed[i])) continue;
       ctx.fillStyle = b.faction === 'keeper' ? '#ff6a4a' : '#5a9aff';
       ctx.fillRect(b.x * s, b.y * s, b.size * s, b.size * s);
     }
     const pulse = 2 + (Math.sin(time * 6) + 1) * 2;
     const px = (v: number) => (v + 0.5) * s;
     for (const u of game.units) {
-      if (!game.revealed[game.tileOf(u)]) continue;
       const hero = u.faction === 'hero';
       ctx.fillStyle = hero ? '#ff3333' : u.kind === 'digling' ? '#ffb066' : '#66ff88';
       ctx.fillRect(px(u.x) - 1.5, px(u.y) - 1.5, 3, 3);

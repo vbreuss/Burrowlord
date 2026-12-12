@@ -98,7 +98,6 @@ export const TECH_ICON: Record<TechId, string> = {
   era4: '🌑',
   tireless: '💪',
   bigPacks: '🎒',
-  deepSight: '👁️',
   fungalBloom: '🌱',
   claws1: '🗡️',
   claws2: '⚔️',

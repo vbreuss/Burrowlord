@@ -67,7 +67,6 @@ export class Game {
   /** Recent happenings for the renderer and audio; they drain it, and it stays short if nobody does. */
   readonly effects: GameEffect[] = [];
   readonly techs = new Set<TechId>();
-  readonly revealed: Uint8Array;
   readonly heart: Building;
   /** Where every wave comes through; it cannot be harmed. */
   readonly portal: Building | null;
@@ -88,10 +87,7 @@ export class Game {
   abandoned = false;
   /** Tile of the War Banner, or -1. */
   banner = -1;
-  /** Bumped whenever new tiles are revealed. */
-  visionVersion = 0;
   private nextId = 1;
-  private visionGridVersion = -1;
   private bannerDebt = 0;
   private upkeepDebt = 0;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
@@ -107,7 +103,6 @@ export class Game {
     this.seed = options.seed ?? 1;
     this.rng = createRng(this.seed);
     this.resources = { ...CONFIG.startResources, ...options.resources };
-    this.revealed = new Uint8Array(this.grid.size);
     for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
     const heart = this.buildings.find((b) => b.kind === 'heart');
     if (!heart) throw new Error('Map has no Ember Core');
@@ -118,7 +113,6 @@ export class Game {
     const spots = this.tilesAround(heart);
     const count = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < count && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
-    this.updateVision();
   }
 
   static create(seed: number): Game {
@@ -359,7 +353,7 @@ export class Game {
 
   /** Explored open floor inside the power grid's reach: your territory, where you build and drop creatures. */
   isBuildable(i: number): boolean {
-    return this.revealed[i] === 1 && this.grid.isGround(i) && this.powerArea()[i] === 1;
+    return this.grid.isGround(i) && this.powerArea()[i] === 1;
   }
 
   supplyRadius(node: Building): number {
@@ -472,10 +466,6 @@ export class Game {
     return CONFIG.farmYield * (this.techs.has('fungalBloom') ? 1.5 : 1);
   }
 
-  visionRadius(): number {
-    return CONFIG.visionRadius + (this.techs.has('deepSight') ? 1 : 0);
-  }
-
   damageOf(u: Unit): number {
     const base = UNIT_STATS[u.kind].damage;
     if (base <= 0) return 0;
@@ -522,7 +512,7 @@ export class Game {
         if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free open floor.';
         const i = this.grid.idx(x + dx, y + dy);
         const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
-        if (!this.revealed[i] || !this.grid.isGround(i) || taken) return 'Needs free open floor.';
+        if (!this.grid.isGround(i) || taken) return 'Needs free open floor.';
         if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return NO_POWER;
       }
     }
@@ -558,10 +548,9 @@ export class Game {
 
   /**
    * Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead.
-   * Unexplored tiles are always markable so the mark gives nothing away; vision drops it if the tile proves undiggable.
    */
   markDigRect(x0: number, y0: number, x1: number, y1: number): void {
-    const markable = (i: number) => !this.revealed[i] || this.grid.isDiggable(i);
+    const markable = (i: number) => this.grid.isDiggable(i);
     const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter(markable);
     const first = this.grid.idx(x0, y0);
     const on = !(markable(first) && this.grid.marked[first]);
@@ -574,7 +563,7 @@ export class Game {
   /** Open ground can be walled up again (unless a building stands there); plain earth can be fortified. */
   isWallable(i: number): boolean {
     const t = this.grid.tiles[i];
-    return this.revealed[i] === 1 && ((this.grid.isGround(i) && this.grid.occupant[i] < 0) || t === Tile.Rock);
+    return (this.grid.isGround(i) && this.grid.occupant[i] < 0) || t === Tile.Rock;
   }
 
   /** Orders wall work in the rectangle, or cancels it if the first tile already had an order. */
@@ -831,9 +820,9 @@ export class Game {
     return units.length;
   }
 
-  /** Plants the War Banner (or moves it, for free) on an explored walkable tile. */
+  /** Plants the War Banner (or moves it, for free) on a walkable tile. */
   placeBanner(tile: number): boolean {
-    if (!this.revealed[tile] || !this.grid.isWalkable(tile)) return false;
+    if (!this.grid.isWalkable(tile)) return false;
     if (this.banner < 0) {
       if (!this.pay(CONFIG.bannerCost)) return false;
       this.log('Your creatures rally to the War Banner!');
@@ -904,7 +893,6 @@ export class Game {
     }
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
     while (this.shots.length > 0 && this.time - this.shots[0].time > CONFIG.shotLifetime) this.shots.shift();
-    this.updateVision();
 
     if (this.heart.dead) {
       this.status = 'lost';
@@ -1104,43 +1092,6 @@ export class Game {
   log(text: string): void {
     this.messages.push({ text, time: this.time });
     if (this.messages.length > 50) this.messages.shift();
-  }
-
-  /** Reveals everything within vision range of open ground connected to the heart and around every own unit. */
-  updateVision(): void {
-    let changed = false;
-    if (this.visionGridVersion !== this.grid.version) {
-      this.visionGridVersion = this.grid.version;
-      const seen = new Uint8Array(this.grid.size);
-      const queue = this.footprint(this.heart);
-      for (const i of queue) seen[i] = 1;
-      for (let k = 0; k < queue.length; k++) {
-        const i = queue[k];
-        changed = this.revealAround(i, this.visionRadius()) || changed;
-        for (const n of this.grid.neighbors4(i)) {
-          if (!seen[n] && this.grid.isOpen(n)) {
-            seen[n] = 1;
-            queue.push(n);
-          }
-        }
-      }
-    }
-    for (const u of this.units) if (u.faction === 'keeper' && !u.dead) changed = this.revealAround(this.tileOf(u), CONFIG.unitSight) || changed;
-    if (changed) this.visionVersion++;
-  }
-
-  private revealAround(i: number, r: number): boolean {
-    let changed = false;
-    const x = this.grid.x(i);
-    const y = this.grid.y(i);
-    for (const t of this.grid.tilesInRect(x - r, y - r, x + r, y + r)) {
-      if (!this.revealed[t]) {
-        this.revealed[t] = 1;
-        if (this.grid.marked[t] && !this.grid.isDiggable(t)) this.grid.setMarked(t, false);
-        changed = true;
-      }
-    }
-    return changed;
   }
 
   private evict(u: Unit): void {

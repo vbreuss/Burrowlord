@@ -14,12 +14,6 @@ describe('placing buildings', () => {
     expect(poor.placementProblem('burrow', 5, 1)).toMatch(/resources/);
   });
 
-  it('cannot build on unexplored ground', () => {
-    const game = makeGame(['##############', '#Hcccrrrrcccc#', '#ccccrrrrcccc#', '#ccccrrrrcccc#', '##############'], { resources: RICH });
-    expect(game.revealed[game.grid.idx(10, 1)]).toBe(0);
-    expect(game.placementProblem('burrow', 10, 1)).toMatch(/open floor/);
-  });
-
   it('pays the cost, starts unfinished and blocks its tiles', () => {
     const game = makeGame(HOME, { resources: RICH });
     const b = game.placeBuilding('burrow', 5, 1)!;

@@ -130,7 +130,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: true },
   relay: { name: 'Power Relay', faction: 'keeper', size: 1, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 5, link: 9 } },
   warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'] },
-  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'deepSight', 'fungalBloom', 'sporecraft', 'runecraft'] },
+  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
   forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
   spire: { name: 'Shadow Spire', faction: 'keeper', size: 3, hp: 700, cost: { stone: 150, gold: 150, iron: 50 }, buildTime: 30, era: 2, trains: ['shade', 'warlock'] },
   den: { name: 'Beast Den', faction: 'keeper', size: 3, hp: 1000, cost: { stone: 200, iron: 100 }, buildTime: 35, era: 3, trains: ['horror', 'fiend'] },
@@ -291,7 +291,6 @@ export const TECHS: Record<TechId, TechDef> = {
   era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, iron: 300, souls: 80 }, time: 80, era: 3, requires: 'era3' },
   tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100 }, time: 30, era: 2 },
   bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100 }, time: 25, era: 2 },
-  deepSight: { name: 'Deep Sight', description: 'See one tile further into the dark', cost: { gold: 150, souls: 10 }, time: 30, era: 2 },
   fungalBloom: { name: 'Fungal Bloom', description: 'Farms yield 50% more fungus', cost: { fungus: 150, gold: 50 }, time: 30, era: 2 },
   sporecraft: { name: 'Sporecraft', description: 'Unlocks the Spore Mortar', cost: { fungus: 200, gold: 100 }, time: 35, era: 2 },
   runecraft: { name: 'Runecraft', description: 'Unlocks the Prism Tower', cost: { crystal: 50, gold: 200 }, time: 45, era: 3 },
@@ -341,9 +340,6 @@ export const CONFIG = {
   farmYield: 25,
   maxBuilders: 3,
   demolishRefund: 0.5,
-
-  visionRadius: 2,
-  unitSight: 3,
 
   aggroRange: 6,
   heroAggroRange: 5,

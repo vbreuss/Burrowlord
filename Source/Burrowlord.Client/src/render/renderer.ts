@@ -16,7 +16,6 @@ const WALL_HEIGHT = 1.4;
 const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
 export const MARK_HEX = 0x3ec5ff;
 const MARK_COLOR = new THREE.Color(MARK_HEX);
-const UNEXPLORED_COLOR = 0x0e0c12;
 const DUST_COUNT = 260;
 const DUST_RANGE = 15;
 
@@ -355,7 +354,7 @@ export class GameRenderer {
         break;
       }
     }
-    if (!building && tile >= 0 && this.game.revealed[tile]) building = this.game.buildingAt(tile) ?? null;
+    if (!building && tile >= 0) building = this.game.buildingAt(tile) ?? null;
     return { tile, unit, building, point: tileHit?.point ?? null };
   }
 
@@ -394,7 +393,7 @@ export class GameRenderer {
 
   render(dt: number, hover: Pick, selection: ReadonlySet<number>, selectedBuilding: Building | null): void {
     this.elapsed += dt;
-    const key = `${this.game.grid.version}/${this.game.visionVersion}/${this.game.powerVersion}`;
+    const key = `${this.game.grid.version}/${this.game.powerVersion}`;
     if (this.tilesKey !== key) {
       this.tilesKey = key;
       this.updateTiles();
@@ -536,22 +535,21 @@ export class GameRenderer {
       const x = g.x(i);
       const y = g.y(i);
       const jitter = hash(i);
-      const explored = this.game.revealed[i] === 1;
       if (g.walled[i]) {
         const h = g.isOpen(i) ? WALL_HEIGHT : this.wallHeight(i) + 0.06;
         m.makeScale(1, h, 1).setPosition(x, h / 2, y);
         this.wallMarks.setMatrixAt(wallMarks++, m);
       }
-      if (!explored || !g.isOpen(i)) {
+      if (!g.isOpen(i)) {
         const h = this.wallHeight(i);
         if (g.marked[i]) {
           m.makeScale(1, h + 0.06, 1).setPosition(x, (h + 0.06) / 2, y);
           this.marks.setMatrixAt(marks++, m);
         }
         this.wallMatrix(i, m);
-        c.setHex(explored ? TILE_COLORS[t] : UNEXPLORED_COLOR).multiplyScalar(0.85 + jitter * 0.3);
+        c.setHex(TILE_COLORS[t]).multiplyScalar(0.85 + jitter * 0.3);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
-        const ore = explored && t === Tile.Gold ? this.goldWalls : explored && t === Tile.Iron ? this.ironWalls : explored && t === Tile.Crystal ? this.crystalWalls : this.walls;
+        const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron ? this.ironWalls : t === Tile.Crystal ? this.crystalWalls : this.walls;
         place(ore, i);
       } else {
         const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
@@ -575,8 +573,7 @@ export class GameRenderer {
   }
 
   private wallHeight(i: number): number {
-    const explored = this.game.revealed[i] === 1;
-    return WALL_HEIGHT + (explored && this.game.grid.tiles[i] === Tile.Bedrock ? 0.3 : 0) + hash(i) * 0.15;
+    return WALL_HEIGHT + (this.game.grid.tiles[i] === Tile.Bedrock ? 0.3 : 0) + hash(i) * 0.15;
   }
 
   private wallMatrix(i: number, m: THREE.Matrix4): void {
@@ -607,12 +604,10 @@ export class GameRenderer {
   /** Shows something that just happened in the simulation. */
   effect(e: GameEffect): void {
     const g = this.game.grid;
-    const at = (x: number, y: number) => this.game.revealed[g.idx(Math.round(x), Math.round(y))] === 1;
     switch (e.type) {
       case 'broke': {
         const x = g.x(e.tile);
         const y = g.y(e.tile);
-        if (!at(x, y)) return;
         this.effects.burst(x, 0.7, y, CHIP_COLORS[e.was] ?? 0x5a4a40, { count: 22, speed: 2.4, up: 3.5, size: 0.12, life: 0.9, gravity: 9 });
         this.effects.burst(x, 0.3, y, DUST_COLOR, { count: 12, speed: 1.2, up: 0.6, size: 0.22, life: 0.8, gravity: 0 });
         return;
@@ -620,11 +615,11 @@ export class GameRenderer {
       case 'walled': {
         const x = g.x(e.tile);
         const y = g.y(e.tile);
-        if (at(x, y)) this.effects.burst(x, 0.4, y, e.fortified ? TILE_COLORS[Tile.Fortified] : DUST_COLOR, { count: 16, speed: 1.4, up: 1.2, size: 0.2, life: 0.8, gravity: 1 });
+        this.effects.burst(x, 0.4, y, e.fortified ? TILE_COLORS[Tile.Fortified] : DUST_COLOR, { count: 16, speed: 1.4, up: 1.2, size: 0.2, life: 0.8, gravity: 1 });
         return;
       }
       case 'deliver':
-        if (at(e.x, e.y)) this.effects.floatText(`+${Math.round(e.amount)}`, `#${CARGO_COLORS[e.resource].toString(16).padStart(6, '0')}`, e.x, 1.1, e.y);
+        this.effects.floatText(`+${Math.round(e.amount)}`, `#${CARGO_COLORS[e.resource].toString(16).padStart(6, '0')}`, e.x, 1.1, e.y);
         return;
       case 'harvest':
         this.effects.burst(e.x, 0.4, e.y, CARGO_COLORS.fungus, { count: 10, speed: 0.8, up: 2.5, size: 0.08, life: 0.8, gravity: 5 });
@@ -659,14 +654,6 @@ export class GameRenderer {
     this.bannerModel.visible = false;
     this.bannerLight = new THREE.PointLight(0xff3322, 0, 5, 1.6);
     this.world.add(this.bannerModel, this.bannerLight);
-  }
-
-  private isVisible(u: Unit): boolean {
-    return this.game.revealed[this.game.tileOf(u)] === 1;
-  }
-
-  private isBuildingVisible(b: Building): boolean {
-    return b.faction === 'keeper' || this.game.footprint(b).some((i) => this.game.revealed[i] === 1);
   }
 
   private updateBanner(): void {
@@ -709,7 +696,6 @@ export class GameRenderer {
       }
       const c = this.game.center(b);
       view.group.position.set(c.x, 0, c.y);
-      view.group.visible = this.isBuildingVisible(b);
       view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
       view.model.update?.(this.elapsed, b);
       updateBar(view.bar, b.built ? b.hp / b.maxHp : b.progress / BUILDINGS[b.kind].buildTime, view.group, this.camera);
@@ -780,12 +766,10 @@ export class GameRenderer {
       this.shotMeshes.push(mesh);
       this.scene.add(mesh);
     }
-    const g = this.game.grid;
     this.shotMeshes.forEach((mesh, k) => {
       const s = shots[k];
-      const seen = s && (this.game.revealed[g.idx(Math.round(s.fromX), Math.round(s.fromY))] || this.game.revealed[g.idx(Math.round(s.toX), Math.round(s.toY))]);
-      mesh.visible = !!seen;
-      if (!seen) return;
+      mesh.visible = !!s;
+      if (!s) return;
       const t = Math.min(1, (this.game.time - s.time) / CONFIG.shotLifetime);
       mesh.material = SHOT_MATERIALS[s.kind];
       mesh.position.set(s.fromX + (s.toX - s.fromX) * t, 0.7 + Math.sin(t * Math.PI) * 0.4, s.fromY + (s.toY - s.fromY) * t);
@@ -796,7 +780,7 @@ export class GameRenderer {
     const g = this.game.grid;
     this.cursor.visible = hover.tile >= 0 && !hover.unit && !hover.building;
     if (hover.tile >= 0) {
-      const solid = !this.game.revealed[hover.tile] || !g.isOpen(hover.tile);
+      const solid = !g.isOpen(hover.tile);
       const h = solid ? WALL_HEIGHT + 0.2 : 0.05;
       this.cursor.scale.set(1, h, 1);
       this.cursor.position.set(g.x(hover.tile), h / 2, g.y(hover.tile));
@@ -846,8 +830,6 @@ export class GameRenderer {
         this.unitViews.set(u.id, view);
         this.unitGroup.add(view.group);
       }
-      const visible = this.isVisible(u);
-      view.group.visible = visible;
       const dx = u.x - view.lastX;
       const dy = u.y - view.lastY;
       const moving = dx * dx + dy * dy > 1e-6;
@@ -859,7 +841,7 @@ export class GameRenderer {
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
       view.group.position.set(u.x + ox, bob + float, u.y + oz);
-      if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, visible, shaking);
+      if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
 
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
       view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
@@ -883,21 +865,21 @@ export class GameRenderer {
   }
 
   /** Work poses, the dust and chips they throw, and a ring showing how far the job is. */
-  private animateDigling(u: Unit, view: UnitView, dt: number, moving: boolean, visible: boolean, shaking: Map<number, number>): void {
+  private animateDigling(u: Unit, view: UnitView, dt: number, moving: boolean, shaking: Map<number, number>): void {
     const working = isWorking(u);
     view.idleTime = u.activity === 'idle' && !moving ? view.idleTime + dt : 0;
     const target = working ? workTarget(this.game, u) : null;
     if (target && (target.x !== u.x || target.y !== u.y)) view.group.rotation.y = Math.atan2(target.x - u.x, target.y - u.y);
     const struck = view.model.animate?.(this.elapsed, { activity: u.activity, working, idleTime: view.idleTime, slapped: u.slapTimer > 0 }) ?? false;
 
-    if (moving && visible) {
+    if (moving) {
       view.stepTimer -= dt;
       if (view.stepTimer <= 0) {
         view.stepTimer = 0.28;
         this.effects.burst(u.x, 0.04, u.y, DUST_COLOR, { count: 2, speed: 0.4, up: 0.3, size: 0.09, life: 0.45, gravity: 0 });
       }
     }
-    if (!target || !visible) return;
+    if (!target) return;
     const progress = workProgress(this.game, u) ?? 0;
     const mid = { x: (u.x + target.x) / 2, y: (u.y + target.y) / 2 };
     switch (u.activity) {

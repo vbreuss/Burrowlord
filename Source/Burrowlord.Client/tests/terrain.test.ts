@@ -60,7 +60,6 @@ describe('terrain', () => {
     const g = game();
     expect(g.isWallable(g.grid.idx(8, 2))).toBe(false);
     expect(g.isWallable(g.grid.idx(8, 3))).toBe(false);
-    g.revealed.fill(1);
     expect(g.placementProblem('spikes', 8, 2)).not.toBeNull();
   });
 
@@ -82,7 +81,6 @@ describe('terrain', () => {
 
   it('yields crystal from crystal veins', () => {
     const g = game();
-    g.revealed.fill(1);
     g.markDigRect(7, 6, 7, 6);
     g.spawnUnit('digling', g.grid.idx(6, 5));
     expect(runUntil(g, () => g.resources.crystal >= CONFIG.digYield.crystal, 60)).not.toBeNull();

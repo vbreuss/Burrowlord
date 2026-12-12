@@ -70,7 +70,6 @@ export type TechId =
   | 'era3'
   | 'era4'
   | 'tireless'
-  | 'deepSight'
   | 'bigPacks'
   | 'fungalBloom'
   | 'claws1'
