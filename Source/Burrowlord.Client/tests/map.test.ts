@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { carveLane, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
+import { carveLane, CRYSTAL_MIN_DISTANCE, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { createRng } from '../src/sim/rng';
 import { Tile } from '../src/sim/types';
@@ -94,6 +94,16 @@ describe('generateMap', () => {
       const route = game.raidRoute();
       expect(route.length, `seed ${seed}`).toBeGreaterThan(20);
       expect(route.every((i) => game.grid.isWalkable(i)), `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it('keeps crystal far from the Core, and every map has some', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const { grid } = generateMap(seed);
+      const crystal = [...grid.tiles.keys()].filter((i) => grid.tiles[i] === Tile.Crystal);
+      expect(crystal.length, `seed ${seed}`).toBeGreaterThan(0);
+      const nearest = Math.min(...crystal.map((i) => Math.hypot(grid.x(i) - HEART_POS.x - 1, grid.y(i) - HEART_POS.y - 1)));
+      expect(nearest, `seed ${seed}: the era-III resource must be a trek away`).toBeGreaterThan(CRYSTAL_MIN_DISTANCE - 5);
     }
   });
 

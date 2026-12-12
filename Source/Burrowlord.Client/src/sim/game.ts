@@ -89,6 +89,7 @@ export class Game {
   private nextId = 1;
   private upkeepDebt = 0;
   private goldOwed = 0;
+  private stoneFullAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   private popWarned = false;
@@ -1028,10 +1029,24 @@ export class Game {
     return { resource: 'stone', amount: CONFIG.digYield.rock };
   }
 
+  /** Stone you can hold: the Core's store plus every finished, powered Storage Pit. */
+  stoneCap(): number {
+    const pits = this.buildings.filter((b) => b.kind === 'storage' && b.built && !b.dead && this.isPowered(b)).length;
+    return CONFIG.stoneCap + pits * CONFIG.stonePerPit;
+  }
+
   deliver(u: Unit): void {
     for (const r of RESOURCES) {
-      if (u.cargo[r] > 0) this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount: u.cargo[r] });
-      this.earn(r, u.cargo[r]);
+      let amount = u.cargo[r];
+      if (r === 'stone' && amount > 0) {
+        amount = Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone));
+        if (amount < u.cargo[r] && this.time - this.stoneFullAt > 20) {
+          this.stoneFullAt = this.time;
+          this.log('Stone storage is full: build a Storage Pit to hold more.');
+        }
+      }
+      if (amount > 0) this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount });
+      this.earn(r, amount);
       u.cargo[r] = 0;
     }
   }

@@ -22,15 +22,44 @@ describe('stone quarries', () => {
   });
 });
 
+describe('stone storage', () => {
+  it('the Core holds a capped amount of stone and every storage pit adds more', () => {
+    const game = makeGame(BASE, { diglings: 0 });
+    expect(game.stoneCap()).toBe(CONFIG.stoneCap);
+    game.addBuilding('storage', 6, 2, true);
+    expect(game.stoneCap()).toBe(CONFIG.stoneCap + CONFIG.stonePerPit);
+  });
+
+  it('stone delivered beyond the cap is lost, and the player is told once', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { stone: CONFIG.stoneCap - 5 } });
+    const [u] = game.units;
+    u.cargo.stone = 20;
+    game.deliver(u);
+    u.cargo.stone = 20;
+    game.deliver(u);
+    expect(game.resources.stone, 'the excess spills away').toBe(CONFIG.stoneCap);
+    expect(u.cargo.stone).toBe(0);
+    expect(game.messages.filter((m) => m.text.includes('Stone storage is full')), 'the warning is throttled').toHaveLength(1);
+  });
+
+  it('diglings leave the quarry alone while stone is full', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { stone: CONFIG.stoneCap } });
+    game.addBuilding('quarry', 6, 2, true);
+    run(game, 20);
+    expect(game.units[0].activity, 'quarrying into a full store would only waste the stone').not.toBe('farm');
+    expect(game.resources.stone).toBe(CONFIG.stoneCap);
+  });
+});
+
 describe('burrow gold', () => {
-  it('every finished burrow earns a steady trickle of gold', () => {
+  it('every finished burrow earns 20 gold a minute', () => {
     const game = makeGame(BASE, { diglings: 0, resources: { gold: 0 } });
     run(game, 10);
     expect(game.resources.gold).toBe(0);
     game.addBuilding('burrow', 5, 2, true);
     game.addBuilding('burrow', 8, 2, true);
-    run(game, 10);
-    expect(game.resources.gold).toBeCloseTo(20 * CONFIG.burrowGold, 0);
+    run(game, 60.1);
+    expect(game.resources.gold, 'two burrows for a minute').toBe(40);
     expect(game.earned.gold).toBe(game.resources.gold);
   });
 });

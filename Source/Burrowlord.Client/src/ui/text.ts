@@ -1,3 +1,4 @@
+import { CONFIG } from '../sim/config';
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
 /** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
@@ -36,7 +37,7 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   heart: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it takes a bite out of it, and it never heals.',
   burrow: 'Houses 5 more creatures and earns a steady trickle of gold. Fighters nearby slowly heal. Can be deepened to house more.',
   relay: 'Carries power from the Ember Core. Powers buildings close by and links to every relay or the Core in reach; extra links keep the grid alive when heroes cut a line.',
-  storage: 'Diglings drop their loot here: build it near your digging for shorter trips.',
+  storage: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.`,
   farm: 'A Digling tends it and brings the fungus home.',
   quarry: 'A Digling hews stone from it and brings it home, without ever running dry.',
   warpit: 'Trains Gnashers, sturdy melee brutes. Upgrade it into the Shadow Spire and then the Beast Den for stronger creatures and more housing.',

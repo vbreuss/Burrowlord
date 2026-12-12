@@ -8,7 +8,7 @@ import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
-const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
+const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone) so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
 const RESOURCE_TEXT: Record<Resource, string> = {
   gold: 'Every powered Burrow earns a steady trickle; gold seams (the glowing yellow walls) give a bonus.',
   stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
@@ -251,7 +251,7 @@ export class Hud {
       this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
       const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
       this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? `+${Math.round(rates[r])}` : '', eaten > 0 ? `−${eaten}` : ''].filter(Boolean).join(' ');
-      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry));
+      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry) || (r === 'stone' && game.resources.stone >= game.stoneCap()));
       this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
@@ -550,7 +550,8 @@ export class Hud {
         return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
       const tier = RESOURCE_ERA[r] === 1 ? 'Basic resource: never runs out.' : `Rare resource: needed from Era ${ROMAN[RESOURCE_ERA[r]]} (${ERA_NAMES[RESOURCE_ERA[r]]}) on.`;
-      return `<b>${RESOURCE_NAMES[r]}</b><br><span class="dim">${tier}</span><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
+      const stored = r === 'stone' ? `<br>Stored: <b>${Math.floor(game.resources.stone)} / ${game.stoneCap()}</b>. Each Storage Pit holds ${CONFIG.stonePerPit} more; stone beyond that is lost.` : '';
+      return `<b>${RESOURCE_NAMES[r]}</b><br><span class="dim">${tier}</span><br>${RESOURCE_TEXT[r]}${stored}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
     }
     if (kind === 'menu') {
       const s = Number(id);

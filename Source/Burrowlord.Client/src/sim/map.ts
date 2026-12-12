@@ -62,6 +62,8 @@ export function parseAscii(rows: string[]): MapData {
 export const MAP_SIZE = 48;
 export const HEART_POS = { x: 6, y: 38 };
 export const PORTAL_POS = { x: 38, y: 7 };
+/** Crystal, the era-III resource, only forms this far from the Core. */
+export const CRYSTAL_MIN_DISTANCE = 18;
 
 export function generateMap(seed: number): MapData {
   const rng = createRng(seed);
@@ -100,10 +102,6 @@ export function generateMap(seed: number): MapData {
     const p = randomSpot();
     if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 2)) randomWalk(grid, rng, p.x, p.y, 10 + Math.floor(rng() * 12), Tile.Granite);
   }
-  for (let k = 0; k < 7; k++) {
-    const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 5) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 4), Tile.Crystal);
-  }
   const features: [Tile, number, number][] = [
     [Tile.Lava, 4, 12],
     [Tile.Water, 4, 12],
@@ -121,10 +119,21 @@ export function generateMap(seed: number): MapData {
     const shore = grid.tiles[i] !== Tile.Water && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Water);
     if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 8)) grid.tiles[i] = Tile.Mud;
   }
-  carveLane(rng, portalCenter, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, set);
+  const lane: { x: number; y: number }[] = [];
+  carveLane(rng, portalCenter, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, (x, y, t) => {
+    lane.push({ x, y });
+    set(x, y, t);
+  });
+  // Crystal hugs the far stretch of the heroes' road, so mining it means working where the raids pass.
+  const farLane = lane.filter((p) => Math.hypot(p.x - heartCenter.x, p.y - heartCenter.y) > CRYSTAL_MIN_DISTANCE && !nearHeroes(p.x, p.y, 1));
+  for (let k = 0; k < 7 && farLane.length > 0; k++) {
+    const p = farLane[Math.floor(rng() * farLane.length)];
+    const angle = rng() * Math.PI * 2;
+    const reach = 2 + rng() * 2;
+    randomWalk(grid, rng, Math.round(Math.min(MAP_SIZE - 2, Math.max(1, p.x + Math.cos(angle) * reach))), Math.round(Math.min(MAP_SIZE - 2, Math.max(1, p.y + Math.sin(angle) * reach))), 3 + Math.floor(rng() * 4), Tile.Crystal);
+  }
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
-  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y + 7, Tile.Crystal);
-  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
+  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 11, Tile.Iron);
 
   for (let dy = -5; dy <= 5; dy++) {
     for (let dx = -5; dx <= 5; dx++) {

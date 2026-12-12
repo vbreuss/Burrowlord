@@ -355,8 +355,8 @@ export const CONFIG = {
   queueLimit: 5,
 
   digWork: { rock: 3, gold: 4, iron: 5, fortified: 12, granite: 15, crystal: 6 },
-  digYield: { rock: 15, gold: 100, iron: 90, crystal: 40 },
-  carry: { gold: 100, stone: 30, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
+  digYield: { rock: 5, gold: 60, iron: 90, crystal: 40 },
+  carry: { gold: 60, stone: 15, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
   /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
   fighterUpkeep: 0.4,
   /** Share of their damage starving fighters still deal. */
@@ -365,7 +365,10 @@ export const CONFIG = {
   farmYield: 25,
   quarryYield: 20,
   /** Gold every finished, powered Burrow earns per second: the steady gold income. */
-  burrowGold: 0.2,
+  burrowGold: 20 / 60,
+  /** Stone the Ember Core holds; each finished, powered Storage Pit adds `stonePerPit`. Stone beyond it is lost. */
+  stoneCap: 500,
+  stonePerPit: 500,
   maxBuilders: 3,
   demolishRefund: 0.5,
 

@@ -7,7 +7,7 @@ import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 
 describe('game effects', () => {
   it('reports broken walls and delivered loot as they happen', () => {
-    const g = makeGame(HOME, { diglings: 1, resources: RICH });
+    const g = makeGame(HOME, { diglings: 1, resources: { ...RICH, stone: 0 } });
     g.markDigRect(9, 1, 9, 1);
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'broke'), 30)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'broke')).toMatchObject({ tile: g.grid.idx(9, 1), was: Tile.Rock });
