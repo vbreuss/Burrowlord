@@ -1,7 +1,7 @@
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
-/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, and B, F, G, H and M. */
-export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'Z', 'X', 'C', 'V'];
+/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, and B, F, G, H and M. Must cover every buildable kind. */
+export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V'];
 
 export const UPGRADE_ICON = '⏫';
 
@@ -25,11 +25,13 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   spikes: '🔱',
   tar: '⚫',
   vent: '🔥',
+  well: '🌋',
 };
 
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
   heart: 'The core of your dungeon. Trains Diglings and advances your era. Lose it and you lose.',
-  burrow: 'Houses 5 more creatures. Fighters nearby slowly heal.',
+  burrow: 'Houses 5 more creatures. Fighters nearby slowly heal. Can be deepened to house more.',
+  well: 'Taps the magma below and powers your buildings.',
   storage: 'Diglings drop their loot here: build it near your digging for shorter trips.',
   farm: 'A Digling tends it and brings the fungus home.',
   warpit: 'Trains Gnashers, sturdy melee brutes.',

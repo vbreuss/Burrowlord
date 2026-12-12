@@ -250,7 +250,39 @@ function burrow(root: THREE.Group): BuildingModel {
   root.add(part(new THREE.CircleGeometry(0.22, 16, 0, Math.PI), mat(0x050203, { side: THREE.DoubleSide }), 0, 0.06, 0.74));
   root.add(part(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), mat(0x3a2a1a), 0.45, 0.3, 0.62));
   root.add(part(new THREE.SphereGeometry(0.06, 8, 6), glow(0xff9030, 2.5), 0.45, 0.58, 0.62));
-  return { root, height: 0.7 };
+  const deep = new THREE.Group();
+  deep.add(part(new THREE.TorusGeometry(0.82, 0.07, 6, 24), stone(0x7a6048), 0, 0.08, 0));
+  deep.children[0].rotation.x = Math.PI / 2;
+  deep.add(part(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), mat(0x3a2a1a), -0.45, 0.3, 0.62));
+  deep.add(part(new THREE.SphereGeometry(0.06, 8, 6), glow(0xff9030, 2.5), -0.45, 0.58, 0.62));
+  deep.add(part(new THREE.CircleGeometry(0.16, 16, 0, Math.PI), mat(0x050203, { side: THREE.DoubleSide }), 0.5, 0.06, -0.55));
+  root.add(deep);
+  return { root, height: 0.7, update: (_t, b) => (deep.visible = b.level >= 2) };
+}
+
+function well(root: THREE.Group): BuildingModel {
+  base(root, 2, 0x2a1a14);
+  root.add(part(new THREE.CylinderGeometry(0.62, 0.7, 0.3, 16, 1, true), stone(0x3a3030), 0, 0.2, 0));
+  const lava = part(new THREE.CircleGeometry(0.58, 20).rotateX(-Math.PI / 2), glow(0xff5a10, 2), 0, 0.3, 0);
+  root.add(lava);
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    const post = part(new THREE.BoxGeometry(0.1, 1.1, 0.1), stone(0x2a2028), Math.cos(a) * 0.7, 0.6, Math.sin(a) * 0.7);
+    post.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
+    root.add(post);
+  }
+  const ember = part(new THREE.OctahedronGeometry(0.12), glow(0xffa030, 3), 0, 1.15, 0);
+  root.add(ember);
+  return {
+    root,
+    height: 1.3,
+    update(t, b) {
+      lava.scale.setScalar(0.9 + Math.sin(t * 2) * 0.05);
+      ember.position.y = 1.15 + Math.sin(t * 1.7) * 0.08;
+      ember.rotation.y = t * 1.5;
+      ember.visible = b.built;
+    },
+  };
 }
 
 function storage(root: THREE.Group): BuildingModel {
@@ -477,6 +509,7 @@ const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel
   spikes,
   tar,
   vent,
+  well,
   heart,
   burrow,
   storage,

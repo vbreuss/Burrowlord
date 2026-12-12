@@ -12,9 +12,10 @@ import {
   placementRect,
   rightClickAction,
   runAction,
+  rangeMarks,
   selectInRect,
   TOOLS,
-  towerRanges,
+  tryMove,
   tryPlace,
   type Rect,
   type Tool,
@@ -40,6 +41,8 @@ export class Input {
   tool: Tool = 'dig';
   /** Building waiting to be placed with the next click. */
   placing: BuildingKind | null = null;
+  /** Building being relocated while `placing` is set, or -1 for a new one. */
+  movingId = -1;
   placementProblem: string | null = null;
   trayOpen = false;
   helpOpen = false;
@@ -86,8 +89,19 @@ export class Input {
 
   startPlacing(kind: BuildingKind): void {
     this.placing = kind;
+    this.movingId = -1;
     this.trayOpen = false;
     this.selectedBuildingId = -1;
+  }
+
+  startMoving(b: Building): void {
+    this.startPlacing(b.kind);
+    this.movingId = b.id;
+  }
+
+  /** The building being relocated, if the current placement is a move. */
+  get moving(): Building | null {
+    return this.placing && this.movingId >= 0 ? (this.getGame().building(this.movingId) ?? null) : null;
   }
 
   setStance(stance: Stance): void {
@@ -122,14 +136,18 @@ export class Input {
     this.hover = this.renderer.pick(this.pointer.x, this.pointer.y);
 
     this.placementProblem = null;
+    const moving = this.moving;
+    if (this.placing && this.movingId >= 0 && !moving) this.placing = null;
     if (this.placing && this.hover.tile >= 0) {
       const r = placementRect(game, this.placing, this.hover.tile);
-      this.placementProblem = game.placementProblem(this.placing, r.x0, r.y0);
+      this.placementProblem = game.placementProblem(this.placing, r.x0, r.y0, moving ?? undefined);
       this.renderer.showSelection(r, this.placementProblem ? 0xff4444 : 0x66ff88);
     } else {
       this.renderer.showSelection(this.dragStart >= 0 ? this.dragRect() : null, TOOL_COLORS[this.tool]);
     }
-    this.renderer.showRanges(towerRanges(game, { placing: this.placing, tile: this.hover.tile, hovered: this.hover.building, selected: this.selectedBuilding }));
+    this.renderer.showRanges(
+      rangeMarks(game, { placing: this.placing, moving, tile: this.hover.tile, hovered: this.hover.building, selected: this.selectedBuilding }),
+    );
   }
 
   private onMove(e: PointerEvent): void {
@@ -151,7 +169,8 @@ export class Input {
       e.preventDefault();
     } else if (e.button === 0) {
       if (this.placing) {
-        if (tile >= 0 && tryPlace(game, this.placing, tile)) this.setTool('dig');
+        const moving = this.moving;
+        if (tile >= 0 && (moving ? tryMove(game, moving, tile) : tryPlace(game, this.placing, tile))) this.setTool('dig');
       } else if (this.tool === 'command' && unit && game.commandable([unit.id]).length > 0) {
         if (!e.shiftKey) this.selection.clear();
         this.selection.add(unit.id);

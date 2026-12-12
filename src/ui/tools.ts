@@ -1,4 +1,4 @@
-import { BUILDINGS } from '../sim/config';
+import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
@@ -29,6 +29,11 @@ export function placementRect(game: Game, kind: BuildingKind, tile: number): Rec
 export function tryPlace(game: Game, kind: BuildingKind, tile: number): boolean {
   const r = placementRect(game, kind, tile);
   return game.placeBuilding(kind, r.x0, r.y0) !== null;
+}
+
+export function tryMove(game: Game, b: Building, tile: number): boolean {
+  const r = placementRect(game, b.kind, tile);
+  return game.moveBuilding(b.id, r.x0, r.y0);
 }
 
 /** Applies a dragged or clicked tool to a rectangle. */
@@ -87,24 +92,34 @@ export interface RangeMark {
   color: number;
 }
 
-export const RANGE_COLORS = { keeper: 0xc080ff, hero: 0xff4433 } as const;
+export const RANGE_COLORS = { keeper: 0xc080ff, hero: 0xff4433, heal: 0x66dd88 } as const;
 
-/** Attack ranges to draw: the tower being placed, plus any hovered or selected tower (with its current bonuses). */
-export function towerRanges(
+/**
+ * Circles to draw: attack ranges of towers and healing reach of Burrows (and the Heart), for the building being placed
+ * or moved and for any hovered or selected one, with its current bonuses.
+ */
+export function rangeMarks(
   game: Game,
-  state: { placing: BuildingKind | null; tile: number; hovered: Building | null; selected: Building | null },
+  state: { placing: BuildingKind | null; moving: Building | null; tile: number; hovered: Building | null; selected: Building | null },
 ): RangeMark[] {
   const marks: RangeMark[] = [];
-  const attack = state.placing ? BUILDINGS[state.placing].attack : undefined;
-  if (state.placing && attack && state.tile >= 0) {
+  const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number }, x: number, y: number, towerRange: number, healRadius: number) => {
+    const half = (b.size - 1) / 2;
+    if (BUILDINGS[b.kind].attack) marks.push({ x, y, r: towerRange + half, color: RANGE_COLORS[b.faction] });
+    if (BUILDINGS[b.kind].heals) marks.push({ x, y, r: healRadius + half, color: RANGE_COLORS.heal });
+  };
+  if (state.placing && state.tile >= 0) {
     const r = placementRect(game, state.placing, state.tile);
-    const size = BUILDINGS[state.placing].size;
-    marks.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, r: attack.range + (size - 1) / 2, color: RANGE_COLORS.keeper });
+    const def = BUILDINGS[state.placing];
+    const ghost = state.moving ?? { kind: state.placing, faction: 'keeper' as const, size: def.size };
+    const range = state.moving ? game.towerRange(state.moving) : (def.attack?.range ?? 0);
+    const heal = state.moving ? game.healRadius(state.moving) : CONFIG.regenRadius;
+    markFor(ghost, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, range, heal);
   }
   for (const b of new Set([state.hovered, state.selected])) {
-    if (!b || b.dead || !BUILDINGS[b.kind].attack) continue;
+    if (!b || b.dead || b === state.moving) continue;
     const c = game.center(b);
-    marks.push({ x: c.x, y: c.y, r: game.towerRange(b) + (b.size - 1) / 2, color: RANGE_COLORS[b.faction] });
+    markFor(b, c.x, c.y, game.towerRange(b), game.healRadius(b));
   }
   return marks;
 }

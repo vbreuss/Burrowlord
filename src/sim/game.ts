@@ -165,7 +165,23 @@ export class Game {
   }
 
   isNearHealer(p: Point): boolean {
-    return this.buildings.some((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.distanceTo(p, b) <= CONFIG.regenRadius);
+    return this.healPower(p) > 0;
+  }
+
+  /** Healing speed multiplier at a point: the strongest healer in reach, 0 if none. */
+  healPower(p: Point): number {
+    return this.buildings
+      .filter((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.distanceTo(p, b) <= this.healRadius(b))
+      .reduce((best, b) => Math.max(best, this.powerMul(b) * (this.levelBonus(b)?.healMul ?? 1)), 0);
+  }
+
+  healRadius(b: Building): number {
+    return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
+  }
+
+  /** The upgrade's extras once the building has it. */
+  private levelBonus(b: Building) {
+    return b.level >= 2 ? BUILDINGS[b.kind].upgrade : undefined;
   }
 
   /** Everything of the other side that can be fought; hidden traps never are. */
@@ -227,8 +243,31 @@ export class Game {
   }
 
   popCap(): number {
-    const pop = this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper').reduce((s, b) => s + (BUILDINGS[b.kind].pop ?? 0), 0);
+    const pop = this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].pop ?? 0) + (this.levelBonus(b)?.pop ?? 0), 0);
     return Math.min(CONFIG.maxPop, pop);
+  }
+
+  private ownBuilt(): Building[] {
+    return this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper');
+  }
+
+  powerSupply(): number {
+    return this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].power ?? 0), 0);
+  }
+
+  powerDraw(): number {
+    return this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].draw ?? 0), 0);
+  }
+
+  /** Share of their full speed that power-hungry buildings work at. */
+  powerFactor(): number {
+    const draw = this.powerDraw();
+    return draw <= 0 ? 1 : Math.min(1, this.powerSupply() / draw);
+  }
+
+  /** Work speed of a building: slowed by a power shortage only if it draws power. */
+  powerMul(b: Building): number {
+    return b.faction === 'keeper' && BUILDINGS[b.kind].draw ? this.powerFactor() : 1;
   }
 
   workMul(): number {
@@ -274,19 +313,20 @@ export class Game {
     return this.era() >= (UNIT_ERA[kind] ?? 1);
   }
 
-  /** Why the building cannot go there, or null if it can. */
-  placementProblem(kind: BuildingKind, x: number, y: number): string | null {
+  /** Why the building cannot go there, or null if it can. A building being moved may overlap its own spot and costs nothing. */
+  placementProblem(kind: BuildingKind, x: number, y: number, moving?: Building): string | null {
     const def = BUILDINGS[kind];
     if (def.faction !== 'keeper' || kind === 'heart') return 'You cannot build that.';
-    if (def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
+    if (!moving && def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
     for (let dy = 0; dy < def.size; dy++) {
       for (let dx = 0; dx < def.size; dx++) {
         if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free claimed ground.';
         const i = this.grid.idx(x + dx, y + dy);
-        if (!this.revealed[i] || this.grid.tiles[i] !== Tile.Claimed || this.grid.occupant[i] >= 0) return 'Needs free claimed ground.';
+        const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
+        if (!this.revealed[i] || this.grid.tiles[i] !== Tile.Claimed || taken) return 'Needs free claimed ground.';
       }
     }
-    if (!this.canAfford(def.cost)) return 'Not enough resources.';
+    if (!moving && !this.canAfford(def.cost)) return 'Not enough resources.';
     return null;
   }
 
@@ -333,6 +373,40 @@ export class Game {
     this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
     for (const q of b.queue) this.refund(this.itemCost(b, q));
     this.removeBuilding(b);
+    return true;
+  }
+
+  /**
+   * Relocates a building for free: it becomes a construction site at the new spot that Diglings must rebuild.
+   * It keeps its upgrade level and queue (paused until rebuilt); the garrison steps out.
+   */
+  moveBuilding(id: number, x: number, y: number): boolean {
+    const b = this.building(id);
+    if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
+    const problem = this.placementProblem(b.kind, x, y, b);
+    if (problem) {
+      this.log(problem);
+      return false;
+    }
+    this.ejectGarrison(b);
+    for (const i of this.footprint(b)) this.grid.setOccupant(i, -1);
+    for (const u of this.units) {
+      if (u.target === b.id && (u.activity === 'build' || u.activity === 'farm' || u.activity === 'enter')) {
+        u.activity = 'idle';
+        u.target = -1;
+        u.path = [];
+        u.thinkTimer = 0;
+      }
+    }
+    b.x = x;
+    b.y = y;
+    b.built = false;
+    b.progress = 0;
+    b.hp = Math.max(1, Math.round(b.maxHp * 0.1));
+    b.rally = -1;
+    b.cooldown = 0;
+    this.occupy(b);
+    this.log(`${BUILDINGS[b.kind].name} is being moved.`);
     return true;
   }
 
@@ -599,11 +673,16 @@ export class Game {
       dead: false,
     };
     this.buildings.push(b);
+    this.occupy(b);
+    return b;
+  }
+
+  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap. */
+  private occupy(b: Building): void {
     const tiles = this.footprint(b);
-    const trap = !!def.trap;
+    const trap = !!BUILDINGS[b.kind].trap;
     for (const i of tiles) this.grid.setOccupant(i, b.id, trap);
     if (!trap) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
-    return b;
   }
 
   advanceConstruction(b: Building, seconds: number): void {
@@ -752,8 +831,9 @@ export class Game {
         if (b.faction === 'hero') this.advanceConstruction(b, dt);
         continue;
       }
-      if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
-      if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
+      const work = dt * this.powerMul(b);
+      if (BUILDINGS[b.kind].attack) updateTower(this, b, work);
+      if (BUILDINGS[b.kind].trap) updateTrap(this, b, work);
       const head = b.queue[0];
       if (!head) continue;
       if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
@@ -761,7 +841,7 @@ export class Game {
         this.popWarned = true;
         continue;
       }
-      head.remaining -= dt;
+      head.remaining -= work;
       if (head.remaining > 0) continue;
       if (head.type === 'unit') {
         if (!this.completeUnit(b, head.unit)) continue;

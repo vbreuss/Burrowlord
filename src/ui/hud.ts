@@ -91,6 +91,7 @@ export class Hud {
       `<div id="res" class="leather" data-el="res">
         ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
+        <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
       </div>
       <div id="status" class="leather">
         <span class="seal" data-el="era"></span>
@@ -119,7 +120,7 @@ export class Hud {
         <h4>How to rule</h4>
         <b>Dig</b>: drag over walls · Diglings dig, claim and haul<br>
         <b>B</b>: build menu · click a building to train &amp; research<br>
-        <b>Q E R T Y U I O</b>: slots in the build menu or building card<br>
+        <b>Q E R T Y U I O P</b>: slots in the build menu or building card<br>
         Right-click ground with a building selected: rally point<br>
         <b>Command (2)</b>: select creatures, right-click to move / attack<br>
         Left-click creature: pick up · right-click: drop / slap<br>
@@ -180,6 +181,8 @@ export class Hud {
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
     this.el.pop.parentElement!.classList.toggle('short', housed);
+    this.el.power.textContent = `${game.powerDraw()}/${game.powerSupply()}`;
+    this.el.power.parentElement!.classList.toggle('short', game.powerFactor() < 1);
 
     const era = game.era();
     this.el.era.textContent = ROMAN[era];
@@ -271,6 +274,7 @@ export class Hud {
       <div class="hp"><span data-c="hp"></span></div>
       <div class="sub" data-c="status"></div>
       ${def.attack ? '<div class="sub" data-c="tower"></div>' : ''}
+      ${own(b) && (def.power || def.draw || def.heals || def.pop) ? '<div class="sub" data-c="power"></div>' : ''}
       <div class="desc">${BUILDING_TEXT[b.kind]}</div>
       ${own(b) && def.garrison ? `<div class="q">Garrison <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
@@ -278,7 +282,7 @@ export class Hud {
       ${upgrades.length ? `<div data-c="upgrade"><div class="q">Upgrade</div><div class="row">${upgrades.map(slot).join('')}</div></div>` : ''}
       ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
       ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
-      ${b.faction === 'keeper' && b.kind !== 'heart' ? '<button class="danger" data-demolish="1">Demolish</button>' : ''}`;
+      ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
     this.cardFor = b.id;
     this.queueKey = 'unset';
   }
@@ -300,6 +304,19 @@ export class Hud {
     if (towerLine) {
       const links = game.towerLinks(b).length;
       towerLine.textContent = `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}`;
+    }
+    const powerLine = part('power');
+    if (powerLine) {
+      const bits: string[] = [];
+      const bonus = b.level >= 2 ? def.upgrade : undefined;
+      if (def.pop) bits.push(`Houses ${def.pop + (bonus?.pop ?? 0)}`);
+      if (def.heals) bits.push(`Heals within ${game.healRadius(b)}${bonus?.healMul ? ` (+${Math.round((bonus.healMul - 1) * 100)}%)` : ''}`);
+      if (def.power) bits.push(`⚡ +${def.power}`);
+      if (def.draw) {
+        const f = game.powerFactor();
+        bits.push(`⚡ uses ${def.draw}${f < 1 ? ` · <span class="warn">working at ${Math.round(f * 100)}%</span>` : ''}`);
+      }
+      setHtml(powerLine, bits.join(' · '));
     }
     const garrison = part('garrison');
     if (garrison) {
@@ -357,8 +374,9 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, demolish, release } = button.dataset;
+    const { slot, cancel, demolish, release, move } = button.dataset;
     if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
+    else if (move) this.input.startMoving(b);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
     else if (release) this.game.releaseGarrison(b.id);
     else if (demolish && this.game.demolish(b.id)) this.input.selectedBuildingId = -1;
@@ -384,7 +402,9 @@ export class Hud {
     const [kind, id] = this.tip.split(':');
     const have = game.resources;
     if (kind === 'r') {
-      if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build Burrows to house more.';
+      if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
+      if (id === 'power')
+        return '<b>Magma power</b> · used / produced<br>Most buildings need power. Short on it, they all work slower: training, research, farms, towers, traps and healing. Build Magma Wells.';
       const r = id as Resource;
       return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
     }
@@ -398,7 +418,8 @@ export class Hud {
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];
       const lock = def.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[def.era]}</div>` : '';
-      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s</div>${lock}`;
+      const power = def.power ? ` · ⚡ +${def.power}` : def.draw ? ` · ⚡ uses ${def.draw}` : '';
+      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s${power}</div>${lock}`;
     }
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];
@@ -411,9 +432,17 @@ export class Hud {
       const up = this.selectedUpgrade();
       if (!up) return null;
       const lock = up.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[up.era]}</div>` : '';
-      const gain = `+${Math.round((CONFIG.upgradeDamageMul - 1) * 100)}% damage, +${CONFIG.upgradeRange} range, +${Math.round((CONFIG.upgradeHpMul - 1) * 100)}% HP`;
-      return `<b>Upgrade to ${up.name}</b><br>${gain}. The tower keeps shooting while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ⏱ ${up.time}s</div>${lock}`;
+      const b = this.input.selectedBuilding!;
+      const gains = [
+        ...(BUILDINGS[b.kind].attack ? [`+${Math.round((CONFIG.upgradeDamageMul - 1) * 100)}% damage`, `+${CONFIG.upgradeRange} range`] : []),
+        ...(up.pop ? [`+${up.pop} housing`] : []),
+        ...(up.healRadius ? [`+${up.healRadius} healing reach`] : []),
+        ...(up.healMul ? [`+${Math.round((up.healMul - 1) * 100)}% healing`] : []),
+        `+${Math.round((CONFIG.upgradeHpMul - 1) * 100)}% HP`,
+      ];
+      return `<b>Upgrade to ${up.name}</b><br>${gains.join(', ')}. It keeps working while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ⏱ ${up.time}s</div>${lock}`;
     }
+    if (kind === 'move') return '<b>Move</b><br>Pick a new spot on claimed ground. Free, but Diglings must rebuild it there; until then it does not work.';
     if (kind === 't') {
       const t = TECHS[id as TechId];
       const lock =
@@ -426,7 +455,8 @@ export class Hud {
   private describeHover(game: Game): string {
     if (this.input.placing) {
       const name = BUILDINGS[this.input.placing].name;
-      return this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : `Click to place the <b>${name}</b> · right-click to cancel`;
+      const verb = this.input.moving ? 'move the' : 'place the';
+      return this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : `Click to ${verb} <b>${name}</b> · right-click to cancel`;
     }
     const { unit, building, tile } = this.input.hover;
     if (unit) {

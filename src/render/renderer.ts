@@ -481,14 +481,14 @@ export class GameRenderer {
         const model = buildBuildingModel(b.kind);
         const group = new THREE.Group();
         group.userData.buildingId = b.id;
-        const c = this.game.center(b);
-        group.position.set(c.x, 0, c.y);
         const bar = createBar(b.size * 0.6, b.faction === 'hero', model.height + 0.35);
         group.add(model.root, bar.group);
         view = { group, model, bar };
         this.buildingViews.set(b.id, view);
         this.buildingGroup.add(group);
       }
+      const c = this.game.center(b);
+      view.group.position.set(c.x, 0, c.y);
       view.group.visible = this.isBuildingVisible(b);
       view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
       view.model.update?.(this.elapsed, b);

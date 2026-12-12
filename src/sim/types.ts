@@ -41,7 +41,8 @@ export type BuildingKind =
   | 'bonetower'
   | 'spikes'
   | 'tar'
-  | 'vent';
+  | 'vent'
+  | 'well';
 
 export type TechId =
   | 'era2'

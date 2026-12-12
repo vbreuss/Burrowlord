@@ -344,7 +344,8 @@ button {
 
 #selection button,
 #overlay button,
-#card button.danger {
+#card button.danger,
+#card button[data-move] {
   background: #2a1410;
   border: 1px solid #8a6a40;
   border-radius: 6px;
@@ -357,7 +358,8 @@ button {
 }
 
 #selection button:hover,
-#card button.danger:hover {
+#card button.danger:hover,
+#card button[data-move]:hover {
   background: #4a2018;
 }
 
@@ -470,8 +472,12 @@ button {
   opacity: 0.6;
 }
 
-#card button.danger {
+#card button.danger,
+#card button[data-move] {
   margin-top: 10px;
+}
+
+#card button.danger {
   border-color: #aa3333;
 }
 

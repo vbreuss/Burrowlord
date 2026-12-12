@@ -221,8 +221,8 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
 export function updateFighter(g: Game, u: Unit, dt: number): void {
   const stats = UNIT_STATS[u.kind];
   const cost = u.faction === 'hero' ? heroCost(g, u) : walkCost(g);
-  if (u.faction === 'keeper' && u.activity !== 'fight' && g.isNearHealer(u)) {
-    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * dt);
+  if (u.faction === 'keeper' && u.activity !== 'fight') {
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
   if (stats.heal && healAllies(g, u, dt, cost)) return;
@@ -280,7 +280,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
 
 function enterTower(g: Game, u: Unit, dt: number): void {
   const b = g.building(u.target);
-  if (!b || b.dead || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return setIdle(u);
+  if (!b || b.dead || !b.built || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return setIdle(u);
   if (g.distanceTo(u, b) <= 1.1) {
     if (!g.enterTower(u, b)) setIdle(u);
     return;
@@ -339,7 +339,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       const b = g.building(u.target);
       if (!b || b.dead || !b.built) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
-      u.timer -= work;
+      u.timer -= work * g.powerMul(b);
       if (u.timer <= 0) {
         u.cargo.fungus += g.farmYield();
         setIdle(u);
