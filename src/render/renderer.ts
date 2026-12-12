@@ -28,6 +28,12 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Floor]: 0x4a4038,
   [Tile.Claimed]: 0x6a3030,
   [Tile.Fortified]: 0x8a3a52,
+  [Tile.Granite]: 0x8a90a8,
+  [Tile.Crystal]: 0xffffff,
+  [Tile.Lava]: 0xff5a10,
+  [Tile.Water]: 0x2a5a8a,
+  [Tile.Mud]: 0x3e3020,
+  [Tile.Chasm]: 0x020104,
 };
 const WALL_ORDER_HEX = 0xffa040;
 const ROUTE_HEX = 0xff3a2a;
@@ -44,7 +50,7 @@ const ROUTE_GEOMETRY = (() => {
   return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
 })();
 
-const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff };
+const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0x60e8ff };
 const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
@@ -98,7 +104,7 @@ interface UnitView {
   stepTimer: number;
 }
 
-const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52 };
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0x60e8ff };
 const CLAIM_SPARK = 0xff5a44;
 const DUST_COLOR = 0x8a7060;
 
@@ -158,6 +164,9 @@ export class GameRenderer {
   private walls!: THREE.InstancedMesh;
   private goldWalls!: THREE.InstancedMesh;
   private ironWalls!: THREE.InstancedMesh;
+  private crystalWalls!: THREE.InstancedMesh;
+  private lava!: THREE.InstancedMesh;
+  private water!: THREE.InstancedMesh;
   private floors!: THREE.InstancedMesh;
   private marks!: THREE.InstancedMesh;
   private wallMarks!: THREE.InstancedMesh;
@@ -311,7 +320,7 @@ export class GameRenderer {
         break;
       }
     }
-    const tileHit = this.raycaster.intersectObjects([this.walls, this.goldWalls, this.ironWalls, this.floors], false)[0];
+    const tileHit = this.raycaster.intersectObjects(this.tileMeshes(), false)[0];
     let tile = tileHit?.instanceId !== undefined ? this.instanceTiles.get(tileHit.object)![tileHit.instanceId] : -1;
     let building: Building | null = null;
     for (const hit of this.raycaster.intersectObjects(this.buildingGroup.children, true)) {
@@ -374,6 +383,7 @@ export class GameRenderer {
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
     (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
+    (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
     this.updateRoute();
     this.updateUnits(dt, selection, hover);
     this.effects.update(dt);
@@ -414,13 +424,16 @@ export class GameRenderer {
     this.walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: t.rock, bumpMap: t.rock, bumpScale: 2, roughness: 0.95 }), n);
     this.goldWalls = ore(t.gold, t.goldGlow, 0.35);
     this.ironWalls = ore(t.iron, t.ironGlow, 0.6);
+    this.crystalWalls = ore(t.crystal, t.crystalGlow, 0.2);
     const floorGeometry = new THREE.BoxGeometry(1, 0.1, 1).translate(0, -0.05, 0);
     this.floors = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.floor, bumpMap: t.floor, bumpScale: 1.5, roughness: 0.85 }), n);
+    this.lava = new THREE.InstancedMesh(floorGeometry, new THREE.MeshBasicMaterial({ map: t.floor }), n);
+    this.water = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.8, metalness: 0.3, roughness: 0.15 }), n);
     const white = new THREE.Color(0xffffff);
-    for (const mesh of [this.walls, this.goldWalls, this.ironWalls, this.floors]) {
+    for (const mesh of this.tileMeshes()) {
       for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
       mesh.receiveShadow = true;
-      mesh.castShadow = mesh !== this.floors;
+      mesh.castShadow = mesh === this.walls || mesh === this.goldWalls || mesh === this.ironWalls || mesh === this.crystalWalls;
       this.instanceTiles.set(mesh, []);
     }
     this.marks = new THREE.InstancedMesh(
@@ -444,7 +457,11 @@ export class GameRenderer {
     this.routeArrows.raycast = () => {};
     this.wallMarks.raycast = () => {};
     this.routeShown = null;
-    this.world.add(this.walls, this.goldWalls, this.ironWalls, this.floors, this.marks, this.wallMarks, this.routeArrows);
+    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows);
+  }
+
+  private tileMeshes(): THREE.InstancedMesh[] {
+    return [this.walls, this.goldWalls, this.ironWalls, this.crystalWalls, this.floors, this.lava, this.water];
   }
 
   /** Lays one arrow per tile of the predicted raid route: on the floor where open, on the wall top where heroes must tunnel. */
@@ -478,7 +495,7 @@ export class GameRenderer {
     const g = this.game.grid;
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
-    const counts = new Map<THREE.InstancedMesh, number>([[this.walls, 0], [this.goldWalls, 0], [this.ironWalls, 0], [this.floors, 0]]);
+    const counts = new Map<THREE.InstancedMesh, number>(this.tileMeshes().map((mesh) => [mesh, 0]));
     if (this.tileSlot.length !== g.size) this.tileSlot = new Int32Array(g.size);
     this.tileMesh = new Array(g.size).fill(null);
     this.shaken.clear();
@@ -513,11 +530,13 @@ export class GameRenderer {
         this.wallMatrix(i, m);
         c.setHex(explored ? TILE_COLORS[t] : UNEXPLORED_COLOR).multiplyScalar(0.85 + jitter * 0.3);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
-        place(explored && t === Tile.Gold ? this.goldWalls : explored && t === Tile.Iron ? this.ironWalls : this.walls, i);
+        const ore = explored && t === Tile.Gold ? this.goldWalls : explored && t === Tile.Iron ? this.ironWalls : explored && t === Tile.Crystal ? this.crystalWalls : this.walls;
+        place(ore, i);
       } else {
-        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, 0, y);
+        const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
+        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
         c.setHex(TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
-        place(this.floors, i);
+        place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : this.floors, i);
       }
     }
     for (const [mesh, count] of counts) {

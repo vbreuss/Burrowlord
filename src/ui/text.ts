@@ -5,7 +5,7 @@ export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', '
 
 export const UPGRADE_ICON = '⏫';
 
-export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff' };
+export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#60e8ff' };
 
 export const BUILDING_ICON: Record<BuildingKind, string> = {
   heart: '❤️',

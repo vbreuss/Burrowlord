@@ -8,6 +8,8 @@ export interface Textures {
   goldGlow: THREE.Texture;
   iron: THREE.Texture;
   ironGlow: THREE.Texture;
+  crystal: THREE.Texture;
+  crystalGlow: THREE.Texture;
   floor: THREE.Texture;
 }
 
@@ -94,6 +96,7 @@ export function createTextures(): Textures {
 
   const [goldCanvas, glowCanvas] = paintVeins('#7a6450', '#ffd24a', '#ffb800', 7, 4);
   const [ironCanvas, ironGlowCanvas] = paintVeins('#4e4a52', '#c9d4e0', '#5a8cc8', 10, 2.5);
+  const [crystalCanvas, crystalGlowCanvas] = paintVeins('#3a3448', '#b8f8ff', '#30e0ff', 5, 6);
 
   const [floorCanvas, floorCtx] = canvas();
   const half = SIZE / 2;
@@ -122,6 +125,8 @@ export function createTextures(): Textures {
     goldGlow: texture(glowCanvas),
     iron: texture(ironCanvas),
     ironGlow: texture(ironGlowCanvas),
+    crystal: texture(crystalCanvas),
+    crystalGlow: texture(crystalGlowCanvas),
     floor: texture(floorCanvas),
   };
 }

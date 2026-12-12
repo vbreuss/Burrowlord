@@ -1,5 +1,7 @@
 import { Tile } from './types';
 
+export const TERRAIN_SPEED = { water: 0.5, mud: 0.6 };
+
 export class Grid {
   readonly tiles: Uint8Array;
   readonly marked: Uint8Array;
@@ -65,18 +67,37 @@ export class Grid {
     this.version++;
   }
 
+  /** Not a wall: nothing blocks sight here, though lava and chasms still block walking. */
   isOpen(i: number): boolean {
+    const t = this.tiles[i];
+    return t === Tile.Floor || t === Tile.Claimed || t === Tile.Lava || t === Tile.Water || t === Tile.Mud || t === Tile.Chasm;
+  }
+
+  /** Plain floor, claimed or not: the only open ground that can be built on, claimed or walled up. */
+  isGround(i: number): boolean {
     const t = this.tiles[i];
     return t === Tile.Floor || t === Tile.Claimed;
   }
 
   isWalkable(i: number): boolean {
-    return this.isOpen(i) && (this.occupant[i] < 0 || this.passable[i] === 1);
+    const t = this.tiles[i];
+    return this.isOpen(i) && t !== Tile.Lava && t !== Tile.Chasm && (this.occupant[i] < 0 || this.passable[i] === 1);
   }
 
   isDiggable(i: number): boolean {
     const t = this.tiles[i];
-    return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron || t === Tile.Fortified;
+    return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron || t === Tile.Fortified || t === Tile.Granite || t === Tile.Crystal;
+  }
+
+  /** Speed multiplier for walking on this tile. */
+  speedAt(i: number): number {
+    const t = this.tiles[i];
+    return t === Tile.Water ? TERRAIN_SPEED.water : t === Tile.Mud ? TERRAIN_SPEED.mud : 1;
+  }
+
+  /** True next to lava, where units get burnt. */
+  nearLava(i: number): boolean {
+    return this.neighbors4(i).some((n) => this.tiles[n] === Tile.Lava);
   }
 
   neighbors4(i: number): number[] {

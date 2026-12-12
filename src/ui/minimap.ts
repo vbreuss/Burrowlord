@@ -12,6 +12,12 @@ const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Floor]: [74, 64, 56],
   [Tile.Claimed]: [106, 42, 42],
   [Tile.Fortified]: [138, 58, 82],
+  [Tile.Granite]: [92, 95, 110],
+  [Tile.Crystal]: [96, 232, 255],
+  [Tile.Lava]: [255, 90, 16],
+  [Tile.Water]: [42, 90, 160],
+  [Tile.Mud]: [70, 54, 34],
+  [Tile.Chasm]: [0, 0, 0],
 };
 
 /** Overview of everything explored; click or drag to move the camera. */

@@ -70,7 +70,7 @@ export class Game {
   readonly commander: HeroCommander | null;
   resources: Record<Resource, number>;
   /** Everything ever gathered, so the UI can show income rates regardless of spending. */
-  readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 };
+  readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
   time = 0;
   status: Status = 'playing';
   /** Tile of the War Banner, or -1. */
@@ -491,7 +491,7 @@ export class Game {
   /** Open ground can be walled up again (unless a building stands there); plain earth can be fortified. */
   isWallable(i: number): boolean {
     const t = this.grid.tiles[i];
-    return this.revealed[i] === 1 && ((this.grid.isOpen(i) && this.grid.occupant[i] < 0) || t === Tile.Rock);
+    return this.revealed[i] === 1 && ((this.grid.isGround(i) && this.grid.occupant[i] < 0) || t === Tile.Rock);
   }
 
   /** Orders wall work in the rectangle, or cancels it if the first tile already had an order. */
@@ -511,7 +511,7 @@ export class Game {
     if (this.grid.tiles[i] === Tile.Rock) {
       return this.canAfford(CONFIG.fortifyCost) && this.grid.neighbors4(i).some((n) => this.grid.tiles[n] === Tile.Claimed) ? 'fortify' : null;
     }
-    if (!this.grid.isOpen(i) || this.grid.occupant[i] >= 0 || !this.canAfford(CONFIG.fillCost)) return null;
+    if (!this.grid.isGround(i) || this.grid.occupant[i] >= 0 || !this.canAfford(CONFIG.fillCost)) return null;
     return this.units.some((u) => !u.dead && this.tileOf(u) === i) ? null : 'fill';
   }
 
@@ -780,6 +780,10 @@ export class Game {
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slapTimer = Math.max(0, u.slapTimer - dt);
       u.slowTimer = Math.max(0, u.slowTimer - dt);
+      if (this.grid.nearLava(this.tileOf(u))) {
+        this.damage(u, CONFIG.lavaDps * dt);
+        if (u.dead) continue;
+      }
       if (u.kind === 'digling') updateDigling(this, u, dt);
       else updateFighter(this, u, dt);
     }
@@ -812,7 +816,7 @@ export class Game {
       target: -1,
       timer: 0,
       thinkTimer: 0,
-      cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 },
+      cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 },
       slapTimer: 0,
       slowTimer: 0,
       digProgress: 0,
@@ -880,6 +884,7 @@ export class Game {
     this.effect({ type: 'broke', tile: i, was: t });
     if (t === Tile.Gold) return { resource: 'gold', amount: CONFIG.digYield.gold };
     if (t === Tile.Iron) return { resource: 'iron', amount: CONFIG.digYield.iron };
+    if (t === Tile.Crystal) return { resource: 'crystal', amount: CONFIG.digYield.crystal };
     return { resource: 'stone', amount: CONFIG.digYield.rock };
   }
 

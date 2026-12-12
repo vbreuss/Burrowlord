@@ -126,25 +126,35 @@ export const TECHS: Record<TechId, TechDef> = {
 
 /** Seconds a Digling needs to dig out a tile of this kind. */
 export function digWorkFor(t: Tile): number {
-  return t === Tile.Gold ? CONFIG.digWork.gold : t === Tile.Iron ? CONFIG.digWork.iron : t === Tile.Fortified ? CONFIG.digWork.fortified : CONFIG.digWork.rock;
+  return t === Tile.Gold
+    ? CONFIG.digWork.gold
+    : t === Tile.Iron
+      ? CONFIG.digWork.iron
+      : t === Tile.Fortified
+        ? CONFIG.digWork.fortified
+        : t === Tile.Granite
+          ? CONFIG.digWork.granite
+          : t === Tile.Crystal
+            ? CONFIG.digWork.crystal
+            : CONFIG.digWork.rock;
 }
 
 export const UNIT_ERA: Partial<Record<UnitKind, number>> = { fiend: 4 };
 
 export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
 
-export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls' };
+export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 export const CONFIG = {
-  startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0 } as Record<Resource, number>,
+  startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0, crystal: 0 } as Record<Resource, number>,
   startDiglings: 4,
   maxPop: 100,
   queueLimit: 5,
 
-  digWork: { rock: 3, gold: 4, iron: 5, fortified: 12 },
-  digYield: { rock: 15, gold: 100, iron: 60 },
+  digWork: { rock: 3, gold: 4, iron: 5, fortified: 12, granite: 15, crystal: 6 },
+  digYield: { rock: 15, gold: 100, iron: 60, crystal: 25 },
   claimWork: 1.5,
-  carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0 } as Record<Resource, number>,
+  carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0, crystal: 25 } as Record<Resource, number>,
   farmWork: 6,
   farmYield: 25,
   maxBuilders: 3,
@@ -159,6 +169,11 @@ export const CONFIG = {
   heroDigWork: 4,
   /** How many times longer heroes take to tunnel through fortified earth. */
   fortifiedDigMul: 4,
+  /** How many times longer heroes take to tunnel through granite. */
+  graniteDigMul: 3,
+  /** Damage per second to anyone standing next to lava. */
+  lavaDps: 8,
+  lavaPathPenalty: 3,
   fillWork: 4,
   fillCost: { stone: 10 } as Cost,
   fortifyWork: 6,

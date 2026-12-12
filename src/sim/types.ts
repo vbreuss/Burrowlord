@@ -7,9 +7,21 @@
   Claimed,
   /** Earth the keeper has reinforced: far slower for heroes to tunnel through. */
   Fortified,
+  /** Hard earth: very slow to dig for everyone. */
+  Granite,
+  /** Diggable vein that yields crystal and empowers towers next to it. */
+  Crystal,
+  /** Impassable; burns anyone standing next to it. */
+  Lava,
+  /** Walkable but slow; cannot be built on. */
+  Water,
+  /** Walkable but slow; cannot be built on. */
+  Mud,
+  /** Impassable pit that towers can still shoot across. */
+  Chasm,
 }
 
-export const RESOURCES = ['gold', 'stone', 'iron', 'fungus', 'souls'] as const;
+export const RESOURCES = ['gold', 'stone', 'iron', 'fungus', 'souls', 'crystal'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 

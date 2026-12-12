@@ -14,8 +14,13 @@ function setIdle(u: Unit): void {
   u.thinkTimer = 0;
 }
 
+/** Slow ground costs the time it takes to cross; lava-side tiles cost extra so units only skirt lava when it saves a detour. */
+function stepCost(g: Game, i: number): number {
+  return 1 / g.grid.speedAt(i) + (g.grid.nearLava(i) ? CONFIG.lavaPathPenalty : 0);
+}
+
 export function walkCost(g: Game): CostFn {
-  return (i) => (g.grid.isWalkable(i) ? 1 : Infinity);
+  return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : Infinity);
 }
 
 /** Heroes tunnel: rock costs roughly the tiles they could have walked in the time it takes to dig it. */
@@ -31,17 +36,19 @@ export function raidCost(g: Game): CostFn {
 function heroCostFor(g: Game, kind: UnitKind): CostFn {
   const stats = UNIT_STATS[kind];
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
-  return (i) => (g.grid.isWalkable(i) ? 1 : g.grid.isDiggable(i) ? 1 + digPenalty * fortifiedMul(g, i) : Infinity);
+  return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : g.grid.isDiggable(i) ? 1 + digPenalty * hardness(g, i) : Infinity);
 }
 
-function fortifiedMul(g: Game, i: number): number {
-  return g.grid.tiles[i] === Tile.Fortified ? CONFIG.fortifiedDigMul : 1;
+/** How many times longer than plain rock a tile takes heroes to tunnel through. */
+function hardness(g: Game, i: number): number {
+  const t = g.grid.tiles[i];
+  return t === Tile.Fortified ? CONFIG.fortifiedDigMul : t === Tile.Granite ? CONFIG.graniteDigMul : 1;
 }
 
 export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const stats = UNIT_STATS[u.kind];
-  let step = stats.speed * boost(u) * dt;
+  let step = stats.speed * boost(u) * grid.speedAt(g.tileOf(u)) * dt;
   while (step > 0 && u.path.length > 0) {
     const next = u.path[0];
     if (grid.isDiggable(next) && u.faction === 'hero') {
@@ -50,7 +57,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
         u.digProgress = 0;
       }
       u.digProgress += dt;
-      if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1) * fortifiedMul(g, next)) {
+      if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1) * hardness(g, next)) {
         g.digOut(next);
         u.digProgress = 0;
       }

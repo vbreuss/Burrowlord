@@ -22,6 +22,7 @@ const RESOURCE_TEXT: Record<Resource, string> = {
   iron: 'Dig iron veins (the bluish speckled walls).',
   fungus: 'Grown in Fungus Farms, tended by Diglings.',
   souls: 'Harvested from slain heroes and razed hero buildings.',
+  crystal: 'Dig crystal veins (the glowing cyan walls).',
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** Seconds without a job before a Digling counts as idle. */
@@ -36,6 +37,12 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Floor]: 'Unclaimed floor',
   [Tile.Claimed]: 'Claimed floor',
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
+  [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
+  [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal`,
+  [Tile.Lava]: 'Lava · impassable; burns anyone next to it',
+  [Tile.Water]: 'Water · slows walkers; cannot be built on',
+  [Tile.Mud]: 'Mud · slows walkers; cannot be built on',
+  [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it',
 };
 
 function formatTime(s: number): string {

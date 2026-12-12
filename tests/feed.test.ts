@@ -3,7 +3,7 @@ import { groupMessages, missingResources, RateTracker } from '../src/ui/feed';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, run } from './helpers';
 
-const earned = (gold: number) => ({ gold, stone: 0, iron: 0, fungus: 0, souls: 0 });
+const earned = (gold: number) => ({ gold, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
 
 describe('income tracking', () => {
   it('the game totals everything delivered and harvested, unaffected by spending', () => {

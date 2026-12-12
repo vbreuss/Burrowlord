@@ -1,7 +1,7 @@
 import type { Message } from '../sim/game';
 import { RESOURCES, type Cost, type Resource, type Unit } from '../sim/types';
 
-const zero = (): Record<Resource, number> => ({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 });
+const zero = (): Record<Resource, number> => ({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
 
 /** Income per minute over a sliding window, from the game's running totals of everything gathered. */
 export class RateTracker {

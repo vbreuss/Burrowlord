@@ -22,6 +22,12 @@ const TILE_LEGEND: Record<string, Tile> = {
   i: Tile.Iron,
   '.': Tile.Floor,
   c: Tile.Claimed,
+  x: Tile.Granite,
+  k: Tile.Crystal,
+  l: Tile.Lava,
+  w: Tile.Water,
+  m: Tile.Mud,
+  v: Tile.Chasm,
 };
 
 /** Upper-case letters mark the top-left tile of a building; the tile itself is claimed for keeper buildings, floor for hero ones. */
@@ -98,7 +104,33 @@ export function generateMap(seed: number): MapData {
     const p = randomSpot();
     if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 4), Tile.Iron);
   }
+  for (let k = 0; k < 8; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 2)) randomWalk(grid, rng, p.x, p.y, 10 + Math.floor(rng() * 12), Tile.Granite);
+  }
+  for (let k = 0; k < 7; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 5) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 4), Tile.Crystal);
+  }
+  const features: [Tile, number, number][] = [
+    [Tile.Lava, 4, 12],
+    [Tile.Water, 4, 12],
+    [Tile.Chasm, 4, 8],
+  ];
+  for (const [tile, count, length] of features) {
+    for (let k = 0; k < count; k++) {
+      const p = randomSpot();
+      if (!nearPlayer(p.x, p.y, 9) && !nearHeroes(p.x, p.y, 3)) flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
+    }
+  }
+  for (let i = 0; i < grid.size; i++) {
+    const x = grid.x(i);
+    const y = grid.y(i);
+    const shore = grid.tiles[i] !== Tile.Water && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Water);
+    if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 8)) grid.tiles[i] = Tile.Mud;
+  }
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
+  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y + 7, Tile.Crystal);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
 
   for (let dy = -5; dy <= 5; dy++) {
@@ -124,6 +156,17 @@ export function generateMap(seed: number): MapData {
       { x: 42, y: 8 },
     ],
   };
+}
+
+/** Like a random walk, but also spreads over open floor: lakes, lava flows and chasms cut through caves too. */
+function flood(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: Tile): void {
+  for (let s = 0; s < steps; s++) {
+    const i = grid.idx(x, y);
+    if (grid.tiles[i] === Tile.Rock || grid.tiles[i] === Tile.Floor) grid.tiles[i] = tile;
+    const dir = Math.floor(rng() * 4);
+    x = Math.min(MAP_SIZE - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
+    y = Math.min(MAP_SIZE - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
+  }
 }
 
 function randomWalk(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: Tile): void {
