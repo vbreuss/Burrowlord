@@ -30,6 +30,17 @@ describe('game effects', () => {
     expect(g.effects.map((e) => e.type)).toEqual(['slap', 'pickup', 'drop']);
   });
 
+  it('reports who strikes whom, and whether from afar', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH });
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    const squire = g.spawnUnit('squire', g.grid.idx(6, 2));
+    expect(runUntil(g, () => g.effects.some((e) => e.type === 'strike' && e.unit === gnasher.id), 5)).not.toBeNull();
+    expect(g.effects.find((e) => e.type === 'strike' && e.unit === gnasher.id)).toMatchObject({ ranged: false, x: squire.x, y: squire.y });
+    const warlock = g.spawnUnit('warlock', g.grid.idx(5, 3));
+    expect(runUntil(g, () => g.effects.some((e) => e.type === 'strike' && e.unit === warlock.id), 5)).not.toBeNull();
+    expect(g.effects.find((e) => e.type === 'strike' && e.unit === warlock.id)).toMatchObject({ ranged: true });
+  });
+
   it('keeps only the latest effects when nobody drains them', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
     for (let k = 0; k < 500; k++) g.slap(g.units[0].id);

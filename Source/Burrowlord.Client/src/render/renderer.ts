@@ -104,7 +104,11 @@ interface UnitView {
   idleTime: number;
   /** Seconds until the next footstep puff. */
   stepTimer: number;
+  /** The latest attack: when it began, whether it was ranged and where it was aimed. */
+  strike: { at: number; ranged: boolean; x: number; y: number } | null;
 }
+
+const STRIKE_DURATION = 0.35;
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
@@ -664,6 +668,12 @@ export class GameRenderer {
       case 'breach':
         this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
         return;
+      case 'strike': {
+        const view = this.unitViews.get(e.unit);
+        if (view) view.strike = { at: this.elapsed, ranged: e.ranged, x: e.x, y: e.y };
+        if (!e.ranged) this.effects.burst(e.x, 0.5, e.y, 0xffe0a0, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        return;
+      }
       case 'spell':
         if (e.spell === 'bolt') {
           this.effects.burst(e.x, 2.5, e.y, 0xfff0a0, { count: 24, speed: 0.4, up: -9, size: 0.14, life: 0.35, gravity: 0 });
@@ -877,7 +887,18 @@ export class GameRenderer {
       const oz = (((u.id * 53) % 7) - 3) * 0.05;
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
-      view.group.position.set(u.x + ox, bob + float, u.y + oz);
+      let reach = 0;
+      let lean = 0;
+      const strike = view.strike;
+      if (strike && this.elapsed - strike.at < STRIKE_DURATION) {
+        if (strike.x !== u.x || strike.y !== u.y) view.group.rotation.y = Math.atan2(strike.x - u.x, strike.y - u.y);
+        const swing = Math.sin(((this.elapsed - strike.at) / STRIKE_DURATION) * Math.PI);
+        reach = swing * (strike.ranged ? -0.1 : 0.3);
+        lean = swing * (strike.ranged ? -0.2 : 0.4);
+      }
+      const facing = view.group.rotation.y;
+      view.group.position.set(u.x + ox + Math.sin(facing) * reach, bob + float, u.y + oz + Math.cos(facing) * reach);
+      view.body.rotation.x = lean;
       view.group.visible = !this.game.isSheltered(u);
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
 
@@ -960,6 +981,6 @@ export class GameRenderer {
       crown.position.y = model.height * 1.3 + 0.12;
       group.add(crown);
     }
-    return { group, body, model, bar, cargo, ring, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0 };
+    return { group, body, model, bar, cargo, ring, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

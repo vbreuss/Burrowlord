@@ -188,6 +188,8 @@ export type GameEffect =
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
   | { type: 'pickup' | 'drop' | 'slap' | 'breach'; x: number; y: number }
+  /** A unit attacked whatever stands at x/y. */
+  | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number }
   | { type: 'spell'; spell: SpellKind; x: number; y: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
