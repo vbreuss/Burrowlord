@@ -2,7 +2,7 @@ import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX } from '../render/renderer';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, Stance } from '../sim/types';
-import { applyTool, commandAt, edgeScroll, placementRect, selectInRect, TOOLS, tryPlace, type Rect, type Tool } from './tools';
+import { applyTool, commandAt, edgeScroll, placementRect, rightClickAction, selectInRect, TOOLS, tryPlace, type Rect, type Tool } from './tools';
 
 const PAN_SPEED = 12;
 const EDGE_MARGIN = 8;
@@ -142,16 +142,23 @@ export class Input {
       }
     } else if (e.button === 2) {
       const selected = this.selectedBuilding;
-      if (this.placing) {
-        this.placing = null;
-      } else if (selected && selected.faction === 'keeper' && this.selection.size === 0) {
-        if (tile >= 0 && !game.setRally(selected.id, tile)) game.log('Rally points must be on open ground.');
-      } else if (this.tool === 'command' && this.selection.size > 0) {
-        commandAt(game, [...this.selection], tile, unit ?? building);
-      } else if (game.hand.length > 0) {
-        if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on claimed ground.');
-      } else if (unit && unit.faction === 'keeper') {
-        game.slap(unit.id);
+      const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
+      switch (rightClickAction(game, state, unit)) {
+        case 'cancelPlacing':
+          this.placing = null;
+          break;
+        case 'drop':
+          if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on free claimed ground.');
+          break;
+        case 'command':
+          commandAt(game, [...this.selection], tile, unit ?? building);
+          break;
+        case 'rally':
+          if (tile >= 0 && !game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground.');
+          break;
+        case 'slap':
+          game.slap(unit!.id);
+          break;
       }
     }
   }

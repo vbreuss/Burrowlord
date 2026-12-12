@@ -339,13 +339,26 @@ function startDelivery(g: Game, u: Unit): boolean {
   return true;
 }
 
-/** Picks the nearest job by priority: construction first, then digging and claiming, then tending farms. */
+/**
+ * Picks the nearest job by priority: construction, then farms (one tender each, at most half the diglings),
+ * then digging and claiming, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
+ */
 function findDiglingJob(g: Game, u: Unit): boolean {
   const grid = g.grid;
   const start = g.tileOf(u);
   const cost = walkCost(g);
   const others = g.units.filter((o) => o !== u && !o.dead && o.kind === 'digling');
   const count = (activity: string, target: number) => others.filter((o) => o.activity === activity && o.target === target).length;
+  const tendFarm = (): boolean => {
+    const farmAt = new Map<number, number>();
+    for (const b of g.buildings) {
+      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || count('farm', b.id) > 0) continue;
+      for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
+    }
+    if (farmAt.size === 0) return false;
+    const farmPath = findPath(grid, start, (i) => farmAt.has(i), cost);
+    return !!farmPath && assign(u, 'farm', farmAt.get(farmPath[farmPath.length - 1])!, farmPath, CONFIG.farmWork);
+  };
 
   const siteAt = new Map<number, number>();
   for (const b of g.buildings) {
@@ -356,6 +369,9 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     const path = findPath(grid, start, (i) => siteAt.has(i), cost);
     if (path) return assign(u, 'build', siteAt.get(path[path.length - 1])!, path, 0);
   }
+
+  const farmers = others.filter((o) => o.activity === 'farm').length;
+  if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
 
   const found: { activity?: 'dig' | 'claim'; target?: number } = {};
   const path = findPath(
@@ -383,17 +399,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     const time = found.activity === 'claim' ? CONFIG.claimWork : t === Tile.Gold ? CONFIG.digWork.gold : t === Tile.Iron ? CONFIG.digWork.iron : CONFIG.digWork.rock;
     return assign(u, found.activity, found.target, path, time);
   }
-
-  const farmAt = new Map<number, number>();
-  for (const b of g.buildings) {
-    if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || count('farm', b.id) > 0) continue;
-    for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
-  }
-  if (farmAt.size > 0) {
-    const farmPath = findPath(grid, start, (i) => farmAt.has(i), cost);
-    if (farmPath) return assign(u, 'farm', farmAt.get(farmPath[farmPath.length - 1])!, farmPath, CONFIG.farmWork);
-  }
-  return false;
+  return tendFarm();
 }
 
 function assign(u: Unit, activity: 'build' | 'dig' | 'claim' | 'farm', target: number, path: number[], timer: number): boolean {

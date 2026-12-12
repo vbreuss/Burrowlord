@@ -78,6 +78,30 @@ describe('fungus farms', () => {
     expect(game.resources.fungus).toBe(CONFIG.farmYield);
   });
 
+  it('farms get a tender even while there is digging to do, but never more than half the diglings', () => {
+    const game = makeGame(
+      [
+        '####################',
+        '#HcccFcccrrrrrrrrrr#',
+        '#ccccccccrrrrrrrrrr#',
+        '#ccccccccrrrrrrrrrr#',
+        '#ccccccccrrrrrrrrrr#',
+        '#ccccccccrrrrrrrrrr#',
+        '#ccccccccrrrrrrrrrr#',
+        '####################',
+      ],
+      { diglings: 4, resources: { fungus: 0, stone: 0 } },
+    );
+    game.markDigRect(9, 1, 18, 6);
+    let maxFarmers = 0;
+    const done = runUntil(game, () => {
+      maxFarmers = Math.max(maxFarmers, game.units.filter((u) => u.activity === 'farm').length);
+      return game.resources.fungus > 0 && game.resources.stone > 0;
+    }, 60);
+    expect(done).not.toBeNull();
+    expect(maxFarmers).toBe(1);
+  });
+
   it('a farm takes only one worker at a time', () => {
     const game = makeGame(BASE, { diglings: 3 });
     run(game, 15);

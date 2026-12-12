@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
-import { applyTool, commandAt, edgeScroll, placementOrigin, placementRect, selectInRect, tryPlace } from '../src/ui/tools';
+import { applyTool, commandAt, edgeScroll, placementOrigin, placementRect, rightClickAction, selectInRect, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
 const MAP = [
@@ -98,6 +98,30 @@ describe('selection and orders', () => {
     expect(commandAt(g, [c.id], g.grid.idx(5, 4), null)).toBe(1);
     expect(c.anchor).toBe(g.grid.idx(5, 4));
     expect(commandAt(g, [c.id], -1, null)).toBe(0);
+  });
+});
+
+describe('rightClickAction', () => {
+  const idle = { placing: false, tool: 'dig' as const, selected: 0, building: null };
+
+  it('drops held units even while a building is selected or creatures are commanded', () => {
+    const g = game();
+    const d = g.spawnUnit('digling', g.grid.idx(5, 2));
+    g.pickUp(d.id);
+    expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('drop');
+    expect(rightClickAction(g, { ...idle, tool: 'command', selected: 2 }, null)).toBe('drop');
+    expect(rightClickAction(g, { ...idle, placing: true }, null)).toBe('cancelPlacing');
+    expect(g.drop(g.grid.idx(5, 4))).toBe(true);
+    expect(g.hand.length).toBe(0);
+  });
+
+  it('otherwise commands, sets a rally point, or slaps', () => {
+    const g = game();
+    const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    expect(rightClickAction(g, { ...idle, tool: 'command', selected: 1 }, null)).toBe('command');
+    expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('rally');
+    expect(rightClickAction(g, { ...idle, building: g.keep }, c)).toBe('slap');
+    expect(rightClickAction(g, idle, null)).toBe('none');
   });
 });
 

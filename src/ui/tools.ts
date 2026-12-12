@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import type { BuildingKind, Entity } from '../sim/types';
+import type { Building, BuildingKind, Entity, Unit } from '../sim/types';
 
 export type Tool = 'dig' | 'command' | 'banner' | 'demolish';
 
@@ -58,6 +58,22 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
 export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
   if (target && target.faction === 'hero') return game.orderAttack(ids, target.id);
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
+}
+
+export type RightClick = 'cancelPlacing' | 'drop' | 'rally' | 'command' | 'slap' | 'none';
+
+/** What a right-click means; units held in the hand always take precedence over orders. */
+export function rightClickAction(
+  game: Game,
+  state: { placing: boolean; tool: Tool; selected: number; building: Building | null },
+  unit: Unit | null,
+): RightClick {
+  if (state.placing) return 'cancelPlacing';
+  if (game.hand.length > 0) return 'drop';
+  if (state.tool === 'command' && state.selected > 0) return 'command';
+  if (state.building && state.building.faction === 'keeper') return 'rally';
+  if (unit && unit.faction === 'keeper') return 'slap';
+  return 'none';
 }
 
 /** Direction to scroll when the pointer is within `margin` pixels of the viewport edge. */
