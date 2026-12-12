@@ -111,6 +111,8 @@ interface BuildingView {
   group: THREE.Group;
   model: BuildingModel;
   bar: HpBar;
+  /** The level the model was built for: an upgraded War Pit changes shape. */
+  level: number;
 }
 
 export interface Pick {
@@ -650,13 +652,17 @@ export class GameRenderer {
     for (const b of this.game.buildings) {
       seen.add(b.id);
       let view = this.buildingViews.get(b.id);
+      if (view && b.kind === 'warpit' && view.level !== b.level) {
+        this.buildingGroup.remove(view.group);
+        view = undefined;
+      }
       if (!view) {
-        const model = buildBuildingModel(b.kind);
+        const model = buildBuildingModel(b.kind, b.level);
         const group = new THREE.Group();
         group.userData.buildingId = b.id;
         const bar = createBar(b.size * 0.6, b.faction === 'hero', model.height + 0.35);
         group.add(model.root, bar.group);
-        view = { group, model, bar };
+        view = { group, model, bar, level: b.level };
         this.buildingViews.set(b.id, view);
         this.buildingGroup.add(group);
       }

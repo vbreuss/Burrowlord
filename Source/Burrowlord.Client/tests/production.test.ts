@@ -140,3 +140,37 @@ describe('Digling refill', () => {
     expect(game.resources.gold, 'regrown Diglings cost nothing').toBe(gold);
   });
 });
+
+describe('War Pit upgrades', () => {
+  it('grows into the Shadow Spire and then the Beast Den, each unlocking new creatures and housing more', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
+    const [spire, den] = BUILDINGS.warpit.upgrades!;
+    const finish = (time: number) => run(game, time + 0.5);
+    const cap = game.popCap();
+    expect(game.queueUnit(pit.id, 'shade'), 'Shades need the Shadow Spire').toBe(false);
+    expect(game.queueUpgrade(pit.id), 'the Spire needs the Warren').toBe(false);
+
+    game.techs.add('era2');
+    expect(game.queueUpgrade(pit.id)).toBe(true);
+    finish(spire.time);
+    expect(pit.level).toBe(2);
+    expect(game.trainable(pit)).toEqual(['gnasher', 'shade', 'warlock']);
+    expect(game.popCap()).toBe(cap + spire.pop!);
+    expect(game.queueUpgrade(pit.id), 'the Den needs the Deep Hold').toBe(false);
+
+    game.techs.add('era3');
+    expect(game.queueUpgrade(pit.id)).toBe(true);
+    finish(den.time);
+    expect(pit.level).toBe(3);
+    expect(game.trainable(pit)).toContain('horror');
+    expect(game.popCap()).toBe(cap + spire.pop! + den.pop!);
+    expect(game.queueUpgrade(pit.id), 'nothing beyond the Beast Den').toBe(false);
+    expect(game.queueUnit(pit.id, 'horror')).toBe(true);
+  });
+
+  it('is no longer a separate building in the build menu', () => {
+    expect(Object.keys(BUILDINGS)).not.toContain('spire');
+    expect(Object.keys(BUILDINGS)).not.toContain('den');
+  });
+});

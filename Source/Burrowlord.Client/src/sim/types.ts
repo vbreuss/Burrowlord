@@ -49,8 +49,6 @@ export type BuildingKind =
   | 'warpit'
   | 'archive'
   | 'forge'
-  | 'spire'
-  | 'den'
   | 'portal'
   | 'bonetower'
   | 'hextower'

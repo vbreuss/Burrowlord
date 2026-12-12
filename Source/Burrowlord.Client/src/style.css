@@ -284,6 +284,12 @@ button {
   padding: 8px 12px 10px;
 }
 
+#tray .tsec {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
 #tray h5 {
   align-self: flex-start;
   margin: 4px 0 0;

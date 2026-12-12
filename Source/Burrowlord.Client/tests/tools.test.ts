@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
 import { HOTKEYS } from '../src/ui/text';
-import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
+import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
 const MAP = [
@@ -67,14 +67,16 @@ describe('left click and drag without a toolbar', () => {
     expect(leftReleaseAction(g, 'wall', rect(5, 2, 7, 3))).toBe('apply');
   });
 
-  it('groups the build menu into buildings with walls, towers and traps, each entry with its own hotkey', () => {
+  it('splits building into three menus, buildings with walls, towers and traps, each entry with its own hotkey', () => {
     const [buildings, towers, traps] = TRAY_SECTIONS;
     expect(TRAY_SECTIONS.map((s) => s.title)).toEqual(['Buildings', 'Towers', 'Traps']);
     expect(buildings.items[0]).toBe('wall');
     expect(towers.items.every((k) => k !== 'wall' && !!BUILDINGS[k].attack)).toBe(true);
     expect(traps.items.every((k) => k !== 'wall' && !!BUILDINGS[k].trap)).toBe(true);
-    expect([...TRAY].filter((k) => k !== 'wall').sort()).toEqual([...KEEPER_BUILDINGS].sort());
-    expect(HOTKEYS.length).toBeGreaterThanOrEqual(TRAY.length);
+    const all = TRAY_SECTIONS.flatMap((s) => s.items);
+    expect(all.filter((k) => k !== 'wall').sort()).toEqual([...KEEPER_BUILDINGS].sort());
+    for (const s of TRAY_SECTIONS) expect(HOTKEYS.length, s.title).toBeGreaterThanOrEqual(s.items.length);
+    expect(new Set(HOTKEYS).size).toBe(HOTKEYS.length);
     expect(HOTKEYS, 'R toggles Retreat').not.toContain('R');
   });
 });

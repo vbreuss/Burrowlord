@@ -7,15 +7,13 @@ export type Tool = 'dig' | 'wall';
 
 export type TrayItem = 'wall' | BuildingKind;
 
-/** The build menu, grouped so the player finds a building by what it is for. */
-export const TRAY_SECTIONS: { title: string; items: TrayItem[] }[] = [
-  { title: 'Buildings', items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
-  { title: 'Towers', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
-  { title: 'Traps', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
+/** The build menus, one per bottom button, so the player finds a building by what it is for. */
+export const TRAY_SECTIONS: { title: string; icon: string; items: TrayItem[] }[] = [
+  { title: 'Buildings', icon: '🏠', items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
+  { title: 'Towers', icon: '🗼', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
+  { title: 'Traps', icon: '🔱', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
 ];
 
-/** Every build menu entry in hotkey order. */
-export const TRAY: TrayItem[] = TRAY_SECTIONS.flatMap((s) => s.items);
 
 export interface Rect {
   x0: number;
@@ -95,10 +93,11 @@ export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; 
 export function buildingActions(b: Building): BuildingAction[] {
   if (b.faction !== 'keeper') return [];
   const def = BUILDINGS[b.kind];
+  const trains = [...(def.trains ?? []), ...(def.upgrades ?? []).flatMap((u) => u.trains ?? [])];
   return [
-    ...(def.trains ?? []).map((unit) => ({ type: 'unit' as const, unit })),
+    ...trains.map((unit) => ({ type: 'unit' as const, unit })),
     ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech })),
-    ...(def.upgrade ? [{ type: 'upgrade' as const }] : []),
+    ...(def.upgrades ? [{ type: 'upgrade' as const }] : []),
     ...(def.branches ?? []).map((_, branch) => ({ type: 'branch' as const, branch })),
   ];
 }

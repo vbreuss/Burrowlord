@@ -138,7 +138,7 @@ describe('moving buildings', () => {
     expect([burrow.x, burrow.y, burrow.built, burrow.level]).toEqual([9, 3, false, 2]);
     expect(g.buildingAt(g.grid.idx(5, 1))).toBeUndefined();
     expect(g.buildingAt(g.grid.idx(10, 4))).toBe(burrow);
-    expect(g.popCap()).toBe(cap - BUILDINGS.burrow.pop! - BUILDINGS.burrow.upgrade!.pop!);
+    expect(g.popCap()).toBe(cap - BUILDINGS.burrow.pop! - BUILDINGS.burrow.upgrades![0].pop!);
 
     g.spawnUnit('digling', g.grid.idx(5, 4));
     expect(runUntil(g, () => burrow.built, 60)).not.toBeNull();
@@ -175,7 +175,7 @@ describe('moving buildings', () => {
     g.moveBuilding(tower.id, 9, 3);
     expect(tower.garrison).toEqual([]);
     expect(g.units).toContain(gnasher);
-    run(g, BUILDINGS.bonetower.upgrade!.time + 1);
+    run(g, BUILDINGS.bonetower.upgrades![0].time + 1);
     expect(tower.level).toBe(1);
     expect(tower.queue).toHaveLength(1);
   });
@@ -185,7 +185,7 @@ describe('Burrow upgrade', () => {
   it('adds housing, HP, healing reach and healing speed', () => {
     const g = game();
     const burrow = g.addBuilding('burrow', 5, 1, true);
-    const up = BUILDINGS.burrow.upgrade!;
+    const up = BUILDINGS.burrow.upgrades![0];
     const cap = g.popCap();
     const justOutside = { x: 5, y: 2 + CONFIG.regenRadius + 0.5 };
     expect(g.healPower(justOutside)).toBe(0);
@@ -202,7 +202,7 @@ describe('Burrow upgrade', () => {
     const total = (c: Cost) => Object.values(c).reduce((s, v) => s + (v ?? 0), 0);
     const def = BUILDINGS.burrow;
     const perPopBuilding = total(def.cost) / def.pop!;
-    const perPopUpgraded = (total(def.cost) + total(def.upgrade!.cost)) / (def.pop! + def.upgrade!.pop!);
+    const perPopUpgraded = (total(def.cost) + total(def.upgrades![0].cost)) / (def.pop! + def.upgrades![0].pop!);
     expect(perPopUpgraded).toBeGreaterThan(perPopBuilding);
     expect(perPopUpgraded).toBeLessThan(perPopBuilding * 1.6);
   });

@@ -1,8 +1,8 @@
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
 /** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
-/** R is left out: it toggles Retreat for selected creatures. */
-export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
+/** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */
+export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N'];
 
 export const UPGRADE_ICON = '⏫';
 
@@ -16,8 +16,6 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   warpit: '⚔️',
   archive: '📜',
   forge: '⚒️',
-  spire: '🗼',
-  den: '🦴',
   portal: '🌀',
   bonetower: '💀',
   hextower: '🔮',
@@ -42,8 +40,6 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   warpit: 'Trains Gnashers, sturdy melee brutes.',
   archive: 'Researches upgrades for your Diglings.',
   forge: 'Forges claws and hides for your fighters.',
-  spire: 'Trains fast Shades and ranged Warlocks.',
-  den: 'Trains the mighty Horror and, in the Abyss, the Fiend.',
   portal: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.',
   bonetower:
     'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each other Bone Tower within 4 tiles adds +20% damage (max +60%).',

@@ -112,9 +112,9 @@ describe('Bone Tower', () => {
     g.techs.add('era2');
     const iron = g.resources.iron;
     expect(g.queueUpgrade(t.id)).toBe(true);
-    expect(g.resources.iron).toBe(iron - BUILDINGS.bonetower.upgrade!.cost.iron!);
+    expect(g.resources.iron).toBe(iron - BUILDINGS.bonetower.upgrades![0].cost.iron!);
     expect(g.queueUpgrade(t.id)).toBe(false);
-    run(g, BUILDINGS.bonetower.upgrade!.time + 0.5);
+    run(g, BUILDINGS.bonetower.upgrades![0].time + 0.5);
     expect(t.level).toBe(2);
     expect(t.maxHp).toBe(BUILDINGS.bonetower.hp * CONFIG.upgradeHpMul);
     expect(g.towerDamage(t)).toBeCloseTo(unmanned * CONFIG.upgradeDamageMul);

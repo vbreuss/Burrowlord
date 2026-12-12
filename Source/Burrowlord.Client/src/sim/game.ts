@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from './config';
+import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -213,9 +213,24 @@ export class Game {
     return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
   }
 
-  /** The upgrade's extras once the building has it. */
-  private levelBonus(b: Building) {
-    return b.level >= 2 ? BUILDINGS[b.kind].upgrade : undefined;
+  /** The upgrade steps the building has completed, in order. */
+  reachedUpgrades(b: Building): UpgradeDef[] {
+    return BUILDINGS[b.kind].upgrades?.slice(0, b.level - 1) ?? [];
+  }
+
+  /** The upgrade step the building can take next, if any; a specialised tower takes no more. */
+  nextUpgrade(b: Building): UpgradeDef | undefined {
+    return b.branch >= 0 ? undefined : BUILDINGS[b.kind].upgrades?.[b.level - 1];
+  }
+
+  /** The latest upgrade's extras once the building has it. */
+  private levelBonus(b: Building): UpgradeDef | undefined {
+    return this.reachedUpgrades(b).at(-1);
+  }
+
+  /** What the building trains now: its own creatures plus those its upgrades unlocked. */
+  trainable(b: Building): UnitKind[] {
+    return [...(BUILDINGS[b.kind].trains ?? []), ...this.reachedUpgrades(b).flatMap((u) => u.trains ?? [])];
   }
 
   /** Everything of the other side that can be fought; hidden traps never are. */
@@ -284,8 +299,8 @@ export class Game {
   }
 
   canUpgrade(b: Building): boolean {
-    const up = BUILDINGS[b.kind].upgrade;
-    return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level < 2 && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
+    const up = this.nextUpgrade(b);
+    return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
   }
 
   canBranch(b: Building, branch: number): boolean {
@@ -294,7 +309,7 @@ export class Game {
   }
 
   popCap(): number {
-    const pop = this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].pop ?? 0) + (this.levelBonus(b)?.pop ?? 0), 0);
+    const pop = this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].pop ?? 0) + this.reachedUpgrades(b).reduce((p, u) => p + (u.pop ?? 0), 0), 0);
     return Math.min(CONFIG.maxPop, pop);
   }
 
@@ -656,7 +671,7 @@ export class Game {
   queueUpgrade(buildingId: number): boolean {
     const b = this.building(buildingId);
     if (!b || !this.canUpgrade(b) || b.queue.length >= CONFIG.queueLimit) return false;
-    const up = BUILDINGS[b.kind].upgrade!;
+    const up = this.nextUpgrade(b)!;
     if (!this.pay(up.cost)) return false;
     b.queue.push({ type: 'upgrade', remaining: up.time });
     return true;
@@ -726,7 +741,7 @@ export class Game {
 
   queueUnit(buildingId: number, kind: UnitKind): boolean {
     const b = this.building(buildingId);
-    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !BUILDINGS[b.kind].trains?.includes(kind)) return false;
+    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !this.trainable(b).includes(kind)) return false;
     if (!this.canTrain(kind) || b.queue.length >= CONFIG.queueLimit || !this.pay(UNIT_STATS[kind].cost)) return false;
     b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
     return true;
@@ -753,7 +768,7 @@ export class Game {
     if (q.type === 'unit') return UNIT_STATS[q.unit].cost;
     if (q.type === 'tech') return TECHS[q.tech].cost;
     if (q.type === 'branch') return BUILDINGS[b.kind].branches![q.branch].cost;
-    return BUILDINGS[b.kind].upgrade?.cost ?? {};
+    return this.nextUpgrade(b)?.cost ?? {};
   }
 
   /** Sets where new units go; a rally point on one of your towers sends them straight inside to man it. */
@@ -1143,10 +1158,11 @@ export class Game {
         this.popWarned = false;
       } else if (head.type === 'upgrade') {
         const extra = b.maxHp * (CONFIG.upgradeHpMul - 1);
-        b.level = 2;
+        const up = this.nextUpgrade(b)!;
+        b.level++;
         b.maxHp += extra;
         b.hp += extra;
-        this.log(`${BUILDINGS[b.kind].name} upgraded to ${BUILDINGS[b.kind].upgrade!.name}.`);
+        this.log(`${BUILDINGS[b.kind].name} upgraded to ${up.name}.`);
       } else if (head.type === 'branch') {
         b.level = 3;
         b.branch = head.branch;

@@ -15,7 +15,7 @@ import {
   runAction,
   rangeMarks,
   selectInRect,
-  TRAY,
+  TRAY_SECTIONS,
   tryMove,
   tryPlace,
   type BuildingAction,
@@ -59,7 +59,8 @@ export class Input {
   /** Building being relocated while `placing` is set, or -1 for a new one. */
   movingId = -1;
   placementProblem: string | null = null;
-  trayOpen = false;
+  /** Index of the open build menu in TRAY_SECTIONS, or -1. */
+  tray = -1;
   helpOpen = false;
   selectedBuildingId = -1;
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
@@ -100,6 +101,16 @@ export class Input {
     });
   }
 
+  get trayOpen(): boolean {
+    return this.tray >= 0;
+  }
+
+  /** Opens one of the build menus, or closes it if it is already open. */
+  toggleTray(section: number): void {
+    this.tray = this.tray === section ? -1 : section;
+    this.placing = null;
+  }
+
   get selectedBuilding(): Building | null {
     return this.getGame().building(this.selectedBuildingId) ?? null;
   }
@@ -112,14 +123,14 @@ export class Input {
   /** Picks the wall order from the build menu. */
   chooseTool(tool: Tool): void {
     this.setTool(tool);
-    this.trayOpen = false;
+    this.tray = -1;
     this.selectedBuildingId = -1;
   }
 
   startPlacing(kind: BuildingKind): void {
     this.placing = kind;
     this.movingId = -1;
-    this.trayOpen = false;
+    this.tray = -1;
     this.selectedBuildingId = -1;
   }
 
@@ -146,7 +157,7 @@ export class Input {
     this.menuOpen = false;
     this.selection.clear();
     this.selectedBuildingId = -1;
-    this.trayOpen = false;
+    this.tray = -1;
     this.setTool('dig');
   }
 
@@ -299,9 +310,9 @@ export class Input {
     }
     if (e.repeat) return;
     if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
-    if (e.code === 'KeyB') {
-      this.trayOpen = !this.trayOpen;
-      this.placing = null;
+    const menu = e.code === 'KeyB' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+    if (menu >= 0) {
+      this.toggleTray(menu);
       return;
     }
     const building = this.selectedBuilding;
@@ -312,7 +323,7 @@ export class Input {
     }
     const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     if (slot >= 0 && this.trayOpen) {
-      const item = TRAY[slot];
+      const item = TRAY_SECTIONS[this.tray].items[slot];
       if (item === 'wall') this.chooseTool(item);
       else if (item) this.startPlacing(item);
       return;

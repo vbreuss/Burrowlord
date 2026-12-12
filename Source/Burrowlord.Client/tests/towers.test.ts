@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
-import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../src/sim/config';
+import { BUILDINGS, CONFIG } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { Tile, type Building, type BuildingKind } from '../src/sim/types';
-import { HOTKEYS } from '../src/ui/text';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, runUntil } from './helpers';
 
@@ -31,11 +30,6 @@ function fire(g: Game, b: Building): void {
 }
 
 describe('tower roster', () => {
-  it('has a hotkey for every building you can build', () => {
-    expect(HOTKEYS.length).toBeGreaterThanOrEqual(KEEPER_BUILDINGS.length);
-    expect(new Set(HOTKEYS).size).toBe(HOTKEYS.length);
-  });
-
   it('lets magic hexes ignore the armor that blunts bone arrows', () => {
     const g = game();
     const hex = g.addBuilding('hextower', 6, 3, true);

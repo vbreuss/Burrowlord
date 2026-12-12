@@ -780,12 +780,14 @@ const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel
   warpit,
   archive,
   forge,
-  spire,
-  den,
   portal,
 };
 
+/** The War Pit grows into the Shadow Spire and then the Beast Den. */
+const WARPIT_LEVELS = [warpit, spire, den];
+
 /** A model centred on the building's footprint, standing on y = 0. */
-export function buildBuildingModel(kind: BuildingKind): BuildingModel {
-  return BUILDING_MODELS[kind](new THREE.Group());
+export function buildBuildingModel(kind: BuildingKind, level = 1): BuildingModel {
+  const make = kind === 'warpit' ? WARPIT_LEVELS[Math.min(level, WARPIT_LEVELS.length) - 1] : BUILDING_MODELS[kind];
+  return make(new THREE.Group());
 }

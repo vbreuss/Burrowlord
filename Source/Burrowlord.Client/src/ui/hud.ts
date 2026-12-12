@@ -6,7 +6,7 @@ import { groupMessages, IdleTracker, missingResources, RateTracker } from './fee
 import type { Input } from './input';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
-import { buildingActions, runAction, trainsFighters, TRAY, TRAY_SECTIONS, type BuildingAction } from './tools';
+import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
 const RESOURCE_TEXT: Record<Resource, string> = {
@@ -109,6 +109,7 @@ export class Hud {
   private idleCursor = 0;
   private game!: Game;
   private cardFor = -1;
+  private cardLevel = 0;
   private queueKey = '';
   /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
   private tip: string | null = null;
@@ -160,7 +161,7 @@ export class Hud {
         Drag over earth: mark it for digging · Diglings dig and haul<br>
         Click a creature or drag over floor: select · right-click: move / attack / man a tower<br>
         Drag a creature: carry it in your hand · release on red floor to drop · right-click a creature: slap<br>
-        <b>B</b>: build menu: buildings and walls, towers, traps<br>
+        <b>1 2 3</b>: build menus for buildings (also <b>B</b>), towers and traps<br>
         Click a building: train, research, upgrade, move or demolish (<b>Del</b>)<br>
         <b>Q E T Y U I O P …</b>: slots in the build menu or building card<br>
         Right-click ground with a War Pit or Spire selected: rally point<br>
@@ -175,16 +176,12 @@ export class Hud {
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
-    this.round('🏗️', 'B', 'tool:build').addEventListener('click', () => {
-      this.input.trayOpen = !this.input.trayOpen;
-      this.input.placing = null;
-    });
+    TRAY_SECTIONS.forEach((section, s) => this.round(section.icon, String(s + 1), `menu:${s}`).addEventListener('click', () => this.input.toggleTray(s)));
 
-    for (const section of TRAY_SECTIONS) {
-      this.el.tray.insertAdjacentHTML('beforeend', `<h5>${section.title}</h5><div class="trow"></div>`);
-      const row = this.el.tray.lastElementChild as HTMLElement;
-      for (const item of section.items) {
-        const k = TRAY.indexOf(item);
+    TRAY_SECTIONS.forEach((section, s) => {
+      this.el.tray.insertAdjacentHTML('beforeend', `<div class="tsec" data-section="${s}"><h5>${section.title}</h5><div class="trow"></div></div>`);
+      const row = this.el.tray.lastElementChild!.querySelector<HTMLElement>('.trow')!;
+      section.items.forEach((item, k) => {
         const card = document.createElement('div');
         card.className = 'bcard';
         if (item === 'wall') {
@@ -198,8 +195,8 @@ export class Hud {
           this.trayCards.set(item, card);
         }
         row.appendChild(card);
-      }
-    }
+      });
+    });
 
     for (const panel of [this.el.res, this.el.status, this.el.dock, this.el.tray, this.el.card]) {
       panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
@@ -217,7 +214,7 @@ export class Hud {
       this.input.helpOpen = true;
     });
     this.el.helpClose.addEventListener('click', () => (this.input.helpOpen = false));
-    this.el.trayClose.addEventListener('click', () => (this.input.trayOpen = false));
+    this.el.trayClose.addEventListener('click', () => (this.input.tray = -1));
     this.el.restartMap.addEventListener('click', () => this.actions.newGame(getGame().seed));
     this.el.menuNewMap.addEventListener('click', () => this.actions.newGame());
     this.el.quit.addEventListener('click', () => {
@@ -287,7 +284,9 @@ export class Hud {
     }
     this.el.clock.textContent = formatTime(game.time);
 
-    this.el.dock.querySelector('[data-tip="tool:build"]')!.classList.toggle('on', this.input.trayOpen || !!this.input.placing || this.input.tool !== 'dig');
+    const placingMenu = this.input.placing ? TRAY_SECTIONS.findIndex((s) => s.items.includes(this.input.placing!)) : this.input.tool === 'wall' ? 0 : -1;
+    TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
+    this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
     this.el.menuMusic.innerHTML = `Music: ${musicOn ? 'on' : 'off'} <kbd>M</kbd>`;
     this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
 
@@ -367,7 +366,7 @@ export class Hud {
     };
     const wide = (a: BuildingAction) => {
       const k = actions.indexOf(a);
-      const step = a.type === 'branch' ? def.branches![a.branch] : def.upgrade!;
+      const step = a.type === 'branch' ? def.branches![a.branch] : (this.game.nextUpgrade(b) ?? def.upgrades!.at(-1)!);
       const label = a.type === 'branch' ? `<i>${BRANCH_ICON[a.branch]}</i> ${step.name}` : `<i>⬆</i> Upgrade to ${step.name}`;
       return `<button class="upgrade" data-slot="${k}" data-tip="${actionKey(a)}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span>${label}</span><small>${formatCost(step.cost)}</small></button>`;
     };
@@ -388,6 +387,7 @@ export class Hud {
       ${trainsFighters(b) ? '<div class="hint">Right-click the ground or one of your towers to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
     this.cardFor = b.id;
+    this.cardLevel = b.level;
     this.queueKey = 'unset';
   }
 
@@ -395,13 +395,13 @@ export class Hud {
     const b = this.input.selectedBuilding;
     this.el.card.style.display = b ? 'block' : 'none';
     if (!b) return;
-    if (this.cardFor !== b.id) this.buildCard(b);
+    if (this.cardFor !== b.id || this.cardLevel !== b.level) this.buildCard(b);
     const def = BUILDINGS[b.kind];
     const ratio = b.built ? b.hp / b.maxHp : b.progress / def.buildTime;
     this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
-    part('name')!.textContent = b.branch >= 0 && def.branches ? def.branches[b.branch].name : b.level >= 2 && def.upgrade ? def.upgrade.name : def.name;
+    part('name')!.textContent = b.branch >= 0 && def.branches ? def.branches[b.branch].name : (game.reachedUpgrades(b).at(-1)?.name ?? def.name);
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? ` · re-arming ${Math.ceil(b.cooldown)}s` : ' · armed') : '';
     part('status')!.textContent = b.built ? `HP ${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : `Under construction · ${Math.floor(100 * ratio)}%`;
     const towerLine = part('tower');
@@ -414,8 +414,10 @@ export class Hud {
     const powerLine = part('power');
     if (powerLine) {
       const bits: string[] = [];
-      const bonus = b.level >= 2 ? def.upgrade : undefined;
-      if (def.pop) bits.push(`Houses ${def.pop + (bonus?.pop ?? 0)}`);
+      const reached = game.reachedUpgrades(b);
+      const bonus = reached.at(-1);
+      const houses = (def.pop ?? 0) + reached.reduce((s, u) => s + (u.pop ?? 0), 0);
+      if (houses) bits.push(`Houses ${houses}`);
       if (def.heals) bits.push(`Heals within ${game.healRadius(b)}${bonus?.healMul ? ` (+${Math.round((bonus.healMul - 1) * 100)}%)` : ''}`);
       if (b.kind === 'heart' || def.relay) {
         const lines = game.links.filter((l) => l.a === b.id || l.b === b.id);
@@ -441,20 +443,21 @@ export class Hud {
     card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
       const a = actions[Number(button.dataset.slot)];
       if (a.type === 'unit') {
-        button.disabled = !b.built || !game.isPowered(b) || full || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
+        button.disabled = !b.built || !game.isPowered(b) || full || !game.trainable(b).includes(a.unit) || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
       } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
       } else if (a.type === 'branch') {
         button.disabled = full || !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
       } else {
-        button.disabled = full || !game.canUpgrade(b) || !game.canAfford(def.upgrade!.cost);
+        const up = game.nextUpgrade(b);
+        button.disabled = full || !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
       }
     });
     const upgradeRow = part('upgrade');
-    if (upgradeRow) upgradeRow.style.display = b.level >= 2 ? 'none' : '';
+    if (upgradeRow) upgradeRow.style.display = game.nextUpgrade(b) ? '' : 'none';
     const branchRow = part('branch');
-    if (branchRow) branchRow.style.display = b.level === 2 ? '' : 'none';
+    if (branchRow) branchRow.style.display = b.level === 2 && b.branch < 0 ? '' : 'none';
 
     const queue = part('queue');
     if (queue) {
@@ -469,7 +472,7 @@ export class Hud {
       const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
       if (head && first) {
         const total =
-          head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : head.type === 'branch' ? def.branches![head.branch].time : def.upgrade!.time;
+          head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : head.type === 'branch' ? def.branches![head.branch].time : (game.nextUpgrade(b)?.time ?? 1);
         first.style.background = `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - head.remaining / total))}%, #ffffff12 0)`;
       }
     }
@@ -507,7 +510,7 @@ export class Hud {
 
   private selectedUpgrade() {
     const b = this.input.selectedBuilding;
-    return b ? BUILDINGS[b.kind].upgrade : undefined;
+    return b ? this.game.nextUpgrade(b) : undefined;
   }
 
   private selectedBranch(branch: number) {
@@ -537,8 +540,12 @@ export class Hud {
       const r = id as Resource;
       return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
     }
+    if (kind === 'menu') {
+      const s = Number(id);
+      const what = ['Housing, farms, storage, power, the War Pit and research, plus walls.', 'Defences that shoot or slow heroes. Man them with creatures to make them strong.', 'Hidden on the floor; they strike heroes who step on them.'][s];
+      return `<b>${TRAY_SECTIONS[s].title}</b> <kbd>${s + 1}</kbd>${s === 0 ? ' <kbd>B</kbd>' : ''}<br>${what} Everything goes on the red floor, as far as your power reaches; Diglings build it.`;
+    }
     if (kind === 'tool') {
-      if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on the red floor, which is as far as your power reaches; Diglings build them.';
       return `<b>Walls</b><br>${WALL_TEXT}<div class="cost">Fortify ${formatCost(CONFIG.fortifyCost, have)} · fill ${formatCost(CONFIG.fillCost, have)} per tile</div>`;
     }
     if (kind === 'b') {
@@ -561,7 +568,9 @@ export class Hud {
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];
       const era = UNIT_ERA[id as UnitKind] ?? 1;
-      const lock = era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[era]}</div>` : '';
+      const b = this.input.selectedBuilding;
+      const unlockedBy = b && !game.trainable(b).includes(id as UnitKind) ? BUILDINGS[b.kind].upgrades?.find((u) => u.trains?.includes(id as UnitKind)) : undefined;
+      const lock = unlockedBy ? `<div class="warn">Requires the ${unlockedBy.name} upgrade</div>` : era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[era]}</div>` : '';
       const stats = s.damage > 0 ? `HP ${s.hp} · Dmg ${s.damage} · Armor ${s.armor}${s.range > 2 ? ' · ranged' : ''} · Pop ${s.pop}` : `HP ${s.hp} · Pop ${s.pop}`;
       return `<b>${s.name}</b><br>${UNIT_TEXT[id as UnitKind] ?? ''}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ⏱ ${s.trainTime}s</div>${lock}`;
     }
@@ -572,6 +581,7 @@ export class Hud {
       const b = this.input.selectedBuilding!;
       const gains = [
         ...(BUILDINGS[b.kind].attack ? [`+${Math.round((CONFIG.upgradeDamageMul - 1) * 100)}% damage`, `+${CONFIG.upgradeRange} range`] : []),
+        ...(up.trains ? [`trains ${up.trains.map((u) => UNIT_STATS[u].name + 's').join(' and ')}`] : []),
         ...(up.pop ? [`+${up.pop} housing`] : []),
         ...(up.healRadius ? [`+${up.healRadius} healing reach`] : []),
         ...(up.healMul ? [`+${Math.round((up.healMul - 1) * 100)}% healing`] : []),
