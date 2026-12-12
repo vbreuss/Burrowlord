@@ -130,7 +130,7 @@ describe('predicted raid route', () => {
   it('runs from the portal to the Heart from the start', () => {
     const g = game();
     const route = g.raidRoute();
-    expect(route[0]).toBe(g.tilesAround(g.portal!)[0]);
+    expect(route[0]).toBe(g.grid.idx(g.portal!.x + 1, g.portal!.y + 1));
     const end = route[route.length - 1];
     expect(g.distanceTo({ x: g.grid.x(end), y: g.grid.y(end) }, g.heart)).toBeLessThanOrEqual(1.5);
     expect(route).toContain(g.grid.idx(7, 5));
@@ -147,5 +147,37 @@ describe('predicted raid route', () => {
 
     expect(g.buildWall(wall(g, g.grid.x(tunnel), g.grid.y(tunnel)))).toBe(true);
     expect(g.raidRoute()).not.toContain(tunnel);
+  });
+});
+
+describe('sealing the heroes off', () => {
+  const sealed = () => {
+    const g = makeGame(MAP, { resources: RICH });
+    for (let y = 1; y <= 5; y++) g.grid.setTile(g.grid.idx(7, y), Tile.Fortified);
+    return g;
+  };
+
+  it('still leaves a route, tunnelling through the fortified wall', () => {
+    const g = sealed();
+    const route = g.raidRoute();
+    expect(route.length).toBeGreaterThan(0);
+    expect(route.some((i) => g.grid.tiles[i] === Tile.Fortified)).toBe(true);
+  });
+
+  it('has heroes smash through a building that is the only way to the Core', () => {
+    const g = sealed();
+    for (let y = 1; y <= 4; y++) g.grid.setTile(g.grid.idx(4, y), Tile.Bedrock);
+    for (let x = 1; x <= 3; x++) g.grid.setTile(g.grid.idx(x, 4), Tile.Bedrock);
+    const gate = g.grid.idx(4, 2);
+    g.grid.setTile(gate, Tile.Floor);
+    const blocker = g.addBuilding('bonetower', 4, 2, true);
+    expect(g.raidRoute(), 'a building in the way is costly but never a dead end').toContain(gate);
+
+    const hero = g.spawnUnit('squire', g.grid.idx(5, 2));
+    hero.stance = 'aggressive';
+    hero.activity = 'raid';
+    const before = blocker.hp;
+    run(g, 3);
+    expect(blocker.hp).toBeLessThan(before);
   });
 });

@@ -37,7 +37,11 @@ function heroCostFor(g: Game, kind: UnitKind): CostFn {
   const stats = UNIT_STATS[kind];
   if (stats.flying) return (i) => (g.grid.tiles[i] === Tile.Bedrock ? Infinity : 1);
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
-  return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : g.grid.isDiggable(i) ? 1 + digPenalty * hardness(g, i) : Infinity);
+  return (i) => {
+    if (g.grid.isWalkable(i)) return stepCost(g, i);
+    if (g.grid.isDiggable(i)) return 1 + digPenalty * hardness(g, i);
+    return g.grid.occupant[i] >= 0 && g.grid.occupant[i] !== g.heart.id ? CONFIG.heroSmashCost : Infinity;
+  };
 }
 
 /** How many times longer than plain rock a tile takes heroes to tunnel through. */
@@ -61,6 +65,14 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
       if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1) * hardness(g, next)) {
         g.digOut(next);
         u.digProgress = 0;
+      }
+      return;
+    }
+    const blocker = u.faction === 'hero' && !stats.flying ? g.building(grid.occupant[next]) : undefined;
+    if (blocker && !grid.isWalkable(next) && g.canHit(u, blocker)) {
+      if (u.cooldown <= 0) {
+        g.hit(u, blocker);
+        u.cooldown = stats.cooldown;
       }
       return;
     }

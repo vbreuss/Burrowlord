@@ -350,6 +350,8 @@ export const CONFIG = {
   heroAggroRange: 5,
   guardRadius: 4,
   heroDigWork: 4,
+  /** Route cost of smashing through one of your buildings: heroes only do it when there is no way to walk or dig around. */
+  heroSmashCost: 60,
   /** How many times longer heroes take to tunnel through fortified earth. */
   fortifiedDigMul: 4,
   /** How many times longer heroes take to tunnel through granite. */

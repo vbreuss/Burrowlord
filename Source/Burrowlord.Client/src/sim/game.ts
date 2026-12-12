@@ -305,7 +305,7 @@ export class Game {
   raidRoute(): number[] {
     if (this.routeVersion !== this.grid.version) {
       this.routeVersion = this.grid.version;
-      const start = this.portal ? this.tilesAround(this.portal)[0] : undefined;
+      const start = this.portal ? this.grid.idx(this.portal.x + 1, this.portal.y + 1) : undefined;
       const reach = UNIT_STATS.squire.range;
       this.route =
         start === undefined || this.heart.dead
@@ -986,9 +986,9 @@ export class Game {
   /** Claims the building's footprint; units in the way step aside unless it is a walkable trap. */
   private occupy(b: Building): void {
     const tiles = this.footprint(b);
-    const trap = !!BUILDINGS[b.kind].trap;
-    for (const i of tiles) this.grid.setOccupant(i, b.id, trap);
-    if (!trap) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
+    const passable = !!BUILDINGS[b.kind].trap || b.kind === 'portal';
+    for (const i of tiles) this.grid.setOccupant(i, b.id, passable);
+    if (!passable) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
   }
 
   advanceConstruction(b: Building, seconds: number): void {
