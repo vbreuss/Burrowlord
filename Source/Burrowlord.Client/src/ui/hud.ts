@@ -131,6 +131,7 @@ export class Hud {
   private tip: string | null = null;
   private readonly spellButtons = new Map<SpellKind, HTMLElement>();
   private linkCopiedAt = -Infinity;
+  private scoutOpen = true;
   /** Card slot under the pointer, so its tooltip can name the hotkey. */
   private tipSlot: string | null = null;
 
@@ -153,13 +154,10 @@ export class Hud {
         <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
       </div>
       <div id="status" class="leather" data-el="status">
-        <span class="seal" data-el="era"></span>
-        <span class="eraName" data-el="eraName"></span>
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
       </div>
-      <div id="goals" class="parchment" data-el="goals"></div>
+      <div id="goals" class="leather" data-el="goals"></div>
       <div id="scout" class="leather" data-el="scout">
-        <h4><span data-el="scoutTitle"></span><span class="dim" data-el="scoutTime"></span></h4>
         <div data-el="scoutBody"></div>
         <button class="call" data-el="callNow" data-tip="r:call"></button>
       </div>
@@ -242,6 +240,7 @@ export class Hud {
     });
 
     this.el.callNow.addEventListener('click', () => getGame().waves?.callEarly(getGame()));
+    this.el.status.addEventListener('click', () => (this.scoutOpen = !this.scoutOpen));
     for (const panel of [this.el.res, this.el.status, this.el.scout, this.el.dock, this.el.tray, this.el.card]) {
       panel.addEventListener('pointerover', (e) => {
         const target = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
@@ -362,8 +361,6 @@ export class Hud {
     this.el.idleCount.textContent = `${this.idle.length} idle`;
 
     const era = game.era();
-    this.el.era.textContent = ROMAN[era];
-    this.el.eraName.textContent = ERA_NAMES[era];
     const w = game.waves;
     if (w) {
       const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
@@ -647,7 +644,7 @@ export class Hud {
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(🔥-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
-        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
+        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core. Click to show or hide the wave details.</span>`;
       }
       if (id === 'call') return `<b>Call the wave now</b><br>Send the next wave at once and get ${CONFIG.callEarlyGoldPerSec} gold for every second left on the timer (up to ${CONFIG.waveInterval}).`;
       if (id === 'score') return `<b>Score</b><br>100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.`;
@@ -759,11 +756,10 @@ export class Hud {
 
   private updateScout(game: Game, last: boolean): void {
     const w = game.waves!;
-    this.el.scout.style.display = last ? 'none' : '';
+    this.el.scout.style.display = last || !this.scoutOpen ? 'none' : '';
+    this.el.status.classList.toggle('open', !last && this.scoutOpen);
     if (last) return;
     const next = w.next;
-    this.el.scoutTitle.textContent = `Wave ${next.number}${game.endless ? '' : ` / ${CONFIG.waveCount}`}`;
-    this.el.scoutTime.textContent = formatTime(Math.max(0, w.nextAt - game.time));
     const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${UNIT_STATS[g.kind].name} ×${g.count}</div>`).join('');
     const champ = next.champion && CHAMPIONS[next.champion];
     const banner = champ
