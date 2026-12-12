@@ -393,7 +393,7 @@ export const CONFIG = {
   /** Survive this many waves to win. */
   waveCount: 25,
   waveFirst: 240,
-  waveInterval: 100,
+  waveInterval: 45,
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
   waveHpGrowth: 0.08,
