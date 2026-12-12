@@ -408,7 +408,7 @@ function hasCargo(u: Unit): boolean {
 export function updateDigling(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const work = dt * boost(u) * g.workMul();
-  const danger = g.heroes().some((h) => Math.hypot(h.x - u.x, h.y - u.y) <= CONFIG.diglingFleeRange);
+  const danger = threats(g).some((h) => Math.hypot(h.x - u.x, h.y - u.y) <= CONFIG.diglingFleeRange);
   if (danger && u.activity !== 'flee') startFlight(g, u);
   switch (u.activity) {
     case 'flee':
@@ -455,7 +455,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       const b = g.building(u.target);
       if (!b || !mendable(g, b)) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
-      b.hp = Math.min(b.maxHp, b.hp + (b.maxHp / CONFIG.towerRepairTime) * work);
+      g.mend(b, (b.maxHp / CONFIG.towerRepairTime) * work);
       return;
     }
     case 'farm': {
@@ -531,7 +531,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
 
   const siteAt = new Map<number, number>();
   for (const b of g.buildings) {
-    if (b.built || b.dead || b.faction !== 'keeper' || count('build', b.id) >= CONFIG.maxBuilders) continue;
+    if (b.built || b.ruined || b.dead || b.faction !== 'keeper' || count('build', b.id) >= CONFIG.maxBuilders) continue;
     for (const i of g.tilesAround(b)) siteAt.set(i, b.id);
   }
   if (siteAt.size > 0) {
@@ -594,10 +594,15 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return tendFarm();
 }
 
-/** A damaged tower of yours with no hero close enough to make the repair work dangerous. */
+/** A damaged or ruined tower of yours with no hero close enough to make the repair work dangerous. */
 export function mendable(g: Game, b: Building): boolean {
-  if (b.dead || !b.built || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack || b.hp >= b.maxHp) return false;
-  return !g.heroes().some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
+  if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack || b.hp >= b.maxHp) return false;
+  return !threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
+}
+
+/** Heroes running home with spoils no longer fight, so Diglings may work right in their path. */
+function threats(g: Game): Unit[] {
+  return g.heroes().filter((h) => !h.escaping);
 }
 
 function assign(u: Unit, activity: 'build' | 'repair' | 'mend' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {

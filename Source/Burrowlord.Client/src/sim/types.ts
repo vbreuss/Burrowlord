@@ -176,6 +176,8 @@ export interface Building {
   garrison: Unit[];
   /** HP a moved building is rebuilt to: moving it never repairs it. */
   hpTarget?: number;
+  /** A destroyed tower left standing as rubble: it does nothing until Diglings repair it to full HP. */
+  ruined?: boolean;
   dead: boolean;
 }
 

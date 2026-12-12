@@ -47,6 +47,7 @@ const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a0
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
+  if (b.ruined) return t().problems.ruined;
   if (!b.built) return t().problems.underConstruction;
   if (!game.isPowered(b)) return t().problems.unpowered;
   if (b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;

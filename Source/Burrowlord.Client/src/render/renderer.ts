@@ -722,9 +722,10 @@ export class GameRenderer {
       }
       const c = this.game.center(b);
       view.group.position.set(c.x, 0, c.y);
-      view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
+      const done = b.built ? 1 : b.ruined ? b.hp / b.maxHp : Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
+      view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * done;
       view.model.update?.(this.elapsed, b);
-      updateBar(view.bar, b.built ? b.hp / b.maxHp : b.progress / BUILDINGS[b.kind].buildTime, view.group, this.camera);
+      updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera);
     }
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
