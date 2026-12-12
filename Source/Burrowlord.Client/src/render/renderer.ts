@@ -664,6 +664,16 @@ export class GameRenderer {
       case 'breach':
         this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
         return;
+      case 'spell':
+        if (e.spell === 'bolt') {
+          this.effects.burst(e.x, 2.5, e.y, 0xfff0a0, { count: 24, speed: 0.4, up: -9, size: 0.14, life: 0.35, gravity: 0 });
+          this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4 });
+        } else if (e.spell === 'cavein') {
+          this.effects.burst(e.x, 2.6, e.y, DUST_COLOR, { count: 40, speed: 1.6, up: -2, size: 0.25, life: 1, gravity: 6 });
+        } else {
+          this.effects.burst(e.x, 0.15, e.y, 0xc080ff, { count: 40, speed: 4, up: 0.4, size: 0.1, life: 0.7, gravity: 0 });
+        }
+        return;
     }
   }
 

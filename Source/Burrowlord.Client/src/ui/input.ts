@@ -1,8 +1,8 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX } from '../render/renderer';
-import { CONFIG } from '../sim/config';
+import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
-import type { Building, BuildingKind, Stance } from '../sim/types';
+import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
 import { HOTKEYS } from './text';
 import {
   applyTool,
@@ -42,6 +42,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
+const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, call: 0xc080ff };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
@@ -57,6 +58,8 @@ export class Input {
   tool: Tool = 'dig';
   /** Building waiting to be placed with the next click. */
   placing: BuildingKind | null = null;
+  /** Spell waiting for a target: the next left click casts it. */
+  spell: SpellKind | null = null;
   /** Building being relocated while `placing` is set, or -1 for a new one. */
   movingId = -1;
   placementProblem: string | null = null;
@@ -119,6 +122,15 @@ export class Input {
   setTool(tool: Tool): void {
     this.tool = tool;
     this.placing = null;
+    this.spell = null;
+  }
+
+  /** Readies a spell for targeting, or puts it away if it is already readied. */
+  toggleSpell(kind: SpellKind): void {
+    const on = this.spell !== kind;
+    this.setTool('dig');
+    this.spell = on ? kind : null;
+    this.tray = -1;
   }
 
   /** Picks the wall order from the build menu. */
@@ -129,6 +141,7 @@ export class Input {
   }
 
   startPlacing(kind: BuildingKind): void {
+    this.spell = null;
     this.placing = kind;
     this.movingId = -1;
     this.tray = -1;
@@ -182,7 +195,13 @@ export class Input {
     this.placementProblem = null;
     const moving = this.moving;
     if (this.placing && this.movingId >= 0 && !moving) this.placing = null;
-    if (this.placing && this.hover.tile >= 0) {
+    if (this.spell && this.hover.tile >= 0) {
+      const g = game.grid;
+      const r = this.spell === 'cavein' ? game.spellStat('cavein', 'radius') : 0;
+      const x = g.x(this.hover.tile);
+      const y = g.y(this.hover.tile);
+      this.renderer.showSelection({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, SPELL_COLORS[this.spell]);
+    } else if (this.placing && this.hover.tile >= 0) {
       const r = placementRect(game, this.placing, this.hover.tile);
       this.placementProblem = game.placementProblem(this.placing, r.x0, r.y0, moving ?? undefined);
       this.renderer.showSelection(r, this.placementProblem ? 0xff4444 : 0x66ff88);
@@ -223,7 +242,10 @@ export class Input {
       this.middleDrag = { x: e.clientX, y: e.clientY };
       e.preventDefault();
     } else if (e.button === 0) {
-      if (this.placing) {
+      if (this.spell) {
+        const target = this.spell === 'bolt' ? (unit?.id ?? -1) : tile;
+        if (game.castSpell(this.spell, target)) this.spell = null;
+      } else if (this.placing) {
         const moving = this.moving;
         if (tile >= 0 && (moving ? tryMove(game, moving, tile) : tryPlace(game, this.placing, tile))) this.setTool('dig');
       } else if (this.tool === 'dig' && unit && unit.faction === 'keeper') {
@@ -232,6 +254,8 @@ export class Input {
         this.dragStart = tile;
         this.dragEnd = tile;
       }
+    } else if (e.button === 2 && this.spell) {
+      this.spell = null;
     } else if (e.button === 2) {
       const selected = this.selectedBuilding;
       const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
@@ -297,7 +321,7 @@ export class Input {
     const game = this.getGame();
     if (game.status !== 'playing') return;
     if (e.code === 'Escape') {
-      const busy = !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || this.helpOpen || this.tool !== 'dig';
+      const busy = !!this.spell || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || this.helpOpen || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
         this.reset();
         this.helpOpen = false;
@@ -311,6 +335,11 @@ export class Input {
     }
     if (e.repeat) return;
     if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
+    const spell = ['Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
+    if (spell >= 0) {
+      this.toggleSpell(SPELL_KINDS[spell]);
+      return;
+    }
     const menu = e.code === 'KeyB' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
     if (menu >= 0) {
       this.toggleTray(menu);

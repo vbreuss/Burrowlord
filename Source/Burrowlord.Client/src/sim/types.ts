@@ -24,6 +24,8 @@ export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls']
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
+export type SpellKind = 'bolt' | 'cavein' | 'call';
+
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
 
 export type UnitKind =
@@ -185,7 +187,8 @@ export type GameEffect =
   | { type: 'walled'; tile: number; fortified: boolean }
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
-  | { type: 'pickup' | 'drop' | 'slap' | 'breach'; x: number; y: number };
+  | { type: 'pickup' | 'drop' | 'slap' | 'breach'; x: number; y: number }
+  | { type: 'spell'; spell: SpellKind; x: number; y: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
 export interface PowerLink {

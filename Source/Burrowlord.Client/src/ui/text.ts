@@ -1,5 +1,16 @@
-import { CONFIG } from '../sim/config';
-import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
+import { CONFIG, SPELLS } from '../sim/config';
+import type { BuildingKind, Resource, SpellKind, TechId, UnitKind } from '../sim/types';
+
+export const SPELL_ICON: Record<SpellKind, string> = { bolt: '⚡', cavein: '🪨', call: '📯' };
+
+/** What a spell does at a level (1-based). */
+export function spellText(kind: SpellKind, level: number): string {
+  const s = SPELLS[kind];
+  const k = level - 1;
+  if (kind === 'bolt') return `Click a hero: a bolt of fire deals ${s.power![k]} magic damage.`;
+  if (kind === 'cavein') return `Click open floor: the ceiling comes down${s.radius![k] > 1 ? ' over a wide area' : ' on it and the tiles next to it'}. Heroes under it take ${s.power![k]} damage and are shoved aside, and the heroes must tunnel through the new earth.`;
+  return 'Click a spot: every fighter in the field rushes there and guards it.';
+}
 
 /** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
 /** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */

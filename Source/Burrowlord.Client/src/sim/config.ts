@@ -1,4 +1,4 @@
-import { Tile, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
 
 export interface UnitStats {
   name: string;
@@ -65,6 +65,25 @@ export interface ChampionDef {
   /** Speed multiplier for every hero of its wave. */
   waveSpeedMul?: number;
 }
+
+/** A Keeper spell, per level (empowered with souls): mana cost, cooldown in seconds and strength. */
+export interface SpellDef {
+  name: string;
+  mana: number[];
+  cooldown: number[];
+  /** Damage for the Ember Bolt and the Cave-in. */
+  power?: number[];
+  /** Cave-in reach in tiles from the target, counted in steps. */
+  radius?: number[];
+}
+
+export const SPELLS: Record<SpellKind, SpellDef> = {
+  bolt: { name: 'Ember Bolt', mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
+  cavein: { name: 'Cave-in', mana: [40, 35, 30], cooldown: [20, 17, 14], power: [150, 220, 300], radius: [1, 1, 2] },
+  call: { name: 'Call to Arms', mana: [30, 25, 20], cooldown: [15, 12, 9] },
+};
+
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'call'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { name: 'Sir Aldric the Siege-breaker', kind: 'knight', trait: 'Smashes walls and buildings twice as fast.', siegeMul: 2 },
@@ -458,6 +477,13 @@ export const CONFIG = {
   repathInterval: 0.5,
   shotLifetime: 0.35,
 
+  manaMax: 100,
+  manaStart: 50,
+  /** Mana the Ember Core makes per second, plus this much more for every era past the first. */
+  manaRegen: 1,
+  manaRegenPerEra: 0.25,
+  /** Souls to empower a spell to level 2, then level 3. */
+  spellEmpowerCost: [30, 60],
   /** Survive this many waves to win. */
   waveCount: 25,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */

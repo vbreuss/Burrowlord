@@ -348,6 +348,52 @@ button {
   cursor: default;
 }
 
+.manabar {
+  position: absolute;
+  top: -5px;
+  left: 14px;
+  right: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background: #000a;
+  border: 1px solid #8a6a40;
+  overflow: hidden;
+}
+
+.manabar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #6a3aff, #c89aff);
+}
+
+.round.spell .cd {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(#000b var(--p, 0%), transparent 0);
+  pointer-events: none;
+}
+
+.round.spell .mp {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10px;
+  padding: 0 3px;
+  border-radius: 6px;
+  background: #1a0c0a;
+  color: #c89aff;
+}
+
+.round.spell .lv {
+  position: absolute;
+  left: -4px;
+  bottom: -4px;
+  font-size: 10px;
+  color: #ffd890;
+}
+
 .round kbd {
   position: absolute;
   right: -4px;

@@ -1,11 +1,11 @@
 import type { GameRenderer } from '../render/renderer';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, SPELL_KINDS, SPELLS, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, BUILDING_TEXT, COUNTER_HINT, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
+import { BUILDING_ICON, BUILDING_TEXT, COUNTER_HINT, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone) so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
@@ -114,6 +114,7 @@ export class Hud {
   private queueKey = '';
   /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
   private tip: string | null = null;
+  private readonly spellButtons = new Map<SpellKind, HTMLElement>();
 
   constructor(
     root: HTMLElement,
@@ -174,6 +175,7 @@ export class Hud {
         Right-click ground with a War Pit or Spire selected: rally point<br>
         Heroes who reach the Ember Core steal a shard of it, Thieves raid your stores: catch them before they reach their portal<br>
         <b>F G R</b>: selected creatures attack / guard / retreat when hurt<br>
+        <b>4 5 6</b>: spells for mana, then click a target · right-click a spell button: empower it with souls<br>
         WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
         Space: pause · Esc: menu · M: music · H: this help
       </div>
@@ -185,6 +187,19 @@ export class Hud {
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
     TRAY_SECTIONS.forEach((section, s) => this.round(section.icon, String(s + 1), `menu:${s}`).addEventListener('click', () => this.input.toggleTray(s)));
+    this.el.dock.insertAdjacentHTML('beforeend', '<span class="sep"></span><div class="manabar" data-tip="spell:mana"><i data-el="manaFill"></i></div>');
+    SPELL_KINDS.forEach((kind, k) => {
+      const b = this.round(SPELL_ICON[kind], String(k + 4), `spell:${kind}`);
+      b.classList.add('spell');
+      b.insertAdjacentHTML('beforeend', '<span class="cd"></span><span class="mp"></span><span class="lv"></span>');
+      b.addEventListener('click', () => this.input.toggleSpell(kind));
+      b.addEventListener('contextmenu', (e) => {
+        e.preventDefault();
+        getGame().empowerSpell(kind);
+      });
+      this.spellButtons.set(kind, b);
+    });
+    root.querySelectorAll<HTMLElement>('[data-el="manaFill"]').forEach((e) => (this.el.manaFill = e));
 
     TRAY_SECTIONS.forEach((section, s) => {
       this.el.tray.insertAdjacentHTML('beforeend', `<div class="tsec" data-section="${s}"><h5>${section.title}</h5><div class="trow"></div></div>`);
@@ -298,6 +313,15 @@ export class Hud {
 
     const placingMenu = this.input.placing ? TRAY_SECTIONS.findIndex((s) => s.items.includes(this.input.placing!)) : this.input.tool === 'wall' ? 0 : -1;
     TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
+    this.el.manaFill.style.width = `${(100 * game.mana) / CONFIG.manaMax}%`;
+    for (const [kind, b] of this.spellButtons) {
+      const total = game.spellStat(kind, 'cooldown');
+      b.querySelector<HTMLElement>('.cd')!.style.setProperty('--p', `${total > 0 ? (100 * game.spellCooldown[kind]) / total : 0}%`);
+      b.querySelector<HTMLElement>('.mp')!.textContent = String(game.spellStat(kind, 'mana'));
+      b.querySelector<HTMLElement>('.lv')!.textContent = game.spellLevel[kind] > 1 ? ROMAN[game.spellLevel[kind]] : '';
+      b.classList.toggle('on', this.input.spell === kind);
+      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || game.spellCooldown[kind] > 0);
+    }
     this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
     this.el.menuMusic.innerHTML = `Music: ${musicOn ? 'on' : 'off'} <kbd>M</kbd>`;
     this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
@@ -566,6 +590,15 @@ export class Hud {
       const tier = RESOURCE_ERA[r] === 1 ? 'Basic resource: never runs out.' : `Rare resource: needed from Era ${ROMAN[RESOURCE_ERA[r]]} (${ERA_NAMES[RESOURCE_ERA[r]]}) on.`;
       const stored = r === 'stone' ? `<br>Stored: <b>${Math.floor(game.resources.stone)} / ${game.stoneCap()}</b>. Each Storage Pit holds ${CONFIG.stonePerPit} more; stone beyond that is lost.` : '';
       return `<b>${RESOURCE_NAMES[r]}</b><br><span class="dim">${tier}</span><br>${RESOURCE_TEXT[r]}${stored}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
+    }
+    if (kind === 'spell') {
+      if (id === 'mana') return `<b>Mana</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>The Ember Core makes ${game.manaRegen()} mana per second, more in every era. Spend it on spells (keys 4, 5, 6).`;
+      const s = id as SpellKind;
+      const level = game.spellLevel[s];
+      const key = SPELL_KINDS.indexOf(s) + 4;
+      const next = CONFIG.spellEmpowerCost[level - 1];
+      const empower = next === undefined ? '<br><span class="dim">Fully empowered.</span>' : `<br><span class="dim">Right-click: empower to level ${level + 1} for ${formatCost({ souls: next }, game.resources)}: ${spellText(s, level + 1)}</span>`;
+      return `<b>${SPELLS[s].name}</b> <kbd>${key}</kbd> ${level > 1 ? `level ${level}` : ''}<br>${spellText(s, level)}<div class="cost">${game.spellStat(s, 'mana')} mana · ${game.spellStat(s, 'cooldown')}s cooldown</div>${empower}`;
     }
     if (kind === 'menu') {
       const s = Number(id);

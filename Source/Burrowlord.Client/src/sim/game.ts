@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, ERA_TECHS, RESOURCE_NAMES, TECHS, THIEF_PRIORITY, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_NAMES, ERA_TECHS, RESOURCE_NAMES, TECHS, THIEF_PRIORITY, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -20,6 +20,7 @@ import {
   type Resource,
   type Shard,
   type Shot,
+  type SpellKind,
   type Stance,
   type TechId,
   type Unit,
@@ -95,6 +96,10 @@ export class Game {
   private stoneFullAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
+  mana: number = CONFIG.manaStart;
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, call: 1 };
+  /** Seconds until each spell can be cast again. */
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, call: 0 };
   private popWarned = false;
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
@@ -806,6 +811,114 @@ export class Game {
     return this.units.filter((u) => ids.includes(u.id) && !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
   }
 
+  // ---- spells ----
+
+  manaRegen(): number {
+    return CONFIG.manaRegen + CONFIG.manaRegenPerEra * (this.era() - 1);
+  }
+
+  /** A spell's value at its current level. */
+  spellStat(kind: SpellKind, stat: 'mana' | 'cooldown' | 'power' | 'radius'): number {
+    return SPELLS[kind][stat]?.[this.spellLevel[kind] - 1] ?? 0;
+  }
+
+  /** The plain floor a Cave-in at this tile buries: none unless the target itself is free floor. */
+  caveInTiles(center: number): number[] {
+    const free = (i: number) => this.grid.isGround(i) && this.grid.occupant[i] < 0;
+    if (center < 0 || !free(center)) return [];
+    const r = this.spellStat('cavein', 'radius');
+    const cx = this.grid.x(center);
+    const cy = this.grid.y(center);
+    return this.grid.tilesInRect(cx - r, cy - r, cx + r, cy + r).filter((i) => Math.abs(this.grid.x(i) - cx) + Math.abs(this.grid.y(i) - cy) <= r && free(i));
+  }
+
+  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. */
+  spellProblem(kind: SpellKind, target: number): string | null {
+    const name = SPELLS[kind].name;
+    if (this.spellCooldown[kind] > 0) return `${name} is not ready yet (${Math.ceil(this.spellCooldown[kind])}s).`;
+    if (this.mana < this.spellStat(kind, 'mana')) return `Not enough mana for ${name}.`;
+    if (kind === 'bolt') {
+      const u = this.units.find((x) => x.id === target);
+      return u && !u.dead && u.faction === 'hero' ? null : 'The Ember Bolt must strike a hero.';
+    }
+    if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : 'A Cave-in needs open floor with no building on it.';
+    if (target < 0 || !this.grid.isWalkable(target)) return 'Call your fighters to open ground.';
+    return this.fieldFighters().length > 0 ? null : 'You have no fighters to call.';
+  }
+
+  /** Casts a spell for mana; logs why when it cannot. */
+  castSpell(kind: SpellKind, target: number): boolean {
+    const problem = this.spellProblem(kind, target);
+    if (problem) {
+      this.log(problem);
+      return false;
+    }
+    this.mana -= this.spellStat(kind, 'mana');
+    this.spellCooldown[kind] = this.spellStat(kind, 'cooldown');
+    if (kind === 'bolt') {
+      const u = this.units.find((x) => x.id === target)!;
+      this.effect({ type: 'spell', spell: kind, x: u.x, y: u.y });
+      this.damage(u, this.mitigate(u, this.spellStat(kind, 'power'), true));
+    } else if (kind === 'cavein') this.caveIn(target);
+    else {
+      this.orderMove(this.fieldFighters().map((u) => u.id), target);
+      this.effect({ type: 'spell', spell: kind, x: this.grid.x(target), y: this.grid.y(target) });
+    }
+    return true;
+  }
+
+  /** Spends souls to raise a spell a level. */
+  empowerSpell(kind: SpellKind): boolean {
+    const cost = { souls: CONFIG.spellEmpowerCost[this.spellLevel[kind] - 1] ?? 0 };
+    if (this.spellLevel[kind] > CONFIG.spellEmpowerCost.length) {
+      this.log(`${SPELLS[kind].name} is already at full strength.`);
+      return false;
+    }
+    if (!this.pay(cost)) {
+      this.log(`Empowering ${SPELLS[kind].name} takes ${cost.souls} souls.`);
+      return false;
+    }
+    this.spellLevel[kind]++;
+    this.log(`${SPELLS[kind].name} grows stronger (level ${this.spellLevel[kind]}).`);
+    return true;
+  }
+
+  private fieldFighters(): Unit[] {
+    return this.units.filter((u) => !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
+  }
+
+  /** Brings the ceiling down: the floor turns back to earth, heroes caught under it are crushed and the survivors shoved aside. */
+  private caveIn(center: number): void {
+    const tiles = new Set(this.caveInTiles(center));
+    for (const i of tiles) {
+      this.grid.setTile(i, Tile.Rock);
+      this.grid.setWalled(i, false);
+      this.grid.setMarked(i, false);
+      this.effect({ type: 'walled', tile: i, fortified: false });
+    }
+    this.effect({ type: 'spell', spell: 'cavein', x: this.grid.x(center), y: this.grid.y(center) });
+    for (const u of [...this.units]) {
+      if (u.dead || this.isFlying(u) || !tiles.has(this.tileOf(u))) continue;
+      if (u.faction === 'hero') this.damage(u, this.spellStat('cavein', 'power'));
+      if (u.dead) continue;
+      const spot = this.nearestFreeTile(this.tileOf(u));
+      u.x = this.grid.x(spot);
+      u.y = this.grid.y(spot);
+      u.path = [];
+    }
+  }
+
+  /** The closest walkable tile as the crow flies: walls in between don't matter, unlike `nearestWalkable`. */
+  private nearestFreeTile(from: number): number {
+    const fx = this.grid.x(from);
+    const fy = this.grid.y(from);
+    for (let r = 1; r < Math.max(this.grid.width, this.grid.height); r++) {
+      const ring = this.grid.tilesInRect(fx - r, fy - r, fx + r, fy + r).filter((i) => this.grid.isWalkable(i));
+      if (ring.length > 0) return ring.reduce((a, b) => (Math.hypot(this.grid.x(a) - fx, this.grid.y(a) - fy) <= Math.hypot(this.grid.x(b) - fx, this.grid.y(b) - fy) ? a : b));
+    }
+    return from;
+  }
+
   /** Sends fighters to a tile, where they stay on guard. */
   orderMove(ids: number[], tile: number): number {
     if (!this.grid.isWalkable(tile)) return 0;
@@ -892,6 +1005,7 @@ export class Game {
     this.waves?.update(this, dt);
     this.updateUpkeep(dt);
     this.updateIncome(dt);
+    this.updateMana(dt);
     this.refillDiglings(dt);
     this.refreshPower();
     this.updateBuildings(dt);
@@ -1330,6 +1444,11 @@ export class Game {
     this.refillTimer = CONFIG.diglingRefill;
     this.spawnUnit('digling', spot);
     this.log('The Ember Core grew a new Digling.');
+  }
+
+  private updateMana(dt: number): void {
+    this.mana = Math.min(CONFIG.manaMax, this.mana + this.manaRegen() * dt);
+    for (const k of Object.keys(this.spellCooldown) as SpellKind[]) this.spellCooldown[k] = Math.max(0, this.spellCooldown[k] - dt);
   }
 
   private updateIncome(dt: number): void {

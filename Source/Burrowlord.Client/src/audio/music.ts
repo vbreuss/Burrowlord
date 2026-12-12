@@ -56,7 +56,10 @@ export class Music {
     const t = ctx.currentTime;
     if (e.type === 'pickup') this.chirp(700, 1500, t, 0.12, 0.12);
     else if (e.type === 'drop') this.chirp(500, 220, t, 0.1, 0.12);
-    else if (e.type === 'slap') {
+    else if (e.type === 'spell') {
+      this.noise(t, e.spell === 'cavein' ? 0.4 : 0.15, 0.4);
+      this.chirp(e.spell === 'call' ? 300 : 1400, e.spell === 'call' ? 600 : 200, t, 0.3, 0.1);
+    } else if (e.type === 'slap') {
       this.noise(t, 0.08, 0.35);
       this.chirp(1200, 1900, t + 0.04, 0.14, 0.08);
     }
