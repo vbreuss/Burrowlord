@@ -2,11 +2,10 @@ import { BUILDINGS, CONFIG, digWorkFor } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Activity, Tile, Unit } from '../sim/types';
 
-const JOBS: Activity[] = ['dig', 'claim', 'build', 'farm', 'repair', 'fill', 'fortify', 'mend'];
+const JOBS: Activity[] = ['dig', 'build', 'farm', 'repair', 'fill', 'fortify', 'mend'];
 
 export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
   dig: '⛏️',
-  claim: '🚩',
   build: '🔨',
   farm: '🍄',
   repair: '🔧',
@@ -26,7 +25,7 @@ export function isWorking(u: Unit): boolean {
 /** The point a Digling works on, to turn it that way and to place effects. */
 export function workTarget(game: Game, u: Unit): { x: number; y: number } | null {
   const grid = game.grid;
-  if (u.activity === 'dig' || u.activity === 'claim' || u.activity === 'fill' || u.activity === 'fortify') return { x: grid.x(u.target), y: grid.y(u.target) };
+  if (u.activity === 'dig' || u.activity === 'fill' || u.activity === 'fortify') return { x: grid.x(u.target), y: grid.y(u.target) };
   if (u.activity === 'build' || u.activity === 'farm' || u.activity === 'mend') {
     const b = game.building(u.target);
     return b ? game.nearestPoint(u, b) : null;
@@ -51,8 +50,6 @@ export function workProgress(game: Game, u: Unit): number | null {
       return done(CONFIG.fillWork);
     case 'fortify':
       return done(CONFIG.fortifyWork);
-    case 'claim':
-      return done(CONFIG.claimWork);
     case 'farm':
       return done(CONFIG.farmWork);
     case 'build': {

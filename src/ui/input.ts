@@ -188,7 +188,7 @@ export class Input {
           this.placing = null;
           break;
         case 'drop':
-          if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on free claimed ground.');
+          if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on free red floor.');
           break;
         case 'command':
           commandAt(game, [...this.selection], tile, unit ?? building);

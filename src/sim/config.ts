@@ -165,7 +165,6 @@ export const CONFIG = {
 
   digWork: { rock: 3, gold: 4, iron: 5, fortified: 12, granite: 15, crystal: 6 },
   digYield: { rock: 15, gold: 100, iron: 60, crystal: 25 },
-  claimWork: 1.5,
   carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0, crystal: 25 } as Record<Resource, number>,
   farmWork: 6,
   farmYield: 25,

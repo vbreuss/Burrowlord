@@ -4,12 +4,12 @@ import { Tile } from '../src/sim/types';
 import { HOME, makeGame, run, runUntil } from './helpers';
 
 describe('hand of the lord', () => {
-  it('picks up own units and drops them only on free claimed ground', () => {
+  it('picks up own units and drops them only on free floor in your territory', () => {
     const game = makeGame(HOME);
     const c = game.spawnUnit('gnasher', game.grid.idx(5, 1));
     expect(game.pickUp(c.id)).toBe(true);
     expect(game.units).not.toContain(c);
-    expect(game.drop(game.grid.idx(9, 4))).toBe(false);
+    expect(game.drop(game.grid.idx(9, 1))).toBe(false);
     expect(game.drop(game.grid.idx(2, 2))).toBe(false);
     expect(game.drop(game.grid.idx(6, 3))).toBe(true);
     expect([c.x, c.y]).toEqual([6, 3]);

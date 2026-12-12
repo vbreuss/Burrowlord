@@ -70,13 +70,12 @@ export class Grid {
   /** Not a wall: nothing blocks sight here, though lava and chasms still block walking. */
   isOpen(i: number): boolean {
     const t = this.tiles[i];
-    return t === Tile.Floor || t === Tile.Claimed || t === Tile.Lava || t === Tile.Water || t === Tile.Mud || t === Tile.Chasm;
+    return t === Tile.Floor || t === Tile.Lava || t === Tile.Water || t === Tile.Mud || t === Tile.Chasm;
   }
 
-  /** Plain floor, claimed or not: the only open ground that can be built on, claimed or walled up. */
+  /** Plain floor: the only open ground that can be built on or walled up. */
   isGround(i: number): boolean {
-    const t = this.tiles[i];
-    return t === Tile.Floor || t === Tile.Claimed;
+    return this.tiles[i] === Tile.Floor;
   }
 
   isWalkable(i: number): boolean {

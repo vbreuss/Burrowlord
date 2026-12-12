@@ -135,7 +135,7 @@ describe('moving buildings', () => {
     expect(g.popCap()).toBe(cap);
   });
 
-  it('may overlap its own spot, but needs free claimed ground and never moves the Heart', () => {
+  it('may overlap its own spot, but needs free open floor and never moves the Heart', () => {
     const g = game();
     const burrow = g.addBuilding('burrow', 5, 1, true);
     expect(g.moveBuilding(burrow.id, 6, 1)).toBe(true);

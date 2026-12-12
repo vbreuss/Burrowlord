@@ -34,8 +34,7 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Rock]: `Earth · ${CONFIG.digYield.rock} stone`,
   [Tile.Gold]: `Gold seam · ${CONFIG.digYield.gold} gold`,
   [Tile.Iron]: `Iron vein · ${CONFIG.digYield.iron} iron`,
-  [Tile.Floor]: 'Unclaimed floor',
-  [Tile.Claimed]: 'Claimed floor',
+  [Tile.Floor]: 'Floor',
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
   [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
   [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal`,
@@ -133,7 +132,7 @@ export class Hud {
       </div>
       <div id="help" class="parchment" data-el="help">
         <h4>How to rule</h4>
-        <b>Dig</b>: drag over walls · Diglings dig, claim and haul<br>
+        <b>Dig</b>: drag over walls · Diglings dig and haul<br>
         <b>B</b>: build menu · click a building to train &amp; research<br>
         <b>Q E R T Y U I O P</b>: slots in the build menu or building card<br>
         Right-click ground with a building selected: rally point<br>
@@ -249,7 +248,7 @@ export class Hud {
       this.el.selCount.textContent = `${selected.length} selected${guarding ? ` · ${guarding} guarding` : ''}`;
       this.el.selRetreatLabel.textContent = `Retreat when hurt: ${selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off'}`;
     }
-    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click claimed floor to drop` : '';
+    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop` : '';
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
 
     const info = this.describeTip(game) ?? this.describeHover(game);
@@ -442,7 +441,7 @@ export class Hud {
       return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
     }
     if (kind === 'tool') {
-      if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on claimed ground; Diglings build them.';
+      if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on the red floor, which is as far as your power reaches; Diglings build them.';
       if (id === 'music') return '<b>Music</b> <kbd>M</kbd>';
       if (id === 'help') return '<b>Help</b> <kbd>H</kbd>';
       const tool = id as Tool;
@@ -475,7 +474,7 @@ export class Hud {
       ];
       return `<b>Upgrade to ${up.name}</b><br>${gains.join(', ')}. It keeps working while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ⏱ ${up.time}s</div>${lock}`;
     }
-    if (kind === 'move') return '<b>Move</b><br>Pick a new spot on claimed ground. Free, but Diglings must rebuild it there; until then it does not work.';
+    if (kind === 'move') return '<b>Move</b><br>Pick a new spot on the red floor. Free, but Diglings must rebuild it there; until then it does not work.';
     if (kind === 't') {
       const t = TECHS[id as TechId];
       const lock =

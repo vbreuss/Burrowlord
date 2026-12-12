@@ -9,12 +9,12 @@ import { Tile } from '../src/sim/types';
 describe('parseAscii', () => {
   it('maps tile characters and records building corners', () => {
     const map = parseAscii(['#rgi.c', 'Hcc.K.']);
-    expect(Array.from(map.grid.tiles.slice(0, 6))).toEqual([Tile.Bedrock, Tile.Rock, Tile.Gold, Tile.Iron, Tile.Floor, Tile.Claimed]);
+    expect(Array.from(map.grid.tiles.slice(0, 6))).toEqual([Tile.Bedrock, Tile.Rock, Tile.Gold, Tile.Iron, Tile.Floor, Tile.Floor]);
     expect(map.buildings).toEqual([
       { kind: 'heart', x: 0, y: 1 },
       { kind: 'keep', x: 4, y: 1 },
     ]);
-    expect(map.grid.tiles[map.grid.idx(0, 1)]).toBe(Tile.Claimed);
+    expect(map.grid.tiles[map.grid.idx(0, 1)]).toBe(Tile.Floor);
     expect(map.grid.tiles[map.grid.idx(4, 1)]).toBe(Tile.Floor);
   });
 
@@ -38,23 +38,17 @@ describe('generateMap', () => {
     expect(count(grid.tiles, Tile.Iron)).toBeGreaterThan(3);
   });
 
-  it('puts every building on open ground of its own side', () => {
+  it('puts every building on open floor', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { grid, buildings, towerSlots } = generateMap(seed);
       for (const b of [...buildings, ...towerSlots.map((s) => ({ ...s, kind: 'tower' as const }))]) {
-        const want = BUILDINGS[b.kind].faction === 'keeper' ? Tile.Claimed : Tile.Floor;
         const size = BUILDINGS[b.kind].size;
-        for (const i of grid.tilesInRect(b.x, b.y, b.x + size - 1, b.y + size - 1)) expect(grid.tiles[i], `${b.kind} seed ${seed}`).toBe(want);
+        for (const i of grid.tilesInRect(b.x, b.y, b.x + size - 1, b.y + size - 1)) expect(grid.tiles[i], `${b.kind} seed ${seed}`).toBe(Tile.Floor);
       }
     }
   });
 
-  it('gives the player claimed ground around the heart', () => {
-    const { grid } = generateMap(3);
-    for (const i of grid.tilesInRect(HEART_POS.x - 2, HEART_POS.y - 2, HEART_POS.x + 4, HEART_POS.y + 4)) expect(grid.tiles[i]).toBe(Tile.Claimed);
-  });
-
-  it('opens free floor beyond the claimed ground around the heart', () => {
+  it('opens free floor around the heart', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { grid } = generateMap(seed);
       for (const i of grid.tilesInRect(HEART_POS.x - 4, HEART_POS.y - 4, HEART_POS.x + 6, HEART_POS.y + 6)) {

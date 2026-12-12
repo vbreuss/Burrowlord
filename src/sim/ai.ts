@@ -367,16 +367,6 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
         setIdle(u);
       }
       return;
-    case 'claim':
-      if (!isClaimable(g, u.target)) return setIdle(u);
-      if (u.path.length > 0) return moveAlongPath(g, u, dt);
-      u.timer -= work;
-      if (u.timer <= 0) {
-        grid.setTile(u.target, Tile.Claimed);
-        g.effect({ type: 'claimed', tile: u.target });
-        setIdle(u);
-      }
-      return;
     case 'build': {
       const b = g.building(u.target);
       if (!b || b.dead || b.built) return setIdle(u);
@@ -425,11 +415,6 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
   }
 }
 
-export function isClaimable(g: Game, i: number): boolean {
-  const grid = g.grid;
-  return grid.tiles[i] === Tile.Floor && grid.occupant[i] < 0 && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Claimed);
-}
-
 /** Drops everything and runs next to the Heart; with no way there it stays put until the danger passes. */
 function startFlight(g: Game, u: Unit): void {
   const heart = g.heart.id;
@@ -448,7 +433,7 @@ function startDelivery(g: Game, u: Unit): boolean {
 
 /**
  * Picks the nearest job by priority: construction, then farms (one tender each, at most half the diglings),
- * then digging and claiming, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
+ * then digging and wall work, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
  */
 function findDiglingJob(g: Game, u: Unit): boolean {
   const grid = g.grid;
@@ -503,16 +488,11 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const farmers = others.filter((o) => o.activity === 'farm').length;
   if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
 
-  const found: { activity?: 'dig' | 'claim' | 'fill' | 'fortify'; target?: number } = {};
+  const found: { activity?: 'dig' | 'fill' | 'fortify'; target?: number } = {};
   const path = findPath(
     grid,
     start,
     (i) => {
-      if (isClaimable(g, i) && count('claim', i) === 0) {
-        found.activity = 'claim';
-        found.target = i;
-        return true;
-      }
       for (const n of grid.neighbors4(i)) {
         if (grid.marked[n] && grid.isDiggable(n) && count('dig', n) === 0) {
           found.activity = 'dig';
@@ -531,7 +511,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     cost,
   );
   if (path && found.activity && found.target !== undefined) {
-    const times = { claim: CONFIG.claimWork, fill: CONFIG.fillWork, fortify: CONFIG.fortifyWork, dig: digWorkFor(grid.tiles[found.target]) };
+    const times = { fill: CONFIG.fillWork, fortify: CONFIG.fortifyWork, dig: digWorkFor(grid.tiles[found.target]) };
     return assign(u, found.activity, found.target, path, times[found.activity]);
   }
   return tendFarm();
@@ -543,7 +523,7 @@ export function mendable(g: Game, b: Building): boolean {
   return !g.heroes().some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
 }
 
-function assign(u: Unit, activity: 'build' | 'repair' | 'mend' | 'dig' | 'claim' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
+function assign(u: Unit, activity: 'build' | 'repair' | 'mend' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;

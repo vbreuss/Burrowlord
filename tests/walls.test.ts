@@ -59,13 +59,15 @@ describe('walling up and fortifying', () => {
     expect(g.grid.walled[i]).toBe(0);
   });
 
-  it('fortifies earth that borders claimed floor, for stone', () => {
+  it('fortifies earth that borders your territory, for stone', () => {
     const g = game();
     const i = wall(g, 7, 1);
     expect(g.wallJob(i)).toBe('fortify');
-    g.grid.setTile(g.grid.idx(6, 1), Tile.Floor);
+    g.grid.setTile(g.grid.idx(6, 1), Tile.Rock);
+    g.grid.setTile(g.grid.idx(8, 1), Tile.Rock);
     expect(g.wallJob(i)).toBeNull();
-    g.grid.setTile(g.grid.idx(6, 1), Tile.Claimed);
+    g.grid.setTile(g.grid.idx(6, 1), Tile.Floor);
+    g.grid.setTile(g.grid.idx(8, 1), Tile.Floor);
 
     g.spawnUnit('digling', g.grid.idx(5, 2));
     expect(runUntil(g, () => g.grid.tiles[i] === Tile.Fortified, 20)).not.toBeNull();

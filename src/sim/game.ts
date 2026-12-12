@@ -52,6 +52,8 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }
 
+const NO_POWER = 'Needs power: build near the Heart or a Power Relay.';
+
 export class Game {
   readonly rng: Rng;
   readonly grid: Grid;
@@ -70,6 +72,11 @@ export class Game {
   readonly keep: Building | null;
   readonly commander: HeroCommander | null;
   readonly waves: WaveDirector | null;
+  /** Bumped whenever the powered area changes, so the renderer can recolour your territory. */
+  powerVersion = 0;
+  private powerKey = '';
+  private areaVersion = -1;
+  private area = new Uint8Array(0);
   resources: Record<Resource, number>;
   /** Everything ever gathered, so the UI can show income rates regardless of spending. */
   readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
@@ -306,6 +313,26 @@ export class Game {
   }
 
   /** How far from a node's centre it hands out power. */
+  /** Tiles within reach of a powered node, recomputed only when the grid's sources change. */
+  powerArea(): Uint8Array {
+    if (this.areaVersion !== this.powerVersion) {
+      this.areaVersion = this.powerVersion;
+      this.area = new Uint8Array(this.grid.size);
+      const sources = this.connectedNodes().map((n) => ({ c: this.center(n), r: this.supplyRadius(n) }));
+      for (let i = 0; i < this.grid.size; i++) {
+        const x = this.grid.x(i);
+        const y = this.grid.y(i);
+        if (sources.some((s) => Math.hypot(s.c.x - x, s.c.y - y) <= s.r)) this.area[i] = 1;
+      }
+    }
+    return this.area;
+  }
+
+  /** Explored open floor inside the power grid's reach: your territory, where you build and drop creatures. */
+  isBuildable(i: number): boolean {
+    return this.revealed[i] === 1 && this.grid.isGround(i) && this.powerArea()[i] === 1;
+  }
+
   supplyRadius(node: Building): number {
     return node.kind === 'heart' ? this.heartPowerRadius() : (BUILDINGS[node.kind].relay?.supply ?? 0);
   }
@@ -389,6 +416,11 @@ export class Game {
     this.links.splice(0, this.links.length, ...lines);
 
     const sources = this.connectedNodes();
+    const key = sources.map((n) => `${n.id}:${this.supplyRadius(n)}`).join();
+    if (key !== this.powerKey) {
+      this.powerKey = key;
+      this.powerVersion++;
+    }
     const before = this.powered;
     this.powered = new Set(sources.map((n) => n.id));
     for (const b of this.buildings) {
@@ -449,14 +481,15 @@ export class Game {
     if (!moving && def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
     for (let dy = 0; dy < def.size; dy++) {
       for (let dx = 0; dx < def.size; dx++) {
-        if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free claimed ground.';
+        if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free open floor.';
         const i = this.grid.idx(x + dx, y + dy);
         const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
-        if (!this.revealed[i] || this.grid.tiles[i] !== Tile.Claimed || taken) return 'Needs free claimed ground.';
+        if (!this.revealed[i] || !this.grid.isGround(i) || taken) return 'Needs free open floor.';
+        if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return NO_POWER;
       }
     }
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
-    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return 'Needs power: build near the Heart or a Power Relay.';
+    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return NO_POWER;
     if (!moving && !this.canAfford(def.cost)) return 'Not enough resources.';
     return null;
   }
@@ -508,11 +541,11 @@ export class Game {
     }
   }
 
-  /** A wall order a Digling can carry out now: nobody stands on a tile to refill, and earth to fortify borders claimed floor. */
+  /** A wall order a Digling can carry out now: nobody stands on a tile to refill, and earth to fortify borders your buildable floor. */
   wallJob(i: number): 'fill' | 'fortify' | null {
     if (!this.grid.walled[i]) return null;
     if (this.grid.tiles[i] === Tile.Rock) {
-      return this.canAfford(CONFIG.fortifyCost) && this.grid.neighbors4(i).some((n) => this.grid.tiles[n] === Tile.Claimed) ? 'fortify' : null;
+      return this.canAfford(CONFIG.fortifyCost) && this.grid.neighbors4(i).some((n) => this.isBuildable(n)) ? 'fortify' : null;
     }
     if (!this.grid.isGround(i) || this.grid.occupant[i] >= 0 || !this.canAfford(CONFIG.fillCost)) return null;
     return this.units.some((u) => !u.dead && this.tileOf(u) === i) ? null : 'fill';
@@ -751,7 +784,7 @@ export class Game {
   }
 
   drop(tile: number): boolean {
-    if (this.hand.length === 0 || this.grid.tiles[tile] !== Tile.Claimed || !this.grid.isWalkable(tile)) return false;
+    if (this.hand.length === 0 || !this.isBuildable(tile) || !this.grid.isWalkable(tile)) return false;
     const u = this.hand.pop()!;
     u.x = this.grid.x(tile);
     u.y = this.grid.y(tile);

@@ -23,7 +23,7 @@ describe('building placement', () => {
     expect(placementRect(g, 'warpit', g.grid.idx(6, 2))).toEqual({ x0: 5, y0: 1, x1: 7, y1: 3 });
   });
 
-  it('places a paid building on free claimed ground', () => {
+  it('places a paid building on free floor in your territory', () => {
     const g = game();
     expect(tryPlace(g, 'warpit', g.grid.idx(6, 2))).toBe(true);
     const pit = g.buildings.find((b) => b.kind === 'warpit')!;
@@ -35,7 +35,7 @@ describe('building placement', () => {
     const g = game();
     expect(tryPlace(g, 'burrow', g.grid.idx(9, 4))).toBe(false);
     expect(tryPlace(g, 'burrow', g.grid.idx(2, 2))).toBe(false);
-    expect(g.messages.at(-1)?.text).toBe('Needs free claimed ground.');
+    expect(g.messages.at(-1)?.text).toBe('Needs free open floor.');
     const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 });
     expect(tryPlace(poor, 'burrow', poor.grid.idx(5, 2))).toBe(false);
     expect(poor.messages.at(-1)?.text).toBe('Not enough resources.');

@@ -69,7 +69,7 @@ export const UNIT_ICON: Record<UnitKind, string> = {
 };
 
 export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
-  digling: 'Digs, claims, builds, farms and hauls. Cannot fight.',
+  digling: 'Digs, builds, farms, repairs and hauls. Cannot fight.',
   gnasher: 'Cheap, sturdy melee brute.',
   shade: 'Fast, hard-hitting but fragile.',
   warlock: 'Casts magic bolts from range: they ignore armor and can hit flyers.',

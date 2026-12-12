@@ -26,7 +26,6 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Gold]: 0xffffff,
   [Tile.Iron]: 0xffffff,
   [Tile.Floor]: 0x4a4038,
-  [Tile.Claimed]: 0x6a3030,
   [Tile.Fortified]: 0x8a3a52,
   [Tile.Granite]: 0x8a90a8,
   [Tile.Crystal]: 0xffffff,
@@ -105,7 +104,8 @@ interface UnitView {
 }
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0x60e8ff };
-const CLAIM_SPARK = 0xff5a44;
+/** Floor you can build on: inside the power grid's reach. */
+const TERRITORY_HEX = 0x6a3030;
 const DUST_COLOR = 0x8a7060;
 
 interface BuildingView {
@@ -376,7 +376,7 @@ export class GameRenderer {
 
   render(dt: number, hover: Pick, selection: ReadonlySet<number>, selectedBuilding: Building | null): void {
     this.elapsed += dt;
-    const key = `${this.game.grid.version}/${this.game.visionVersion}`;
+    const key = `${this.game.grid.version}/${this.game.visionVersion}/${this.game.powerVersion}`;
     if (this.tilesKey !== key) {
       this.tilesKey = key;
       this.updateTiles();
@@ -535,7 +535,7 @@ export class GameRenderer {
       } else {
         const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
-        c.setHex(TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        c.setHex(this.game.isBuildable(i) ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
         place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : this.floors, i);
       }
     }
@@ -592,12 +592,6 @@ export class GameRenderer {
         if (!at(x, y)) return;
         this.effects.burst(x, 0.7, y, CHIP_COLORS[e.was] ?? 0x5a4a40, { count: 22, speed: 2.4, up: 3.5, size: 0.12, life: 0.9, gravity: 9 });
         this.effects.burst(x, 0.3, y, DUST_COLOR, { count: 12, speed: 1.2, up: 0.6, size: 0.22, life: 0.8, gravity: 0 });
-        return;
-      }
-      case 'claimed': {
-        const x = g.x(e.tile);
-        const y = g.y(e.tile);
-        this.effects.burst(x, 0.05, y, CLAIM_SPARK, { count: 14, speed: 1.6, up: 1.8, size: 0.06, life: 0.6, gravity: 2 });
         return;
       }
       case 'walled': {
@@ -884,10 +878,6 @@ export class GameRenderer {
         if (struck) this.effects.burst(mid.x, 0.45, mid.y, CHIP_COLORS[this.game.grid.tiles[u.target] as Tile] ?? 0x5a4a40, { count: 5, speed: 1.4, up: 2.2, size: 0.07, life: 0.5, gravity: 9 });
         if (progress > 0.6) shaking.set(u.target, (progress - 0.6) / 0.4);
         this.effects.ring(target.x, WALL_HEIGHT + 0.4, target.y, progress, 0xffd27a, this.camera);
-        return;
-      case 'claim':
-        if (struck) this.effects.burst(target.x, 0.05, target.y, CLAIM_SPARK, { count: 4, speed: 1, up: 0.8, size: 0.05, life: 0.4, gravity: 2 });
-        this.effects.ring(target.x, 0.6, target.y, progress, CLAIM_SPARK, this.camera);
         return;
       case 'build':
         if (struck) this.effects.burst(mid.x, 0.35, mid.y, DUST_COLOR, { count: 4, speed: 0.9, up: 0.9, size: 0.12, life: 0.5, gravity: 0 });

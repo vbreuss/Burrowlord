@@ -5,8 +5,8 @@ import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 describe('placing buildings', () => {
   it('explains why a building cannot go somewhere', () => {
     const game = makeGame(HOME, { resources: RICH });
-    expect(game.placementProblem('burrow', 8, 1)).toMatch(/claimed ground/);
-    expect(game.placementProblem('burrow', 2, 2)).toMatch(/claimed ground/);
+    expect(game.placementProblem('burrow', 8, 1)).toMatch(/open floor/);
+    expect(game.placementProblem('burrow', 2, 2)).toMatch(/open floor/);
     expect(game.placementProblem('archive', 5, 1)).toMatch(/Warren/);
     expect(game.placementProblem('heart', 5, 1)).toMatch(/cannot/);
     expect(game.placementProblem('burrow', 5, 1)).toBeNull();
@@ -17,7 +17,7 @@ describe('placing buildings', () => {
   it('cannot build on unexplored ground', () => {
     const game = makeGame(['##############', '#Hcccrrrrcccc#', '#ccccrrrrcccc#', '#ccccrrrrcccc#', '##############'], { resources: RICH });
     expect(game.revealed[game.grid.idx(10, 1)]).toBe(0);
-    expect(game.placementProblem('burrow', 10, 1)).toMatch(/claimed ground/);
+    expect(game.placementProblem('burrow', 10, 1)).toMatch(/open floor/);
   });
 
   it('pays the cost, starts unfinished and blocks its tiles', () => {

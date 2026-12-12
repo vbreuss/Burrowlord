@@ -21,7 +21,8 @@ const TILE_LEGEND: Record<string, Tile> = {
   g: Tile.Gold,
   i: Tile.Iron,
   '.': Tile.Floor,
-  c: Tile.Claimed,
+  /** Kept from when floor had to be claimed, so older test maps still read naturally. */
+  c: Tile.Floor,
   x: Tile.Granite,
   k: Tile.Crystal,
   l: Tile.Lava,
@@ -30,7 +31,7 @@ const TILE_LEGEND: Record<string, Tile> = {
   v: Tile.Chasm,
 };
 
-/** Upper-case letters mark the top-left tile of a building; the tile itself is claimed for keeper buildings, floor for hero ones. */
+/** Upper-case letters mark the top-left tile of a building, which stands on floor. */
 const BUILDING_LEGEND: Record<string, BuildingKind> = {
   H: 'heart',
   B: 'burrow',
@@ -47,8 +48,6 @@ const BUILDING_LEGEND: Record<string, BuildingKind> = {
   T: 'tower',
 };
 
-const HERO_KINDS = new Set<BuildingKind>(['keep', 'barracks', 'chapel', 'tower']);
-
 /** Builds a map from a text drawing; used by tests and handy for hand-made levels. */
 export function parseAscii(rows: string[]): MapData {
   const width = Math.max(...rows.map((r) => r.length));
@@ -58,7 +57,7 @@ export function parseAscii(rows: string[]): MapData {
     for (let x = 0; x < width; x++) {
       const ch = row[x] ?? '#';
       const kind = BUILDING_LEGEND[ch];
-      const tile = kind ? (HERO_KINDS.has(kind) ? Tile.Floor : Tile.Claimed) : TILE_LEGEND[ch];
+      const tile = kind ? Tile.Floor : TILE_LEGEND[ch];
       if (tile === undefined) throw new Error(`Unknown map character '${ch}'`);
       grid.tiles[grid.idx(x, y)] = tile;
       if (kind) buildings.push({ kind, x, y });
@@ -135,7 +134,7 @@ export function generateMap(seed: number): MapData {
 
   for (let dy = -5; dy <= 5; dy++) {
     for (let dx = -5; dx <= 5; dx++) {
-      if (Math.abs(dx) + Math.abs(dy) <= 8) set(heartCenter.x + dx, heartCenter.y + dy, Math.max(Math.abs(dx), Math.abs(dy)) <= 3 ? Tile.Claimed : Tile.Floor);
+      if (Math.abs(dx) + Math.abs(dy) <= 8) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
     }
   }
   for (const i of grid.tilesInRect(HERO_CAVE.x0, HERO_CAVE.y0, HERO_CAVE.x1, HERO_CAVE.y1)) set(grid.x(i), grid.y(i), Tile.Floor);

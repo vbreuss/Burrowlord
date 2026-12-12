@@ -32,7 +32,7 @@ describe('training units', () => {
     const pit = game.buildings.find((b) => b.kind === 'warpit')!;
     expect(game.queueUnit(pit.id, 'digling')).toBe(false);
     expect(game.queueUnit(pit.id, 'gnasher')).toBe(true);
-    const site = game.placeBuilding('warpit', 9, 4)!;
+    const site = game.placeBuilding('warpit', 7, 4)!;
     expect(game.queueUnit(site.id, 'gnasher')).toBe(false);
   });
 

@@ -115,17 +115,13 @@ function digling(seed: number): UnitModel {
           return struck;
         }
         case 'build':
+        case 'fill':
+        case 'fortify':
         case 'mend':
         case 'repair': {
           const { phase, struck } = cycle(t, 3, 0.8);
           pick.rotation.set(phase < 0.8 ? -1.1 * (phase / 0.8) : -1.1 + 2 * ((phase - 0.8) / 0.2), 0, -0.2);
           body.rotation.x = 0.1;
-          return struck;
-        }
-        case 'claim': {
-          const { phase, struck } = cycle(t, 2.2, 0.5);
-          body.position.y = Math.sin(phase * Math.PI * 2) > 0 ? Math.sin(phase * Math.PI * 2) * 0.14 : 0;
-          pick.rotation.set(0.4, 0, -0.9);
           return struck;
         }
         case 'farm': {

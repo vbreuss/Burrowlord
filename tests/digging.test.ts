@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { isClaimable } from '../src/sim/ai';
 import { CONFIG } from '../src/sim/config';
 import { Tile } from '../src/sim/types';
 import { HOME, makeGame, run, runUntil } from './helpers';
@@ -30,13 +29,11 @@ describe('digging', () => {
     expect(game.resources.stone).toBe(2 * CONFIG.digYield.rock);
   });
 
-  it('dug floor is claimed, and only floor touching claimed ground is claimable', () => {
-    const game = makeGame(HOME, { diglings: 1 });
-    expect(isClaimable(game, game.grid.idx(9, 4))).toBe(true);
-    expect(isClaimable(game, game.grid.idx(10, 4))).toBe(false);
-    run(game, 20);
-    expect(game.grid.tiles[game.grid.idx(9, 4)]).toBe(Tile.Claimed);
-    expect(game.grid.tiles[game.grid.idx(10, 4)]).toBe(Tile.Claimed);
+  it('makes floor your buildable ground wherever the power grid reaches, without claiming it', () => {
+    const game = makeGame(['########################', '#H.....................#', '#......................#', '#......................#', '########################']);
+    expect(game.isBuildable(game.grid.idx(6, 2))).toBe(true);
+    expect(game.isBuildable(game.grid.idx(20, 2))).toBe(false);
+    expect(game.isBuildable(game.grid.idx(0, 1))).toBe(false);
   });
 
   it('two diglings never take the same dig job', () => {

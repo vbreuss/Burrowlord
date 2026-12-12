@@ -6,14 +6,13 @@ import { IdleTracker } from '../src/ui/feed';
 import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 
 describe('game effects', () => {
-  it('reports broken walls, claimed tiles and delivered loot as they happen', () => {
+  it('reports broken walls and delivered loot as they happen', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
     g.markDigRect(9, 1, 9, 1);
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'broke'), 30)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'broke')).toMatchObject({ tile: g.grid.idx(9, 1), was: Tile.Rock });
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'deliver'), 30)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'deliver')).toMatchObject({ resource: 'stone', amount: CONFIG.digYield.rock });
-    expect(runUntil(g, () => g.effects.some((e) => e.type === 'claimed'), 30)).not.toBeNull();
   });
 
   it('reports fungus harvests', () => {

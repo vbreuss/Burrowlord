@@ -4,13 +4,13 @@ import { Tile } from '../sim/types';
 
 const SIZE = 168;
 
+const TERRITORY_RGB: [number, number, number] = [106, 42, 42];
 const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Bedrock]: [20, 18, 24],
   [Tile.Rock]: [58, 44, 34],
   [Tile.Gold]: [201, 160, 48],
   [Tile.Iron]: [122, 144, 176],
   [Tile.Floor]: [74, 64, 56],
-  [Tile.Claimed]: [106, 42, 42],
   [Tile.Fortified]: [138, 58, 82],
   [Tile.Granite]: [92, 95, 110],
   [Tile.Crystal]: [96, 232, 255],
@@ -51,7 +51,7 @@ export class Minimap {
     const game = this.getGame();
     const g = game.grid;
     const s = SIZE / g.width;
-    const key = `${g.version}/${game.visionVersion}/${g.width}`;
+    const key = `${g.version}/${game.visionVersion}/${game.powerVersion}/${g.width}`;
     if (key !== this.key) {
       this.key = key;
       this.tiles.width = g.width;
@@ -59,7 +59,7 @@ export class Minimap {
       const tctx = this.tiles.getContext('2d')!;
       const img = tctx.createImageData(g.width, g.height);
       for (let i = 0; i < g.size; i++) {
-        const [r, gr, b] = game.revealed[i] ? TILE_RGB[g.tiles[i] as Tile] : [6, 4, 7];
+        const [r, gr, b] = !game.revealed[i] ? [6, 4, 7] : game.isBuildable(i) ? TERRITORY_RGB : TILE_RGB[g.tiles[i] as Tile];
         const marked = g.marked[i] ? 0.5 : 0;
         img.data.set([r + (62 - r) * marked, gr + (197 - gr) * marked, b + (255 - b) * marked, 255], i * 4);
       }

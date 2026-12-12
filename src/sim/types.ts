@@ -4,7 +4,6 @@ export enum Tile {
   Gold,
   Iron,
   Floor,
-  Claimed,
   /** Earth the keeper has reinforced: far slower for heroes to tunnel through. */
   Fortified,
   /** Hard earth: very slow to dig for everyone. */
@@ -80,7 +79,6 @@ export type Faction = 'keeper' | 'hero';
 export type Activity =
   | 'idle'
   | 'dig'
-  | 'claim'
   | 'build'
   | 'farm'
   | 'deliver'
@@ -111,7 +109,7 @@ export interface Unit {
   /** Tile indices to walk through; the first entry is the tile the unit is heading to next. */
   path: number[];
   activity: Activity;
-  /** What the current activity is about: a tile (dig/claim/tunnel) or a building id (build/farm), or -1. */
+  /** What the current activity is about: a tile (dig/wall/tunnel) or a building id (build/farm), or -1. */
   target: number;
   timer: number;
   thinkTimer: number;
@@ -163,7 +161,6 @@ export type Entity = Unit | Building;
 /** Something worth showing or hearing, for the renderer and audio to pick up; the simulation never reads these. */
 export type GameEffect =
   | { type: 'broke'; tile: number; was: Tile }
-  | { type: 'claimed'; tile: number }
   | { type: 'walled'; tile: number; fortified: boolean }
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
