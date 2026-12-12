@@ -1,0 +1,85 @@
+name: Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+concurrency:
+  group: build-${{ github.ref }}
+  queue: max
+
+jobs:
+  build:
+
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.3xx
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Source/Burrowlord.Client/package-lock.json
+      - name: Build game
+        working-directory: Source/Burrowlord.Client
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - name: Restore dependencies
+        run: dotnet restore
+      - name: Build
+        run: dotnet build --no-restore
+      - name: Test
+        run: dotnet test --no-build --verbosity normal
+      - name: Publish
+        run: dotnet publish -c Release --output ${{ github.workspace }}/publish/ Source/Burrowlord.Web/Burrowlord.Web.csproj
+      - name: Install lftp
+        run: sudo apt-get update && sudo apt-get install -y lftp
+      - name: Deploy
+        working-directory: ${{ github.workspace }}/publish
+        env:
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_HOST: ftps://access938340810.webspace-data.io:990
+        run: |
+          export LC_ALL=C
+          find . -type f -printf '%P\0' | xargs -0 sha256sum | sort > "$RUNNER_TEMP/files.sha256"
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_HOST" -e "get files.sha256 -o $RUNNER_TEMP/deployed.sha256; bye" || true
+          touch "$RUNNER_TEMP/deployed.sha256"
+          changed=$(comm -23 "$RUNNER_TEMP/files.sha256" <(sort "$RUNNER_TEMP/deployed.sha256") | cut -c67-)
+          if [ -z "$changed" ]; then
+            echo "Nothing changed since the last deploy."
+            exit 0
+          fi
+          echo "Uploading:"
+          echo "$changed"
+          echo '<!doctype html><html lang="en"><meta charset="utf-8"><title>Burrowlord</title><p>Burrowlord is being updated and will be back in a minute.</p></html>' > "$RUNNER_TEMP/app_offline.htm"
+          # The endpoints manifest only lists the game files and their dates, so it changes with every build without needing a restart.
+          stop_app=$(grep -v -e '^wwwroot/' -e '\.staticwebassets\.endpoints\.json$' <<< "$changed" || true)
+          {
+            echo "set cmd:fail-exit yes"
+            if [ -n "$stop_app" ]; then
+              echo "put $RUNNER_TEMP/app_offline.htm -o app_offline.htm"
+              echo "sleep 5"
+            fi
+            while read -r file; do
+              directory=$(dirname "$file")
+              if [ "$directory" != "." ]; then
+                echo "mkdir -pf \"$directory\""
+              fi
+              echo "put \"$file\" -o \"$file\""
+            done <<< "$changed"
+            echo "put $RUNNER_TEMP/files.sha256 -o files.sha256"
+            if [ -n "$stop_app" ]; then
+              echo "rm app_offline.htm"
+            fi
+            echo "bye"
+          } > "$RUNNER_TEMP/deploy.lftp"
+          lftp -u "$FTP_USERNAME,$FTP_PASSWORD" "$FTP_HOST" -e "source $RUNNER_TEMP/deploy.lftp"

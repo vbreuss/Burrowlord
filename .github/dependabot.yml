@@ -1,0 +1,38 @@
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "23:00"
+      timezone: "Europe/Vienna"
+    commit-message:
+      prefix: chore
+
+  - package-ecosystem: "nuget"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "23:00"
+      timezone: "Europe/Vienna"
+    commit-message:
+      prefix: chore
+    groups:
+      tunit:
+        patterns:
+          - "TUnit*"
+      aweXpect:
+        patterns:
+          - "aweXpect*"
+
+  - package-ecosystem: "npm"
+    directory: "/Source/Burrowlord.Client"
+    schedule:
+      interval: "weekly"
+      day: "thursday"
+      time: "23:00"
+      timezone: "Europe/Vienna"
+    commit-message:
+      prefix: chore

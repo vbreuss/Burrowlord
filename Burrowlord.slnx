@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/Tests/">
+    <Project Path="Tests/Burrowlord.Web.Tests/Burrowlord.Web.Tests.csproj" />
+  </Folder>
+  <Folder Name="/_/">
+    <File Path=".gitignore" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="README.md" />
+  </Folder>
+  <Folder Name="/_/.github/">
+    <File Path=".github/dependabot.yml" />
+  </Folder>
+  <Folder Name="/_/.github/workflows/">
+    <File Path=".github/workflows/build.yml" />
+    <File Path=".github/workflows/ci.yml" />
+  </Folder>
+  <Project Path="Source/Burrowlord.Web/Burrowlord.Web.csproj" />
+</Solution>
