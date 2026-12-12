@@ -356,18 +356,24 @@ export class Hud {
       const k = actions.indexOf(a);
       return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
     };
+    const wide = (a: BuildingAction) => {
+      const k = actions.indexOf(a);
+      const step = a.type === 'branch' ? def.branches![a.branch] : def.upgrade!;
+      const label = a.type === 'branch' ? `<i>${BRANCH_ICON[a.branch]}</i> ${step.name}` : `<i>⬆</i> Upgrade to ${step.name}`;
+      return `<button class="upgrade" data-slot="${k}" data-tip="${actionKey(a)}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span>${label}</span><small>${formatCost(step.cost)}</small></button>`;
+    };
     this.el.card.innerHTML = `
       <h3>${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ' <span class="dim">· heroes</span>'}</h3>
       <div class="hp"><span data-c="hp"></span></div>
       <div class="sub" data-c="status"></div>
       ${def.attack ? '<div class="sub" data-c="tower"></div>' : ''}
       ${own(b) ? '<div class="sub" data-c="power"></div>' : ''}
+      ${upgrades.length ? `<div data-c="upgrade">${upgrades.map(wide).join('')}</div>` : ''}
+      ${branches.length ? `<div data-c="branch"><div class="q">Specialise <span class="dim">· pick one</span></div>${branches.map(wide).join('')}</div>` : ''}
       <div class="desc">${BUILDING_TEXT[b.kind]}</div>
       ${own(b) && def.garrison ? `<div class="q">Garrison <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
-      ${upgrades.length ? `<div data-c="upgrade"><div class="q">Upgrade</div><div class="row">${upgrades.map(slot).join('')}</div></div>` : ''}
-      ${branches.length ? `<div data-c="branch"><div class="q">Specialise <span class="dim">· pick one</span></div><div class="row">${branches.map(slot).join('')}</div></div>` : ''}
       ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
       ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
