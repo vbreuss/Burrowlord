@@ -1,5 +1,6 @@
 import './style.css';
 import { Music } from './audio/music';
+import { isLanguage, setLanguage, type Language } from './i18n';
 import { GameRenderer } from './render/renderer';
 import { Game } from './sim/game';
 import { GOALS_DONE_KEY, Hud } from './ui/hud';
@@ -11,6 +12,15 @@ const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
 /** `?debug` on the dev server starts every map rich, to try out buildings and upgrades; never in a real build, where it would spoil shared scores. */
 const debug = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
 const DEBUG_RESOURCES = { gold: 99999, stone: 99999, iron: 99999, fungus: 99999, souls: 99999, crystal: 99999 };
+const LANGUAGE_KEY = 'burrowlord.language';
+
+function applyLanguage(lang: Language): void {
+  setLanguage(lang);
+  document.documentElement.lang = lang;
+}
+
+const storedLanguage = localStorage.getItem(LANGUAGE_KEY);
+if (isLanguage(storedLanguage)) applyLanguage(storedLanguage);
 
 /** Puts the seed into the address bar, so the URL is always a link to the map being played. */
 function createGame(seed: number): Game {
@@ -36,7 +46,7 @@ window.addEventListener('keydown', (e) => {
 const renderer = new GameRenderer(root);
 renderer.setGame(game);
 const input = new Input(renderer, () => game, togglePause);
-const hud = new Hud(root, input, renderer, () => game, {
+const hudActions = {
   newGame: (seed = randomSeed()) => {
     game = createGame(seed);
     renderer.setGame(game);
@@ -47,7 +57,14 @@ const hud = new Hud(root, input, renderer, () => game, {
     music.start();
     music.toggleMute();
   },
-});
+  setLanguage: (lang: Language) => {
+    applyLanguage(lang);
+    localStorage.setItem(LANGUAGE_KEY, lang);
+    hud.dispose();
+    hud = new Hud(root, input, renderer, () => game, hudActions);
+  },
+};
+let hud = new Hud(root, input, renderer, () => game, hudActions);
 
 if (import.meta.env.DEV) Object.assign(window, { burrowlord: { game: () => game, input, renderer } });
 

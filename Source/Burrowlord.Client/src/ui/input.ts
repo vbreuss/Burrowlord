@@ -1,5 +1,6 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX } from '../render/renderer';
+import { t } from '../i18n';
 import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
@@ -46,12 +47,12 @@ const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a0
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
-  if (!b.built) return 'It is still under construction.';
-  if (!game.isPowered(b)) return 'It has no power.';
-  if (b.queue.length >= CONFIG.queueLimit) return 'Its queue is full.';
-  if (action.type === 'tech' && game.techs.has(action.tech)) return 'Already researched.';
-  if (action.type === 'advance' && !game.nextEra()) return 'You have reached the last era.';
-  return 'Not unlocked yet, or not enough resources.';
+  if (!b.built) return t().problems.underConstruction;
+  if (!game.isPowered(b)) return t().problems.unpowered;
+  if (b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;
+  if (action.type === 'tech' && game.techs.has(action.tech)) return t().problems.researched;
+  if (action.type === 'advance' && !game.nextEra()) return t().problems.lastEra;
+  return t().problems.locked;
 }
 
 export class Input {
@@ -226,7 +227,7 @@ export class Input {
       const game = this.getGame();
       if (game.pickUp(press.id)) press.carrying = true;
       else {
-        if (game.hand.length >= CONFIG.handCapacity) game.log('Your hand is full. Drop someone first.');
+        if (game.hand.length >= CONFIG.handCapacity) game.log(t().problems.handFull);
         this.press = null;
       }
     }
@@ -267,13 +268,13 @@ export class Input {
           this.setTool('dig');
           break;
         case 'drop':
-          if (!game.drop(tile)) game.log('You can only drop units on free red floor.');
+          if (!game.drop(tile)) game.log(t().problems.dropFloor);
           break;
         case 'command':
           commandAt(game, [...this.selection], tile, unit ?? building);
           break;
         case 'rally':
-          if (!game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground or one of your towers.');
+          if (!game.setRally(selected!.id, tile)) game.log(t().problems.rallySpot);
           break;
         case 'slap':
           game.slap(unit!.id);
@@ -290,7 +291,7 @@ export class Input {
     this.press = null;
     if (press) {
       if (press.carrying) {
-        if (!game.drop(this.hover.tile)) game.log('You can only drop units on free red floor. Right-click there to drop them.');
+        if (!game.drop(this.hover.tile)) game.log(t().problems.dropFloorHint);
       } else if (game.commandable([press.id]).length > 0) {
         if (!e.shiftKey) this.selection.clear();
         this.selection.add(press.id);
@@ -347,7 +348,7 @@ export class Input {
     }
     const building = this.selectedBuilding;
     if ((e.code === 'Delete' || e.code === 'Backspace') && building) {
-      if (building.kind === 'heart') game.log('The Ember Core cannot be demolished.');
+      if (building.kind === 'heart') game.log(t().problems.coreDemolish);
       else if (game.demolish(building.id)) this.selectedBuildingId = -1;
       return;
     }

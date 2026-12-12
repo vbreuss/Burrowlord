@@ -1,8 +1,10 @@
 import type { Game } from './game';
 import type { Resource } from './types';
 
+export type ObjectiveId = 'dig' | 'tower' | 'burrow' | 'gnasher' | 'spell' | 'wave';
+
 export interface Objective {
-  text: string;
+  id: ObjectiveId;
   reward: { resource: Resource; amount: number };
   done(g: Game): boolean;
   /** Where the camera should look to work on this goal, if anywhere in particular. */
@@ -26,13 +28,13 @@ function roadSpot(g: Game): { x: number; y: number } | null {
 /** The first-session goals, taught in order; each pays a small reward. */
 export const OBJECTIVES: Objective[] = [
   {
-    text: `Dig out ${DIG_GOAL} earth tiles near your Core`,
+    id: 'dig',
     reward: { resource: 'stone', amount: 50 },
     done: (g) => g.tilesDug >= DIG_GOAL,
     focus: (g) => g.center(g.heart),
   },
   {
-    text: 'Build a Bone Tower beside the red road',
+    id: 'tower',
     reward: { resource: 'gold', amount: 50 },
     done: (g) => {
       const towers = finished(g, 'bonetower');
@@ -43,13 +45,13 @@ export const OBJECTIVES: Objective[] = [
     focus: roadSpot,
   },
   {
-    text: 'Build a Burrow for gold and housing',
+    id: 'burrow',
     reward: { resource: 'gold', amount: 30 },
     done: (g) => finished(g, 'burrow').length > 0,
     focus: (g) => g.center(g.heart),
   },
   {
-    text: 'Train a Gnasher in a War Pit',
+    id: 'gnasher',
     reward: { resource: 'fungus', amount: 40 },
     done: (g) => [...g.units, ...g.hand, ...g.buildings.flatMap((b) => b.garrison)].some((u) => u.kind === 'gnasher' && !u.dead),
     focus: (g) => {
@@ -58,13 +60,13 @@ export const OBJECTIVES: Objective[] = [
     },
   },
   {
-    text: 'Cast a spell: keys 4, 5 and 6',
+    id: 'spell',
     reward: { resource: 'souls', amount: 30 },
     done: (g) => g.spellsCast > 0,
     focus: roadSpot,
   },
   {
-    text: 'Survive the first wave',
+    id: 'wave',
     reward: { resource: 'gold', amount: 60 },
     done: (g) => (g.waves?.cleared(g) ?? 0) >= 1,
     focus: roadSpot,

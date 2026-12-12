@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
@@ -9,10 +10,10 @@ export type Tool = 'dig' | 'wall';
 export type TrayItem = 'wall' | BuildingKind;
 
 /** The build menus, one per bottom button, so the player finds a building by what it is for. */
-export const TRAY_SECTIONS: { title: string; icon: string; items: TrayItem[] }[] = [
-  { title: 'Buildings', icon: icon('buildings'), items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
-  { title: 'Towers', icon: icon('towers'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
-  { title: 'Traps', icon: icon('traps'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
+export const TRAY_SECTIONS: { icon: string; items: TrayItem[] }[] = [
+  { icon: icon('buildings'), items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
+  { icon: icon('towers'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
+  { icon: icon('traps'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
 ];
 
 
@@ -80,11 +81,11 @@ export function commandAt(game: Game, ids: number[], tile: number, target: Entit
   if (target && target.faction === 'hero' && target !== game.portal) return game.orderAttack(ids, target.id);
   if (target && isBuilding(target) && BUILDINGS[target.kind].garrison && target.faction === 'keeper') {
     const sent = game.orderGarrison(ids, target.id);
-    if (sent === 0) game.log('No tower nearby has room for them.');
+    if (sent === 0) game.log(t().problems.towerFull);
     return sent;
   }
   const moved = tile >= 0 ? game.orderMove(ids, tile) : 0;
-  if (moved === 0) game.log('Your creatures cannot go there.');
+  if (moved === 0) game.log(t().problems.cannotGo);
   return moved;
 }
 

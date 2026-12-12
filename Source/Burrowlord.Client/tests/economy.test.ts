@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, CONFIG, KEEPER_BUILDINGS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS } from '../src/sim/config';
-import { RESOURCES, type Cost, type UnitKind } from '../src/sim/types';
+import { t } from '../src/i18n';
+import { RESOURCES, type Cost, type TechId, type UnitKind } from '../src/sim/types';
 import { makeGame, run, runUntil } from './helpers';
 
 const BASE = [
@@ -69,16 +70,17 @@ describe('resource tiers', () => {
   const unitEra = new Map<UnitKind, number>();
   for (const kind of KEEPER_BUILDINGS) {
     const def = BUILDINGS[kind];
-    items.push({ name: def.name, era: def.era, cost: def.cost });
+    const text = t().buildings[kind];
+    items.push({ name: text.name, era: def.era, cost: def.cost });
     for (const u of def.trains ?? []) unitEra.set(u, def.era);
-    for (const up of def.upgrades ?? []) {
-      items.push(up);
+    (def.upgrades ?? []).forEach((up, k) => {
+      items.push({ name: text.upgrades![k], era: up.era, cost: up.cost });
       for (const u of up.trains ?? []) unitEra.set(u, up.era);
-    }
-    for (const branch of def.branches ?? []) items.push(branch);
+    });
+    (def.branches ?? []).forEach((branch, k) => items.push({ name: text.branches![k].name, era: branch.era, cost: branch.cost }));
   }
-  for (const [u, era] of unitEra) items.push({ name: UNIT_STATS[u].name, era: UNIT_ERA[u] ?? era, cost: UNIT_STATS[u].cost });
-  for (const tech of Object.values(TECHS)) items.push(tech);
+  for (const [u, era] of unitEra) items.push({ name: t().units[u].name, era: UNIT_ERA[u] ?? era, cost: UNIT_STATS[u].cost });
+  for (const [id, tech] of Object.entries(TECHS)) items.push({ name: t().techs[id as TechId].name, era: tech.era, cost: tech.cost });
 
   it.each(items)('$name costs its era’s advanced resource and none from other eras', ({ era, cost }) => {
     const rare = RESOURCES.filter((r) => RESOURCE_ERA[r] > 1 && (cost[r] ?? 0) > 0).map((r) => RESOURCE_ERA[r]);

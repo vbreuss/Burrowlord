@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CONFIG } from '../src/sim/config';
-import { DIG_GOAL, OBJECTIVES } from '../src/sim/objectives';
+import { DIG_GOAL, OBJECTIVES, type ObjectiveId } from '../src/sim/objectives';
 import { makeGame, run, runUntil } from './helpers';
 
 const DUNGEON = [
@@ -18,7 +18,7 @@ const DUNGEON = [
 
 const dungeon = (resources = {}) => makeGame(DUNGEON, { heroAI: false, objectives: true, resources });
 const step = (g: ReturnType<typeof dungeon>) => run(g, 0.1);
-const goal = (text: string) => OBJECTIVES.findIndex((o) => o.text.includes(text));
+const goal = (id: ObjectiveId) => OBJECTIVES.findIndex((o) => o.id === id);
 
 describe('first-session goals', () => {
   it('stay off unless the game asks for them, and can be switched on later', () => {
@@ -38,10 +38,10 @@ describe('first-session goals', () => {
     expect(g.objective).toBe(0);
     expect(g.resources.gold).toBe(0);
     g.tilesDug = DIG_GOAL;
-    g.objective = goal('Burrow');
+    g.objective = goal('burrow');
     step(g);
-    expect(g.objective).toBe(goal('Burrow') + 1);
-    expect(g.resources.gold).toBe(OBJECTIVES[goal('Burrow')].reward.amount);
+    expect(g.objective).toBe(goal('burrow') + 1);
+    expect(g.resources.gold).toBe(OBJECTIVES[goal('burrow')].reward.amount);
   });
 
   it('counts earth that Diglings dig out and pays stone, never past the stone cap', () => {
@@ -55,23 +55,23 @@ describe('first-session goals', () => {
 
   it('wants the Bone Tower beside the red road, not anywhere', () => {
     const g = dungeon({ gold: 0 });
-    g.objective = goal('Bone Tower');
+    g.objective = goal('tower');
     g.addBuilding('bonetower', 3, 7, true);
     step(g);
-    expect(g.objective, 'a tower far from the road guards nothing').toBe(goal('Bone Tower'));
+    expect(g.objective, 'a tower far from the road guards nothing').toBe(goal('tower'));
     g.addBuilding('bonetower', 10, 3, true);
     step(g);
-    expect(g.objective).toBe(goal('Bone Tower') + 1);
+    expect(g.objective).toBe(goal('tower') + 1);
     expect(g.resources.gold).toBe(50);
   });
 
   it('pays each reward only once', () => {
     const g = dungeon({ fungus: 0 });
-    g.objective = goal('Gnasher');
+    g.objective = goal('gnasher');
     g.spawnUnit('gnasher', g.grid.idx(6, 5));
     run(g, 3);
-    expect(g.earned.fungus, 'fighters eat fungus, so count what was paid rather than what is left').toBe(OBJECTIVES[goal('Gnasher')].reward.amount);
-    expect(g.objective).toBe(goal('Gnasher') + 1);
+    expect(g.earned.fungus, 'fighters eat fungus, so count what was paid rather than what is left').toBe(OBJECTIVES[goal('gnasher')].reward.amount);
+    expect(g.objective).toBe(goal('gnasher') + 1);
   });
 
   it('completes the spell goal on a successful cast and pays souls for empowering', () => {
@@ -89,9 +89,9 @@ describe('first-session goals', () => {
 
   it('ends with surviving the first wave, then the dungeon stands', () => {
     const g = makeGame(DUNGEON, { objectives: true, resources: { gold: 0 } });
-    g.objective = goal('first wave');
+    g.objective = goal('wave');
     step(g);
-    expect(g.objective).toBe(goal('first wave'));
+    expect(g.objective).toBe(goal('wave'));
     vi.spyOn(g.waves!, 'cleared').mockReturnValue(1);
     step(g);
     expect(g.objective).toBe(OBJECTIVES.length);
@@ -100,6 +100,6 @@ describe('first-session goals', () => {
 
   it('points the camera somewhere useful for every goal', () => {
     const g = dungeon();
-    for (const o of OBJECTIVES) expect(o.focus(g), o.text).not.toBeNull();
+    for (const o of OBJECTIVES) expect(o.focus(g), o.id).not.toBeNull();
   });
 });
