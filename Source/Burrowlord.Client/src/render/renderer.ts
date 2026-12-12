@@ -7,7 +7,7 @@ import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
 import { Effects } from './effects';
-import { buildBuildingModel, buildUnitModel, type BuildingModel, type UnitModel } from './models';
+import { buildBuildingModel, buildingStage, buildUnitModel, type BuildingModel, type UnitModel } from './models';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
@@ -118,8 +118,8 @@ interface BuildingView {
   group: THREE.Group;
   model: BuildingModel;
   bar: HpBar;
-  /** The level the model was built for: an upgraded War Pit changes shape. */
-  level: number;
+  /** The look the model was built for: upgrades, specialisations and new eras each change it. */
+  stage: number;
 }
 
 export interface Pick {
@@ -691,20 +691,22 @@ export class GameRenderer {
 
   private updateBuildings(): void {
     const seen = new Set<number>();
+    const era = this.game.era();
     for (const b of this.game.buildings) {
       seen.add(b.id);
       let view = this.buildingViews.get(b.id);
-      if (view && b.kind === 'warpit' && view.level !== b.level) {
+      const stage = buildingStage(b.kind, b.level, b.branch, era);
+      if (view && view.stage !== stage) {
         this.buildingGroup.remove(view.group);
         view = undefined;
       }
       if (!view) {
-        const model = buildBuildingModel(b.kind, b.level);
+        const model = buildBuildingModel(b.kind, stage);
         const group = new THREE.Group();
         group.userData.buildingId = b.id;
         const bar = createBar(b.size * 0.6, b.faction === 'hero', model.height + 0.35);
         group.add(model.root, bar.group);
-        view = { group, model, bar, level: b.level };
+        view = { group, model, bar, stage };
         this.buildingViews.set(b.id, view);
         this.buildingGroup.add(group);
       }

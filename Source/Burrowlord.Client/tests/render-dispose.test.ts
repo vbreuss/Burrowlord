@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../src/sim/config';
 import type { Building, BuildingKind, UnitKind } from '../src/sim/types';
-import { buildBuildingModel, buildUnitModel } from '../src/render/models';
+import { buildBuildingModel, buildingStage, buildUnitModel } from '../src/render/models';
 
 function resources(root: THREE.Object3D): Set<THREE.BufferGeometry | THREE.Material> {
   const found = new Set<THREE.BufferGeometry | THREE.Material>();
@@ -12,6 +12,21 @@ function resources(root: THREE.Object3D): Set<THREE.BufferGeometry | THREE.Mater
   return found;
 }
 
+const KINDS = Object.keys(BUILDINGS) as BuildingKind[];
+/** The highest level, last specialisation and last era reach every look a building has. */
+const stagesOf = (kind: BuildingKind) => Array.from({ length: buildingStage(kind, 3, 1, 4) + 1 }, (_, stage) => stage);
+const STAGES = KINDS.flatMap((kind) => stagesOf(kind).map((stage) => [kind, stage] as const));
+
+/** The space a model's solid parts take up; mist, steam and water are left out. */
+function solidBounds(root: THREE.Object3D): THREE.Box3 {
+  root.updateMatrixWorld(true);
+  const bounds = new THREE.Box3();
+  root.traverse((o) => {
+    if (o instanceof THREE.Mesh && !o.userData.effect) bounds.union(new THREE.Box3().setFromObject(o, true));
+  });
+  return bounds;
+}
+
 const UNITS: UnitKind[] = ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend', 'squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'ram'];
 
 describe('models', () => {
@@ -19,9 +34,40 @@ describe('models', () => {
     for (const kind of UNITS) {
       expect(resources(buildUnitModel(kind, 1).root), kind).toEqual(resources(buildUnitModel(kind, 2).root));
     }
-    for (const kind of Object.keys(BUILDINGS) as BuildingKind[]) {
-      expect(resources(buildBuildingModel(kind).root), kind).toEqual(resources(buildBuildingModel(kind).root));
+    for (const [kind, stage] of STAGES) {
+      expect(resources(buildBuildingModel(kind, stage).root), `${kind} ${stage}`).toEqual(resources(buildBuildingModel(kind, stage).root));
     }
+  });
+
+  it('grow taller with every stage, so an upgrade or a new era always looks like a step up', () => {
+    for (const kind of KINDS) {
+      const heights = stagesOf(kind).map((stage) => solidBounds(buildBuildingModel(kind, stage).root).max.y);
+      heights.forEach((h, stage) => {
+        if (stage === 0) return;
+        const before = BUILDINGS[kind].branches && stage === 3 ? 1 : stage - 1;
+        expect(h, `${kind} ${stage}`).toBeGreaterThan(heights[before]);
+      });
+    }
+  });
+
+  it('keep every solid part on the footprint, so growing never takes more space', () => {
+    for (const [kind, stage] of STAGES) {
+      const bounds = solidBounds(buildBuildingModel(kind, stage).root);
+      const half = BUILDINGS[kind].size / 2 + 0.02;
+      expect(Math.max(-bounds.min.x, bounds.max.x, -bounds.min.z, bounds.max.z), `${kind} ${stage}`).toBeLessThanOrEqual(half);
+    }
+  });
+
+  it('pick the look from level and specialisation for towers, and from the era for other buildings', () => {
+    expect(buildingStage('bonetower', 1, -1, 4)).toBe(0);
+    expect(buildingStage('bonetower', 2, -1, 1)).toBe(1);
+    expect(buildingStage('bonetower', 3, 0, 1)).toBe(2);
+    expect(buildingStage('bonetower', 3, 1, 1)).toBe(3);
+    expect(buildingStage('warpit', 3, -1, 1)).toBe(2);
+    expect(buildingStage('heart', 1, -1, 3)).toBe(2);
+    expect(buildingStage('archive', 1, -1, 2)).toBe(0);
+    expect(buildingStage('archive', 1, -1, 4)).toBe(2);
+    expect(buildingStage('spikes', 1, -1, 4)).toBe(0);
   });
 
   it('show the bone tower rank ring once upgraded, coloured by branch', () => {
