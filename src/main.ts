@@ -51,6 +51,10 @@ function frame(now: number): void {
       acc -= STEP;
     }
   }
+  for (const e of game.effects.splice(0)) {
+    renderer.effect(e);
+    music.effect(e);
+  }
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
   renderer.render(dt, input.hover, input.selection, input.selectedBuilding);

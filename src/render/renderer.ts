@@ -5,9 +5,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type Resource, type Shot, type Unit } from '../sim/types';
-import { buildBuildingModel, buildUnitModel, type BuildingModel } from './models';
+import { RESOURCES, Tile, type Building, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
+import { Effects } from './effects';
+import { buildBuildingModel, buildUnitModel, type BuildingModel, type UnitModel } from './models';
 import { createTextures, type Textures } from './textures';
+import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
 const WALL_HEIGHT = 1.4;
 /** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
@@ -70,12 +72,20 @@ interface HpBar {
 interface UnitView {
   group: THREE.Group;
   body: THREE.Group;
+  model: UnitModel;
   bar: HpBar;
   cargo: THREE.Mesh;
   ring: THREE.Mesh;
   lastX: number;
   lastY: number;
+  idleTime: number;
+  /** Seconds until the next footstep puff. */
+  stepTimer: number;
 }
+
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0 };
+const CLAIM_SPARK = 0xff5a44;
+const DUST_COLOR = 0x8a7060;
 
 interface BuildingView {
   group: THREE.Group;
@@ -136,6 +146,11 @@ export class GameRenderer {
   private floors!: THREE.InstancedMesh;
   private marks!: THREE.InstancedMesh;
   private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
+  /** Which wall mesh and instance draws each tile, so single walls can shake. */
+  private tileMesh: (THREE.InstancedMesh | null)[] = [];
+  private tileSlot = new Int32Array(0);
+  private shaken = new Set<number>();
+  private readonly effects = new Effects();
   private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
@@ -197,7 +212,7 @@ export class GameRenderer {
     this.rallyMarker.add(rallyPole, rallyFlag);
     this.rallyMarker.visible = false;
     this.dust = this.createDust();
-    this.scene.add(this.cursor, this.outline, this.selection, this.rallyMarker, this.dust);
+    this.scene.add(this.cursor, this.outline, this.selection, this.rallyMarker, this.dust, this.effects.group);
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -222,6 +237,8 @@ export class GameRenderer {
     this.unitViews.clear();
     for (const view of this.buildingViews.values()) this.buildingGroup.remove(view.group);
     this.buildingViews.clear();
+    this.effects.clear();
+    this.shaken.clear();
     this.buildTileMeshes();
     this.buildBanner();
     this.tilesKey = '';
@@ -338,7 +355,8 @@ export class GameRenderer {
       this.updateTiles();
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
-    this.updateUnits(selection);
+    this.updateUnits(dt, selection, hover);
+    this.effects.update(dt);
     this.updateBuildings();
     this.updateShots();
     this.updateBanner();
@@ -399,11 +417,16 @@ export class GameRenderer {
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     const counts = new Map<THREE.InstancedMesh, number>([[this.walls, 0], [this.goldWalls, 0], [this.ironWalls, 0], [this.floors, 0]]);
+    if (this.tileSlot.length !== g.size) this.tileSlot = new Int32Array(g.size);
+    this.tileMesh = new Array(g.size).fill(null);
+    this.shaken.clear();
     const place = (mesh: THREE.InstancedMesh, i: number) => {
       const k = counts.get(mesh)!;
       mesh.setMatrixAt(k, m);
       mesh.setColorAt(k, c);
       this.instanceTiles.get(mesh)![k] = i;
+      this.tileMesh[i] = mesh;
+      this.tileSlot[i] = k;
       counts.set(mesh, k + 1);
     };
     let marks = 0;
@@ -414,12 +437,12 @@ export class GameRenderer {
       const jitter = hash(i);
       const explored = this.game.revealed[i] === 1;
       if (!explored || !g.isOpen(i)) {
-        const h = WALL_HEIGHT + (explored && t === Tile.Bedrock ? 0.3 : 0) + jitter * 0.15;
+        const h = this.wallHeight(i);
         if (g.marked[i]) {
           m.makeScale(1, h + 0.06, 1).setPosition(x, (h + 0.06) / 2, y);
           this.marks.setMatrixAt(marks++, m);
         }
-        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).scale(new THREE.Vector3(1, h, 1)).setPosition(x, h / 2, y);
+        this.wallMatrix(i, m);
         c.setHex(explored ? TILE_COLORS[t] : UNEXPLORED_COLOR).multiplyScalar(0.85 + jitter * 0.3);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
         place(explored && t === Tile.Gold ? this.goldWalls : explored && t === Tile.Iron ? this.ironWalls : this.walls, i);
@@ -437,6 +460,73 @@ export class GameRenderer {
     }
     this.marks.count = marks;
     this.marks.instanceMatrix.needsUpdate = true;
+  }
+
+  private wallHeight(i: number): number {
+    const explored = this.game.revealed[i] === 1;
+    return WALL_HEIGHT + (explored && this.game.grid.tiles[i] === Tile.Bedrock ? 0.3 : 0) + hash(i) * 0.15;
+  }
+
+  private wallMatrix(i: number, m: THREE.Matrix4): void {
+    const h = this.wallHeight(i);
+    m.makeRotationY(Math.floor(hash(i) * 4) * (Math.PI / 2))
+      .scale(new THREE.Vector3(1, h, 1))
+      .setPosition(this.game.grid.x(i), h / 2, this.game.grid.y(i));
+  }
+
+  /** Jitters walls that are about to break (strength 0..1) and puts back the ones that no longer are. */
+  private shakeWalls(tiles: Map<number, number>): void {
+    const m = new THREE.Matrix4();
+    const touched = new Set<THREE.InstancedMesh>();
+    for (const i of [...this.shaken, ...tiles.keys()]) {
+      const mesh = this.tileMesh[i];
+      if (!mesh || mesh === this.floors) continue;
+      this.wallMatrix(i, m);
+      const s = tiles.get(i) ?? 0;
+      m.elements[12] += (Math.random() - 0.5) * 0.08 * s;
+      m.elements[14] += (Math.random() - 0.5) * 0.08 * s;
+      mesh.setMatrixAt(this.tileSlot[i], m);
+      touched.add(mesh);
+    }
+    for (const mesh of touched) mesh.instanceMatrix.needsUpdate = true;
+    this.shaken = new Set(tiles.keys());
+  }
+
+  /** Shows something that just happened in the simulation. */
+  effect(e: GameEffect): void {
+    const g = this.game.grid;
+    const at = (x: number, y: number) => this.game.revealed[g.idx(Math.round(x), Math.round(y))] === 1;
+    switch (e.type) {
+      case 'broke': {
+        const x = g.x(e.tile);
+        const y = g.y(e.tile);
+        if (!at(x, y)) return;
+        this.effects.burst(x, 0.7, y, CHIP_COLORS[e.was] ?? 0x5a4a40, { count: 22, speed: 2.4, up: 3.5, size: 0.12, life: 0.9, gravity: 9 });
+        this.effects.burst(x, 0.3, y, DUST_COLOR, { count: 12, speed: 1.2, up: 0.6, size: 0.22, life: 0.8, gravity: 0 });
+        return;
+      }
+      case 'claimed': {
+        const x = g.x(e.tile);
+        const y = g.y(e.tile);
+        this.effects.burst(x, 0.05, y, CLAIM_SPARK, { count: 14, speed: 1.6, up: 1.8, size: 0.06, life: 0.6, gravity: 2 });
+        return;
+      }
+      case 'deliver':
+        if (at(e.x, e.y)) this.effects.floatText(`+${Math.round(e.amount)}`, `#${CARGO_COLORS[e.resource].toString(16).padStart(6, '0')}`, e.x, 1.1, e.y);
+        return;
+      case 'harvest':
+        this.effects.burst(e.x, 0.4, e.y, CARGO_COLORS.fungus, { count: 10, speed: 0.8, up: 2.5, size: 0.08, life: 0.8, gravity: 5 });
+        return;
+      case 'pickup':
+        this.effects.burst(e.x, 0.4, e.y, 0xc080ff, { count: 16, speed: 1.2, up: 2.5, size: 0.06, life: 0.6, gravity: 0 });
+        return;
+      case 'drop':
+        this.effects.burst(e.x, 0.05, e.y, DUST_COLOR, { count: 14, speed: 1.8, up: 0.3, size: 0.18, life: 0.6, gravity: 0 });
+        return;
+      case 'slap':
+        this.effects.burst(e.x, 0.6, e.y, 0xffee66, { count: 12, speed: 2, up: 1.5, size: 0.07, life: 0.4, gravity: 0 });
+        return;
+    }
   }
 
   private buildBanner(): void {
@@ -628,8 +718,10 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
-  private updateUnits(selection: ReadonlySet<number>): void {
+  private updateUnits(dt: number, selection: ReadonlySet<number>, hover: Pick): void {
     const seen = new Set<number>();
+    const shaking = new Map<number, number>();
+    this.effects.beginRings();
     for (const u of this.game.units) {
       seen.add(u.id);
       let view = this.unitViews.get(u.id);
@@ -638,7 +730,8 @@ export class GameRenderer {
         this.unitViews.set(u.id, view);
         this.unitGroup.add(view.group);
       }
-      view.group.visible = this.isVisible(u);
+      const visible = this.isVisible(u);
+      view.group.visible = visible;
       const dx = u.x - view.lastX;
       const dy = u.y - view.lastY;
       const moving = dx * dx + dy * dy > 1e-6;
@@ -650,6 +743,7 @@ export class GameRenderer {
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
       view.group.position.set(u.x + ox, bob + float, u.y + oz);
+      if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, visible, shaking);
 
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
       view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
@@ -665,21 +759,68 @@ export class GameRenderer {
       this.unitGroup.remove(view.group);
       this.unitViews.delete(id);
     }
+    this.effects.endRings();
+    this.shakeWalls(shaking);
+    const hovered = hover.unit && hover.unit.kind === 'digling' && seen.has(hover.unit.id) ? hover.unit : null;
+    const icon = hovered ? (ACTIVITY_ICON[hovered.activity] ?? null) : null;
+    this.effects.showBubble(icon, hovered?.x, 1.35, hovered?.y);
+  }
+
+  /** Work poses, the dust and chips they throw, and a ring showing how far the job is. */
+  private animateDigling(u: Unit, view: UnitView, dt: number, moving: boolean, visible: boolean, shaking: Map<number, number>): void {
+    const working = isWorking(u);
+    view.idleTime = u.activity === 'idle' && !moving ? view.idleTime + dt : 0;
+    const target = working ? workTarget(this.game, u) : null;
+    if (target && (target.x !== u.x || target.y !== u.y)) view.group.rotation.y = Math.atan2(target.x - u.x, target.y - u.y);
+    const struck = view.model.animate?.(this.elapsed, { activity: u.activity, working, idleTime: view.idleTime, slapped: u.slapTimer > 0 }) ?? false;
+
+    if (moving && visible) {
+      view.stepTimer -= dt;
+      if (view.stepTimer <= 0) {
+        view.stepTimer = 0.28;
+        this.effects.burst(u.x, 0.04, u.y, DUST_COLOR, { count: 2, speed: 0.4, up: 0.3, size: 0.09, life: 0.45, gravity: 0 });
+      }
+    }
+    if (!target || !visible) return;
+    const progress = workProgress(this.game, u) ?? 0;
+    const mid = { x: (u.x + target.x) / 2, y: (u.y + target.y) / 2 };
+    switch (u.activity) {
+      case 'dig':
+        if (struck) this.effects.burst(mid.x, 0.45, mid.y, CHIP_COLORS[this.game.grid.tiles[u.target] as Tile] ?? 0x5a4a40, { count: 5, speed: 1.4, up: 2.2, size: 0.07, life: 0.5, gravity: 9 });
+        if (progress > 0.6) shaking.set(u.target, (progress - 0.6) / 0.4);
+        this.effects.ring(target.x, WALL_HEIGHT + 0.4, target.y, progress, 0xffd27a, this.camera);
+        return;
+      case 'claim':
+        if (struck) this.effects.burst(target.x, 0.05, target.y, CLAIM_SPARK, { count: 4, speed: 1, up: 0.8, size: 0.05, life: 0.4, gravity: 2 });
+        this.effects.ring(target.x, 0.6, target.y, progress, CLAIM_SPARK, this.camera);
+        return;
+      case 'build':
+        if (struck) this.effects.burst(mid.x, 0.35, mid.y, DUST_COLOR, { count: 4, speed: 0.9, up: 0.9, size: 0.12, life: 0.5, gravity: 0 });
+        return;
+      case 'repair':
+        if (struck) this.effects.burst(mid.x, 0.5, mid.y, 0xffb030, { count: 5, speed: 1.6, up: 1.6, size: 0.05, life: 0.35, gravity: 4 });
+        this.effects.ring(target.x, 1.9, target.y, progress, 0xffb030, this.camera);
+        return;
+      case 'farm':
+        this.effects.ring(u.x, 1.05, u.y, progress, CARGO_COLORS.fungus, this.camera);
+        return;
+    }
   }
 
   private createView(u: Unit): UnitView {
-    const model = buildUnitModel(u.kind);
+    const model = buildUnitModel(u.kind, u.id);
     const group = new THREE.Group();
     group.userData.unitId = u.id;
     const body = new THREE.Group();
     body.add(model.root);
     const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);
     const cargo = new THREE.Mesh(CARGO_GEOMETRY, CARGO_MATERIALS.gold);
-    cargo.position.y = model.height + 0.08;
+    if (u.kind === 'digling') cargo.position.set(0, 0.34, -0.2);
+    else cargo.position.y = model.height + 0.08;
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
     ring.raycast = () => {};
     group.add(body, bar.group, cargo, ring);
-    return { group, body, bar, cargo, ring, lastX: u.x, lastY: u.y };
+    return { group, body, model, bar, cargo, ring, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0 };
   }
 }

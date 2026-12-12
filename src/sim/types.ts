@@ -138,6 +138,14 @@ export interface Building {
 
 export type Entity = Unit | Building;
 
+/** Something worth showing or hearing, for the renderer and audio to pick up; the simulation never reads these. */
+export type GameEffect =
+  | { type: 'broke'; tile: number; was: Tile }
+  | { type: 'claimed'; tile: number }
+  | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
+  | { type: 'harvest'; x: number; y: number }
+  | { type: 'pickup' | 'drop' | 'slap'; x: number; y: number };
+
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
 export interface PowerLink {
   id: number;

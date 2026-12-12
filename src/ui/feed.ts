@@ -1,5 +1,5 @@
 import type { Message } from '../sim/game';
-import { RESOURCES, type Cost, type Resource } from '../sim/types';
+import { RESOURCES, type Cost, type Resource, type Unit } from '../sim/types';
 
 const zero = (): Record<Resource, number> => ({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 });
 
@@ -40,6 +40,19 @@ export function groupMessages(messages: readonly Message[], now: number, ttl: nu
     out.push({ text: m.text, count, age: now - m.time });
   }
   return out.slice(-max);
+}
+
+/** Diglings that have had nothing to do for at least `threshold` seconds; the short pause between two jobs does not count. */
+export class IdleTracker {
+  private readonly since = new Map<number, number>();
+
+  update(time: number, units: readonly Unit[], threshold: number): Unit[] {
+    const idle = units.filter((u) => u.kind === 'digling' && !u.dead && u.activity === 'idle' && u.path.length === 0);
+    const ids = new Set(idle.map((u) => u.id));
+    for (const id of [...this.since.keys()]) if (!ids.has(id) || time < this.since.get(id)!) this.since.delete(id);
+    for (const u of idle) if (!this.since.has(u.id)) this.since.set(u.id, time);
+    return idle.filter((u) => time - this.since.get(u.id)! >= threshold);
+  }
 }
 
 export function missingResources(resources: Record<Resource, number>, cost: Cost): Resource[] {

@@ -14,6 +14,7 @@ import {
   type Cost,
   type Entity,
   type Faction,
+  type GameEffect,
   type PowerLink,
   type QueueItem,
   type Resource,
@@ -59,6 +60,8 @@ export class Game {
   readonly messages: Message[] = [];
   readonly shots: Shot[] = [];
   readonly links: PowerLink[] = [];
+  /** Recent happenings for the renderer and audio; they drain it, and it stays short if nobody does. */
+  readonly effects: GameEffect[] = [];
   readonly techs = new Set<TechId>();
   readonly revealed: Uint8Array;
   readonly towerSlots: Point[];
@@ -679,6 +682,7 @@ export class Game {
     u.target = -1;
     u.thinkTimer = 0;
     this.hand.push(u);
+    this.effect({ type: 'pickup', x: u.x, y: u.y });
     return true;
   }
 
@@ -688,6 +692,7 @@ export class Game {
     u.x = this.grid.x(tile);
     u.y = this.grid.y(tile);
     this.units.push(u);
+    this.effect({ type: 'drop', x: u.x, y: u.y });
     return true;
   }
 
@@ -696,6 +701,7 @@ export class Game {
     if (!u || u.dead || u.faction !== 'keeper') return false;
     u.hp = Math.max(1, u.hp - u.maxHp * CONFIG.slapDamageFrac);
     u.slapTimer = CONFIG.slapDuration;
+    this.effect({ type: 'slap', x: u.x, y: u.y });
     return true;
   }
 
@@ -809,6 +815,7 @@ export class Game {
   digOut(i: number): { resource: Resource; amount: number } {
     const t = this.grid.tiles[i];
     this.grid.setTile(i, Tile.Floor);
+    this.effect({ type: 'broke', tile: i, was: t });
     if (t === Tile.Gold) return { resource: 'gold', amount: CONFIG.digYield.gold };
     if (t === Tile.Iron) return { resource: 'iron', amount: CONFIG.digYield.iron };
     return { resource: 'stone', amount: CONFIG.digYield.rock };
@@ -816,6 +823,7 @@ export class Game {
 
   deliver(u: Unit): void {
     for (const r of RESOURCES) {
+      if (u.cargo[r] > 0) this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount: u.cargo[r] });
       this.earn(r, u.cargo[r]);
       u.cargo[r] = 0;
     }
@@ -855,6 +863,11 @@ export class Game {
     } else {
       this.log(`Your ${unitName(target)} was killed!`);
     }
+  }
+
+  effect(e: GameEffect): void {
+    this.effects.push(e);
+    if (this.effects.length > 200) this.effects.shift();
   }
 
   log(text: string): void {

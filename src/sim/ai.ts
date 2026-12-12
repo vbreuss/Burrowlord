@@ -335,6 +335,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       u.timer -= work;
       if (u.timer <= 0) {
         grid.setTile(u.target, Tile.Claimed);
+        g.effect({ type: 'claimed', tile: u.target });
         setIdle(u);
       }
       return;
@@ -359,6 +360,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       u.timer -= work;
       if (u.timer <= 0) {
         u.cargo.fungus += g.farmYield();
+        g.effect({ type: 'harvest', x: u.x, y: u.y });
         setIdle(u);
       }
       return;

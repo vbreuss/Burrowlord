@@ -1,4 +1,5 @@
 import { createRng } from '../sim/rng';
+import type { GameEffect } from '../sim/types';
 import { BEATS_PER_BAR, composeBar, midiToFreq, type Bar } from './composer';
 
 const BEAT = 0.75;
@@ -44,6 +45,48 @@ export class Music {
 
   setTension(on: boolean): void {
     this.tension = on;
+  }
+
+  /** A short cue for what the player just did to a creature: a squeak when grabbed, a pop when dropped, a smack when slapped. */
+  effect(e: GameEffect): void {
+    const ctx = this.ctx;
+    if (!ctx || this.muted) return;
+    const t = ctx.currentTime;
+    if (e.type === 'pickup') this.chirp(700, 1500, t, 0.12, 0.12);
+    else if (e.type === 'drop') this.chirp(500, 220, t, 0.1, 0.12);
+    else if (e.type === 'slap') {
+      this.noise(t, 0.08, 0.35);
+      this.chirp(1200, 1900, t + 0.04, 0.14, 0.08);
+    }
+  }
+
+  private chirp(from: number, to: number, t: number, length: number, peak: number): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(peak, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + length);
+    const filter = ctx.createBiquadFilter();
+    filter.frequency.value = 2500;
+    osc.connect(filter).connect(env).connect(this.dry);
+    osc.start(t);
+    osc.stop(t + length + 0.05);
+  }
+
+  private noise(t: number, length: number, peak: number): void {
+    const ctx = this.ctx!;
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * length), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const env = ctx.createGain();
+    env.gain.value = peak;
+    src.connect(env).connect(this.dry);
+    src.start(t);
   }
 
   private schedule(): void {

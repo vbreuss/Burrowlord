@@ -1,0 +1,215 @@
+import * as THREE from 'three';
+
+const MAX_PARTICLES = 600;
+const TEXT_LIFE = 1.4;
+const RING_SEGMENTS = 28;
+
+interface Particle {
+  x: number;
+  y: number;
+  z: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  age: number;
+  life: number;
+  size: number;
+  gravity: number;
+  color: THREE.Color;
+}
+
+export interface BurstOptions {
+  count: number;
+  speed: number;
+  /** Extra upward speed. */
+  up: number;
+  size: number;
+  life: number;
+  gravity: number;
+}
+
+/** Short-lived eye candy: flying chips and dust, rising numbers, progress rings and a thought bubble. */
+export class Effects {
+  readonly group = new THREE.Group();
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly particles: Particle[] = [];
+  private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
+  private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
+  private ringsUsed = 0;
+  private readonly bubble: THREE.Sprite;
+  private readonly textures = new Map<string, THREE.CanvasTexture>();
+  private readonly matrix = new THREE.Matrix4();
+
+  constructor() {
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MAX_PARTICLES);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.raycast = () => {};
+    this.mesh.setColorAt(0, new THREE.Color());
+    this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+    this.bubble.renderOrder = 10;
+    this.bubble.scale.setScalar(0.55);
+    this.bubble.visible = false;
+    this.bubble.raycast = () => {};
+    this.group.add(this.mesh, this.bubble);
+  }
+
+  clear(): void {
+    this.particles.length = 0;
+    for (const t of this.texts) this.group.remove(t.sprite);
+    this.texts.length = 0;
+  }
+
+  burst(x: number, y: number, z: number, color: number, o: BurstOptions): void {
+    for (let k = 0; k < o.count && this.particles.length < MAX_PARTICLES; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = o.speed * (0.4 + Math.random() * 0.6);
+      this.particles.push({
+        x,
+        y,
+        z,
+        vx: Math.cos(a) * s,
+        vy: o.up * (0.5 + Math.random() * 0.5),
+        vz: Math.sin(a) * s,
+        age: 0,
+        life: o.life * (0.7 + Math.random() * 0.6),
+        size: o.size * (0.6 + Math.random() * 0.8),
+        gravity: o.gravity,
+        color: new THREE.Color(color).multiplyScalar(0.8 + Math.random() * 0.4),
+      });
+    }
+  }
+
+  floatText(text: string, color: string, x: number, y: number, z: number): void {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(`t:${text}:${color}`, () => drawText(text, color)), depthTest: false, transparent: true }));
+    sprite.renderOrder = 11;
+    sprite.scale.set(0.9, 0.45, 1);
+    sprite.position.set(x, y, z);
+    sprite.raycast = () => {};
+    this.group.add(sprite);
+    this.texts.push({ sprite, age: 0 });
+  }
+
+  /** Call before drawing this frame's rings. */
+  beginRings(): void {
+    this.ringsUsed = 0;
+  }
+
+  ring(x: number, y: number, z: number, progress: number, color: number, camera: THREE.Camera): void {
+    if (this.ringsUsed === this.rings.length) this.rings.push(this.createRing());
+    const { root, fill } = this.rings[this.ringsUsed++];
+    root.visible = true;
+    root.position.set(x, y, z);
+    root.quaternion.copy(camera.quaternion);
+    fill.geometry.setDrawRange(0, 6 * Math.round(RING_SEGMENTS * Math.min(1, Math.max(0, progress))));
+    (fill.material as THREE.MeshBasicMaterial).color.setHex(color);
+  }
+
+  endRings(): void {
+    for (let k = this.ringsUsed; k < this.rings.length; k++) this.rings[k].root.visible = false;
+  }
+
+  showBubble(icon: string | null, x = 0, y = 0, z = 0): void {
+    this.bubble.visible = icon !== null;
+    if (!icon) return;
+    (this.bubble.material as THREE.SpriteMaterial).map = this.texture(`b:${icon}`, () => drawBubble(icon));
+    this.bubble.position.set(x, y, z);
+  }
+
+  update(dt: number): void {
+    let n = 0;
+    for (let k = this.particles.length - 1; k >= 0; k--) {
+      const p = this.particles[k];
+      p.age += dt;
+      if (p.age >= p.life) {
+        this.particles.splice(k, 1);
+        continue;
+      }
+      p.vy -= p.gravity * dt;
+      p.x += p.vx * dt;
+      p.y = Math.max(0.02, p.y + p.vy * dt);
+      p.z += p.vz * dt;
+      const s = p.size * (1 - p.age / p.life);
+      this.matrix.makeScale(s, s, s).setPosition(p.x, p.y, p.z);
+      this.mesh.setMatrixAt(n, this.matrix);
+      this.mesh.setColorAt(n, p.color);
+      n++;
+    }
+    this.mesh.count = n;
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+
+    for (let k = this.texts.length - 1; k >= 0; k--) {
+      const t = this.texts[k];
+      t.age += dt;
+      t.sprite.position.y += dt * 0.8;
+      (t.sprite.material as THREE.SpriteMaterial).opacity = Math.min(1, 2 * (1 - t.age / TEXT_LIFE));
+      if (t.age >= TEXT_LIFE) {
+        this.group.remove(t.sprite);
+        (t.sprite.material as THREE.SpriteMaterial).dispose();
+        this.texts.splice(k, 1);
+      }
+    }
+  }
+
+  private createRing(): { root: THREE.Group; fill: THREE.Mesh } {
+    const root = new THREE.Group();
+    const back = new THREE.Mesh(new THREE.RingGeometry(0.13, 0.2, RING_SEGMENTS), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthTest: false }));
+    const geometry = new THREE.RingGeometry(0.14, 0.19, RING_SEGMENTS, 1, Math.PI / 2, -Math.PI * 2);
+    const fill = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ depthTest: false, side: THREE.DoubleSide }));
+    back.renderOrder = 9;
+    fill.renderOrder = 10;
+    back.raycast = fill.raycast = () => {};
+    root.add(back, fill);
+    this.group.add(root);
+    return { root, fill };
+  }
+
+  private texture(key: string, draw: () => HTMLCanvasElement): THREE.CanvasTexture {
+    let t = this.textures.get(key);
+    if (!t) {
+      t = new THREE.CanvasTexture(draw());
+      t.colorSpace = THREE.SRGBColorSpace;
+      this.textures.set(key, t);
+    }
+    return t;
+  }
+}
+
+function drawText(text: string, color: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.font = 'bold 38px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = '#1a0c06';
+  ctx.strokeText(text, 64, 34);
+  ctx.fillStyle = color;
+  ctx.fillText(text, 64, 34);
+  return c;
+}
+
+function drawBubble(icon: string): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 96;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = 'rgba(245, 230, 200, 0.92)';
+  ctx.strokeStyle = '#5a3a1a';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(48, 42, 34, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(30, 84, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = '40px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(icon, 48, 44);
+  return c;
+}

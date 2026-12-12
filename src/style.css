@@ -105,6 +105,14 @@ kbd {
   color: #ff6a4a;
 }
 
+.pill.idle {
+  cursor: pointer;
+}
+
+.pill.idle b {
+  color: #ffd27a;
+}
+
 #status {
   position: absolute;
   top: 10px;

@@ -1,8 +1,8 @@
 import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type UnitKind } from '../sim/types';
-import { groupMessages, missingResources, RateTracker } from './feed';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON } from './text';
@@ -23,6 +23,8 @@ const RESOURCE_TEXT: Record<Resource, string> = {
   souls: 'Harvested from slain heroes and razed hero buildings.',
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+/** Seconds without a job before a Digling counts as idle. */
+const IDLE_AFTER = 3;
 const TOAST_TTL = 8;
 
 const TILE_NAME: Record<Tile, string> = {
@@ -73,6 +75,9 @@ export class Hud {
   private readonly trayCards = new Map<BuildingKind, HTMLElement>();
   private readonly minimap: Minimap;
   private readonly rates = new RateTracker();
+  private readonly idleTracker = new IdleTracker();
+  private idle: Unit[] = [];
+  private idleCursor = 0;
   private game!: Game;
   private cardFor = -1;
   private queueKey = '';
@@ -92,6 +97,7 @@ export class Hud {
         ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
+        <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
       </div>
       <div id="status" class="leather">
         <span class="seal" data-el="era"></span>
@@ -162,6 +168,11 @@ export class Hud {
     }
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
     this.el.restart.addEventListener('click', () => this.actions.restart());
+    this.el.idle.addEventListener('click', () => {
+      if (!this.idle.length) return;
+      const u = this.idle[this.idleCursor++ % this.idle.length];
+      this.renderer.focus(u.x, u.y);
+    });
     this.el.selAggressive.addEventListener('click', () => this.input.setStance('aggressive'));
     this.el.selGuard.addEventListener('click', () => this.input.setStance('guard'));
     this.el.selRetreat.addEventListener('click', () => this.input.toggleRetreat());
@@ -185,6 +196,9 @@ export class Hud {
     const cut = game.links.filter((l) => l.hp <= 0).length;
     this.el.power.textContent = [dark ? `${dark} unpowered` : '', cut ? `${cut} cut` : ''].filter(Boolean).join(' · ') || 'ok';
     this.el.power.parentElement!.classList.toggle('short', dark + cut > 0);
+    this.idle = this.idleTracker.update(game.time, game.units, IDLE_AFTER);
+    this.el.idle.style.display = this.idle.length ? '' : 'none';
+    this.el.idleCount.textContent = `${this.idle.length} idle`;
 
     const era = game.era();
     this.el.era.textContent = ROMAN[era];
@@ -405,6 +419,7 @@ export class Hud {
     const [kind, id] = this.tip.split(':');
     const have = game.resources;
     if (kind === 'r') {
+      if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')
         return '<b>Power</b><br>The Heart powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';

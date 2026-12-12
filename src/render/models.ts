@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../sim/config';
-import type { Building, BuildingKind, UnitKind } from '../sim/types';
+import type { Activity, Building, BuildingKind, UnitKind } from '../sim/types';
 
 const materials = new Map<string, THREE.Material>();
 
@@ -26,28 +26,118 @@ function eyes(root: THREE.Group, y: number, z: number, spread: number, size: num
   for (const side of [-1, 1]) root.add(part(new THREE.SphereGeometry(size, 8, 6), material, side * spread, y, z));
 }
 
+export interface UnitPose {
+  activity: Activity;
+  /** At its job rather than walking there. */
+  working: boolean;
+  /** Seconds spent with nothing to do. */
+  idleTime: number;
+  slapped: boolean;
+}
+
 export interface UnitModel {
   root: THREE.Group;
   height: number;
+  /** Poses the model; returns true on the frame a tool strikes, so the renderer can throw chips or dust. */
+  animate?: (time: number, pose: UnitPose) => boolean;
 }
 
-function digling(): UnitModel {
+function digling(seed: number): UnitModel {
   const root = new THREE.Group();
-  root.add(part(new THREE.ConeGeometry(0.2, 0.42, 10), mat(0xa85a24), 0, 0.21, 0));
-  root.add(part(new THREE.SphereGeometry(0.15, 12, 10), mat(0xd9822b), 0, 0.5, 0));
-  for (const side of [-1, 1]) {
-    const ear = part(new THREE.ConeGeometry(0.05, 0.18, 6), mat(0xd9822b), side * 0.13, 0.62, 0);
+  const body = new THREE.Group();
+  root.add(body);
+  body.add(part(new THREE.ConeGeometry(0.2, 0.42, 10), mat(0xa85a24), 0, 0.21, 0));
+  const head = new THREE.Group();
+  head.position.y = 0.5;
+  body.add(head);
+  head.add(part(new THREE.SphereGeometry(0.15, 12, 10), mat(0xd9822b)));
+  const ears = [-1, 1].map((side) => {
+    const ear = part(new THREE.ConeGeometry(0.05, 0.18, 6), mat(0xd9822b), side * 0.13, 0.12, 0);
     ear.rotation.z = -side * 0.7;
-    root.add(ear);
-  }
-  eyes(root, 0.52, 0.13, 0.055, 0.035, 0xff5533);
+    head.add(ear);
+    return ear;
+  });
+  const eyeGroup = new THREE.Group();
+  eyes(eyeGroup, 0.02, 0.13, 0.055, 0.035, 0xff5533);
+  head.add(eyeGroup);
+  const mouth = part(new THREE.SphereGeometry(0.045, 8, 6), mat(0x2a0a05), 0, -0.06, 0.13);
+  mouth.scale.set(1, 0.2, 0.5);
+  head.add(mouth);
   const pick = new THREE.Group();
-  pick.add(part(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), mat(0x6b4a2a)));
-  pick.add(part(new THREE.BoxGeometry(0.24, 0.04, 0.04), mat(0x9aa0a8, { metalness: 0.7, roughness: 0.3 }), 0, 0.2, 0));
-  pick.position.set(0.22, 0.3, 0.06);
-  pick.rotation.z = -0.35;
-  root.add(pick);
-  return { root, height: 0.68 };
+  pick.add(part(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), mat(0x6b4a2a), 0, 0.17, 0));
+  pick.add(part(new THREE.BoxGeometry(0.24, 0.04, 0.04), mat(0x9aa0a8, { metalness: 0.7, roughness: 0.3 }), 0, 0.37, 0));
+  pick.position.set(0.2, 0.26, 0.04);
+  body.add(pick);
+
+  let lastPhase = 0;
+  /** Phase 0..1 of a repeating swing; true once per cycle when it passes the strike point. */
+  const cycle = (t: number, rate: number, strike: number) => {
+    const phase = (t * rate + seed * 0.37) % 1;
+    const struck = lastPhase < strike && phase >= strike;
+    lastPhase = phase;
+    return { phase, struck };
+  };
+
+  return {
+    root,
+    height: 0.68,
+    animate(t, pose) {
+      body.position.y = 0;
+      body.rotation.set(0, 0, 0);
+      head.rotation.x = 0;
+      pick.visible = true;
+      pick.rotation.set(0, 0, -0.35);
+      eyeGroup.scale.set(1, pose.slapped ? 0.3 : 1, 1);
+      ears.forEach((ear, k) => {
+        ear.rotation.x = pose.slapped ? -0.9 : 0;
+        ear.rotation.z = (k === 0 ? 1 : -1) * (pose.slapped ? 1.2 : 0.7);
+      });
+      mouth.scale.set(1, pose.slapped ? 0.7 : 0.2, 0.5);
+      if (!pose.working) {
+        if (pose.activity !== 'idle' || pose.idleTime < 1.5) return false;
+        body.position.y = -0.1;
+        body.rotation.x = -0.15;
+        pick.rotation.set(0.3, 0, -1.3);
+        const yawn = (t + seed) % 7 < 0.9;
+        if (yawn) {
+          mouth.scale.set(1, 1.1, 0.6);
+          eyeGroup.scale.y = 0.25;
+          head.rotation.x = -0.25;
+        } else head.rotation.x = Math.sin(t * 0.8 + seed) * 0.08;
+        return false;
+      }
+      switch (pose.activity) {
+        case 'dig': {
+          const { phase, struck } = cycle(t, 1.6, 0.75);
+          const angle = phase < 0.7 ? -1.7 * (phase / 0.7) : -1.7 + 3 * Math.min(1, (phase - 0.7) / 0.08);
+          pick.rotation.set(angle, 0, -0.15);
+          body.rotation.x = phase > 0.7 && phase < 0.9 ? 0.25 : -0.05;
+          return struck;
+        }
+        case 'build':
+        case 'repair': {
+          const { phase, struck } = cycle(t, 3, 0.8);
+          pick.rotation.set(phase < 0.8 ? -1.1 * (phase / 0.8) : -1.1 + 2 * ((phase - 0.8) / 0.2), 0, -0.2);
+          body.rotation.x = 0.1;
+          return struck;
+        }
+        case 'claim': {
+          const { phase, struck } = cycle(t, 2.2, 0.5);
+          body.position.y = Math.sin(phase * Math.PI * 2) > 0 ? Math.sin(phase * Math.PI * 2) * 0.14 : 0;
+          pick.rotation.set(0.4, 0, -0.9);
+          return struck;
+        }
+        case 'farm': {
+          const { phase, struck } = cycle(t, 1.2, 0.6);
+          body.position.y = -0.08;
+          body.rotation.x = 0.35 + Math.sin(phase * Math.PI * 2) * 0.12;
+          pick.visible = false;
+          return struck;
+        }
+      }
+      return false;
+    },
+  };
 }
 
 function gnasher(): UnitModel {
@@ -154,10 +244,11 @@ function priest(): UnitModel {
   return { root, height: 1.05 };
 }
 
-export function buildUnitModel(kind: UnitKind): UnitModel {
+/** `seed` staggers animations so a crowd of the same unit does not move in lockstep. */
+export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
   switch (kind) {
     case 'digling':
-      return digling();
+      return digling(seed);
     case 'gnasher':
       return gnasher();
     case 'shade':
