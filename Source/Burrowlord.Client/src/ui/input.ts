@@ -94,7 +94,10 @@ export class Input {
     canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
     window.addEventListener('pointerup', (e) => this.onUp(e));
-    document.documentElement.addEventListener('pointerleave', () => (this.pointerInside = false));
+    // In fullscreen the browser reports a leave once the cursor hits the screen edge, which is exactly where edge scrolling must keep going.
+    document.documentElement.addEventListener('pointerleave', () => {
+      if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) this.pointerInside = false;
+    });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       renderer.zoomBy(e.deltaY > 0 ? 1.1 : 1 / 1.1);
