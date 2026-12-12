@@ -128,6 +128,7 @@ export function generateMap(seed: number): MapData {
     const shore = grid.tiles[i] !== Tile.Water && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Water);
     if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 8)) grid.tiles[i] = Tile.Mud;
   }
+  carveLane(rng,{ x: HERO_CAVE.x0 + 1 + Math.floor(rng() * 5), y: HERO_CAVE.y1 }, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, set);
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y + 7, Tile.Crystal);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
@@ -155,6 +156,29 @@ export function generateMap(seed: number): MapData {
       { x: 42, y: 8 },
     ],
   };
+}
+
+/**
+ * Digs the heroes' road to the Core. Every bend heads towards the goal, so the lane is as short as any tunnel
+ * and heroes stay on it instead of digging shortcuts.
+ */
+function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: number; y: number }, set: (x: number, y: number, t: Tile) => void): void {
+  const fractions = () => [...Array.from({ length: 4 }, () => rng()).sort(), 1];
+  const xs = fractions();
+  const ys = fractions();
+  let { x, y } = from;
+  for (let k = 0; k < xs.length; k++) {
+    const tx = Math.round(from.x + (to.x - from.x) * xs[k]);
+    const ty = Math.round(from.y + (to.y - from.y) * ys[k]);
+    for (const axis of rng() < 0.5 ? ['x', 'y'] : ['y', 'x']) {
+      while (axis === 'x' ? x !== tx : y !== ty) {
+        set(x, y, Tile.Floor);
+        if (axis === 'x') x += Math.sign(tx - x);
+        else y += Math.sign(ty - y);
+      }
+    }
+  }
+  set(x, y, Tile.Floor);
 }
 
 /** Like a random walk, but also spreads over open floor: lakes, lava flows and chasms cut through caves too. */

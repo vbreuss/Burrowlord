@@ -88,6 +88,15 @@ describe('generateMap', () => {
     }
   });
 
+  it('digs an open road from the hero base to the Core, so raiders never have to tunnel', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const game = Game.create(seed);
+      const route = game.raidRoute();
+      expect(route.length, `seed ${seed}`).toBeGreaterThan(20);
+      expect(route.every((i) => game.grid.isWalkable(i)), `seed ${seed}`).toBe(true);
+    }
+  });
+
   it('plays a whole opening: diglings mine, and the first wave reaches the dungeon', () => {
     const game = Game.create(3);
     const h = game.heart;
