@@ -1189,11 +1189,12 @@ export class Game {
     if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
+    const to = this.center(target);
     if (ranged) {
       const from = this.center(attacker);
-      const to = this.center(target);
       this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow' });
     }
+    if (!isBuilding(attacker)) this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y });
     this.damage(target, this.mitigate(target, raw, magic));
   }
 
