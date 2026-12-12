@@ -80,7 +80,7 @@ kbd {
 
 .pill {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 2px;
   padding: 3px 9px;
   border-radius: 8px;
