@@ -1,0 +1,77 @@
+import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
+
+/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera. */
+export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O'];
+
+export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff' };
+
+export const BUILDING_ICON: Record<BuildingKind, string> = {
+  heart: '❤️',
+  burrow: '🕳️',
+  storage: '📦',
+  farm: '🍄',
+  warpit: '⚔️',
+  archive: '📜',
+  forge: '⚒️',
+  spire: '🗼',
+  den: '🦴',
+  keep: '🏰',
+  barracks: '🛡️',
+  chapel: '⛪',
+  tower: '🗼',
+};
+
+export const BUILDING_TEXT: Record<BuildingKind, string> = {
+  heart: 'The core of your dungeon. Trains Diglings and advances your era. Lose it and you lose.',
+  burrow: 'Houses 5 more creatures. Fighters nearby slowly heal.',
+  storage: 'Diglings drop their loot here: build it near your digging for shorter trips.',
+  farm: 'A Digling tends it and brings the fungus home.',
+  warpit: 'Trains Gnashers, sturdy melee brutes.',
+  archive: 'Researches upgrades for your Diglings.',
+  forge: 'Forges claws and hides for your fighters.',
+  spire: 'Trains fast Shades and ranged Warlocks.',
+  den: 'Trains the mighty Horror and, in the Abyss, the Fiend.',
+  keep: 'The heart of the heroes. Raze it to win.',
+  barracks: 'Trains squires, archers, dwarves and paladins.',
+  chapel: 'Trains priests who heal other heroes.',
+  tower: 'Shoots any creature that comes close.',
+};
+
+export const UNIT_ICON: Record<UnitKind, string> = {
+  digling: '⛏️',
+  gnasher: '👹',
+  shade: '👻',
+  warlock: '🔮',
+  horror: '🐙',
+  fiend: '😈',
+  squire: '🗡️',
+  archer: '🏹',
+  priest: '✨',
+  dwarf: '⚒️',
+  paladin: '🛡️',
+};
+
+export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
+  digling: 'Digs, claims, builds, farms and hauls. Cannot fight.',
+  gnasher: 'Cheap, sturdy melee brute.',
+  shade: 'Fast, hard-hitting but fragile.',
+  warlock: 'Casts bolts from range.',
+  horror: 'A slow, enormous wall of flesh. Takes 3 population.',
+  fiend: 'An elite demon. Takes 2 population.',
+};
+
+export const TECH_ICON: Record<TechId, string> = {
+  era2: '🌒',
+  era3: '🌓',
+  era4: '🌑',
+  tireless: '💪',
+  bigPacks: '🎒',
+  deepSight: '👁️',
+  fungalBloom: '🌱',
+  claws1: '🗡️',
+  claws2: '⚔️',
+  hide1: '🛡️',
+  hide2: '🪨',
+};
+
+export const TOOL_ICON = { dig: '⛏️', command: '✋', banner: '🚩', demolish: '💥' } as const;

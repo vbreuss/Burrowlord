@@ -24,7 +24,7 @@ window.addEventListener('keydown', (e) => {
 const renderer = new GameRenderer(root);
 renderer.setGame(game);
 const input = new Input(renderer, () => game, togglePause);
-const hud = new Hud(root, input, {
+const hud = new Hud(root, input, renderer, () => game, {
   restart: () => {
     game = Game.create(newSeed());
     renderer.setGame(game);

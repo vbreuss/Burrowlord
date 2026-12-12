@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import type { Building, BuildingKind, Entity, Unit } from '../sim/types';
+import type { Building, BuildingKind, Entity, TechId, Unit, UnitKind } from '../sim/types';
 
 export type Tool = 'dig' | 'command' | 'banner' | 'demolish';
 
@@ -58,6 +58,19 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
 export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
   if (target && target.faction === 'hero') return game.orderAttack(ids, target.id);
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
+}
+
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId };
+
+/** A building's train and research slots in a fixed order, so each keeps its hotkey once researched. */
+export function buildingActions(b: Building): BuildingAction[] {
+  if (b.faction !== 'keeper') return [];
+  const def = BUILDINGS[b.kind];
+  return [...(def.trains ?? []).map((unit) => ({ type: 'unit' as const, unit })), ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech }))];
+}
+
+export function runAction(game: Game, b: Building, action: BuildingAction): boolean {
+  return action.type === 'unit' ? game.queueUnit(b.id, action.unit) : game.queueTech(b.id, action.tech);
 }
 
 export type RightClick = 'cancelPlacing' | 'drop' | 'rally' | 'command' | 'slap' | 'none';

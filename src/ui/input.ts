@@ -1,8 +1,23 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX } from '../render/renderer';
+import { KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, Stance } from '../sim/types';
-import { applyTool, commandAt, edgeScroll, placementRect, rightClickAction, selectInRect, TOOLS, tryPlace, type Rect, type Tool } from './tools';
+import { HOTKEYS } from './text';
+import {
+  applyTool,
+  buildingActions,
+  commandAt,
+  edgeScroll,
+  placementRect,
+  rightClickAction,
+  runAction,
+  selectInRect,
+  TOOLS,
+  tryPlace,
+  type Rect,
+  type Tool,
+} from './tools';
 
 const PAN_SPEED = 12;
 const EDGE_MARGIN = 8;
@@ -25,6 +40,8 @@ export class Input {
   /** Building waiting to be placed with the next click. */
   placing: BuildingKind | null = null;
   placementProblem: string | null = null;
+  trayOpen = false;
+  helpOpen = false;
   selectedBuildingId = -1;
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
   readonly selection = new Set<number>();
@@ -68,6 +85,7 @@ export class Input {
 
   startPlacing(kind: BuildingKind): void {
     this.placing = kind;
+    this.trayOpen = false;
     this.selectedBuildingId = -1;
   }
 
@@ -83,6 +101,7 @@ export class Input {
   reset(): void {
     this.selection.clear();
     this.selectedBuildingId = -1;
+    this.trayOpen = false;
     this.setTool('dig');
   }
 
@@ -188,6 +207,23 @@ export class Input {
     if (PAN_KEYS[e.code]) {
       this.keys.add(e.code);
       e.preventDefault();
+    }
+    if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
+    if (e.code === 'KeyB') {
+      this.trayOpen = !this.trayOpen;
+      this.placing = null;
+      return;
+    }
+    const slot = HOTKEYS.indexOf(e.key.toUpperCase());
+    const building = this.selectedBuilding;
+    if (slot >= 0 && this.trayOpen) {
+      if (KEEPER_BUILDINGS[slot]) this.startPlacing(KEEPER_BUILDINGS[slot]);
+      return;
+    }
+    if (slot >= 0 && building) {
+      const action = buildingActions(building)[slot];
+      if (action) runAction(this.getGame(), building, action);
+      return;
     }
     const n = Number(e.key);
     if (n >= 1 && n <= TOOLS.length) this.setTool(TOOLS[n - 1]);

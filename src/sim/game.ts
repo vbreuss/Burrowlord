@@ -56,6 +56,8 @@ export class Game {
   readonly keep: Building | null;
   readonly commander: HeroCommander | null;
   resources: Record<Resource, number>;
+  /** Everything ever gathered, so the UI can show income rates regardless of spending. */
+  readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 };
   time = 0;
   status: Status = 'playing';
   /** Tile of the War Banner, or -1. */
@@ -538,9 +540,14 @@ export class Game {
 
   deliver(u: Unit): void {
     for (const r of RESOURCES) {
-      this.resources[r] += u.cargo[r];
+      this.earn(r, u.cargo[r]);
       u.cargo[r] = 0;
     }
+  }
+
+  private earn(r: Resource, amount: number): void {
+    this.resources[r] += amount;
+    this.earned[r] += amount;
   }
 
   /** Resolves one attack: damage minus armor (at least 1), with a visible projectile for ranged attackers. */
@@ -563,11 +570,11 @@ export class Game {
     target.dead = true;
     if (isBuilding(target)) {
       const def = BUILDINGS[target.kind];
-      this.resources.souls += def.souls ?? 0;
+      this.earn('souls', def.souls ?? 0);
       this.log(target.faction === 'hero' ? `The heroes' ${def.name} has been destroyed!` : `Your ${def.name} was destroyed!`);
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
-      this.resources.souls += UNIT_STATS[target.kind].souls;
+      this.earn('souls', UNIT_STATS[target.kind].souls);
       this.log(`A ${unitName(target)} has been slain.`);
     } else {
       this.log(`Your ${unitName(target)} was killed!`);

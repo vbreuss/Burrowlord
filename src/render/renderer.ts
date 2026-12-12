@@ -218,6 +218,29 @@ export class GameRenderer {
     this.zoom = Math.min(2.2, Math.max(0.45, this.zoom * factor));
   }
 
+  /** Centres the camera on a tile position. */
+  focus(x: number, y: number): void {
+    const g = this.game.grid;
+    this.target.set(Math.min(g.width, Math.max(0, x)), 0, Math.min(g.height, Math.max(0, y)));
+  }
+
+  /** Viewport pixel position of a world point; tile x/y map to world x/z. */
+  worldToScreen(x: number, height: number, y: number): { x: number; y: number } {
+    const v = new THREE.Vector3(x, height, y).project(this.camera);
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Where the four screen corners hit the ground, in tile coordinates. */
+  viewCorners(): { x: number; y: number }[] {
+    const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hit = new THREE.Vector3();
+    return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([nx, ny]) => {
+      this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
+      return this.raycaster.ray.intersectPlane(ground, hit) ? { x: hit.x, y: hit.z } : { x: this.target.x, y: this.target.z };
+    });
+  }
+
   pick(clientX: number, clientY: number): Pick {
     const rect = this.canvas.getBoundingClientRect();
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);

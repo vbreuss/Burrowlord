@@ -1,16 +1,35 @@
+import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type TechId, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type Resource, type TechId, type UnitKind } from '../sim/types';
+import { groupMessages, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
-import { TOOLS, type Tool } from './tools';
+import { Minimap } from './minimap';
+import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT } from './text';
+import { buildingActions, runAction, TOOLS, type BuildingAction, type Tool } from './tools';
 
-const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'Banner', demolish: 'Demolish' };
+const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'War Banner', demolish: 'Demolish' };
+const TOOL_TEXT: Record<Tool, string> = {
+  dig: 'Drag over walls to mark them. Diglings dig them out and haul the loot home.',
+  command: 'Drag to select creatures, right-click to move or attack.',
+  banner: 'Plant a banner your idle creatures gather at. Costs gold over time.',
+  demolish: 'Click one of your buildings to tear it down for half its cost.',
+};
+const RESOURCE_TEXT: Record<Resource, string> = {
+  gold: 'Dig gold seams (the glowing yellow walls).',
+  stone: 'Dig plain earth.',
+  iron: 'Dig iron veins (the bluish speckled walls).',
+  fungus: 'Grown in Fungus Farms, tended by Diglings.',
+  souls: 'Harvested from slain heroes and razed hero buildings.',
+};
+const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+const TOAST_TTL = 8;
 
 const TILE_NAME: Record<Tile, string> = {
   [Tile.Bedrock]: 'Impenetrable bedrock',
-  [Tile.Rock]: `Earth (${CONFIG.digYield.rock} stone)`,
-  [Tile.Gold]: `Gold seam (${CONFIG.digYield.gold} gold)`,
-  [Tile.Iron]: `Iron vein (${CONFIG.digYield.iron} iron)`,
+  [Tile.Rock]: `Earth · ${CONFIG.digYield.rock} stone`,
+  [Tile.Gold]: `Gold seam · ${CONFIG.digYield.gold} gold`,
+  [Tile.Iron]: `Iron vein · ${CONFIG.digYield.iron} iron`,
   [Tile.Floor]: 'Unclaimed floor',
   [Tile.Claimed]: 'Claimed floor',
 };
@@ -20,9 +39,13 @@ function formatTime(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
-function formatCost(cost: Cost): string {
+function dot(r: Resource): string {
+  return `<i class="dot" style="background:${RESOURCE_COLORS[r]};color:${RESOURCE_COLORS[r]}"></i>`;
+}
+
+function formatCost(cost: Cost, have?: Record<Resource, number>): string {
   return RESOURCES.filter((r) => cost[r])
-    .map((r) => `<span class="res res-${r}"></span>${cost[r]}`)
+    .map((r) => `<span class="${have && have[r] < cost[r]! ? 'short' : ''}">${dot(r)}${cost[r]}</span>`)
     .join(' ');
 }
 
@@ -34,82 +57,103 @@ function setHtml(el: HTMLElement, html: string): void {
   }
 }
 
+function actionKey(a: BuildingAction): string {
+  return a.type === 'unit' ? `u:${a.unit}` : `t:${a.tech}`;
+}
+
 export class Hud {
   private readonly el: Record<string, HTMLElement> = {};
-  private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
-  private readonly buildButtons = new Map<BuildingKind, HTMLButtonElement>();
-  private readonly trainButtons = new Map<UnitKind, HTMLButtonElement>();
-  private readonly techButtons = new Map<TechId, HTMLButtonElement>();
-  private musicButton!: HTMLButtonElement;
+  private readonly toolButtons = new Map<Tool, HTMLElement>();
+  private readonly trayCards = new Map<BuildingKind, HTMLElement>();
+  private readonly minimap: Minimap;
+  private readonly rates = new RateTracker();
   private game!: Game;
-  private panelFor = -1;
+  private cardFor = -1;
   private queueKey = '';
+  /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
+  private tip: string | null = null;
 
   constructor(
     root: HTMLElement,
     private readonly input: Input,
+    private readonly renderer: GameRenderer,
+    getGame: () => Game,
     private readonly actions: { restart: () => void; toggleMusic: () => void },
   ) {
     root.insertAdjacentHTML(
       'beforeend',
-      `<div id="topbar">
-        ${RESOURCES.map((r) => `<span class="stat" title="${RESOURCE_NAMES[r]}"><span class="res res-${r}"></span><b data-el="res-${r}"></b></span>`).join('')}
-        <span class="stat" title="Population">☗ <b data-el="pop"></b></span>
-        <span class="stat">Era: <b data-el="era"></b></span>
-        <span class="stat" data-el="raid"></span>
-        <span class="stat dim" data-el="clock"></span>
+      `<div id="res" class="leather" data-el="res">
+        ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
       </div>
-      <div id="panel" data-el="panel"></div>
-      <div id="bottom">
-        <div id="hand" data-el="hand"></div>
-        <div id="selection" data-el="selection">
+      <div id="status" class="leather">
+        <span class="seal" data-el="era"></span>
+        <span class="eraName" data-el="eraName"></span>
+        <span class="raid"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
+        <span class="dim" data-el="clock"></span>
+      </div>
+      <div id="toasts" data-el="toasts"></div>
+      <div id="card" class="leather" data-el="card"></div>
+      <div id="stack">
+        <div id="hand" class="leather" data-el="hand"></div>
+        <div id="selection" class="leather" data-el="selection">
           <span data-el="selCount"></span>
-          <button data-el="selAggressive"><span class="key">F</span>Aggressive</button>
-          <button data-el="selGuard"><span class="key">G</span>Guard here</button>
-          <button data-el="selRetreat"><span class="key">R</span><span data-el="selRetreatLabel"></span></button>
+          <button data-el="selAggressive"><kbd>F</kbd>Attack</button>
+          <button data-el="selGuard"><kbd>G</kbd>Guard here</button>
+          <button data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
         </div>
-        <div id="feed">
-          <div id="log" data-el="log"></div>
-          <div id="info" data-el="info"></div>
-        </div>
-        <div id="buildbar" data-el="buildbar"></div>
-        <div id="toolbar"></div>
+        <div id="tray" class="leather" data-el="tray"></div>
       </div>
-      <div id="help">
-        <b>Burrowlord</b><br>
-        Left-drag: dig marks · 1–4: tools · Esc: cancel<br>
-        Click a building: train &amp; research · Right-click: rally point<br>
-        Command (2): select creatures, right-click to move / attack<br>
-        Left-click creature: pick up · Right-click: drop / slap<br>
-        WASD / edge / middle-drag: pan · Wheel: zoom · Space: pause · M: music
+      <div id="dock" class="leather" data-el="dock"></div>
+      <div id="right">
+        <div id="info" class="parchment" data-el="info"></div>
+        <div id="mapframe" class="leather" data-el="mapframe"></div>
+      </div>
+      <div id="help" class="parchment" data-el="help">
+        <h4>How to rule</h4>
+        <b>Dig</b>: drag over walls · Diglings dig, claim and haul<br>
+        <b>B</b>: build menu · click a building to train &amp; research<br>
+        <b>Q E R T Y U I O</b>: slots in the build menu or building card<br>
+        Right-click ground with a building selected: rally point<br>
+        <b>Command (2)</b>: select creatures, right-click to move / attack<br>
+        Left-click creature: pick up · right-click: drop / slap<br>
+        WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
+        Space: pause · M: music · H: this help
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><button data-el="restart">Play again</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
+    this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
-    const toolbar = root.querySelector('#toolbar')!;
     TOOLS.forEach((tool, k) => {
-      const button = document.createElement('button');
-      const cost = tool === 'banner' ? `<small>${formatCost(CONFIG.bannerCost)}</small>` : '';
-      button.innerHTML = `<span class="key">${k + 1}</span>${TOOL_LABEL[tool]}${cost}`;
-      button.addEventListener('click', () => this.input.setTool(tool));
-      toolbar.appendChild(button);
-      this.toolButtons.set(tool, button);
+      const b = this.round(TOOL_ICON[tool], String(k + 1), `tool:${tool}`);
+      b.addEventListener('click', () => this.input.setTool(tool));
+      this.toolButtons.set(tool, b);
     });
-    this.musicButton = document.createElement('button');
-    this.musicButton.className = 'music';
-    this.musicButton.addEventListener('click', () => this.actions.toggleMusic());
-    toolbar.appendChild(this.musicButton);
+    this.el.dock.insertAdjacentHTML('beforeend', '<span class="sep"></span>');
+    this.round('🏗️', 'B', 'tool:build').addEventListener('click', () => {
+      this.input.trayOpen = !this.input.trayOpen;
+      this.input.placing = null;
+    });
+    this.round('🎵', 'M', 'tool:music').addEventListener('click', () => this.actions.toggleMusic());
+    this.round('❔', 'H', 'tool:help').addEventListener('click', () => (this.input.helpOpen = !this.input.helpOpen));
 
-    for (const kind of KEEPER_BUILDINGS) {
-      const button = document.createElement('button');
-      button.addEventListener('click', () => this.input.startPlacing(kind));
-      this.el.buildbar.appendChild(button);
-      this.buildButtons.set(kind, button);
+    KEEPER_BUILDINGS.forEach((kind, k) => {
+      const card = document.createElement('div');
+      card.className = 'bcard';
+      card.dataset.tip = `b:${kind}`;
+      card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[kind]}</div><div class="nm">${BUILDINGS[kind].name}</div><div class="ct"></div>`;
+      card.addEventListener('click', () => this.input.startPlacing(kind));
+      this.el.tray.appendChild(card);
+      this.trayCards.set(kind, card);
+    });
+
+    for (const panel of [this.el.res, this.el.dock, this.el.tray, this.el.card]) {
+      panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
+      panel.addEventListener('pointerleave', () => (this.tip = null));
     }
-
-    this.el.panel.addEventListener('click', (e) => this.onPanelClick(e));
+    this.el.card.addEventListener('click', (e) => this.onCardClick(e));
     this.el.restart.addEventListener('click', () => this.actions.restart());
     this.el.selAggressive.addEventListener('click', () => this.input.setStance('aggressive'));
     this.el.selGuard.addEventListener('click', () => this.input.setStance('guard'));
@@ -117,41 +161,67 @@ export class Hud {
   }
 
   update(game: Game, paused: boolean, musicOn: boolean): void {
-    if (this.game !== game) this.panelFor = -1;
+    if (this.game !== game) this.cardFor = -1;
     this.game = game;
-    setHtml(this.musicButton, `<span class="key">M</span>Music<small>${musicOn ? 'on' : 'off'}</small>`);
-    for (const r of RESOURCES) this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
-    this.el.pop.textContent = `${game.popUsed()} / ${game.popCap()}`;
-    this.el.era.textContent = ERA_NAMES[game.era()];
-    const raiding = game.heroes().some((h) => h.stance === 'aggressive');
+    const tipCost = this.tipCost();
+    const short = tipCost ? missingResources(game.resources, tipCost) : [];
+    const rates = this.rates.update(game.time, game.earned);
+    for (const r of RESOURCES) {
+      this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
+      this.el[`rate-${r}`].textContent = rates[r] >= 1 ? `+${Math.round(rates[r])}` : '';
+      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r));
+    }
+    const housed = game.popUsed() >= game.popCap();
+    this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
+    this.el.pop.parentElement!.classList.toggle('short', housed);
+
+    const era = game.era();
+    this.el.era.textContent = ROMAN[era];
+    this.el.eraName.textContent = ERA_NAMES[era];
     const c = game.commander;
-    this.el.raid.innerHTML = raiding ? '<span class="warn">⚔ Heroes are raiding!</span>' : c ? `⚔ Next raid in ${formatTime(c.nextRaid - game.time)}` : '';
+    const raiding = game.heroes().some((h) => h.stance === 'aggressive');
+    if (raiding) {
+      setHtml(this.el.raid, '<span class="warn">Heroes are raiding!</span>');
+      this.el.ring.style.background = '#ff3a2a';
+    } else if (c) {
+      const interval = c.raids === 0 ? CONFIG.heroFirstRaid : CONFIG.heroRaidInterval;
+      const left = c.nextRaid - game.time;
+      setHtml(this.el.raid, `Raid in ${formatTime(left)}`);
+      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
+    }
     this.el.clock.textContent = formatTime(game.time);
 
-    for (const [tool, button] of this.toolButtons) button.classList.toggle('active', !this.input.placing && tool === this.input.tool);
-    for (const [kind, button] of this.buildButtons) {
+    for (const [tool, button] of this.toolButtons) button.classList.toggle('on', !this.input.placing && !this.input.trayOpen && tool === this.input.tool);
+    this.el.dock.querySelector('[data-tip="tool:build"]')!.classList.toggle('on', this.input.trayOpen || !!this.input.placing);
+    this.el.dock.querySelector('[data-tip="tool:music"]')!.classList.toggle('off', !musicOn);
+    this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
+
+    this.el.tray.style.display = this.input.trayOpen ? 'flex' : 'none';
+    for (const [kind, card] of this.trayCards) {
       const def = BUILDINGS[kind];
-      const locked = def.era > game.era();
-      setHtml(button, `${def.name}<small>${locked ? `🔒 ${ERA_NAMES[def.era]}` : formatCost(def.cost)}</small>`);
-      button.disabled = locked || !game.canAfford(def.cost);
-      button.classList.toggle('active', this.input.placing === kind);
+      const locked = def.era > era;
+      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">🔒 ${ERA_NAMES[def.era]}</span>` : formatCost(def.cost, game.resources));
+      card.classList.toggle('locked', locked);
+      card.classList.toggle('poor', !locked && !game.canAfford(def.cost));
     }
-    this.updatePanel(game);
+
+    this.updateCard(game);
+    this.updateToasts(game);
 
     const selected = game.commandable([...this.input.selection]);
     this.el.selection.style.display = selected.length ? 'flex' : 'none';
     if (selected.length) {
       const guarding = selected.filter((u) => u.stance === 'guard').length;
-      this.el.selCount.textContent = `${selected.length} selected${guarding ? ` (${guarding} guarding)` : ''}`;
+      this.el.selCount.textContent = `${selected.length} selected${guarding ? ` · ${guarding} guarding` : ''}`;
       this.el.selRetreatLabel.textContent = `Retreat when hurt: ${selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off'}`;
     }
-    this.el.hand.textContent = game.hand.length ? `Hand: ${game.hand.map(unitName).join(', ')}` : '';
+    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click claimed floor to drop` : '';
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
-    this.el.log.innerHTML = game.messages
-      .slice(-6)
-      .map((m) => `<div>${m.text}</div>`)
-      .join('');
-    this.el.info.innerHTML = this.describeHover(game);
+
+    const info = this.describeTip(game) ?? this.describeHover(game);
+    setHtml(this.el.info, info);
+    this.el.info.style.display = info ? 'block' : 'none';
+    this.minimap.draw(performance.now() / 1000);
     this.el.paused.style.display = paused && game.status === 'playing' ? 'block' : 'none';
 
     this.el.overlay.style.display = game.status === 'playing' ? 'none' : 'flex';
@@ -162,101 +232,178 @@ export class Hud {
     }
   }
 
-  private buildPanel(b: Building): void {
+  private round(icon: string, key: string, tip: string): HTMLElement {
+    const b = document.createElement('button');
+    b.className = 'round';
+    b.dataset.tip = tip;
+    b.innerHTML = `${icon}<kbd>${key}</kbd>`;
+    this.el.dock.appendChild(b);
+    return b;
+  }
+
+  private updateToasts(game: Game): void {
+    const toasts = groupMessages(game.messages, game.time, TOAST_TTL, 4);
+    setHtml(
+      this.el.toasts,
+      toasts.map((t) => `<div class="toast leather">${t.text}${t.count > 1 ? `<span class="n">×${t.count}</span>` : ''}</div>`).join(''),
+    );
+    this.el.toasts.querySelectorAll<HTMLElement>('.toast').forEach((e, k) => (e.style.opacity = String(Math.min(1, (TOAST_TTL - toasts[k].age) / 2))));
+  }
+
+  private buildCard(b: Building): void {
     const def = BUILDINGS[b.kind];
-    const own = b.faction === 'keeper';
-    this.trainButtons.clear();
-    this.techButtons.clear();
-    const train = own ? (def.trains ?? []) : [];
-    const research = own ? (def.researches ?? []) : [];
-    this.el.panel.innerHTML = `
-      <h3>${def.name}${own ? '' : ' <span class="dim">(heroes)</span>'}</h3>
-      <div data-p="status"></div>
-      ${train.length ? `<div class="section">Train</div><div class="buttons">${train.map((k) => `<button data-train="${k}">${UNIT_STATS[k].name}<small>${formatCost(UNIT_STATS[k].cost)}</small></button>`).join('')}</div>` : ''}
-      ${research.length ? `<div class="section">Research</div><div class="buttons">${research.map((t) => `<button data-tech="${t}" title="${TECHS[t].description}">${TECHS[t].name}<small></small></button>`).join('')}</div>` : ''}
-      ${train.length || research.length ? '<div class="section">Queue <span class="dim">(click to cancel)</span></div><div data-p="queue" class="queue"></div>' : ''}
-      ${train.length ? '<div class="dim hint">Right-click the ground to set a rally point.</div>' : ''}
-      ${own && b.kind !== 'heart' ? '<button data-demolish="1" class="danger">Demolish</button>' : ''}`;
-    this.el.panel.querySelectorAll<HTMLButtonElement>('[data-train]').forEach((e) => this.trainButtons.set(e.dataset.train as UnitKind, e));
-    this.el.panel.querySelectorAll<HTMLButtonElement>('[data-tech]').forEach((e) => this.techButtons.set(e.dataset.tech as TechId, e));
-    this.panelFor = b.id;
+    const actions = buildingActions(b);
+    const units = actions.filter((a) => a.type === 'unit');
+    const techs = actions.filter((a) => a.type === 'tech');
+    const slot = (a: BuildingAction) => {
+      const k = actions.indexOf(a);
+      const icon = a.type === 'unit' ? UNIT_ICON[a.unit] : TECH_ICON[a.tech];
+      return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${icon}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
+    };
+    this.el.card.innerHTML = `
+      <h3>${BUILDING_ICON[b.kind]} ${def.name}${b.faction === 'hero' ? ' <span class="dim">· heroes</span>' : ''}</h3>
+      <div class="hp"><span data-c="hp"></span></div>
+      <div class="sub" data-c="status"></div>
+      <div class="desc">${BUILDING_TEXT[b.kind]}</div>
+      ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
+      ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
+      ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
+      ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
+      ${b.faction === 'keeper' && b.kind !== 'heart' ? '<button class="danger" data-demolish="1">Demolish</button>' : ''}`;
+    this.cardFor = b.id;
     this.queueKey = '';
   }
 
-  private updatePanel(game: Game): void {
+  private updateCard(game: Game): void {
     const b = this.input.selectedBuilding;
-    this.el.panel.style.display = b ? 'block' : 'none';
+    this.el.card.style.display = b ? 'block' : 'none';
     if (!b) return;
-    if (this.panelFor !== b.id) this.buildPanel(b);
+    if (this.cardFor !== b.id) this.buildCard(b);
     const def = BUILDINGS[b.kind];
-    const status = this.el.panel.querySelector<HTMLElement>('[data-p="status"]')!;
-    status.textContent = b.built ? `HP ${Math.ceil(b.hp)} / ${b.maxHp}` : `Under construction: ${Math.floor((100 * b.progress) / def.buildTime)}%`;
+    const ratio = b.built ? b.hp / b.maxHp : b.progress / def.buildTime;
+    this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
+    this.el.card.querySelector<HTMLElement>('[data-c="status"]')!.textContent = b.built
+      ? `HP ${Math.ceil(b.hp)} / ${b.maxHp}`
+      : `Under construction · ${Math.floor(100 * ratio)}%`;
+
+    const actions = buildingActions(b);
     const full = b.queue.length >= CONFIG.queueLimit;
-    for (const [kind, button] of this.trainButtons) {
-      const era = UNIT_ERA[kind] ?? 1;
-      button.disabled = !b.built || full || !game.canTrain(kind) || !game.canAfford(UNIT_STATS[kind].cost);
-      button.title = game.canTrain(kind) ? '' : `Requires the ${ERA_NAMES[era]}`;
+    this.el.card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
+      const a = actions[Number(button.dataset.slot)];
+      if (a.type === 'unit') {
+        button.disabled = !b.built || full || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
+      } else {
+        button.style.display = game.techs.has(a.tech) ? 'none' : '';
+        button.disabled = !b.built || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
+      }
+    });
+
+    const queue = this.el.card.querySelector<HTMLElement>('[data-c="queue"]');
+    if (queue) {
+      const key = b.queue.map((q) => (q.type === 'unit' ? q.unit : q.tech)).join(',');
+      if (key !== this.queueKey) {
+        this.queueKey = key;
+        queue.innerHTML = b.queue.length
+          ? b.queue.map((q, k) => `<button class="round small" data-cancel="${k}">${q.type === 'unit' ? UNIT_ICON[q.unit] : TECH_ICON[q.tech]}</button>`).join('')
+          : '<span class="dim">empty</span>';
+      }
+      const head = b.queue[0];
+      const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
+      if (head && first) {
+        const total = head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : TECHS[head.tech].time;
+        first.style.background = `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - head.remaining / total))}%, #ffffff12 0)`;
+      }
     }
-    for (const [tech, button] of this.techButtons) {
-      const t = TECHS[tech];
-      button.style.display = game.techs.has(tech) ? 'none' : '';
-      button.disabled = !b.built || full || !game.canResearch(tech) || !game.canAfford(t.cost);
-      const locked = t.era > game.era() ? `🔒 ${ERA_NAMES[t.era]}` : t.requires && !game.techs.has(t.requires) ? `needs ${TECHS[t.requires].name}` : formatCost(t.cost);
-      setHtml(button.querySelector('small')!, locked);
-    }
-    const queue = this.el.panel.querySelector<HTMLElement>('[data-p="queue"]');
-    if (!queue) return;
-    const key = b.queue.map((q) => (q.type === 'unit' ? q.unit : q.tech)).join(',');
-    if (key !== this.queueKey) {
-      this.queueKey = key;
-      queue.innerHTML = b.queue.length
-        ? b.queue.map((q, k) => `<button data-cancel="${k}">${q.type === 'unit' ? UNIT_STATS[q.unit].name : TECHS[q.tech].name}${k === 0 ? '<span class="progress"><span></span></span>' : ''}</button>`).join('')
-        : '<span class="dim">empty</span>';
-    }
-    const head = b.queue[0];
-    const bar = queue.querySelector<HTMLElement>('.progress span');
-    if (head && bar) {
-      const total = head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : TECHS[head.tech].time;
-      bar.style.width = `${Math.round(100 * (1 - head.remaining / total))}%`;
-    }
+
+    const c = game.center(b);
+    const p = this.renderer.worldToScreen(c.x + b.size / 2, 1.5, c.y);
+    const w = this.el.card.offsetWidth;
+    const h = this.el.card.offsetHeight;
+    this.el.card.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, p.x + 30))}px`;
+    this.el.card.style.top = `${Math.min(window.innerHeight - h - 90, Math.max(64, p.y - h / 2))}px`;
   }
 
-  private onPanelClick(e: MouseEvent): void {
+  private onCardClick(e: MouseEvent): void {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { train, tech, cancel, demolish } = button.dataset;
-    if (train) this.game.queueUnit(b.id, train as UnitKind);
-    else if (tech) this.game.queueTech(b.id, tech as TechId);
+    const { slot, cancel, demolish } = button.dataset;
+    if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
     else if (demolish && this.game.demolish(b.id)) this.input.selectedBuildingId = -1;
+  }
+
+  private tipCost(): Cost | null {
+    const [kind, id] = (this.tip ?? '').split(':');
+    if (kind === 'b') return BUILDINGS[id as BuildingKind].cost;
+    if (kind === 'u') return UNIT_STATS[id as UnitKind].cost;
+    if (kind === 't') return TECHS[id as TechId].cost;
+    if (this.tip === 'tool:banner') return CONFIG.bannerCost;
+    return null;
+  }
+
+  private describeTip(game: Game): string | null {
+    if (!this.tip) return null;
+    const [kind, id] = this.tip.split(':');
+    const have = game.resources;
+    if (kind === 'r') {
+      if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build Burrows to house more.';
+      const r = id as Resource;
+      return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
+    }
+    if (kind === 'tool') {
+      if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on claimed ground; Diglings build them.';
+      if (id === 'music') return '<b>Music</b> <kbd>M</kbd>';
+      if (id === 'help') return '<b>Help</b> <kbd>H</kbd>';
+      const tool = id as Tool;
+      return `<b>${TOOL_LABEL[tool]}</b><br>${TOOL_TEXT[tool]}${tool === 'banner' ? `<div class="cost">${formatCost(CONFIG.bannerCost, have)}</div>` : ''}`;
+    }
+    if (kind === 'b') {
+      const def = BUILDINGS[id as BuildingKind];
+      const lock = def.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[def.era]}</div>` : '';
+      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s</div>${lock}`;
+    }
+    if (kind === 'u') {
+      const s = UNIT_STATS[id as UnitKind];
+      const era = UNIT_ERA[id as UnitKind] ?? 1;
+      const lock = era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[era]}</div>` : '';
+      const stats = s.damage > 0 ? `HP ${s.hp} · Dmg ${s.damage} · Armor ${s.armor}${s.range > 2 ? ' · ranged' : ''} · Pop ${s.pop}` : `HP ${s.hp} · Pop ${s.pop}`;
+      return `<b>${s.name}</b><br>${UNIT_TEXT[id as UnitKind] ?? ''}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ⏱ ${s.trainTime}s</div>${lock}`;
+    }
+    if (kind === 't') {
+      const t = TECHS[id as TechId];
+      const lock =
+        t.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[t.era]}</div>` : t.requires && !game.techs.has(t.requires) ? `<div class="warn">Requires ${TECHS[t.requires].name}</div>` : '';
+      return `<b>${t.name}</b><br>${t.description}<div class="cost">${formatCost(t.cost, have)} · ⏱ ${t.time}s</div>${lock}`;
+    }
+    return null;
   }
 
   private describeHover(game: Game): string {
     if (this.input.placing) {
       const name = BUILDINGS[this.input.placing].name;
-      return this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : `Click to place the ${name} · Right-click to cancel`;
+      return this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : `Click to place the <b>${name}</b> · right-click to cancel`;
     }
     const { unit, building, tile } = this.input.hover;
     if (unit) {
       const name = unitName(unit);
       const hp = `HP ${Math.ceil(unit.hp)}/${unit.maxHp}`;
-      if (unit.faction === 'hero') return `<b>${name}</b> (hero) · ${hp} · ${unit.stance === 'aggressive' ? 'raiding' : 'guarding'}`;
+      if (unit.faction === 'hero') return `<b>${name}</b> · hero · ${hp} · ${unit.stance === 'aggressive' ? 'raiding' : 'guarding'}`;
       if (unit.kind === 'digling') {
-        const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${Math.floor(unit.cargo[r])} ${RESOURCE_NAMES[r].toLowerCase()}`);
-        return `<b>${name}</b> · ${hp} · ${unit.activity}${cargo.length ? ` · carrying ${cargo.join(', ')}` : ''}`;
+        const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${dot(r)}${Math.floor(unit.cargo[r])}`);
+        return `<b>${name}</b> · ${hp} · ${unit.activity}${cargo.length ? ` · carrying ${cargo.join(' ')}` : ''}`;
       }
       return `<b>${name}</b> · ${hp} · ${unit.activity} · ${unit.stance}${unit.retreat ? ' · retreats when hurt' : ''}`;
     }
     if (building) {
       const def = BUILDINGS[building.kind];
       const state = building.built ? `HP ${Math.ceil(building.hp)}/${building.maxHp}` : `under construction (${Math.floor((100 * building.progress) / def.buildTime)}%)`;
-      return `<b>${def.name}</b>${building.faction === 'hero' ? ' (heroes)' : ''} · ${state}`;
+      return `<b>${def.name}</b>${building.faction === 'hero' ? ' · heroes' : ''} · ${state}`;
     }
     if (tile < 0) return '';
-    if (!game.revealed[tile]) return game.grid.marked[tile] ? 'Unexplored (marked for digging)' : 'Unexplored';
+    if (!game.revealed[tile]) return game.grid.marked[tile] ? 'Unexplored · marked for digging' : 'Unexplored';
     let text = TILE_NAME[game.grid.tiles[tile] as Tile];
-    if (game.grid.marked[tile]) text += ' (marked for digging)';
+    if (game.grid.marked[tile]) text += ' · marked for digging';
     return text;
   }
 }
