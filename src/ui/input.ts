@@ -1,6 +1,7 @@
 import type { Game } from '../sim/game';
 import { MARK_HEX, ROOM_COLORS, type GameRenderer, type Pick } from '../render/renderer';
-import { applyTool, edgeScroll, TOOL_ROOM, TOOLS, type Rect, type Tool } from './tools';
+import type { Stance } from '../sim/types';
+import { applyTool, commandAt, edgeScroll, selectInRect, TOOL_ROOM, TOOLS, type Rect, type Tool } from './tools';
 
 const PAN_SPEED = 12;
 const EDGE_MARGIN = 8;
@@ -19,6 +20,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 export class Input {
   tool: Tool = 'dig';
   hover: Pick = { tile: -1, unit: null, point: null };
+  readonly selection = new Set<number>();
   private dragStart = -1;
   private readonly keys = new Set<string>();
   private middleDrag: { x: number; y: number } | null = null;
@@ -48,7 +50,18 @@ export class Input {
     });
   }
 
+  setStance(stance: Stance): void {
+    this.getGame().setStance([...this.selection], stance);
+  }
+
+  toggleRetreat(): void {
+    const units = this.getGame().commandable([...this.selection]);
+    this.getGame().setRetreat([...this.selection], units.some((u) => !u.retreat));
+  }
+
   update(dt: number): void {
+    const game = this.getGame();
+    for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
     let [dx, dz] = this.pointerInside ? edgeScroll(this.pointer.x, this.pointer.y, window.innerWidth, window.innerHeight, EDGE_MARGIN) : [0, 0];
     for (const code of this.keys) {
       const dir = PAN_KEYS[code];
@@ -80,10 +93,18 @@ export class Input {
       this.middleDrag = { x: e.clientX, y: e.clientY };
       e.preventDefault();
     } else if (e.button === 0) {
-      if (unit && unit.faction === 'keeper') game.pickUp(unit.id);
-      else if (tile >= 0) this.dragStart = tile;
+      if (this.tool === 'command' && unit && game.commandable([unit.id]).length > 0) {
+        if (!e.shiftKey) this.selection.clear();
+        this.selection.add(unit.id);
+      } else if (this.tool !== 'command' && unit && unit.faction === 'keeper') {
+        game.pickUp(unit.id);
+      } else if (tile >= 0) {
+        this.dragStart = tile;
+      }
     } else if (e.button === 2) {
-      if (game.hand.length > 0) {
+      if (this.tool === 'command' && this.selection.size > 0) {
+        commandAt(game, [...this.selection], tile, unit);
+      } else if (game.hand.length > 0) {
         if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on claimed ground.');
       } else if (unit && unit.faction === 'keeper') {
         game.slap(unit.id);
@@ -96,6 +117,11 @@ export class Input {
     if (e.button !== 0 || this.dragStart < 0) return;
     const rect = this.dragRect();
     this.dragStart = -1;
+    if (this.tool === 'command') {
+      if (!e.shiftKey) this.selection.clear();
+      for (const id of selectInRect(this.getGame(), rect)) this.selection.add(id);
+      return;
+    }
     this.tool = applyTool(this.getGame(), this.tool, rect);
   }
 
@@ -110,6 +136,13 @@ export class Input {
       e.preventDefault();
       this.onTogglePause();
     }
+    if (e.code === 'KeyF') this.setStance('aggressive');
+    if (e.code === 'KeyG') this.setStance('guard');
+    if (e.code === 'KeyR') this.toggleRetreat();
+    if (e.code === 'Escape') {
+      this.selection.clear();
+      this.tool = 'dig';
+    }
   }
 
   private dragRect(): Rect {
@@ -121,6 +154,7 @@ export class Input {
   private toolColor(): number {
     const room = TOOL_ROOM[this.tool];
     if (room !== undefined) return ROOM_COLORS[room];
+    if (this.tool === 'command') return 0x66ff88;
     return this.tool === 'sell' ? 0xff4444 : MARK_HEX;
   }
 }

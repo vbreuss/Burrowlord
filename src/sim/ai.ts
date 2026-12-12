@@ -61,11 +61,11 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   }
 }
 
-function nearestEnemy(g: Game, u: Unit, range: number): Unit | null {
+function nearestEnemy(g: Game, u: Unit, range: number, accept: (e: Unit) => boolean): Unit | null {
   let best: Unit | null = null;
   let bestD = range;
   for (const o of g.units) {
-    if (o.dead || o.faction === u.faction) continue;
+    if (o.dead || o.faction === u.faction || !accept(o)) continue;
     const d = Math.hypot(o.x - u.x, o.y - u.y);
     if (d <= bestD) {
       best = o;
@@ -81,13 +81,17 @@ function strike(g: Game, u: Unit, target: Unit): void {
   g.damageUnit(target, u.damage);
 }
 
-/** Chases and attacks the nearest enemy in range. Returns false when there is nothing reachable to fight. */
-function engage(g: Game, u: Unit, dt: number, range: number, cost: CostFn): boolean {
-  const enemy = nearestEnemy(g, u, range);
+/** Chases and attacks the nearest acceptable enemy in range. Returns false when there is nothing reachable to fight. */
+function engage(g: Game, u: Unit, dt: number, range: number, cost: CostFn, accept: (e: Unit) => boolean = () => true): boolean {
+  const enemy = nearestEnemy(g, u, range, accept);
   if (!enemy) {
     if (u.activity === 'fight') setIdle(u);
     return false;
   }
+  return pursue(g, u, dt, enemy, cost);
+}
+
+function pursue(g: Game, u: Unit, dt: number, enemy: Unit, cost: CostFn): boolean {
   if (Math.hypot(enemy.x - u.x, enemy.y - u.y) <= CONFIG.attackRange) {
     u.activity = 'fight';
     u.path = [];
@@ -234,6 +238,7 @@ export function updateCreature(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   if (u.activity !== 'sleep') u.energy = Math.max(0, u.energy - CONFIG.energyRate * dt);
   u.hunger = Math.min(100, u.hunger + CONFIG.hungerRate * dt);
+  if (u.activity === 'sleep' && u.path.length === 0) u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.sleepHealRate * dt);
   updateHappiness(u, dt);
 
   if (u.activity === 'leave') {
@@ -245,9 +250,13 @@ export function updateCreature(g: Game, u: Unit, dt: number): void {
     return;
   }
   if (u.happiness <= 0) return startLeaving(g, u);
-  if (engage(g, u, dt, CONFIG.aggroRange, walkCost(g))) return;
+  if (combat(g, u, dt)) return;
 
   switch (u.activity) {
+    case 'guard':
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      if (needsAttention(g, u)) return setIdle(u);
+      return;
     case 'eat':
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       if (grid.rooms[g.tileOf(u)] !== Room.Hatchery) return setIdle(u);
@@ -260,7 +269,7 @@ export function updateCreature(g: Game, u: Unit, dt: number): void {
     case 'sleep':
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       u.energy = Math.min(100, u.energy + CONFIG.sleepRestore * dt);
-      if (u.energy >= 100) setIdle(u);
+      if (u.energy >= 100 && u.hp >= u.maxHp) setIdle(u);
       return;
     case 'train':
       if (needsAttention(g, u)) return setIdle(u);
@@ -284,6 +293,66 @@ export function updateCreature(g: Game, u: Unit, dt: number): void {
   }
 }
 
+/**
+ * Everything that overrides a creature's daily routine, in priority order: retreating when hurt,
+ * the player's attack order, enemies (near the guard post for guards), and the War Banner.
+ */
+function combat(g: Game, u: Unit, dt: number): boolean {
+  const grid = g.grid;
+  const cost = walkCost(g);
+  const hurt = u.retreat && u.hp < u.maxHp * CONFIG.retreatThreshold;
+  if (hurt) {
+    if (u.activity !== 'retreat' && u.activity !== 'sleep') startRetreat(g, u);
+    if (u.activity === 'retreat') {
+      if (u.path.length > 0) moveAlongPath(g, u, dt);
+      else u.activity = 'sleep';
+      return true;
+    }
+    return engage(g, u, dt, CONFIG.attackRange, cost);
+  }
+  if (u.attackTarget >= 0) {
+    const target = g.units.find((o) => o.id === u.attackTarget && !o.dead);
+    if (target && pursue(g, u, dt, target, cost)) return true;
+    u.attackTarget = -1;
+    setIdle(u);
+  }
+  if (u.stance === 'guard' && u.anchor >= 0) {
+    const ax = grid.x(u.anchor);
+    const ay = grid.y(u.anchor);
+    if (engage(g, u, dt, Infinity, cost, (e) => Math.hypot(e.x - ax, e.y - ay) <= CONFIG.guardRadius)) return true;
+  } else if (engage(g, u, dt, CONFIG.aggroRange, cost)) {
+    return true;
+  }
+  if (g.banner >= 0 && u.stance === 'aggressive') {
+    const far = Math.hypot(grid.x(g.banner) - u.x, grid.y(g.banner) - u.y) > CONFIG.bannerGatherRadius;
+    if (u.activity !== 'rally') {
+      u.activity = 'rally';
+      u.path = [];
+      u.thinkTimer = 0;
+    }
+    u.thinkTimer -= dt;
+    if (far && u.path.length === 0 && u.thinkTimer <= 0) {
+      u.thinkTimer = CONFIG.repathInterval;
+      const banner = g.banner;
+      u.path = findPath(grid, g.tileOf(u), (i) => i === banner, cost) ?? [];
+    }
+    if (!far) u.path = [];
+    moveAlongPath(g, u, dt);
+    return true;
+  }
+  if (u.activity === 'rally') setIdle(u);
+  return false;
+}
+
+function startRetreat(g: Game, u: Unit): void {
+  const bed = u.bed;
+  const heart = g.heartIdx;
+  const goal = bed >= 0 ? (i: number) => i === bed : (i: number) => g.grid.neighbors4(i).includes(heart);
+  u.activity = 'retreat';
+  u.attackTarget = -1;
+  u.path = findPath(g.grid, g.tileOf(u), goal, walkCost(g)) ?? [];
+}
+
 function chooseCreatureActivity(g: Game, u: Unit): void {
   const grid = g.grid;
   const start = g.tileOf(u);
@@ -301,6 +370,12 @@ function chooseCreatureActivity(g: Game, u: Unit): void {
     const bed = u.bed;
     u.activity = 'sleep';
     u.path = (bed >= 0 && findPath(grid, start, (i) => i === bed, cost)) || [];
+    return;
+  }
+  if (u.stance === 'guard' && u.anchor >= 0) {
+    const anchor = u.anchor;
+    u.activity = 'guard';
+    u.path = findPath(grid, start, (i) => i === anchor, cost) ?? [];
     return;
   }
   if (g.countRoom(Room.Training) > 0) {

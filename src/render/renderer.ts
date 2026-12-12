@@ -39,6 +39,8 @@ const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
 const BAR_KEEPER = new THREE.MeshBasicMaterial({ color: 0x55dd55, depthTest: false });
 const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false });
+const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
+const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
 const CARRIED_GOLD = new THREE.Mesh(
   new THREE.SphereGeometry(0.12, 10, 8),
   new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xaa7700, metalness: 0.6, roughness: 0.3 }),
@@ -50,6 +52,7 @@ interface UnitView {
   bar: THREE.Group;
   fill: THREE.Mesh;
   gold: THREE.Mesh;
+  ring: THREE.Mesh;
   lastX: number;
   lastY: number;
 }
@@ -94,6 +97,8 @@ export class GameRenderer {
   private portal: THREE.Mesh | null = null;
   private portalLight: THREE.PointLight | null = null;
   private gate: THREE.Group | null = null;
+  private bannerModel!: THREE.Group;
+  private bannerFlag!: THREE.Mesh;
   private readonly torch = new THREE.PointLight(0xffa860, 22, 10, 1.6);
   private readonly cursor: THREE.LineSegments;
   private readonly selection: THREE.Mesh;
@@ -198,7 +203,7 @@ export class GameRenderer {
     (this.selection.material as THREE.MeshBasicMaterial).color.setHex(color);
   }
 
-  render(dt: number, hover: Pick): void {
+  render(dt: number, hover: Pick, selection: ReadonlySet<number>): void {
     this.elapsed += dt;
     const key = `${this.game.grid.version}/${this.game.visionVersion}`;
     if (this.tilesKey !== key) {
@@ -206,7 +211,7 @@ export class GameRenderer {
       this.updateTiles();
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
-    this.updateUnits();
+    this.updateUnits(selection);
     this.updateLandmarks();
     this.updateCursor(hover);
     this.updateDust(dt);
@@ -362,6 +367,22 @@ export class GameRenderer {
     this.heartLight.position.set(hx, 1.5, hz);
     this.world.add(pedestal, this.heart, this.heartLight, ...this.heartRings);
 
+    this.bannerModel = new THREE.Group();
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.8 }));
+    pole.position.y = 0.85;
+    pole.castShadow = true;
+    this.bannerFlag = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.6, 0.42).translate(0.3, 0, 0),
+      new THREE.MeshStandardMaterial({ color: 0x8a0a12, emissive: 0x550008, emissiveIntensity: 0.8, side: THREE.DoubleSide }),
+    );
+    this.bannerFlag.position.set(0.03, 1.45, 0);
+    this.bannerFlag.castShadow = true;
+    const bannerLight = new THREE.PointLight(0xff3322, 4, 5, 1.6);
+    bannerLight.position.y = 1.6;
+    this.bannerModel.add(pole, this.bannerFlag, bannerLight);
+    this.bannerModel.visible = false;
+    this.world.add(this.bannerModel);
+
     this.portal = null;
     this.portalLight = null;
     this.gate = null;
@@ -402,6 +423,12 @@ export class GameRenderer {
     this.heartRings[0].rotation.set(this.elapsed * 0.7, this.elapsed * 0.4, 0);
     this.heartRings[1].rotation.set(-this.elapsed * 0.5, 0, this.elapsed * 0.6);
     this.torch.intensity = 22 + Math.sin(this.elapsed * 13) * 1.5 + Math.sin(this.elapsed * 7.3) * 1.2;
+    const banner = this.game.banner;
+    this.bannerModel.visible = banner >= 0;
+    if (banner >= 0) {
+      this.bannerModel.position.set(this.game.grid.x(banner), 0, this.game.grid.y(banner));
+      this.bannerFlag.rotation.y = Math.sin(this.elapsed * 3) * 0.35;
+    }
     if (this.gate) this.gate.visible = this.game.revealed[this.game.gateIdx] === 1;
     if (this.portal && this.portalLight) {
       const active = this.game.isPortalActive();
@@ -453,7 +480,7 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
-  private updateUnits(): void {
+  private updateUnits(selection: ReadonlySet<number>): void {
     const seen = new Set<number>();
     for (const u of this.game.units) {
       seen.add(u.id);
@@ -482,6 +509,8 @@ export class GameRenderer {
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
       view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
       view.gold.visible = u.carrying > 0;
+      view.ring.visible = selection.has(u.id);
+      view.ring.position.y = 0.03 - view.group.position.y;
 
       const ratio = Math.max(0, u.hp / u.maxHp);
       view.bar.visible = ratio < 1;
@@ -512,7 +541,10 @@ export class GameRenderer {
     bar.add(bg, fill);
     const gold = CARRIED_GOLD.clone();
     gold.position.y = model.height + 0.08;
-    group.add(body, bar, gold);
-    return { group, body, bar, fill, gold, lastX: u.x, lastY: u.y };
+    const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
+    ring.position.y = 0.03;
+    ring.raycast = () => {};
+    group.add(body, bar, gold, ring);
+    return { group, body, bar, fill, gold, ring, lastX: u.x, lastY: u.y };
   }
 }

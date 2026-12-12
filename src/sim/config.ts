@@ -80,6 +80,12 @@ export const CONFIG = {
   energyRate: 0.8,
   sleepThreshold: 25,
   sleepRestore: 12,
+  sleepHealRate: 0.04,
+  retreatThreshold: 0.3,
+  guardRadius: 4,
+  bannerCost: 100,
+  bannerUpkeep: 4,
+  bannerGatherRadius: 2,
 
   trainXpRate: 10,
   xpPerLevel: 100,

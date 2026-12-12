@@ -29,6 +29,7 @@ const hud = new Hud(root, input, {
   restart: () => {
     game = Game.create(newSeed());
     renderer.setGame(game);
+    input.selection.clear();
     paused = false;
   },
   toggleMusic: () => {
@@ -51,7 +52,7 @@ function frame(now: number): void {
   }
   music.setTension(game.heroes().length > 0);
   input.update(dt);
-  renderer.render(dt, input.hover);
+  renderer.render(dt, input.hover, input.selection);
   hud.update(game, paused, !music.muted);
   requestAnimationFrame(frame);
 }

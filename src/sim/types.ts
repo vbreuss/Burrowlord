@@ -19,7 +19,22 @@ export enum Room {
 
 export type UnitKind = 'digling' | 'gnasher' | 'shade' | 'squire' | 'paladin';
 export type Faction = 'keeper' | 'hero';
-export type Activity = 'idle' | 'wander' | 'eat' | 'sleep' | 'train' | 'fight' | 'leave' | 'dig' | 'claim' | 'deliver';
+export type Activity =
+  | 'idle'
+  | 'wander'
+  | 'eat'
+  | 'sleep'
+  | 'train'
+  | 'fight'
+  | 'leave'
+  | 'dig'
+  | 'claim'
+  | 'deliver'
+  | 'guard'
+  | 'retreat'
+  | 'rally';
+
+export type Stance = 'aggressive' | 'guard';
 
 export interface Unit {
   id: number;
@@ -47,5 +62,12 @@ export interface Unit {
   level: number;
   slapTimer: number;
   digProgress: number;
+  stance: Stance;
+  /** Tile a guarding creature holds, or -1. */
+  anchor: number;
+  /** Whether the creature runs to its bed to heal when badly hurt. */
+  retreat: boolean;
+  /** Id of the enemy the player ordered this unit to attack, or -1. */
+  attackTarget: number;
   dead: boolean;
 }

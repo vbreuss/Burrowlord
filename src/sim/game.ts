@@ -2,8 +2,9 @@ import { updateCreature, updateDigling, updateHero } from './ai';
 import { CONFIG, ROOM_COST, UNIT_STATS, unitName, type WaveDef } from './config';
 import type { Grid } from './grid';
 import { generateMap } from './map';
+import { findPath } from './path';
 import { createRng, type Rng } from './rng';
-import { Room, Tile, type Unit, type UnitKind } from './types';
+import { Room, Tile, type Stance, type Unit, type UnitKind } from './types';
 
 export type Status = 'playing' | 'won' | 'lost';
 
@@ -36,6 +37,8 @@ export class Game {
   time = 0;
   status: Status = 'playing';
   waveIndex = 0;
+  /** Tile of the War Banner, or -1. */
+  banner = -1;
   spawnTimer: number = CONFIG.firstSpawnDelay;
   paydayTimer: number = CONFIG.paydayInterval;
   private nextId = 1;
@@ -44,6 +47,7 @@ export class Game {
   private roomCounts: number[] = [];
   private roomCountsVersion = -1;
   private visionGridVersion = -1;
+  private bannerDebt = 0;
 
   constructor(
     readonly grid: Grid,
@@ -218,6 +222,78 @@ export class Game {
     return true;
   }
 
+  // ---- combat commands ----
+
+  /** Own creatures among the given ids that can take orders (diglings only dig). */
+  commandable(ids: number[]): Unit[] {
+    return this.units.filter((u) => ids.includes(u.id) && !u.dead && u.faction === 'keeper' && u.kind !== 'digling' && u.activity !== 'leave');
+  }
+
+  /** Sends creatures to a tile, where they stay on guard. */
+  orderMove(ids: number[], tile: number): number {
+    if (!this.grid.isWalkable(tile)) return 0;
+    const units = this.commandable(ids);
+    for (const u of units) {
+      u.stance = 'guard';
+      u.anchor = tile;
+      u.attackTarget = -1;
+      u.activity = 'guard';
+      u.path = findPath(this.grid, this.tileOf(u), (i) => i === tile, (i) => (this.grid.isWalkable(i) ? 1 : Infinity)) ?? [];
+    }
+    return units.length;
+  }
+
+  orderAttack(ids: number[], targetId: number): number {
+    const target = this.units.find((u) => u.id === targetId);
+    if (!target || target.dead || target.faction !== 'hero') return 0;
+    const units = this.commandable(ids);
+    for (const u of units) {
+      u.attackTarget = targetId;
+      u.activity = 'idle';
+      u.path = [];
+      u.thinkTimer = 0;
+    }
+    return units.length;
+  }
+
+  setStance(ids: number[], stance: Stance): number {
+    const units = this.commandable(ids);
+    for (const u of units) {
+      u.stance = stance;
+      u.anchor = stance === 'guard' ? this.tileOf(u) : -1;
+      u.activity = 'idle';
+      u.path = [];
+      u.thinkTimer = 0;
+    }
+    return units.length;
+  }
+
+  setRetreat(ids: number[], on: boolean): number {
+    const units = this.commandable(ids);
+    for (const u of units) u.retreat = on;
+    return units.length;
+  }
+
+  /** Plants the War Banner (or moves it, for free) on an explored floor tile. */
+  placeBanner(tile: number): boolean {
+    if (!this.revealed[tile] || !this.grid.isWalkable(tile)) return false;
+    if (this.banner < 0) {
+      if (this.gold < CONFIG.bannerCost) {
+        this.log('Not enough gold.');
+        return false;
+      }
+      this.gold -= CONFIG.bannerCost;
+      this.log('Your creatures rally to the War Banner!');
+    }
+    this.banner = tile;
+    return true;
+  }
+
+  removeBanner(): void {
+    this.banner = -1;
+    this.bannerDebt = 0;
+  }
+
   // ---- simulation ----
 
   step(dt: number): void {
@@ -226,6 +302,7 @@ export class Game {
     this.checkPortal();
     this.updateSpawning(dt);
     this.updatePayday(dt);
+    this.updateBanner(dt);
     this.updateWaves();
     this.assignBeds();
     for (const u of this.units) {
@@ -274,6 +351,10 @@ export class Game {
       level: 1,
       slapTimer: 0,
       digProgress: 0,
+      stance: 'aggressive',
+      anchor: -1,
+      retreat: false,
+      attackTarget: -1,
       dead: false,
     };
     this.units.push(u);
@@ -398,6 +479,20 @@ export class Game {
       }
     }
     if (paid > 0 || unpaid > 0) this.log(`Payday: ${paid} gold paid${unpaid ? `, ${unpaid} creatures unpaid and angry!` : '.'}`);
+  }
+
+  private updateBanner(dt: number): void {
+    if (this.banner < 0) return;
+    this.bannerDebt += CONFIG.bannerUpkeep * dt;
+    const due = Math.floor(this.bannerDebt);
+    if (due === 0) return;
+    if (this.gold < due) {
+      this.removeBanner();
+      this.log('You can no longer pay for the War Banner.');
+      return;
+    }
+    this.gold -= due;
+    this.bannerDebt -= due;
   }
 
   private updateWaves(): void {

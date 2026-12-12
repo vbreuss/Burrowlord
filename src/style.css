@@ -96,13 +96,47 @@ body {
 
 #hand {
   position: absolute;
-  bottom: 84px;
+  bottom: 130px;
   left: 50%;
   transform: translateX(-50%);
   background: #000a;
   padding: 4px 12px;
   border-radius: 6px;
   display: none;
+}
+
+#selection {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: none;
+  gap: 8px;
+  align-items: center;
+  background: #000a;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
+#selection button {
+  background: #16261a;
+  color: #e8dcc8;
+  border: 1px solid #3a7a4a;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+#selection button:hover {
+  background: #22402a;
+}
+
+#selection .key {
+  font-size: 10px;
+  opacity: 0.6;
+  margin-right: 4px;
 }
 
 #log {

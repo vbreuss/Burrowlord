@@ -11,6 +11,8 @@ const TOOL_LABEL: Record<Tool, string> = {
   hatchery: 'Hatchery',
   training: 'Training',
   sell: 'Sell',
+  command: 'Command',
+  banner: 'Banner',
 };
 
 const TILE_NAME: Record<Tile, string> = {
@@ -52,12 +54,19 @@ export class Hud {
       </div>
       <div id="toolbar"></div>
       <div id="hand" data-el="hand"></div>
+      <div id="selection" data-el="selection">
+        <span data-el="selCount"></span>
+        <button data-el="selAggressive"><span class="key">F</span>Aggressive</button>
+        <button data-el="selGuard"><span class="key">G</span>Guard here</button>
+        <button data-el="selRetreat"><span class="key">R</span><span data-el="selRetreatLabel"></span></button>
+      </div>
       <div id="log" data-el="log"></div>
       <div id="info" data-el="info"></div>
       <div id="help">
         <b>Burrowlord</b><br>
-        Left-drag: use tool · 1–6: pick tool<br>
+        Left-drag: use tool · 1–8: pick tool · Esc: cancel<br>
         Left-click unit: pick up · Right-click: drop / slap<br>
+        Command (7): select creatures, right-click to move / attack<br>
         WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom<br>
         Space: pause · M: music
       </div>
@@ -70,7 +79,8 @@ export class Hud {
     TOOLS.forEach((tool, k) => {
       const room = TOOL_ROOM[tool];
       const button = document.createElement('button');
-      button.innerHTML = `<span class="key">${k + 1}</span>${TOOL_LABEL[tool]}${room !== undefined ? `<small>${ROOM_COST[room]}</small>` : ''}`;
+      const cost = room !== undefined ? ROOM_COST[room] : tool === 'banner' ? CONFIG.bannerCost : null;
+      button.innerHTML = `<span class="key">${k + 1}</span>${TOOL_LABEL[tool]}${cost !== null ? `<small>${cost}</small>` : ''}`;
       button.addEventListener('click', () => (this.input.tool = tool));
       toolbar.appendChild(button);
       this.toolButtons.set(tool, button);
@@ -84,6 +94,9 @@ export class Hud {
     this.musicButton.addEventListener('click', () => this.actions.toggleMusic());
     toolbar.appendChild(this.musicButton);
     this.el.restart.addEventListener('click', () => this.actions.restart());
+    this.el.selAggressive.addEventListener('click', () => this.input.setStance('aggressive'));
+    this.el.selGuard.addEventListener('click', () => this.input.setStance('guard'));
+    this.el.selRetreat.addEventListener('click', () => this.input.toggleRetreat());
   }
 
   update(game: Game, paused: boolean, musicOn: boolean): void {
@@ -104,6 +117,13 @@ export class Hud {
     this.summonButton.innerHTML = `Summon Digling<small>${cost}</small>`;
     this.summonButton.disabled = game.gold < cost || game.diglingCount() >= CONFIG.maxDiglings;
 
+    const selected = game.commandable([...this.input.selection]);
+    this.el.selection.style.display = selected.length ? 'flex' : 'none';
+    if (selected.length) {
+      const guarding = selected.filter((u) => u.stance === 'guard').length;
+      this.el.selCount.textContent = `${selected.length} selected${guarding ? ` (${guarding} guarding)` : ''}`;
+      this.el.selRetreatLabel.textContent = `Retreat when hurt: ${selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off'}`;
+    }
     this.el.hand.textContent = game.hand.length ? `Hand: ${game.hand.map(unitName).join(', ')}` : '';
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
     this.el.log.innerHTML = game.messages
@@ -131,7 +151,7 @@ export class Hud {
       if (unit.faction === 'hero') return `<b>${name}</b> (hero) · ${hp}`;
       if (unit.kind === 'digling') return `<b>${name}</b> · ${hp} · ${unit.activity}${unit.carrying ? ` · carrying ${unit.carrying} gold` : ''}`;
       return (
-        `<b>${name}</b> Lv ${unit.level} · ${hp} · ${unit.activity}<br>` +
+        `<b>${name}</b> Lv ${unit.level} · ${hp} · ${unit.activity} · ${unit.stance}${unit.retreat ? ' · retreats when hurt' : ''}<br>` +
         `Happiness ${Math.round(unit.happiness)} · Hunger ${Math.round(unit.hunger)} · Energy ${Math.round(unit.energy)}` +
         ` · Wage ${UNIT_STATS[unit.kind].wage * unit.level}${unit.bed < 0 ? ' · <span class="warn">no bed!</span>' : ''}`
       );
