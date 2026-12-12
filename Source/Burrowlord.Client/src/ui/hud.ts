@@ -104,6 +104,13 @@ function attackTraits(a: TowerAttack): string[] {
 
 const own = (b: Building) => b.faction === 'keeper';
 
+/** The Ember Core's levels are the eras; any other building's are its upgrades plus its specialisation. */
+function levels(game: Game, b: Building): { level: number; max: number } {
+  if (b.kind === 'heart') return { level: game.era(), max: ERA_NAMES.length - 1 };
+  const def = BUILDINGS[b.kind];
+  return { level: b.level, max: 1 + (def.upgrades?.length ?? 0) + (def.branches ? 1 : 0) };
+}
+
 export class Hud {
   private readonly el: Record<string, HTMLElement> = {};
   private readonly trayCards = new Map<BuildingKind, HTMLElement>();
@@ -123,6 +130,10 @@ export class Hud {
   /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
   private tip: string | null = null;
   private readonly spellButtons = new Map<SpellKind, HTMLElement>();
+  private linkCopiedAt = -Infinity;
+  private scoutOpen = true;
+  /** Card slot under the pointer, so its tooltip can name the hotkey. */
+  private tipSlot: string | null = null;
 
   constructor(
     root: HTMLElement,
@@ -143,15 +154,10 @@ export class Hud {
         <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
       </div>
       <div id="status" class="leather" data-el="status">
-        <span class="seal" data-el="era"></span>
-        <span class="eraName" data-el="eraName"></span>
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
-        <span class="dim" data-el="clock"></span>
-        <button class="seed" data-el="seed" data-tip="r:seed"></button>
       </div>
-      <div id="goals" class="parchment" data-el="goals"></div>
+      <div id="goals" class="leather" data-el="goals"></div>
       <div id="scout" class="leather" data-el="scout">
-        <h4><span data-el="scoutTitle"></span><span class="dim" data-el="scoutTime"></span></h4>
         <div data-el="scoutBody"></div>
         <button class="call" data-el="callNow" data-tip="r:call"></button>
       </div>
@@ -161,9 +167,9 @@ export class Hud {
         <div id="hand" class="leather" data-el="hand"></div>
         <div id="selection" class="leather" data-el="selection">
           <span data-el="selCount"></span>
-          <button data-el="selAggressive"><kbd>F</kbd>Attack</button>
-          <button data-el="selGuard"><kbd>G</kbd>Guard here</button>
-          <button data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
+          <button class="btn" data-el="selAggressive"><kbd>F</kbd>Attack</button>
+          <button class="btn" data-el="selGuard"><kbd>G</kbd>Guard here</button>
+          <button class="btn" data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
         </div>
         <div id="tray" class="leather" data-el="tray"><button class="close" data-el="trayClose" title="Close">×</button></div>
       </div>
@@ -175,22 +181,25 @@ export class Hud {
       <div id="help" class="parchment" data-el="help">
         <button class="close" data-el="helpClose" title="Close">×</button>
         <h4>How to rule</h4>
-        Drag over earth: mark it for digging · Diglings dig and haul<br>
-        Click a creature or drag over floor: select · right-click: move / attack / man a tower<br>
-        Drag a creature: carry it in your hand · release on red floor to drop · right-click a creature: slap<br>
-        <b>1 2 3</b>: build menus for buildings (also <b>B</b>), towers and traps<br>
-        Click a building: train, research, upgrade, move or demolish (<b>Del</b>)<br>
-        <b>Q E T Y U I O P …</b>: slots in the build menu or building card<br>
-        Right-click ground with a War Pit or Spire selected: rally point<br>
-        Heroes who reach the Ember Core steal a shard of it, Thieves raid your stores: catch them before they reach their portal<br>
-        <b>F G R</b>: selected creatures attack / guard / retreat when hurt<br>
-        <b>4 5 6</b>: spells for mana, then click a target · right-click a spell button: empower it with souls<br>
-        WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
-        Space: pause · Esc: menu · M: music · H: this help
+        <div class="keys">
+          <b>Drag over earth</b><span>mark it for digging · Diglings dig and haul</span>
+          <b>Click a creature or drag over floor</b><span>select · right-click: move / attack / man a tower</span>
+          <b>Drag a creature</b><span>carry it in your hand · release on red floor to drop</span>
+          <b>Right-click a creature</b><span>slap</span>
+          <b><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd></b><span>build menus for buildings, towers and traps</span>
+          <b>Click a building</b><span>train, research, upgrade, move or demolish (<kbd>Del</kbd>)</span>
+          <b><kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …</b><span>slots in the build menu or building card</span>
+          <b>Right-click ground</b><span>rally point, with a War Pit or Spire selected</span>
+          <b>Heroes at the Core</b><span>steal a shard of it, Thieves raid your stores: catch them before they reach their portal</span>
+          <b><kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd></b><span>selected creatures attack / guard / retreat when hurt</span>
+          <b><kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd></b><span>spells for mana, then click a target · right-click a spell button: empower it with souls</span>
+          <b>WASD · arrows · screen edge · minimap</b><span>move the view · wheel: zoom</span>
+          <b><kbd>Space</kbd> <kbd>Esc</kbd> <kbd>M</kbd> <kbd>H</kbd></b><span>pause · menu · music · this help</span>
+        </div>
       </div>
-      <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
-      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="menuHelp">How to rule <kbd>H</kbd></button><button data-el="menuMusic"></button><button data-el="menuGoals">Show goals</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
-      <div id="paused" data-el="paused">PAUSED</div>`,
+      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="row"><button class="btn primary" data-el="endless">Continue with endless waves</button><button class="btn" data-el="retry">Retry this map</button><button class="btn" data-el="newMap">New map</button></div></div></div>
+      <div id="menu" data-el="menu"><div class="panel leather"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button class="btn primary" data-el="resume">Resume <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">How to rule <kbd>H</kbd></button><button class="btn" data-el="menuMusic"></button><button class="btn" data-el="menuGoals">Show goals</button><button class="btn" data-el="seed" title="The same number always makes the same map and waves."></button><hr><button class="btn" data-el="restartMap">Restart this map</button><button class="btn" data-el="menuNewMap">New map</button><button class="btn danger" data-el="quit">Quit</button></div></div>
+      <div id="paused" class="leather" data-el="paused">PAUSED<small>Space to resume</small></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
@@ -231,9 +240,14 @@ export class Hud {
     });
 
     this.el.callNow.addEventListener('click', () => getGame().waves?.callEarly(getGame()));
+    this.el.status.addEventListener('click', () => (this.scoutOpen = !this.scoutOpen));
     for (const panel of [this.el.res, this.el.status, this.el.scout, this.el.dock, this.el.tray, this.el.card]) {
-      panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
-      panel.addEventListener('pointerleave', () => (this.tip = null));
+      panel.addEventListener('pointerover', (e) => {
+        const target = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
+        this.tip = target?.dataset.tip ?? null;
+        this.tipSlot = target?.dataset.slot ?? null;
+      });
+      panel.addEventListener('pointerleave', () => (this.tip = this.tipSlot = null));
     }
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
     this.el.endless.addEventListener('click', () => getGame().continueEndless());
@@ -274,7 +288,7 @@ export class Hud {
       const game = getGame();
       const copied = navigator.clipboard?.writeText(location.href) ?? Promise.reject(new Error('no clipboard'));
       copied.then(
-        () => game.log('Link to this map copied. Send it to a friend and compare scores!'),
+        () => (this.linkCopiedAt = performance.now()),
         () => game.log(`Could not copy the link. Share map #${game.seed}: ${location.href}`),
       );
     });
@@ -332,7 +346,7 @@ export class Hud {
     const loose = game.shardsAtLarge();
     this.el.shards.textContent = loose.count > 0 ? `💠${loose.count} (−${loose.amount})` : '';
     this.el.score.textContent = String(game.score());
-    this.el.seed.textContent = `🗺 #${game.seed}`;
+    this.el.seed.textContent = performance.now() - this.linkCopiedAt < 2000 ? '✓ Link copied' : `🗺 Copy link to map #${game.seed}`;
     this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
@@ -347,21 +361,18 @@ export class Hud {
     this.el.idleCount.textContent = `${this.idle.length} idle`;
 
     const era = game.era();
-    this.el.era.textContent = ROMAN[era];
-    this.el.eraName.textContent = ERA_NAMES[era];
     const w = game.waves;
     if (w) {
       const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
       const interval = w.sent === 0 ? CONFIG.waveFirst : CONFIG.waveInterval;
       const left = w.nextAt - game.time;
-      const now = raiders > 0 ? `<span class="warn">Wave ${w.sent}: ${raiders} left</span> · ` : '';
+      const now = raiders > 0 ? `<span class="warn">${raiders} left</span> · ` : '';
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
-      setHtml(this.el.raid, last ? `${now}Last wave!` : `${now}Wave ${w.next.number}${of} in ${formatTime(left)}`);
+      setHtml(this.el.raid, last ? `${now}Last wave!` : `${now}<b>${w.next.number}${of}</b><span class="timer">${formatTime(left)}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
       this.updateScout(game, last);
     }
-    this.el.clock.textContent = formatTime(game.time);
 
     const placingMenu = this.input.placing ? TRAY_SECTIONS.findIndex((s) => s.items.includes(this.input.placing!)) : this.input.tool === 'wall' ? 0 : -1;
     TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
@@ -401,7 +412,9 @@ export class Hud {
     this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop · drag more creatures to pick them up` : '';
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
 
-    const info = this.describeTip(game) ?? this.describeHover(game);
+    const tip = this.describeTip(game);
+    const key = this.tipSlot ? HOTKEYS[Number(this.tipSlot)] : undefined;
+    const info = (tip && key ? tip.replace('</b>', `</b> <kbd>${key}</kbd>`) : tip) ?? this.describeHover(game);
     setHtml(this.el.info, info);
     this.el.info.style.display = info ? 'block' : 'none';
     this.minimap.draw(performance.now() / 1000);
@@ -411,15 +424,23 @@ export class Hud {
     this.el.overlay.style.display = game.status === 'playing' ? 'none' : 'flex';
     if (game.status !== 'playing') {
       const won = game.status === 'won';
-      const result = `Score ${game.score()} on map #${game.seed}.`;
       const waves = game.waves?.cleared(game) ?? 0;
+      this.el.overlayPanel.className = `panel leather ${won ? 'won' : game.abandoned ? '' : 'lost'}`;
       this.el.overlayTitle.textContent = won ? 'Victory!' : game.abandoned ? 'Run ended' : 'Defeat';
       this.el.overlayText.textContent = won
-        ? `You survived all ${CONFIG.waveCount} waves in ${formatTime(game.time)}. ${result} Keep going for a higher score?`
+        ? `You survived all ${CONFIG.waveCount} waves. Keep going for a higher score?`
         : game.abandoned
-          ? `You left your dungeon after ${waves} waves. ${result}`
-          : `The heroes destroyed your Ember Core after ${waves} waves. ${result}`;
+          ? 'You left your dungeon to the heroes.'
+          : 'The heroes destroyed your Ember Core.';
+      const stats: [string, string | number][] = [
+        ['Score', game.score()],
+        ['Waves', game.endless ? waves : `${waves}/${CONFIG.waveCount}`],
+        ['Time', formatTime(game.time)],
+        ['Map', `#${game.seed}`],
+      ];
+      setHtml(this.el.overlayStats, stats.map(([label, value]) => `<div><b>${value}</b><small>${label}</small></div>`).join(''));
       this.el.endless.style.display = won ? '' : 'none';
+      this.el.retry.classList.toggle('primary', !won);
     }
   }
 
@@ -453,32 +474,24 @@ export class Hud {
       const k = actions.indexOf(a);
       return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
     };
-    const wide = (a: BuildingAction) => {
+    const levelUp = (a: BuildingAction) => {
       const k = actions.indexOf(a);
-      if (a.type === 'advance') {
-        const t = TECHS[era ?? 'era4'];
-        return `<button class="upgrade" data-slot="${k}" data-tip="t:${era ?? 'era4'}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span><i>⬆</i> ${t.name}</span><small>${formatCost(t.cost)}</small></button>`;
-      }
-      const step = a.type === 'branch' ? def.branches![a.branch] : (this.game.nextUpgrade(b) ?? def.upgrades!.at(-1)!);
-      const label = a.type === 'branch' ? `<i>${BRANCH_ICON[a.branch]}</i> ${step.name}` : `<i>⬆</i> Upgrade to ${step.name}`;
-      return `<button class="upgrade" data-slot="${k}" data-tip="${actionKey(a)}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span>${label}</span><small>${formatCost(step.cost)}</small></button>`;
+      const tip = a.type === 'advance' ? `t:${era ?? 'era4'}` : actionKey(a);
+      const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : '⬆';
+      return `<button class="btn" data-slot="${k}" data-tip="${tip}">${label}</button>`;
     };
     this.el.card.innerHTML = `
       <button class="close" data-close="1" title="Close">×</button>
-      <h3>${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ' <span class="dim">· heroes</span>'}</h3>
-      <div class="hp"><span data-c="hp"></span></div>
-      <div class="sub" data-c="status"></div>
-      ${def.attack ? '<div class="sub" data-c="tower"></div>' : ''}
-      ${own(b) ? '<div class="sub" data-c="power"></div>' : ''}
-      ${upgrades.length ? `<div data-c="upgrade">${upgrades.map(wide).join('')}</div>` : ''}
-      ${branches.length ? `<div data-c="branch"><div class="q">Specialise <span class="dim">· pick one</span></div>${branches.map(wide).join('')}</div>` : ''}
-      <div class="desc">${BUILDING_TEXT[b.kind]}</div>
+      <h3 data-tip="c:about">${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ' <span class="dim">· heroes</span>'}</h3>
+      <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
+      ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span></div>` : ''}
+      ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
+      ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.garrison ? `<div class="q">Garrison <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
-      ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
+      ${units.length ? `<div class="q">Train${trainsFighters(b) ? ' <span class="dim">· right-click ground or a tower: rally point</span>' : ''}</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
-      ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
-      ${trainsFighters(b) ? '<div class="hint">Right-click the ground or one of your towers to set a rally point.</div>' : ''}
-      ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
+      ${actions.length ? '<div data-c="queueBox"><div class="q">Queue</div><div class="row" data-c="queue"></div></div>' : ''}
+      ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button class="btn" data-move="1" data-tip="move:">Move</button><button class="btn danger" data-demolish="1">Demolish</button></div>' : ''}`;
     this.cardFor = b.id;
     this.cardLevel = `${b.level}/${this.game.nextEra()}`;
     this.queueKey = 'unset';
@@ -496,13 +509,23 @@ export class Hud {
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
     part('name')!.textContent = b.branch >= 0 && def.branches ? def.branches[b.branch].name : (game.reachedUpgrades(b).at(-1)?.name ?? def.name);
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? ` · re-arming ${Math.ceil(b.cooldown)}s` : ' · armed') : '';
-    part('status')!.textContent = b.built ? `HP ${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : `Under construction · ${Math.floor(100 * ratio)}%`;
+    part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : `Building · ${Math.floor(100 * ratio)}%`;
+    const pips = part('pips');
+    if (pips) {
+      const { level, max } = levels(game, b);
+      const diamonds = Array.from({ length: max }, (_, k) => `<i class="${k < level ? 'on' : ''}"></i>`).join('');
+      setHtml(pips, `${diamonds}${b.kind === 'heart' ? ` ${ERA_NAMES[level]}` : ''}`);
+    }
+    const chip = (tip: string, text: string) => `<span class="chip" data-tip="c:${tip}">${text}</span>`;
     const towerLine = part('tower');
     if (towerLine) {
       const links = game.towerLinks(b).length;
-      const traits = attackTraits(game.towerAttack(b)!).join(' · ');
-      const empty = own(b) && def.garrison && b.garrison.length === 0 ? ` · <span class="warn">Unmanned: ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage</span>` : '';
-      setHtml(towerLine, `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) && def.links ? ` · Linked ${def.name}s ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}${empty}`);
+      const traits = attackTraits(game.towerAttack(b)!).map((t) => `<span class="chip tag">${t}</span>`);
+      const empty = own(b) && def.garrison && b.garrison.length === 0 ? `<span class="chip warn" data-tip="c:garrison">Unmanned · ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage</span>` : '';
+      setHtml(
+        towerLine,
+        [chip('damage', `⚔ ${Math.round(game.towerDamage(b))}`), chip('range', `◎ ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `🔗 ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
+      );
     }
     const powerLine = part('power');
     if (powerLine) {
@@ -510,25 +533,23 @@ export class Hud {
       const reached = game.reachedUpgrades(b);
       const bonus = reached.at(-1);
       const houses = (def.pop ?? 0) + reached.reduce((s, u) => s + (u.pop ?? 0), 0);
-      if (houses) bits.push(`Houses ${houses}`);
-      if (def.heals) bits.push(`Heals within ${game.healRadius(b)}${bonus?.healMul ? ` (+${Math.round((bonus.healMul - 1) * 100)}%)` : ''}`);
+      if (houses) bits.push(chip('houses', `☗ ${houses}`));
+      if (def.heals) bits.push(chip('heals', `✚ ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
       if (b.kind === 'heart' || def.relay) {
-        const lines = game.links.filter((l) => l.a === b.id || l.b === b.id);
-        const cut = lines.filter((l) => l.hp <= 0).length;
-        bits.push(`⚡ Powers within ${game.supplyRadius(b)}${def.relay ? ` · links within ${def.relay.link}` : ''} · ${lines.length} lines${cut ? ` <span class="warn">(${cut} cut)</span>` : ''}`);
+        const cut = game.links.filter((l) => (l.a === b.id || l.b === b.id) && l.hp <= 0).length;
+        bits.push(chip('power', `⚡ ${game.supplyRadius(b)}`));
+        if (cut) bits.push(`<span class="chip warn" data-tip="c:power">${cut} line${cut > 1 ? 's' : ''} cut</span>`);
       }
-      if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="warn">⚡ No power!${b.built ? ' Crumbling · actions locked' : ''}</span>`);
-      setHtml(powerLine, bits.join(' · '));
+      if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="chip warn" data-tip="c:unpowered">⚡ No power${b.built ? ' · crumbling' : ''}</span>`);
+      setHtml(powerLine, bits.join(''));
+      powerLine.style.display = bits.length ? '' : 'none';
     }
     const garrison = part('garrison');
     if (garrison) {
       part('room')!.textContent = `· ${b.garrison.length} / ${def.garrison}`;
-      setHtml(
-        garrison,
-        b.garrison.length
-          ? `${b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`).join('')}<button class="danger" data-release="1">Release</button>`
-          : '<span class="dim">empty · select creatures and right-click this tower, or select a War Pit and right-click this tower to send its recruits here</span>',
-      );
+      const seats = b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`);
+      for (let k = b.garrison.length; k < def.garrison!; k++) seats.push('<span class="round small seat" data-tip="c:garrison"></span>');
+      setHtml(garrison, `${seats.join('')}${b.garrison.length ? '<button class="btn danger" data-release="1">Release</button>' : ''}`);
     }
 
     const actions = buildingActions(b);
@@ -560,10 +581,9 @@ export class Hud {
       const key = b.queue.map((q) => q.type + (q.type === 'unit' ? q.unit : q.type === 'tech' ? q.tech : '')).join(',');
       if (key !== this.queueKey) {
         this.queueKey = key;
-        queue.innerHTML = b.queue.length
-          ? b.queue.map((q, k) => `<button class="round small" data-cancel="${k}">${iconOf(q)}</button>`).join('')
-          : '<span class="dim">empty</span>';
+        queue.innerHTML = b.queue.map((q, k) => `<button class="round small" data-cancel="${k}" title="Click to cancel">${iconOf(q)}</button>`).join('');
       }
+      part('queueBox')!.style.display = b.queue.length ? '' : 'none';
       const head = b.queue[0];
       const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
       if (head && first) {
@@ -624,11 +644,10 @@ export class Hud {
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(🔥-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
-        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
+        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core. Click to show or hide the wave details.</span>`;
       }
       if (id === 'call') return `<b>Call the wave now</b><br>Send the next wave at once and get ${CONFIG.callEarlyGoldPerSec} gold for every second left on the timer (up to ${CONFIG.waveInterval}).`;
       if (id === 'score') return `<b>Score</b><br>100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.`;
-      if (id === 'seed') return `<b>Map #${game.seed}</b><br>The same number always makes the same map and waves. Click to copy a link to this map.`;
       if (id === 'core') {
         const loose = game.shardsAtLarge();
         const atLarge = loose.count > 0 ? `<br><span class="warn">${loose.count} shard${loose.count > 1 ? 's' : ''} at large: the Core loses ${loose.amount} if they reach the portal.</span>` : '';
@@ -652,10 +671,34 @@ export class Hud {
       const empower = next === undefined ? '<br><span class="dim">Fully empowered.</span>' : `<br><span class="dim">Right-click: empower to level ${level + 1} for ${formatCost({ souls: next }, game.resources)}: ${spellText(s, level + 1)}</span>`;
       return `<b>${SPELLS[s].name}</b> <kbd>${key}</kbd> ${level > 1 ? `level ${level}` : ''}<br>${spellText(s, level)}<div class="cost">${game.spellStat(s, 'mana')} mana · ${game.spellStat(s, 'cooldown')}s cooldown</div>${empower}`;
     }
+    if (kind === 'c') {
+      const b = this.input.selectedBuilding;
+      if (!b) return null;
+      const def = BUILDINGS[b.kind];
+      const lines = game.links.filter((l) => l.a === b.id || l.b === b.id);
+      const cut = lines.filter((l) => l.hp <= 0).length;
+      const { level, max } = levels(game, b);
+      const texts: Record<string, string> = {
+        about: `<b>${def.name}</b><br>${BUILDING_TEXT[b.kind]}`,
+        level:
+          b.kind === 'heart'
+            ? `<b>Era ${ROMAN[level]} of ${ROMAN[max]} · ${ERA_NAMES[level]}</b><br>Upgrading the Ember Core advances your era and unlocks new buildings, towers and creatures.`
+            : `<b>Level ${level} of ${max}</b><br>${level >= max ? 'Fully upgraded.' : def.branches && level === max - 1 ? 'Specialise it into one of two kinds to finish it.' : 'Upgrade it to make it stronger.'}`,
+        damage: '<b>Damage</b><br>Per shot, with upgrades, crew and links included.',
+        range: `<b>Range</b><br>Shoots heroes within ${game.towerRange(b)} tiles.`,
+        links: `<b>Linked ${def.name}s</b><br>Every other ${def.name} in reach adds +${Math.round(CONFIG.towerLinkBonus * 100)}% damage.`,
+        houses: '<b>Housing</b><br>Room for this many creatures.',
+        heals: `<b>Healing</b><br>Fighters within ${game.healRadius(b)} tiles slowly heal.`,
+        power: `<b>Power</b><br>Powers buildings within ${game.supplyRadius(b)} tiles${def.relay ? ` and links to relays within ${def.relay.link}` : ''}. ${lines.length} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
+        unpowered: `<b>No power</b><br>Out of reach of the Ember Core and every Power Relay.${b.built ? ' It does nothing and slowly crumbles.' : ''}`,
+        garrison: `<b>Empty seat</b><br>Select creatures and right-click this tower to man it, or select a War Pit and right-click this tower to send its recruits here. Unmanned towers deal ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage.`,
+      };
+      return texts[id] ?? null;
+    }
     if (kind === 'menu') {
       const s = Number(id);
       const what = ['Housing, farms, storage, power, the War Pit and research, plus walls.', 'Defences that shoot or slow heroes. Man them with creatures to make them strong.', 'Hidden on the floor; they strike heroes who step on them.'][s];
-      return `<b>${TRAY_SECTIONS[s].title}</b> <kbd>${s + 1}</kbd>${s === 0 ? ' <kbd>B</kbd>' : ''}<br>${what} Everything goes on the red floor, as far as your power reaches; Diglings build it.`;
+      return `<b>${TRAY_SECTIONS[s].title}</b> <kbd>${s + 1}</kbd><br>${what} Everything goes on the red floor, as far as your power reaches; Diglings build it.`;
     }
     if (kind === 'tool') {
       return `<b>Walls</b><br>${WALL_TEXT}<div class="cost">Fortify ${formatCost(CONFIG.fortifyCost, have)} · fill ${formatCost(CONFIG.fillCost, have)} per tile</div>`;
@@ -713,11 +756,10 @@ export class Hud {
 
   private updateScout(game: Game, last: boolean): void {
     const w = game.waves!;
-    this.el.scout.style.display = last ? 'none' : '';
+    this.el.scout.style.display = last || !this.scoutOpen ? 'none' : '';
+    this.el.status.classList.toggle('open', !last && this.scoutOpen);
     if (last) return;
     const next = w.next;
-    this.el.scoutTitle.textContent = `Wave ${next.number}${game.endless ? '' : ` / ${CONFIG.waveCount}`}`;
-    this.el.scoutTime.textContent = formatTime(Math.max(0, w.nextAt - game.time));
     const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${UNIT_STATS[g.kind].name} ×${g.count}</div>`).join('');
     const champ = next.champion && CHAMPIONS[next.champion];
     const banner = champ
