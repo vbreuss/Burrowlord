@@ -77,7 +77,7 @@ describe('digging', () => {
 describe('markDigRect', () => {
   it('marks only diggable tiles and toggles off when starting on a marked tile', () => {
     const game = makeGame(['#######', '#cccrg#', '#cHcrr#', '#######']);
-    game.markDigRect(0, 0, 6, 3);
+    game.markDigRect(1, 1, 5, 2);
     const marked = Array.from(game.grid.marked).reduce((s, v) => s + v, 0);
     expect(marked).toBe(4);
     expect(game.grid.marked[game.grid.idx(1, 1)]).toBe(0);

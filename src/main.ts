@@ -1,4 +1,5 @@
 import './style.css';
+import { Music } from './audio/music';
 import { GameRenderer } from './render/renderer';
 import { Game } from './sim/game';
 import { Hud } from './ui/hud';
@@ -12,6 +13,14 @@ let game = Game.create(newSeed());
 let paused = false;
 const togglePause = () => (paused = !paused);
 
+const music = new Music();
+const startMusic = () => music.start();
+window.addEventListener('pointerdown', startMusic, { once: true });
+window.addEventListener('keydown', startMusic, { once: true });
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyM') music.toggleMute();
+});
+
 const renderer = new GameRenderer(root);
 renderer.setGame(game);
 const input = new Input(renderer, () => game, togglePause);
@@ -21,6 +30,10 @@ const hud = new Hud(root, input, {
     game = Game.create(newSeed());
     renderer.setGame(game);
     paused = false;
+  },
+  toggleMusic: () => {
+    music.start();
+    music.toggleMute();
   },
 });
 
@@ -36,9 +49,10 @@ function frame(now: number): void {
       acc -= STEP;
     }
   }
+  music.setTension(game.heroes().length > 0);
   input.update(dt);
   renderer.render(dt, input.hover);
-  hud.update(game, paused);
+  hud.update(game, paused, !music.muted);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

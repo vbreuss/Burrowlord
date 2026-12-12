@@ -79,7 +79,8 @@ body {
   cursor: default;
 }
 
-#toolbar button.summon {
+#toolbar button.summon,
+#toolbar button.music {
   margin-left: 16px;
 }
 

@@ -130,11 +130,15 @@ export class Game {
 
   // ---- player commands ----
 
-  /** Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead. */
+  /**
+   * Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead.
+   * Unexplored tiles are always markable so the mark gives nothing away; vision drops it if the tile proves undiggable.
+   */
   markDigRect(x0: number, y0: number, x1: number, y1: number): void {
-    const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter((i) => this.grid.isDiggable(i) && this.revealed[i]);
+    const markable = (i: number) => !this.revealed[i] || this.grid.isDiggable(i);
+    const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter(markable);
     const first = this.grid.idx(x0, y0);
-    const on = !(this.grid.isDiggable(first) && this.grid.marked[first]);
+    const on = !(markable(first) && this.grid.marked[first]);
     for (const i of tiles) this.grid.setMarked(i, on);
   }
 
@@ -342,6 +346,7 @@ export class Game {
     for (const t of this.grid.tilesInRect(this.grid.x(i) - r, this.grid.y(i) - r, this.grid.x(i) + r, this.grid.y(i) + r)) {
       if (!this.revealed[t]) {
         this.revealed[t] = 1;
+        if (this.grid.marked[t] && !this.grid.isDiggable(t)) this.grid.setMarked(t, false);
         changed = true;
       }
     }

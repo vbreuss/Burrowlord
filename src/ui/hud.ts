@@ -1,7 +1,8 @@
 import { CONFIG, ROOM_COST, ROOM_NAME, UNIT_STATS, unitName } from '../sim/config';
 import type { Game } from '../sim/game';
 import { Room, Tile } from '../sim/types';
-import { TOOL_ROOM, TOOLS, type Input, type Tool } from './input';
+import type { Input } from './input';
+import { TOOL_ROOM, TOOLS, type Tool } from './tools';
 
 const TOOL_LABEL: Record<Tool, string> = {
   dig: 'Dig',
@@ -32,11 +33,12 @@ export class Hud {
   private readonly el: Record<string, HTMLElement> = {};
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
   private summonButton!: HTMLButtonElement;
+  private musicButton!: HTMLButtonElement;
 
   constructor(
     root: HTMLElement,
     private readonly input: Input,
-    private readonly actions: { summon: () => void; restart: () => void },
+    private readonly actions: { summon: () => void; restart: () => void; toggleMusic: () => void },
   ) {
     root.insertAdjacentHTML(
       'beforeend',
@@ -56,7 +58,8 @@ export class Hud {
         <b>Burrowlord</b><br>
         Left-drag: use tool · 1–6: pick tool<br>
         Left-click unit: pick up · Right-click: drop / slap<br>
-        WASD / arrows / middle-drag: pan · Wheel: zoom · Space: pause
+        WASD / arrows / screen edge / middle-drag: pan · Wheel: zoom<br>
+        Space: pause · M: music
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><button data-el="restart">Play again</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
@@ -76,10 +79,15 @@ export class Hud {
     this.summonButton.className = 'summon';
     this.summonButton.addEventListener('click', () => this.actions.summon());
     toolbar.appendChild(this.summonButton);
+    this.musicButton = document.createElement('button');
+    this.musicButton.className = 'music';
+    this.musicButton.addEventListener('click', () => this.actions.toggleMusic());
+    toolbar.appendChild(this.musicButton);
     this.el.restart.addEventListener('click', () => this.actions.restart());
   }
 
-  update(game: Game, paused: boolean): void {
+  update(game: Game, paused: boolean, musicOn: boolean): void {
+    this.musicButton.innerHTML = `<span class="key">M</span>Music<small>${musicOn ? 'on' : 'off'}</small>`;
     this.el.gold.textContent = `${game.gold} / ${game.storageCapacity()}`;
     this.el.diglings.textContent = String(game.diglingCount());
     this.el.creatures.textContent = `${game.creatures(true).length} / ${Math.min(CONFIG.maxCreatures, game.countRoom(Room.Lair))}`;

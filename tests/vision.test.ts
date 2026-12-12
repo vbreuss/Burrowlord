@@ -48,11 +48,27 @@ describe('fog of war', () => {
     expect(game.visionVersion).toBe(before + 1);
   });
 
-  it('cannot mark unexplored tiles for digging', () => {
+  it('unexplored tiles can be marked, whatever they hide', () => {
     const game = makeGame(TUNNEL);
-    game.markDigRect(4, 1, 12, 3);
-    expect(game.grid.marked[game.grid.idx(5, 2)]).toBe(1);
-    expect(game.grid.marked[game.grid.idx(6, 2)]).toBe(0);
+    game.markDigRect(4, 2, 12, 2);
+    for (let x = 4; x <= 12; x++) expect(game.grid.marked[game.grid.idx(x, 2)], `x=${x}`).toBe(1);
+  });
+
+  it('explored tiles that cannot be dug are never marked', () => {
+    const game = makeGame(TUNNEL);
+    game.markDigRect(3, 2, 3, 2);
+    expect(game.grid.marked[game.grid.idx(3, 2)]).toBe(0);
+  });
+
+  it('diglings dig a marked tunnel into the fog; marks on undiggable tiles vanish when revealed', () => {
+    const game = makeGame(TUNNEL, { diglings: 2 });
+    game.markDigRect(4, 2, 10, 2);
+    expect(game.grid.marked[game.grid.idx(10, 2)]).toBe(1);
+    expect(runUntil(game, () => game.grid.isWalkable(game.grid.idx(9, 2)), 90)).not.toBeNull();
+    game.step(0.05);
+    expect(game.revealed[game.gateIdx]).toBe(1);
+    expect(game.grid.marked[game.grid.idx(10, 2)]).toBe(0);
+    for (let x = 4; x <= 9; x++) expect(game.grid.isWalkable(game.grid.idx(x, 2)), `x=${x}`).toBe(true);
   });
 
   it('the portal and its surroundings are known from the start', () => {
