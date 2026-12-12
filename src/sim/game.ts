@@ -994,12 +994,22 @@ export class Game {
     return magic ? raw * (1 - (UNIT_STATS[target.kind].ward ?? 0)) : Math.max(1, raw - this.armorOf(target));
   }
 
+  /** A hero that reaches the Ember Core strikes it once and is gone; the Core never heals, so every hero that gets through counts. */
+  breach(u: Unit): void {
+    const amount = UNIT_STATS[u.kind].breach ?? 0;
+    u.dead = true;
+    this.effect({ type: 'breach', x: u.x, y: u.y });
+    this.log('A ' + unitName(u) + ' broke through to the Ember Core! (-' + amount + ')');
+    this.damage(this.heart, amount);
+  }
+
   isFlying(e: Entity): boolean {
     return !isBuilding(e) && !!UNIT_STATS[e.kind].flying;
   }
 
-  /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings. */
+  /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
   canHit(attacker: Unit | Building, target: Entity): boolean {
+    if (target === this.heart && attacker.faction === 'hero') return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 2;

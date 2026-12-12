@@ -176,7 +176,7 @@ export type GameEffect =
   | { type: 'walled'; tile: number; fortified: boolean }
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
-  | { type: 'pickup' | 'drop' | 'slap'; x: number; y: number };
+  | { type: 'pickup' | 'drop' | 'slap' | 'breach'; x: number; y: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
 export interface PowerLink {

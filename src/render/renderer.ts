@@ -615,6 +615,9 @@ export class GameRenderer {
       case 'slap':
         this.effects.burst(e.x, 0.6, e.y, 0xffee66, { count: 12, speed: 2, up: 1.5, size: 0.07, life: 0.4, gravity: 0 });
         return;
+      case 'breach':
+        this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
+        return;
     }
   }
 

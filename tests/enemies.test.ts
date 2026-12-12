@@ -71,7 +71,30 @@ describe('siege engines', () => {
     const ram = g.spawnUnit('ram', g.grid.idx(10, 2));
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
     expect(g.canHit(ram, gnasher)).toBe(false);
-    expect(g.canHit(ram, g.heart)).toBe(true);
+    expect(g.canHit(ram, g.addBuilding('bonetower', 8, 3, true))).toBe(true);
+  });
+});
+
+describe('Ember Core breach', () => {
+  it('lets each hero strike the Core once for its breach damage, then vanish without souls', () => {
+    const g = game();
+    const souls = g.resources.souls;
+    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    knight.stance = 'aggressive';
+    expect(g.canHit(knight, g.heart)).toBe(false);
+    runUntil(g, () => knight.dead, 30);
+    expect(knight.dead).toBe(true);
+    expect(g.heart.hp).toBe(100 - 10);
+    expect(g.resources.souls).toBe(souls);
+    run(g, 30);
+    expect(g.heart.hp).toBe(90);
+  });
+
+  it('loses the game once enough heroes break through', () => {
+    const g = game();
+    for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
+    runUntil(g, () => g.status === 'lost', 30);
+    expect(g.status).toBe('lost');
   });
 });
 

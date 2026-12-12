@@ -132,6 +132,7 @@ export class Hud {
       'beforeend',
       `<div id="res" class="leather" data-el="res">
         ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b></span>
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
         <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
@@ -226,6 +227,8 @@ export class Hud {
       this.el[`rate-${r}`].textContent = rates[r] >= 1 ? `+${Math.round(rates[r])}` : '';
       this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r));
     }
+    this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
+    this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
     this.el.pop.parentElement!.classList.toggle('short', housed);
@@ -473,10 +476,11 @@ export class Hud {
     if (kind === 'r') {
       if (id === 'wave' && game.waves) {
         const w = game.waves.next;
-        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''}`).join('');
+        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} <span class="dim">(🔥-${UNIT_STATS[g.kind].breach ?? 0})</span>`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
         return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
       }
+      if (id === 'core') return '<b>Ember Core</b><br>Every hero that reaches the Core strikes it once and is gone, taking a bite out of it. The Core never heals; at zero the dungeon falls.';
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')

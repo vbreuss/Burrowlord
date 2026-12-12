@@ -259,7 +259,9 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!g.heart.dead) pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid');
+    if (g.heart.dead) return;
+    if (inReach(g, u, g.heart, stats.range)) return g.breach(u);
+    pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid');
     return;
   }
   if (u.stance === 'guard' && u.anchor >= 0) {
