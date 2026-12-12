@@ -1,7 +1,7 @@
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
-/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, and B, F, G, H and M. Must cover every buildable kind. */
-export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V'];
+/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
+export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N', '6', '7', '8'];
 
 export const UPGRADE_ICON = '⏫';
 
@@ -22,6 +22,13 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   chapel: '⛪',
   tower: '🗼',
   bonetower: '💀',
+  hextower: '🔮',
+  mortar: '💣',
+  totem: '🗿',
+  geyser: '⛲',
+  magma: '🌋',
+  prism: '💎',
+  eye: '👁️',
   spikes: '🔱',
   tar: '⚫',
   vent: '🔥',
@@ -45,6 +52,13 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   tower: 'Shoots any creature that comes close.',
   bonetower:
     'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each tower within 4 tiles adds +20% damage (max +60%).',
+  hextower: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers.',
+  mortar: 'Lobs spore shells that burst over groups. Cannot hit flyers or anyone right next to it.',
+  totem: 'Deals no damage, but slows every hero in reach, flyers too.',
+  geyser: 'Must stand next to water. Blasts groups with scalding water and slows them for a long while.',
+  magma: 'Must stand next to lava. Fires devastating molten shells into groups.',
+  prism: 'Must stand next to a crystal vein. Magic light that chains between heroes, flyers included.',
+  eye: 'Watches from very far away and blasts heroes with magic, flyers included.',
   spikes: 'Hidden. Impales the hero who steps on it, then re-arms.',
   tar: 'Hidden. Heroes wading through it are badly slowed for a few seconds.',
   vent: 'Hidden. Bursts into flame, burning every hero next to it. Slow to re-arm.',
@@ -96,6 +110,8 @@ export const TECH_ICON: Record<TechId, string> = {
   claws2: '⚔️',
   hide1: '🛡️',
   hide2: '🪨',
+  sporecraft: '🍄',
+  runecraft: '💠',
 };
 
 export const TOOL_ICON = { dig: '⛏️', command: '✋', banner: '🚩', demolish: '💥', wall: '🧱' } as const;

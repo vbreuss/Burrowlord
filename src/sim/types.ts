@@ -56,6 +56,13 @@ export type BuildingKind =
   | 'chapel'
   | 'tower'
   | 'bonetower'
+  | 'hextower'
+  | 'mortar'
+  | 'totem'
+  | 'geyser'
+  | 'magma'
+  | 'prism'
+  | 'eye'
   | 'spikes'
   | 'tar'
   | 'vent'
@@ -72,7 +79,9 @@ export type TechId =
   | 'claws1'
   | 'claws2'
   | 'hide1'
-  | 'hide2';
+  | 'hide2'
+  | 'sporecraft'
+  | 'runecraft';
 
 export type Faction = 'keeper' | 'hero';
 
@@ -131,7 +140,8 @@ export interface Unit {
 export type QueueItem =
   | { type: 'unit'; unit: UnitKind; remaining: number }
   | { type: 'tech'; tech: TechId; remaining: number }
-  | { type: 'upgrade'; remaining: number };
+  | { type: 'upgrade'; remaining: number }
+  | { type: 'branch'; branch: number; remaining: number };
 
 export interface Building {
   id: number;
@@ -149,8 +159,10 @@ export interface Building {
   queue: QueueItem[];
   rally: number;
   cooldown: number;
-  /** 1, or 2 once upgraded. */
+  /** 1, 2 once upgraded, 3 once specialised. */
   level: number;
+  /** Which of the tower's two specialisations it took, or -1. */
+  branch: number;
   /** Creatures sheltering inside; they are off the map until released. */
   garrison: Unit[];
   dead: boolean;

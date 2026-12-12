@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from './config';
+import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from './config';
 import type { Grid } from './grid';
 import { HeroCommander } from './heroai';
 import { WaveDirector } from './waves';
@@ -253,20 +253,34 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces the stats it names. */
+  towerAttack(b: Building): TowerAttack | null {
+    const def = BUILDINGS[b.kind];
+    if (!def.attack) return null;
+    if (b.branch >= 0 && def.branches) return { ...def.attack, ...def.branches[b.branch].attack };
+    if (b.level < 2) return def.attack;
+    return { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
+  }
+
   towerDamage(b: Building): number {
-    const base = (BUILDINGS[b.kind].attack?.damage ?? 0) * (b.level >= 2 ? CONFIG.upgradeDamageMul : 1);
+    const base = this.towerAttack(b)?.damage ?? 0;
     const crew = b.garrison.reduce((s, u) => s + this.damageOf(u) * CONFIG.garrisonDamageShare, 0);
     return (base + crew) * (1 + CONFIG.towerLinkBonus * this.towerLinks(b).length);
   }
 
   towerRange(b: Building): number {
     const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 2).length;
-    return (BUILDINGS[b.kind].attack?.range ?? 0) + (b.level >= 2 ? CONFIG.upgradeRange : 0) + ranged * CONFIG.garrisonRangedRange;
+    return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange;
   }
 
   canUpgrade(b: Building): boolean {
     const up = BUILDINGS[b.kind].upgrade;
     return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level < 2 && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
+  }
+
+  canBranch(b: Building, branch: number): boolean {
+    const choice = BUILDINGS[b.kind].branches?.[branch];
+    return !!choice && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level === 2 && !b.queue.some((q) => q.type === 'branch') && this.era() >= choice.era;
   }
 
   popCap(): number {
@@ -479,6 +493,7 @@ export class Game {
     const def = BUILDINGS[kind];
     if (def.faction !== 'keeper' || kind === 'heart') return 'You cannot build that.';
     if (!moving && def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
+    if (!moving && def.requires && !this.techs.has(def.requires)) return `Requires ${TECHS[def.requires].name} research.`;
     for (let dy = 0; dy < def.size; dy++) {
       for (let dx = 0; dx < def.size; dx++) {
         if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free open floor.';
@@ -488,10 +503,19 @@ export class Game {
         if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return NO_POWER;
       }
     }
+    if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return `Must stand next to ${TERRAIN_NAMES[def.near]}.`;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
     if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return NO_POWER;
     if (!moving && !this.canAfford(def.cost)) return 'Not enough resources.';
     return null;
+  }
+
+  /** Whether any tile touching the footprint's sides or corners is of the given kind. */
+  borders(x: number, y: number, size: number, tile: Tile): boolean {
+    return this.grid.tilesInRect(x - 1, y - 1, x + size, y + size).some((i) => {
+      const inside = this.grid.x(i) >= x && this.grid.x(i) < x + size && this.grid.y(i) >= y && this.grid.y(i) < y + size;
+      return !inside && this.grid.tiles[i] === tile;
+    });
   }
 
   // ---- economy commands ----
@@ -625,6 +649,15 @@ export class Game {
     return true;
   }
 
+  queueBranch(buildingId: number, branch: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || !this.canBranch(b, branch) || b.queue.length >= CONFIG.queueLimit) return false;
+    const choice = BUILDINGS[b.kind].branches![branch];
+    if (!this.pay(choice.cost)) return false;
+    b.queue.push({ type: 'branch', branch, remaining: choice.time });
+    return true;
+  }
+
   /** Sends fighters into one of your towers; they walk there and step inside while there is room. */
   orderGarrison(ids: number[], towerId: number): number {
     const b = this.building(towerId);
@@ -691,7 +724,10 @@ export class Game {
   }
 
   private itemCost(b: Building, q: QueueItem): Cost {
-    return q.type === 'unit' ? UNIT_STATS[q.unit].cost : q.type === 'tech' ? TECHS[q.tech].cost : (BUILDINGS[b.kind].upgrade?.cost ?? {});
+    if (q.type === 'unit') return UNIT_STATS[q.unit].cost;
+    if (q.type === 'tech') return TECHS[q.tech].cost;
+    if (q.type === 'branch') return BUILDINGS[b.kind].branches![q.branch].cost;
+    return BUILDINGS[b.kind].upgrade?.cost ?? {};
   }
 
   setRally(buildingId: number, tile: number): boolean {
@@ -884,6 +920,7 @@ export class Game {
       rally: -1,
       cooldown: 0,
       level: 1,
+      branch: -1,
       garrison: [],
       dead: false,
     };
@@ -942,7 +979,7 @@ export class Game {
   hit(attacker: Unit | Building, target: Entity): void {
     const raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker);
     if (raw <= 0) return;
-    const magic = isBuilding(attacker) ? !!BUILDINGS[attacker.kind].attack?.magic : !!UNIT_STATS[attacker.kind].magic;
+    const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
     if (ranged) {
       const from = this.center(attacker);
@@ -965,7 +1002,7 @@ export class Game {
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
-    return isBuilding(attacker) ? !!BUILDINGS[attacker.kind].attack?.air : UNIT_STATS[attacker.kind].range > 2;
+    return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 2;
   }
 
   damage(target: Entity, amount: number): void {
@@ -1099,6 +1136,10 @@ export class Game {
         b.maxHp += extra;
         b.hp += extra;
         this.log(`${BUILDINGS[b.kind].name} upgraded to ${BUILDINGS[b.kind].upgrade!.name}.`);
+      } else if (head.type === 'branch') {
+        b.level = 3;
+        b.branch = head.branch;
+        this.log(`${BUILDINGS[b.kind].name} became a ${BUILDINGS[b.kind].branches![head.branch].name}.`);
       } else {
         this.techs.add(head.tech);
         this.log(head.tech.startsWith('era') ? `You have entered the ${ERA_NAMES[this.era()]}!` : `${TECHS[head.tech].name} researched.`);

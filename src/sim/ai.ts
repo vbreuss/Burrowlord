@@ -246,7 +246,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
-  if (stats.heal && healAllies(g, u, dt, cost)) return;
+  if (stats.heal && !silenced(g, u) && healAllies(g, u, dt, cost)) return;
   if (combat(g, u, dt, cost)) return;
   if (u.faction === 'hero' && u.stance === 'aggressive') {
     const line = g.damageOf(u) > 0 ? g.linkInReach(u, stats.range) : null;
@@ -273,24 +273,52 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
 }
 
 export function updateTower(g: Game, b: Building, dt: number): void {
-  const attack = BUILDINGS[b.kind].attack!;
+  const attack = g.towerAttack(b)!;
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0) return;
   const from = g.center(b);
   const range = g.towerRange(b);
-  let target: Unit | null = null;
-  let bestD = Infinity;
-  for (const u of g.units) {
-    if (u.dead || u.faction === b.faction || !g.canHit(b, u)) continue;
-    const d = g.distanceTo(u, b);
-    if (d <= range && d < bestD && g.hasLineOfSight(from, u)) {
-      target = u;
-      bestD = d;
+  const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
+  const targets = g.units
+    .filter((u) => {
+      if (!enemy(u)) return false;
+      const d = g.distanceTo(u, b);
+      return d <= range && d >= (attack.minRange ?? 0) && g.hasLineOfSight(from, u);
+    })
+    .sort((p, q) => g.distanceTo(p, b) - g.distanceTo(q, b));
+  if (targets.length === 0) return;
+  b.cooldown = attack.cooldown;
+  const slow = (u: Unit) => {
+    if (attack.slow) u.slowTimer = Math.max(u.slowTimer, attack.slow);
+  };
+  if (attack.aura) {
+    targets.forEach(slow);
+    return;
+  }
+  const splashOrChain = (u: Unit) => {
+    g.damage(u, g.mitigate(u, g.towerDamage(b), !!attack.magic));
+    slow(u);
+  };
+  for (const target of targets.slice(0, attack.multi ?? 1)) {
+    g.hit(b, target);
+    slow(target);
+    if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
+    let last = target;
+    const struck = new Set([target]);
+    for (let k = 0; k < (attack.chain ?? 0); k++) {
+      const next = g.units.find((o) => !struck.has(o) && enemy(o) && Math.hypot(o.x - last.x, o.y - last.y) <= CONFIG.chainJump);
+      if (!next) break;
+      g.shots.push({ fromX: last.x, fromY: last.y, toX: next.x, toY: next.y, time: g.time, kind: 'bolt' });
+      splashOrChain(next);
+      struck.add(next);
+      last = next;
     }
   }
-  if (!target) return;
-  b.cooldown = attack.cooldown;
-  g.hit(b, target);
+}
+
+/** Priests standing in a Hush Totem's range cannot heal. */
+function silenced(g: Game, u: Unit): boolean {
+  return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
 /** Fires when a hero stands on the trap, then waits to re-arm. */

@@ -1,5 +1,5 @@
 import type { GameRenderer } from '../render/renderer';
-import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from '../sim/config';
+import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
@@ -68,11 +68,40 @@ function setHtml(el: HTMLElement, html: string): void {
 }
 
 function actionKey(a: BuildingAction): string {
-  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : 'up:';
+  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : 'up:';
 }
 
+/** Matches the ring colour the tower model shows for each specialisation. */
+const BRANCH_ICON = ['🔴', '🔵'];
+
 function iconOf(a: BuildingAction | QueueItem): string {
-  return a.type === 'unit' ? UNIT_ICON[a.unit] : a.type === 'tech' ? TECH_ICON[a.tech] : UPGRADE_ICON;
+  if (a.type === 'unit') return UNIT_ICON[a.unit];
+  if (a.type === 'tech') return TECH_ICON[a.tech];
+  if (a.type === 'branch') return BRANCH_ICON[a.branch];
+  return UPGRADE_ICON;
+}
+
+/** Why a building cannot be built yet regardless of where it goes, or null. */
+function buildLock(game: Game, kind: BuildingKind): string | null {
+  const def = BUILDINGS[kind];
+  if (def.era > game.era()) return `Requires the ${ERA_NAMES[def.era]}`;
+  if (def.requires && !game.techs.has(def.requires)) return `Requires ${TECHS[def.requires].name} research`;
+  return null;
+}
+
+/** The special abilities of a tower's attack, in a few words. */
+function attackTraits(a: TowerAttack): string[] {
+  return [
+    a.magic ? 'magic (ignores armor)' : '',
+    a.air ? 'hits flyers' : 'ground only',
+    a.splash ? `splash ${a.splash}` : '',
+    a.chain ? `chains to ${a.chain} more` : '',
+    a.multi ? `${a.multi} targets` : '',
+    a.slow ? `slows ${a.slow}s` : '',
+    a.minRange ? `not within ${a.minRange}` : '',
+    a.aura ? 'affects everyone in range' : '',
+    a.silence ? 'stops healing' : '',
+  ].filter(Boolean);
 }
 
 const own = (b: Building) => b.faction === 'keeper';
@@ -232,8 +261,9 @@ export class Hud {
     this.el.tray.style.display = this.input.trayOpen ? 'flex' : 'none';
     for (const [kind, card] of this.trayCards) {
       const def = BUILDINGS[kind];
-      const locked = def.era > era;
-      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">🔒 ${ERA_NAMES[def.era]}</span>` : formatCost(def.cost, game.resources));
+      const locked = !!buildLock(game, kind);
+      const why = def.era > era ? ERA_NAMES[def.era] : def.requires ? TECHS[def.requires].name : '';
+      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">🔒 ${why}</span>` : formatCost(def.cost, game.resources));
       card.classList.toggle('locked', locked);
       card.classList.toggle('poor', !locked && !game.canAfford(def.cost));
     }
@@ -289,6 +319,7 @@ export class Hud {
     const units = actions.filter((a) => a.type === 'unit');
     const techs = actions.filter((a) => a.type === 'tech');
     const upgrades = actions.filter((a) => a.type === 'upgrade');
+    const branches = actions.filter((a) => a.type === 'branch');
     const slot = (a: BuildingAction) => {
       const k = actions.indexOf(a);
       return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
@@ -304,6 +335,7 @@ export class Hud {
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
       ${upgrades.length ? `<div data-c="upgrade"><div class="q">Upgrade</div><div class="row">${upgrades.map(slot).join('')}</div></div>` : ''}
+      ${branches.length ? `<div data-c="branch"><div class="q">Specialise <span class="dim">· pick one</span></div><div class="row">${branches.map(slot).join('')}</div></div>` : ''}
       ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
       ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
@@ -321,13 +353,14 @@ export class Hud {
     this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
-    part('name')!.textContent = b.level >= 2 && def.upgrade ? def.upgrade.name : def.name;
+    part('name')!.textContent = b.branch >= 0 && def.branches ? def.branches[b.branch].name : b.level >= 2 && def.upgrade ? def.upgrade.name : def.name;
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? ` · re-arming ${Math.ceil(b.cooldown)}s` : ' · armed') : '';
     part('status')!.textContent = b.built ? `HP ${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : `Under construction · ${Math.floor(100 * ratio)}%`;
     const towerLine = part('tower');
     if (towerLine) {
       const links = game.towerLinks(b).length;
-      towerLine.textContent = `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}`;
+      const traits = attackTraits(game.towerAttack(b)!).join(' · ');
+      towerLine.textContent = `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}`;
     }
     const powerLine = part('power');
     if (powerLine) {
@@ -363,12 +396,16 @@ export class Hud {
       } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
+      } else if (a.type === 'branch') {
+        button.disabled = full || !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
       } else {
         button.disabled = full || !game.canUpgrade(b) || !game.canAfford(def.upgrade!.cost);
       }
     });
     const upgradeRow = part('upgrade');
     if (upgradeRow) upgradeRow.style.display = b.level >= 2 ? 'none' : '';
+    const branchRow = part('branch');
+    if (branchRow) branchRow.style.display = b.level === 2 ? '' : 'none';
 
     const queue = part('queue');
     if (queue) {
@@ -382,7 +419,8 @@ export class Hud {
       const head = b.queue[0];
       const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
       if (head && first) {
-        const total = head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : def.upgrade!.time;
+        const total =
+          head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : head.type === 'branch' ? def.branches![head.branch].time : def.upgrade!.time;
         first.style.background = `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - head.remaining / total))}%, #ffffff12 0)`;
       }
     }
@@ -413,6 +451,7 @@ export class Hud {
     if (kind === 'u') return UNIT_STATS[id as UnitKind].cost;
     if (kind === 't') return TECHS[id as TechId].cost;
     if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
+    if (kind === 'br') return this.selectedBranch(Number(id))?.cost ?? null;
     if (this.tip === 'tool:banner') return CONFIG.bannerCost;
     return null;
   }
@@ -420,6 +459,11 @@ export class Hud {
   private selectedUpgrade() {
     const b = this.input.selectedBuilding;
     return b ? BUILDINGS[b.kind].upgrade : undefined;
+  }
+
+  private selectedBranch(branch: number) {
+    const b = this.input.selectedBuilding;
+    return b ? BUILDINGS[b.kind].branches?.[branch] : undefined;
   }
 
   private describeTip(game: Game): string | null {
@@ -449,9 +493,20 @@ export class Hud {
     }
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];
-      const lock = def.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[def.era]}</div>` : '';
+      const lock = buildLock(game, id as BuildingKind);
       const power = def.relay ? ` · ⚡ powers within ${def.relay.supply}, links within ${def.relay.link}` : '';
-      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s${power}</div>${lock}`;
+      const attack = def.attack
+        ? `<br><span class="dim">Damage ${def.attack.damage} · Range ${def.attack.range} · ${attackTraits(def.attack).join(' · ')}</span>${def.branches ? `<br><span class="dim">Specialises into ${def.branches.map((br) => br.name).join(' or ')}</span>` : ''}`
+        : '';
+      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}${attack}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s${power}</div>${lock ? `<div class="warn">${lock}</div>` : ''}`;
+    }
+    if (kind === 'br') {
+      const b = this.input.selectedBuilding;
+      const choice = this.selectedBranch(Number(id));
+      if (!b || !choice) return null;
+      const after = { ...BUILDINGS[b.kind].attack!, ...choice.attack };
+      const lock = choice.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[choice.era]}</div>` : b.level < 2 ? '<div class="warn">Upgrade it first</div>' : '';
+      return `<b>${BRANCH_ICON[Number(id)]} ${choice.name}</b><br>${choice.text}<br><span class="dim">Damage ${after.damage} · Range ${after.range} · ${attackTraits(after).join(' · ')}</span><div class="cost">${formatCost(choice.cost, have)} · ⏱ ${choice.time}s</div>${lock}`;
     }
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];

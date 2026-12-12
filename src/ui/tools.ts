@@ -67,9 +67,9 @@ export function commandAt(game: Game, ids: number[], tile: number, target: Entit
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
 }
 
-export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' };
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'branch'; branch: number };
 
-/** A building's train, research and upgrade slots in a fixed order, so each keeps its hotkey once done. */
+/** A building's train, research, upgrade and specialisation slots in a fixed order, so each keeps its hotkey once done. */
 export function buildingActions(b: Building): BuildingAction[] {
   if (b.faction !== 'keeper') return [];
   const def = BUILDINGS[b.kind];
@@ -77,12 +77,14 @@ export function buildingActions(b: Building): BuildingAction[] {
     ...(def.trains ?? []).map((unit) => ({ type: 'unit' as const, unit })),
     ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech })),
     ...(def.upgrade ? [{ type: 'upgrade' as const }] : []),
+    ...(def.branches ?? []).map((_, branch) => ({ type: 'branch' as const, branch })),
   ];
 }
 
 export function runAction(game: Game, b: Building, action: BuildingAction): boolean {
   if (action.type === 'unit') return game.queueUnit(b.id, action.unit);
   if (action.type === 'tech') return game.queueTech(b.id, action.tech);
+  if (action.type === 'branch') return game.queueBranch(b.id, action.branch);
   return game.queueUpgrade(b.id);
 }
 

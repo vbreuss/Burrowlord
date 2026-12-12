@@ -36,7 +36,7 @@ describe('building placement', () => {
     expect(tryPlace(g, 'burrow', g.grid.idx(9, 4))).toBe(false);
     expect(tryPlace(g, 'burrow', g.grid.idx(2, 2))).toBe(false);
     expect(g.messages.at(-1)?.text).toBe('Needs free open floor.');
-    const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 });
+    const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
     expect(tryPlace(poor, 'burrow', poor.grid.idx(5, 2))).toBe(false);
     expect(poor.messages.at(-1)?.text).toBe('Not enough resources.');
   });
