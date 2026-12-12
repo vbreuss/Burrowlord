@@ -49,7 +49,7 @@ const ROUTE_GEOMETRY = (() => {
   return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
 })();
 
-const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0x60e8ff };
+const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0xff5ac8 };
 const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
@@ -103,7 +103,7 @@ interface UnitView {
   stepTimer: number;
 }
 
-const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0x60e8ff };
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
 const TERRITORY_HEX = 0x6a3030;
 const DUST_COLOR = 0x8a7060;

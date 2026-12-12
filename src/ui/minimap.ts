@@ -13,7 +13,7 @@ const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Floor]: [74, 64, 56],
   [Tile.Fortified]: [138, 58, 82],
   [Tile.Granite]: [92, 95, 110],
-  [Tile.Crystal]: [96, 232, 255],
+  [Tile.Crystal]: [255, 90, 200],
   [Tile.Lava]: [255, 90, 16],
   [Tile.Water]: [42, 90, 160],
   [Tile.Mud]: [70, 54, 34],

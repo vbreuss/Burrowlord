@@ -96,7 +96,7 @@ export function createTextures(): Textures {
 
   const [goldCanvas, glowCanvas] = paintVeins('#7a6450', '#ffd24a', '#ffb800', 7, 4);
   const [ironCanvas, ironGlowCanvas] = paintVeins('#4e4a52', '#c9d4e0', '#5a8cc8', 10, 2.5);
-  const [crystalCanvas, crystalGlowCanvas] = paintVeins('#3a3448', '#b8f8ff', '#30e0ff', 5, 6);
+  const [crystalCanvas, crystalGlowCanvas] = paintVeins('#3a2a38', '#ffc4ec', '#ff3cb8', 5, 6);
 
   const [floorCanvas, floorCtx] = canvas();
   const half = SIZE / 2;

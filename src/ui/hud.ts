@@ -22,7 +22,7 @@ const RESOURCE_TEXT: Record<Resource, string> = {
   iron: 'Dig iron veins (the bluish speckled walls).',
   fungus: 'Grown in Fungus Farms, tended by Diglings.',
   souls: 'Harvested from slain heroes and razed hero buildings.',
-  crystal: 'Dig crystal veins (the glowing cyan walls).',
+  crystal: 'Dig crystal veins (the glowing pink walls).',
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** Seconds without a job before a Digling counts as idle. */
