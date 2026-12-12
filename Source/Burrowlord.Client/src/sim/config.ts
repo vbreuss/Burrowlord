@@ -25,7 +25,7 @@ export interface UnitStats {
   flying?: boolean;
   /** Ignores creatures and only attacks buildings. */
   siege?: boolean;
-  /** Damage a hero does to the Ember Core when it reaches it; it strikes once and is gone. */
+  /** Size of the shard a hero tears out of the Ember Core: Core HP lost only if the shard reaches the hero portal. */
   breach?: number;
 }
 
@@ -46,6 +46,7 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   knight: { name: 'Knight', faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.25, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
   scout: { name: 'Scout', faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 3.4, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
   gryphon: { name: 'Gryphon Rider', faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 2.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
+  thief: { name: 'Thief', faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 3, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
   ram: { name: 'Battering Ram', faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 0.9, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25 },
 };
 
@@ -362,6 +363,9 @@ export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
 /** The Ember Core's era advances, researched one after another. */
 export const ERA_TECHS: TechId[] = ['era2', 'era3', 'era4'];
 
+/** What a thief grabs first: the rarest resource you have, falling back to the basics only when no rare ones are stored. */
+export const THIEF_PRIORITY: Resource[] = ['souls', 'crystal', 'iron', 'gold', 'fungus', 'stone'];
+
 /** The era whose buildings first need this resource: era 1 means a basic, replenishable resource; later ones are rare. */
 export const RESOURCE_ERA: Record<Resource, number> = { gold: 1, stone: 1, fungus: 1, iron: 2, crystal: 3, souls: 4 };
 
@@ -456,6 +460,12 @@ export const CONFIG = {
 
   /** Survive this many waves to win. */
   waveCount: 25,
+  /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
+  thievesFrom: 6,
+  thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,
+  /** Tiles per second a dropped Core shard drifts back home, and how close a hero must come to snatch it. */
+  shardReturnSpeed: 0.15,
+  shardPickupRange: 0.8,
   waveFirst: 240,
   waveInterval: 45,
   waveBudget: 4,

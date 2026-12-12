@@ -34,7 +34,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
 };
 
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
-  heart: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it takes a bite out of it, and it never heals.',
+  heart: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
   burrow: 'Houses 5 more creatures and earns a steady trickle of gold. Fighters nearby slowly heal. Can be deepened to house more.',
   relay: 'Carries power from the Ember Core. Powers buildings close by and links to every relay or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   storage: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.`,
@@ -74,6 +74,7 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   scout: '🏃',
   gryphon: '🦅',
   ram: '🪵',
+  thief: '🥷',
 };
 
 /** How to beat each hero, shown on the wave scout card for the most dangerous hero of the next wave. */
@@ -86,11 +87,12 @@ export const COUNTER_HINT: Partial<Record<UnitKind, string>> = {
   dwarf: 'Dwarves tunnel through earth fast. Fortify walls near the road or guard their shortcut.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
   archer: 'Archers shoot from 4.5 tiles. Bone Towers reach 5 and hit them first.',
+  thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
 
 /** Order in which the scout card picks the hero to give a counter hint for. */
-export const HINT_PRIORITY: UnitKind[] = ['ram', 'gryphon', 'priest', 'paladin', 'knight', 'dwarf', 'scout', 'archer', 'squire'];
+export const HINT_PRIORITY: UnitKind[] = ['ram', 'gryphon', 'priest', 'paladin', 'knight', 'dwarf', 'thief', 'scout', 'archer', 'squire'];
 
 export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
   digling: 'Digs, builds, farms, repairs and hauls. Cannot fight.',
@@ -105,6 +107,7 @@ export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
   gryphon: 'Flies over walls, lava and chasms. Only anti-air towers and ranged creatures can hit it.',
   ram: 'Siege engine: ignores your creatures and batters buildings.',
   priest: 'Heals other heroes.',
+  thief: 'Fast and fragile. Skips the fighting, steals your rarest stored resource from the nearest store and runs back to the portal. Kill it to get the loot back.',
   dwarf: 'Tunnels through earth very quickly.',
   horror: 'A slow, enormous wall of flesh. Takes 3 population.',
   fiend: 'An elite demon. Takes 2 population.',

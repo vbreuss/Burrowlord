@@ -127,7 +127,7 @@ export class Hud {
       `<div id="res" class="leather" data-el="res">
         ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="sep"></span>
-        <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b></span>
+        <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b><small class="warn" data-el="shards"></small></span>
         <span class="pill" data-tip="r:score">★ <b data-el="score"></b></span>
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
@@ -172,6 +172,7 @@ export class Hud {
         Click a building: train, research, upgrade, move or demolish (<b>Del</b>)<br>
         <b>Q E T Y U I O P …</b>: slots in the build menu or building card<br>
         Right-click ground with a War Pit or Spire selected: rally point<br>
+        Heroes who reach the Ember Core steal a shard of it, Thieves raid your stores: catch them before they reach their portal<br>
         <b>F G R</b>: selected creatures attack / guard / retreat when hurt<br>
         WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
         Space: pause · Esc: menu · M: music · H: this help
@@ -261,6 +262,8 @@ export class Hud {
       this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
+    const loose = game.shardsAtLarge();
+    this.el.shards.textContent = loose.count > 0 ? `💠${loose.count} (−${loose.amount})` : '';
     this.el.score.textContent = String(game.score());
     this.el.seed.textContent = `🗺 #${game.seed}`;
     this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
@@ -543,14 +546,18 @@ export class Hud {
       if (id === 'wave' && game.waves) {
         if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>Last wave</b><br>No more waves are coming. Beat the heroes still on their way and the dungeon is yours.`;
         const w = game.waves.next;
-        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} <span class="dim">(🔥-${UNIT_STATS[g.kind].breach ?? 0})</span>`).join('');
+        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(🔥-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
         return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
       }
       if (id === 'call') return `<b>Call the wave now</b><br>Send the next wave at once and get ${CONFIG.callEarlyGoldPerSec} gold for every second left on the timer (up to ${CONFIG.waveInterval}).`;
       if (id === 'score') return `<b>Score</b><br>100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.`;
       if (id === 'seed') return `<b>Map #${game.seed}</b><br>The same number always makes the same map and waves. Click to copy a link to this map.`;
-      if (id === 'core') return '<b>Ember Core</b><br>Every hero that reaches the Core strikes it once and is gone, taking a bite out of it. The Core never heals; at zero the dungeon falls.';
+      if (id === 'core') {
+        const loose = game.shardsAtLarge();
+        const atLarge = loose.count > 0 ? `<br><span class="warn">${loose.count} shard${loose.count > 1 ? 's' : ''} at large: the Core loses ${loose.amount} if they reach the portal.</span>` : '';
+        return `<b>Ember Core</b><br>Every hero that reaches the Core tears out a shard and runs back to its portal. If it gets through, the Core loses that much for good. Kill it and it drops the shard, which drifts slowly home; other heroes can snatch it up on the way. At zero the dungeon falls.${atLarge}`;
+      }
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')

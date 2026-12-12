@@ -245,6 +245,8 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
+  if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);
+  if (u.kind === 'thief' && u.stance === 'aggressive') return raidStores(g, u, dt, cost);
   if (stats.heal && !silenced(g, u) && healAllies(g, u, dt, cost)) return;
   if (combat(g, u, dt, cost)) return;
   if (u.faction === 'hero' && u.stance === 'aggressive') {
@@ -271,6 +273,38 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     }
     moveAlongPath(g, u, dt);
   }
+}
+
+/** Walks towards whatever tile satisfies the goal, re-planning now and then; false when there is no way. */
+function walkTo(g: Game, u: Unit, dt: number, goal: (i: number) => boolean, cost: CostFn, activity: 'raid' | 'flee'): boolean {
+  u.thinkTimer -= dt;
+  if (u.activity !== activity || u.thinkTimer <= 0 || u.path.length === 0) {
+    const path = findPath(g.grid, g.tileOf(u), goal, cost);
+    if (!path) return false;
+    u.activity = activity;
+    u.path = path.length > 1 ? path.slice(1) : path;
+    u.thinkTimer = CONFIG.repathInterval;
+  }
+  moveAlongPath(g, u, dt);
+  return true;
+}
+
+/** A hero carrying spoils ignores every fight and heads for its portal; reaching it ends the chase. */
+function runHome(g: Game, u: Unit, dt: number, cost: CostFn): void {
+  const portal = g.portal;
+  if (!portal || g.distanceTo(u, portal) <= 1) return g.escape(u);
+  const grid = g.grid;
+  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, portal) <= 1, cost, 'flee');
+}
+
+/** Thieves go for the nearest store, the Ember Core included, rather than the Core's life. */
+function raidStores(g: Game, u: Unit, dt: number, cost: CostFn): void {
+  const stores = g.buildings.filter((b) => b.faction === 'keeper' && b.built && !b.dead && BUILDINGS[b.kind].storage);
+  const store = stores.sort((a, b) => g.distanceTo(u, a) - g.distanceTo(u, b))[0];
+  if (!store) return;
+  if (g.distanceTo(u, store) <= 1) return g.steal(u);
+  const grid = g.grid;
+  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, store) <= 1, cost, 'raid');
 }
 
 export function updateTower(g: Game, b: Building, dt: number): void {

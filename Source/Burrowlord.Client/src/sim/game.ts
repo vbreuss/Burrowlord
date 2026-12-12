@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, ERA_TECHS, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, ERA_TECHS, RESOURCE_NAMES, TECHS, THIEF_PRIORITY, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -18,6 +18,7 @@ import {
   type PowerLink,
   type QueueItem,
   type Resource,
+  type Shard,
   type Shot,
   type Stance,
   type TechId,
@@ -64,6 +65,8 @@ export class Game {
   readonly hand: Unit[] = [];
   readonly messages: Message[] = [];
   readonly shots: Shot[] = [];
+  readonly shards: Shard[] = [];
+  private nextShardId = 1;
   readonly links: PowerLink[] = [];
   /** Recent happenings for the renderer and audio; they drain it, and it stays short if nobody does. */
   readonly effects: GameEffect[] = [];
@@ -904,6 +907,7 @@ export class Game {
       if (u.kind === 'digling') updateDigling(this, u, dt);
       else updateFighter(this, u, dt);
     }
+    this.updateShards(dt);
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
     while (this.shots.length > 0 && this.time - this.shots[0].time > CONFIG.shotLifetime) this.shots.shift();
 
@@ -1075,13 +1079,90 @@ export class Game {
     return magic ? raw * (1 - (UNIT_STATS[target.kind].ward ?? 0)) : Math.max(1, raw - this.armorOf(target));
   }
 
-  /** A hero that reaches the Ember Core strikes it once and is gone; the Core never heals, so every hero that gets through counts. */
+/** A hero that reaches the Ember Core tears out a shard of it and runs for the portal; the Core only loses that HP if the shard gets through. */
   breach(u: Unit): void {
-    const amount = UNIT_STATS[u.kind].breach ?? 0;
-    u.dead = true;
+    u.shard = UNIT_STATS[u.kind].breach ?? 0;
+    this.flee(u);
     this.effect({ type: 'breach', x: u.x, y: u.y });
-    this.log('A ' + unitName(u) + ' broke through to the Ember Core! (-' + amount + ')');
-    this.damage(this.heart, amount);
+    this.log(`A ${unitName(u)} tore a shard out of the Ember Core! Kill it before it escapes, or the Core loses ${u.shard}.`);
+  }
+
+  /** Shards out of the Core right now, carried or dropped, and the Core HP they are worth. */
+  shardsAtLarge(): { count: number; amount: number } {
+    const carried = this.heroes().filter((h) => h.shard).map((h) => h.shard!);
+    const all = [...carried, ...this.shards.map((s) => s.amount)];
+    return { count: all.length, amount: all.reduce((a, b) => a + b, 0) };
+  }
+
+  /** A thief grabs one load of the rarest resource you have stored, so it hurts, and runs for the portal. */
+  steal(u: Unit): void {
+    const r = THIEF_PRIORITY.find((p) => Math.floor(this.resources[p]) > 0);
+    if (r) {
+      const take = Math.min(CONFIG.thiefLoot[r], Math.floor(this.resources[r]));
+      this.resources[r] -= take;
+      u.cargo[r] += take;
+    }
+    this.flee(u);
+    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => `${u.cargo[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
+    this.log(loot.length > 0 ? `A Thief stole ${loot.join(' and ')}! Catch it before it escapes!` : 'A Thief found your stores empty and slinks off.');
+  }
+
+/** Dropped shards creep back to the Core, safe once they arrive; any hero not already carrying one snatches it up on the way. */
+  private updateShards(dt: number): void {
+    const home = this.center(this.heart);
+    for (let k = this.shards.length - 1; k >= 0; k--) {
+      const s = this.shards[k];
+      const thief = this.heroes().find((h) => !h.shard && Math.hypot(h.x - s.x, h.y - s.y) <= CONFIG.shardPickupRange);
+      if (thief) {
+        this.shards.splice(k, 1);
+        thief.shard = s.amount;
+        this.flee(thief);
+        this.log(`A ${unitName(thief)} snatched up the Core shard and runs for the portal!`);
+        continue;
+      }
+      const d = Math.hypot(home.x - s.x, home.y - s.y);
+      const step = CONFIG.shardReturnSpeed * dt;
+      if (d > 1.5 + step) {
+        s.x += ((home.x - s.x) / d) * step;
+        s.y += ((home.y - s.y) / d) * step;
+        continue;
+      }
+      this.shards.splice(k, 1);
+      this.effect({ type: 'harvest', x: s.x, y: s.y });
+      this.log('A shard has drifted safely back into your Ember Core.');
+    }
+  }
+
+  private flee(u: Unit): void {
+    u.escaping = true;
+    u.activity = 'flee';
+    u.attackTarget = -1;
+    u.path = [];
+  }
+
+  /** The hero made it home: whatever it carried is gone for good. */
+  escape(u: Unit): void {
+    u.dead = true;
+    if (u.shard) {
+      this.log(`A ${unitName(u)} escaped with a shard of your Ember Core! (-${u.shard})`);
+      this.damage(this.heart, u.shard);
+    }
+    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => `${u.cargo[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
+    if (loot.length > 0) this.log(`A Thief escaped with ${loot.join(' and ')}.`);
+  }
+
+  /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
+  private recover(u: Unit): void {
+    if (u.shard) {
+      this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard });
+      this.log(`The ${unitName(u)} dropped its Core shard! It drifts home slowly; keep other heroes away from it.`);
+    }
+    for (const r of RESOURCES) {
+      if (u.cargo[r] <= 0) continue;
+      this.resources[r] += u.cargo[r];
+      this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount: u.cargo[r] });
+    }
+    u.shard = 0;
   }
 
   isFlying(e: Entity): boolean {
@@ -1110,6 +1191,7 @@ export class Game {
       this.log(target.faction === 'hero' ? `The heroes' ${def.name} has been destroyed!` : `Your ${def.name} was destroyed!`);
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
+      this.recover(target);
       this.earn('souls', UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0));
       this.log(target.champion ? `${unitName(target)} has fallen! +${CONFIG.championBounty} souls.` : `A ${unitName(target)} has been slain.`);
     } else {

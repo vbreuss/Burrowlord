@@ -318,6 +318,12 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
       return gryphon();
     case 'ram':
       return ram();
+    case 'thief': {
+      const m = knight(0.8, 0x2a2a30, 0x1a1a20, false);
+      m.root.scale.x *= 0.8;
+      m.root.add(part(geo(THREE.SphereGeometry, 0.14, 10, 8), mat(0x8a6a3a), -0.12, 0.42, -0.18));
+      return m;
+    }
   }
 }
 

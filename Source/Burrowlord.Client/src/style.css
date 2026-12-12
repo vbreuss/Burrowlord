@@ -101,6 +101,10 @@ kbd {
   color: #8ae08a;
 }
 
+.pill small.warn {
+  color: #ff7a5a;
+}
+
 .pill.short b {
   color: #ff6a4a;
 }

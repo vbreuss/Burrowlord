@@ -66,6 +66,7 @@ export function waveFor(n: number): Wave {
   add('archer', archers);
   rest -= archers * 1.5;
   add('squire', Math.floor(rest));
+  if (n >= CONFIG.thievesFrom) add('thief', 1 + Math.floor((n - CONFIG.thievesFrom) / 5));
   const champion = n % CONFIG.championEvery === 0 ? CHAMPION_ORDER[(n / CONFIG.championEvery - 1) % CHAMPION_ORDER.length] : undefined;
   return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth), champion };
 }

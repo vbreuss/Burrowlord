@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/sim/config';
-import { Tile } from '../src/sim/types';
+import { Tile, type Resource } from '../src/sim/types';
+import { waveFor } from '../src/sim/waves';
 import { makeGame, RICH, run, runUntil } from './helpers';
 
 const OPEN = [
@@ -13,6 +14,16 @@ const OPEN = [
 ];
 
 const game = () => makeGame(OPEN, { resources: RICH, heroAI: false });
+
+const RAID = [
+  '######################',
+  '#Hcccccccccccccc.G...#',
+  '#cccccccccccccccc....#',
+  '#cccccccccccccccc....#',
+  '#cccccccccccccccc....#',
+  '######################',
+];
+const raid = (resources: Partial<Record<Resource, number>> = RICH) => makeGame(RAID, { resources, heroAI: false });
 
 describe('damage types', () => {
   it('lets armor soak physical damage and ward soak magic damage', () => {
@@ -76,17 +87,56 @@ describe('siege engines', () => {
 });
 
 describe('Ember Core breach', () => {
-  it('lets each hero strike the Core once for its breach damage, then vanish without souls', () => {
-    const g = game();
+  it('lets a hero tear a shard out of the Core; the Core only loses HP when it escapes through the portal', () => {
+    const g = raid();
     const souls = g.resources.souls;
     const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
     knight.stance = 'aggressive';
     expect(g.canHit(knight, g.heart)).toBe(false);
-    runUntil(g, () => knight.dead, 30);
-    expect(knight.dead).toBe(true);
-    expect(g.heart.hp).toBe(100 - 10);
-    expect(g.resources.souls).toBe(souls);
-    run(g, 30);
+    expect(runUntil(g, () => knight.escaping === true, 30)).not.toBeNull();
+    expect(knight.shard).toBe(10);
+    expect(g.heart.hp, 'a stolen shard costs nothing until it gets away').toBe(100);
+    expect(g.shardsAtLarge()).toEqual({ count: 1, amount: 10 });
+    expect(runUntil(g, () => knight.dead, 60)).not.toBeNull();
+    expect(g.distanceTo(knight, g.portal!), 'it only disappears once it reaches its portal').toBeLessThanOrEqual(1);
+    expect(g.heart.hp, 'an escaped shard is lost for good').toBe(90);
+    expect(g.resources.souls, 'an escaped hero pays no souls').toBe(souls);
+  });
+
+  it('drops the shard where the carrier dies, and the shard drifts home very slowly', () => {
+    const g = raid();
+    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    knight.stance = 'aggressive';
+    runUntil(g, () => knight.escaping === true, 30);
+    run(g, 2);
+    expect(knight.attackTarget, 'a carrier flees instead of fighting').toBe(-1);
+    g.damage(knight, 9999);
+    expect(g.shards).toHaveLength(1);
+    const [shard] = g.shards;
+    expect({ x: shard.x, y: shard.y }).toEqual({ x: knight.x, y: knight.y });
+    const home = g.center(g.heart);
+    const before = Math.hypot(home.x - shard.x, home.y - shard.y);
+    run(g, 10);
+    expect(before - Math.hypot(home.x - shard.x, home.y - shard.y)).toBeCloseTo(10 * CONFIG.shardReturnSpeed, 1);
+    expect(runUntil(g, () => g.shards.length === 0, 200)).not.toBeNull();
+    expect(g.heart.hp, 'the shard came home, so nothing was lost').toBe(100);
+  });
+
+  it('lets another hero snatch up a dropped shard and carry it on to the portal', () => {
+    const g = raid();
+    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    knight.stance = 'aggressive';
+    runUntil(g, () => knight.escaping === true, 30);
+    run(g, 2);
+    g.damage(knight, 9999);
+    const squire = g.spawnUnit('squire', g.tileOf(knight));
+    squire.stance = 'guard';
+    squire.anchor = g.tileOf(knight);
+    run(g, 0.1);
+    expect(g.shards).toHaveLength(0);
+    expect(squire.shard).toBe(10);
+    expect(squire.escaping).toBe(true);
+    expect(runUntil(g, () => squire.dead, 60)).not.toBeNull();
     expect(g.heart.hp).toBe(90);
   });
 
@@ -95,6 +145,50 @@ describe('Ember Core breach', () => {
     for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
     runUntil(g, () => g.status === 'lost', 30);
     expect(g.status).toBe('lost');
+  });
+});
+
+describe('thieves', () => {
+  it('raid the nearest store and drop the loot back into it when killed', () => {
+    const g = raid({ gold: 200 });
+    const pit = g.addBuilding('storage', 10, 3, true);
+    const thief = g.spawnUnit('thief', g.grid.idx(15, 3));
+    thief.stance = 'aggressive';
+    expect(runUntil(g, () => thief.escaping === true, 30)).not.toBeNull();
+    expect(g.distanceTo(thief, pit), 'it robs the nearest store, not the far-away Core').toBeLessThanOrEqual(1);
+    expect(thief.cargo.gold).toBe(CONFIG.thiefLoot.gold);
+    expect(g.resources.gold).toBe(200 - CONFIG.thiefLoot.gold);
+    expect(g.heart.hp, 'thieves take resources, not the Core’s life').toBe(100);
+    g.damage(thief, 9999);
+    expect(g.resources.gold).toBe(200);
+  });
+
+  it('steal the rarest resource you have stored first, falling back to the basics', () => {
+    const loot = (resources: Partial<Record<Resource, number>>) => {
+      const g = raid({ gold: 0, stone: 0, fungus: 0, iron: 0, crystal: 0, souls: 0, ...resources });
+      const thief = g.spawnUnit('thief', g.grid.idx(6, 3));
+      thief.stance = 'aggressive';
+      runUntil(g, () => thief.escaping === true, 30);
+      return Object.fromEntries(Object.entries(thief.cargo).filter(([, v]) => v > 0));
+    };
+    expect(loot({ souls: 5, crystal: 100, iron: 100, gold: 100 })).toEqual({ souls: 5 });
+    expect(loot({ crystal: 100, iron: 100, gold: 100 })).toEqual({ crystal: CONFIG.thiefLoot.crystal });
+    expect(loot({ iron: 100, gold: 100 })).toEqual({ iron: CONFIG.thiefLoot.iron });
+    expect(loot({ gold: 100, stone: 100, fungus: 100 })).toEqual({ gold: CONFIG.thiefLoot.gold });
+    expect(loot({ stone: 100, fungus: 100 })).toEqual({ fungus: CONFIG.thiefLoot.fungus });
+  });
+
+  it('keep what they stole once they reach the portal', () => {
+    const g = raid({ gold: 200 });
+    const thief = g.spawnUnit('thief', g.grid.idx(12, 3));
+    thief.stance = 'aggressive';
+    expect(runUntil(g, () => thief.dead, 60)).not.toBeNull();
+    expect(g.resources.gold).toBe(200 - CONFIG.thiefLoot.gold);
+  });
+
+  it('join the raids from a later wave on', () => {
+    expect(waveFor(CONFIG.thievesFrom - 1).groups.some((gr) => gr.kind === 'thief')).toBe(false);
+    expect(waveFor(CONFIG.thievesFrom).groups.some((gr) => gr.kind === 'thief')).toBe(true);
   });
 });
 

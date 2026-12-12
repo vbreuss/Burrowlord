@@ -58,7 +58,9 @@ const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
 const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
-const CROWN_MATERIAL = new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
+const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
+const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
+const CROWN_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
@@ -188,6 +190,7 @@ export class GameRenderer {
   private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
+  private readonly shardMeshes = new Map<number, THREE.Mesh>();
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly shotMeshes: THREE.Mesh[] = [];
@@ -272,6 +275,8 @@ export class GameRenderer {
     this.scene.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
     this.unitViews.clear();
+    for (const mesh of this.shardMeshes.values()) this.unitGroup.remove(mesh);
+    this.shardMeshes.clear();
     for (const view of this.buildingViews.values()) this.buildingGroup.remove(view.group);
     this.buildingViews.clear();
     this.effects.clear();
@@ -406,6 +411,7 @@ export class GameRenderer {
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
     this.updateRoute();
     this.updateUnits(dt, selection, hover);
+    this.updateShards();
     this.effects.update(dt);
     this.updateBuildings();
     this.updateShots();
@@ -816,6 +822,27 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
+  /** Dropped Core shards: glowing, bobbing gems that drift home. */
+  private updateShards(): void {
+    const live = new Set<number>();
+    for (const s of this.game.shards) {
+      live.add(s.id);
+      let mesh = this.shardMeshes.get(s.id);
+      if (!mesh) {
+        mesh = new THREE.Mesh(SHARD_GEOMETRY, SHARD_MATERIAL);
+        this.shardMeshes.set(s.id, mesh);
+        this.unitGroup.add(mesh);
+      }
+      mesh.position.set(s.x, 0.45 + Math.sin(this.elapsed * 3 + s.id) * 0.08, s.y);
+      mesh.rotation.y = this.elapsed * 1.5;
+    }
+    for (const [id, mesh] of this.shardMeshes) {
+      if (live.has(id)) continue;
+      this.unitGroup.remove(mesh);
+      this.shardMeshes.delete(id);
+    }
+  }
+
   private updateUnits(dt: number, selection: ReadonlySet<number>, hover: Pick): void {
     const seen = new Set<number>();
     const shaking = new Map<number, number>();
@@ -844,8 +871,9 @@ export class GameRenderer {
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
       view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
-      view.cargo.visible = carried !== null;
-      if (carried) view.cargo.material = CARGO_MATERIALS[carried];
+      view.cargo.visible = carried !== null || !!u.shard;
+      if (u.shard) view.cargo.material = SHARD_MATERIAL;
+      else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);

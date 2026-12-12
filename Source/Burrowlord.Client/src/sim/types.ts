@@ -41,7 +41,8 @@ export type UnitKind =
   | 'knight'
   | 'scout'
   | 'gryphon'
-  | 'ram';
+  | 'ram'
+  | 'thief';
 
 export type BuildingKind =
   | 'heart'
@@ -137,6 +138,10 @@ export interface Unit {
   championSpent?: boolean;
   /** Extra walking speed, e.g. for a wave led by a swift champion. */
   speedMul?: number;
+  /** A hero heading home with its spoils: Core HP in `shard`, stolen resources in `cargo`. */
+  escaping?: boolean;
+  /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */
+  shard?: number;
 }
 
 export type QueueItem =
@@ -193,6 +198,14 @@ export interface PowerLink {
 
 export function isBuilding(e: Entity): e is Building {
   return 'size' in e;
+}
+
+/** A piece of the Ember Core dropped by a slain hero, drifting home unless another hero snatches it up. */
+export interface Shard {
+  id: number;
+  x: number;
+  y: number;
+  amount: number;
 }
 
 export interface Shot {
