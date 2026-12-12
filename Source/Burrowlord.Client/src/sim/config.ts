@@ -464,6 +464,8 @@ export const CONFIG = {
   /** Tiles per second a dropped Core shard drifts back home, and how close a hero must come to snatch it. */
   shardReturnSpeed: 0.15,
   shardPickupRange: 0.8,
+  /** Speed multiplier for a hero lugging a Core shard home. */
+  shardCarrierSpeedMul: 0.7,
   waveFirst: 240,
   waveInterval: 45,
   waveBudget: 4,
