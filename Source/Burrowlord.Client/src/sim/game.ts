@@ -671,20 +671,38 @@ export class Game {
     return true;
   }
 
-  /** Sends fighters into one of your towers; they walk there and step inside while there is room. */
+  /** Free crew slots, not counting creatures already on their way in. */
+  towerRoom(b: Building): number {
+    if (b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b)) return 0;
+    const coming = this.units.filter((u) => !u.dead && u.activity === 'enter' && u.target === b.id).length;
+    return (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length - coming;
+  }
+
+  /** Towers with free crew slots, nearest to the given one first (itself included). */
+  openTowersNear(b: Building): Building[] {
+    const c = this.center(b);
+    const dist = (o: Building) => Math.hypot(this.center(o).x - c.x, this.center(o).y - c.y);
+    return this.buildings.filter((o) => this.towerRoom(o) > 0).sort((p, q) => dist(p) - dist(q));
+  }
+
+  /** Sends fighters into one of your towers; whoever does not fit mans the nearest towers to it that still have room. */
   orderGarrison(ids: number[], towerId: number): number {
-    const b = this.building(towerId);
-    const room = b && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) ? (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length : 0;
-    if (!b || room <= 0) return 0;
-    const units = this.commandable(ids).slice(0, room);
-    for (const u of units) {
-      u.activity = 'enter';
-      u.target = b.id;
-      u.attackTarget = -1;
-      u.path = [];
-      u.thinkTimer = 0;
+    const target = this.building(towerId);
+    if (!target || target.faction !== 'keeper' || !BUILDINGS[target.kind].garrison) return 0;
+    const units = this.commandable(ids);
+    let sent = 0;
+    for (const tower of this.openTowersNear(target)) {
+      for (const u of units.splice(0, this.towerRoom(tower))) {
+        u.activity = 'enter';
+        u.target = tower.id;
+        u.attackTarget = -1;
+        u.path = [];
+        u.thinkTimer = 0;
+        sent++;
+      }
+      if (units.length === 0) break;
     }
-    return units.length;
+    return sent;
   }
 
   /** Moves a unit standing next to the tower inside; false when it is full or gone. */

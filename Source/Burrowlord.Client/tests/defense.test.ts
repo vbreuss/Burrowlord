@@ -148,6 +148,19 @@ describe('rallying to a tower', () => {
     expect(g.distanceTo(extra, t)).toBeLessThan(2);
   });
 
+  it('sends whoever does not fit to the nearest tower with room, not a farther one', () => {
+    const g = makeGame(['################', '#Hcccccccccccc.#', '#ccccccccccccc.#', '#ccccccccccccc.#', '#ccccccccccccc.#', '################'], { resources: RICH, heroAI: false });
+    const target = g.addBuilding('hextower', 6, 1, true);
+    const near = g.addBuilding('hextower', 6, 3, true);
+    const far = g.addBuilding('hextower', 12, 3, true);
+    const ids = [3, 4, 5, 9].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 4)).id);
+    expect(g.orderGarrison(ids, target.id)).toBe(4);
+    run(g, 10);
+    expect(target.garrison).toHaveLength(2);
+    expect(near.garrison, 'the overflow mans the closest open tower').toHaveLength(2);
+    expect(far.garrison).toHaveLength(0);
+  });
+
   it('only accepts own towers with room for a crew, not other buildings', () => {
     const g = game();
     const pit = g.addBuilding('warpit', 9, 1, true);

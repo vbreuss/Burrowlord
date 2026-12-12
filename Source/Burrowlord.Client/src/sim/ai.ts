@@ -341,7 +341,14 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
 
 function enterTower(g: Game, u: Unit, dt: number): void {
   const b = g.building(u.target);
-  if (!b || b.dead || !b.built || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return setIdle(u);
+  if (!b || b.dead || !b.built) return setIdle(u);
+  if (b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) {
+    const next = g.openTowersNear(b)[0];
+    if (!next) return setIdle(u);
+    u.target = next.id;
+    u.path = [];
+    return;
+  }
   if (g.distanceTo(u, b) <= 1.1) {
     if (!g.enterTower(u, b)) setIdle(u);
     return;
