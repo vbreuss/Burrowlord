@@ -24,7 +24,7 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Rock]: 0x7a5d46,
   [Tile.Gold]: 0xffffff,
   [Tile.Iron]: 0xffffff,
-  [Tile.Floor]: 0x4a4038,
+  [Tile.Floor]: 0x3a3430,
   [Tile.Fortified]: 0x8a3a52,
   [Tile.Granite]: 0x8a90a8,
   [Tile.Crystal]: 0xffffff,
@@ -106,7 +106,10 @@ interface UnitView {
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
-const TERRITORY_HEX = 0x6a3030;
+const TERRITORY_HEX = 0x4a4252;
+const ROAD_HEX = 0xa8702c;
+/** The glowing seam where your territory meets wild floor. */
+const EMBER_HEX = 0xff6a20;
 const DUST_COLOR = 0x8a7060;
 
 interface BuildingView {
@@ -174,6 +177,7 @@ export class GameRenderer {
   private marks!: THREE.InstancedMesh;
   private wallMarks!: THREE.InstancedMesh;
   private routeArrows!: THREE.InstancedMesh;
+  private borders!: THREE.InstancedMesh;
   private routeShown: number[] | null = null;
   private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
   /** Which wall mesh and instance draws each tile, so single walls can shake. */
@@ -473,9 +477,16 @@ export class GameRenderer {
     );
     this.routeArrows.count = 0;
     this.routeArrows.raycast = () => {};
+    this.borders = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 0.02, 0.05),
+      new THREE.MeshBasicMaterial({ color: EMBER_HEX, transparent: true, opacity: 0.5, depthWrite: false }),
+      n * 2,
+    );
+    this.borders.count = 0;
+    this.borders.raycast = () => {};
     this.wallMarks.raycast = () => {};
     this.routeShown = null;
-    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows);
+    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows, this.borders);
   }
 
   private tileMeshes(): THREE.InstancedMesh[] {
@@ -528,6 +539,9 @@ export class GameRenderer {
     };
     let marks = 0;
     let wallMarks = 0;
+    let borders = 0;
+    const road = new Set(this.game.raidRoute());
+    const edge = new THREE.Matrix4();
     for (let i = 0; i < g.size; i++) {
       const t = g.tiles[i] as Tile;
       const x = g.x(i);
@@ -552,8 +566,15 @@ export class GameRenderer {
       } else {
         const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
-        c.setHex(this.game.isBuildable(i) ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        const yours = this.game.isBuildable(i);
+        c.setHex(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
         place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : this.floors, i);
+        if (!yours) continue;
+        for (const nb of g.neighbors4(i)) {
+          if (!g.isOpen(nb) || this.game.isBuildable(nb) || borders >= g.size * 2) continue;
+          edge.makeRotationY(g.x(nb) !== x ? Math.PI / 2 : 0).setPosition((x + g.x(nb)) / 2, 0.01, (y + g.y(nb)) / 2);
+          this.borders.setMatrixAt(borders++, edge);
+        }
       }
     }
     for (const [mesh, count] of counts) {
@@ -568,6 +589,9 @@ export class GameRenderer {
     this.wallMarks.count = wallMarks;
     this.wallMarks.instanceMatrix.needsUpdate = true;
     this.wallMarks.computeBoundingSphere();
+    this.borders.count = borders;
+    this.borders.instanceMatrix.needsUpdate = true;
+    this.borders.computeBoundingSphere();
   }
 
   private wallHeight(i: number): number {
