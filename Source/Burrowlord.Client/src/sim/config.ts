@@ -1,4 +1,4 @@
-import { Tile, type BuildingKind, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
+import { Tile, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
 
 export interface UnitStats {
   name: string;
@@ -50,8 +50,29 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
 };
 
 export function unitName(u: Unit): string {
-  return UNIT_STATS[u.kind].name;
+  return u.champion ? CHAMPIONS[u.champion].name : UNIT_STATS[u.kind].name;
 }
+
+export interface ChampionDef {
+  name: string;
+  kind: UnitKind;
+  trait: string;
+  /** Damage multiplier against buildings, and how much faster it tunnels through walls. */
+  siegeMul?: number;
+  /** Once, when it drops to half health, fully heals every hero within this radius. */
+  healRadius?: number;
+  /** Speed multiplier for every hero of its wave. */
+  waveSpeedMul?: number;
+}
+
+export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
+  aldric: { name: 'Sir Aldric the Siege-breaker', kind: 'knight', trait: 'Smashes walls and buildings twice as fast.', siegeMul: 2 },
+  elune: { name: 'Mother Elune', kind: 'priest', trait: 'Once, at half health, fully heals every hero around her.', healRadius: 6 },
+  kestrel: { name: 'Swift Kestrel', kind: 'scout', trait: 'Her whole wave marches 40% faster.', waveSpeedMul: 1.4 },
+};
+
+/** Champions lead every `championEvery`-th wave, in this order. */
+export const CHAMPION_ORDER: ChampionId[] = ['aldric', 'elune', 'kestrel'];
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
 export interface TowerAttack {
@@ -445,5 +466,10 @@ export const CONFIG = {
   endlessBudgetGrowth: 3.5,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
+  championEvery: 5,
+  championHpMul: 4,
+  championBounty: 60,
+  /** Gold for each second still left on the wave timer when you call the wave early, counted up to one wave interval. */
+  callEarlyGoldPerSec: 1,
   heroDamageGrowth: 1 / 120,
 };

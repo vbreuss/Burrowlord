@@ -1,10 +1,10 @@
-import { BUILDINGS, CONFIG, digWorkFor, UNIT_STATS } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
-  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? CONFIG.tarSlowMul : 1);
+  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? CONFIG.tarSlowMul : 1) * (u.speedMul ?? 1);
 }
 
 function setIdle(u: Unit): void {
@@ -62,7 +62,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
         u.digProgress = 0;
       }
       u.digProgress += dt;
-      if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1) * hardness(g, next)) {
+      if (u.digProgress >= (CONFIG.heroDigWork * (stats.digMul ?? 1) * hardness(g, next)) / ((u.champion && CHAMPIONS[u.champion].siegeMul) || 1)) {
         g.digOut(next);
         u.digProgress = 0;
       }

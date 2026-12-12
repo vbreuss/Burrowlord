@@ -76,6 +76,22 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   ram: '🪵',
 };
 
+/** How to beat each hero, shown on the wave scout card for the most dangerous hero of the next wave. */
+export const COUNTER_HINT: Partial<Record<UnitKind, string>> = {
+  ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
+  gryphon: 'Gryphons fly over everything. Only Bone Towers, ranged creatures and other anti-air towers can hit them.',
+  priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
+  paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
+  knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
+  dwarf: 'Dwarves tunnel through earth fast. Fortify walls near the road or guard their shortcut.',
+  scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
+  archer: 'Archers shoot from 4.5 tiles. Bone Towers reach 5 and hit them first.',
+  squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
+};
+
+/** Order in which the scout card picks the hero to give a counter hint for. */
+export const HINT_PRIORITY: UnitKind[] = ['ram', 'gryphon', 'priest', 'paladin', 'knight', 'dwarf', 'scout', 'archer', 'squire'];
+
 export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
   digling: 'Digs, builds, farms, repairs and hauls. Cannot fight.',
   squire: 'Plain foot soldier: the bulk of every wave.',

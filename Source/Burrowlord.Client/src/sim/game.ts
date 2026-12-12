@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CONFIG, ERA_NAMES, ERA_TECHS, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, ERA_TECHS, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -1051,7 +1051,7 @@ export class Game {
     }
   }
 
-  private earn(r: Resource, amount: number): void {
+  earn(r: Resource, amount: number): void {
     this.resources[r] += amount;
     this.earned[r] += amount;
   }
@@ -1059,6 +1059,7 @@ export class Game {
   /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. */
   hit(attacker: Unit | Building, target: Entity, raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker)): void {
     if (raw <= 0) return;
+    if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
     if (ranged) {
@@ -1098,7 +1099,10 @@ export class Game {
   damage(target: Entity, amount: number): void {
     if (target.dead) return;
     target.hp -= amount;
-    if (target.hp > 0) return;
+    if (target.hp > 0) {
+      if (!isBuilding(target)) this.championRally(target);
+      return;
+    }
     target.dead = true;
     if (isBuilding(target)) {
       const def = BUILDINGS[target.kind];
@@ -1106,11 +1110,24 @@ export class Game {
       this.log(target.faction === 'hero' ? `The heroes' ${def.name} has been destroyed!` : `Your ${def.name} was destroyed!`);
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
-      this.earn('souls', UNIT_STATS[target.kind].souls);
-      this.log(`A ${unitName(target)} has been slain.`);
+      this.earn('souls', UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0));
+      this.log(target.champion ? `${unitName(target)} has fallen! +${CONFIG.championBounty} souls.` : `A ${unitName(target)} has been slain.`);
     } else {
       this.log(`Your ${unitName(target)} was killed!`);
     }
+  }
+
+  /** A healing champion, at half health, heals every hero around her once. */
+  private championRally(u: Unit): void {
+    const radius = u.champion && CHAMPIONS[u.champion].healRadius;
+    if (!radius || u.championSpent || u.hp > u.maxHp / 2) return;
+    u.championSpent = true;
+    for (const h of this.heroes()) {
+      if (Math.hypot(h.x - u.x, h.y - u.y) > radius) continue;
+      h.hp = h.maxHp;
+      this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
+    }
+    this.log(`${unitName(u)} calls down a healing light on her wave!`);
   }
 
   effect(e: GameEffect): void {

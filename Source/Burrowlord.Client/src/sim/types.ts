@@ -24,6 +24,8 @@ export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls']
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
+export type ChampionId = 'aldric' | 'elune' | 'kestrel';
+
 export type UnitKind =
   | 'digling'
   | 'gnasher'
@@ -129,6 +131,12 @@ export interface Unit {
   /** Id of the unit or building the player ordered this unit to attack, or -1. */
   attackTarget: number;
   dead: boolean;
+  /** Set on the named hero leading a champion wave. */
+  champion?: ChampionId;
+  /** The champion already used its once-per-life trait. */
+  championSpent?: boolean;
+  /** Extra walking speed, e.g. for a wave led by a swift champion. */
+  speedMul?: number;
 }
 
 export type QueueItem =

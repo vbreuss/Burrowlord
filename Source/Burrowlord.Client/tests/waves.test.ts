@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG, UNIT_STATS } from '../src/sim/config';
+import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii } from '../src/sim/map';
 import { waveBudget, waveFor } from '../src/sim/waves';
@@ -152,5 +152,97 @@ describe('map seed', () => {
     const a = Game.create(123456);
     expect(a.seed).toBe(123456);
     expect(Array.from(a.grid.tiles)).toEqual(Array.from(Game.create(123456).grid.tiles));
+  });
+});
+describe('calling a wave early', () => {
+  it('sends the next wave at once and pays gold for the time given up, capped at one wave interval', () => {
+    const g = world();
+    const w = g.waves!;
+    const gold = g.resources.gold;
+    expect(w.callBonus(g)).toBe(CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
+    expect(w.callEarly(g)).toBe(true);
+    expect(w.sent).toBe(1);
+    expect(g.resources.gold).toBe(gold + CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
+    run(g, 10);
+    const bonus = w.callBonus(g);
+    expect(bonus, 'the bonus shrinks as the timer runs down').toBe(Math.floor((w.nextAt - g.time) * CONFIG.callEarlyGoldPerSec));
+    expect(bonus).toBeLessThan(CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
+  });
+
+  it('cannot call past the last regular wave', () => {
+    const g = world();
+    g.waves!.sent = CONFIG.waveCount;
+    expect(g.waves!.callEarly(g)).toBe(false);
+  });
+});
+
+describe('champion waves', () => {
+  const launch = (n: number) => {
+    const g = world();
+    const w = g.waves!;
+    w.sent = n - 1;
+    const plan = w.next;
+    w.callEarly(g);
+    run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 2));
+    return { g, plan, heroes: g.heroes().filter((h) => h.stance === 'aggressive') };
+  };
+
+  it('puts a named champion at the head of every fifth wave, in rotation', () => {
+    expect(waveFor(4).champion).toBeUndefined();
+    expect([5, 10, 15, 20].map((n) => waveFor(n).champion)).toEqual(['aldric', 'elune', 'kestrel', 'aldric']);
+  });
+
+  it('spawns the champion on top of the previewed wave, much tougher than its kind', () => {
+    const { plan, heroes } = launch(5);
+    const champs = heroes.filter((h) => h.champion);
+    expect(champs).toHaveLength(1);
+    expect(champs[0].kind).toBe(CHAMPIONS.aldric.kind);
+    expect(champs[0].maxHp).toBe(Math.round(UNIT_STATS.knight.hp * plan.hpMul * CONFIG.championHpMul));
+    for (const group of plan.groups) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length).toBe(group.count);
+  });
+
+  it('Sir Aldric hits buildings twice as hard as a plain knight', () => {
+    const g = world();
+    const tower = g.addBuilding('storage', 2, 5, true);
+    const plain = g.spawnUnit('knight', g.grid.idx(4, 5));
+    const aldric = g.spawnUnit('knight', g.grid.idx(4, 6));
+    aldric.champion = 'aldric';
+    const hp = tower.hp;
+    g.hit(plain, tower);
+    const once = hp - tower.hp;
+    g.hit(aldric, tower);
+    expect(hp - tower.hp).toBeCloseTo(once * 3);
+  });
+
+  it('Mother Elune fully heals the heroes around her once, when she drops to half health', () => {
+    const g = world();
+    const elune = g.spawnUnit('priest', g.grid.idx(18, 4));
+    elune.champion = 'elune';
+    elune.maxHp = elune.hp = 400;
+    const squire = g.spawnUnit('squire', g.grid.idx(19, 4));
+    squire.hp = 10;
+    g.damage(elune, 100);
+    expect(squire.hp, 'still above half health').toBe(10);
+    g.damage(elune, 150);
+    expect(squire.hp).toBe(squire.maxHp);
+    expect(elune.hp).toBe(elune.maxHp);
+    squire.hp = 10;
+    g.damage(elune, 250);
+    expect(squire.hp, 'only once per life').toBe(10);
+  });
+
+  it('Swift Kestrel speeds up her whole wave', () => {
+    const { heroes } = launch(15);
+    expect(heroes.length).toBeGreaterThan(1);
+    expect(heroes.every((h) => h.speedMul === CHAMPIONS.kestrel.waveSpeedMul)).toBe(true);
+  });
+
+  it('pays a big bounty of souls when a champion falls', () => {
+    const g = world();
+    const aldric = g.spawnUnit('knight', g.grid.idx(18, 4));
+    aldric.champion = 'aldric';
+    g.damage(aldric, aldric.hp);
+    expect(g.resources.souls).toBe(UNIT_STATS.knight.souls + CONFIG.championBounty);
+    expect(g.messages.some((m) => m.text.includes(CHAMPIONS.aldric.name))).toBe(true);
   });
 });

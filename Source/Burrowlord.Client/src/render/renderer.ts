@@ -57,6 +57,8 @@ const BAR_KEEPER = new THREE.MeshBasicMaterial({ color: 0x55dd55, depthTest: fal
 const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false });
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
+const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
+const CROWN_MATERIAL = new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
@@ -887,6 +889,12 @@ export class GameRenderer {
     ring.position.y = 0.03;
     ring.raycast = () => {};
     group.add(body, bar.group, cargo, ring);
+    if (u.champion) {
+      body.scale.setScalar(1.3);
+      const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
+      crown.position.y = model.height * 1.3 + 0.12;
+      group.add(crown);
+    }
     return { group, body, model, bar, cargo, ring, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0 };
   }
 }

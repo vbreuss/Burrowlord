@@ -1,11 +1,11 @@
 import type { GameRenderer } from '../render/renderer';
-import { BUILDINGS, CONFIG, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
+import { BUILDING_ICON, BUILDING_TEXT, COUNTER_HINT, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone) so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
@@ -140,6 +140,11 @@ export class Hud {
         <span class="dim" data-el="clock"></span>
         <button class="seed" data-el="seed" data-tip="r:seed"></button>
       </div>
+      <div id="scout" class="leather" data-el="scout">
+        <h4><span data-el="scoutTitle"></span><span class="dim" data-el="scoutTime"></span></h4>
+        <div data-el="scoutBody"></div>
+        <button class="call" data-el="callNow" data-tip="r:call"></button>
+      </div>
       <div id="toasts" data-el="toasts"></div>
       <div id="card" class="leather" data-el="card"></div>
       <div id="stack">
@@ -200,7 +205,8 @@ export class Hud {
       });
     });
 
-    for (const panel of [this.el.res, this.el.status, this.el.dock, this.el.tray, this.el.card]) {
+    this.el.callNow.addEventListener('click', () => getGame().waves?.callEarly(getGame()));
+    for (const panel of [this.el.res, this.el.status, this.el.scout, this.el.dock, this.el.tray, this.el.card]) {
       panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
       panel.addEventListener('pointerleave', () => (this.tip = null));
     }
@@ -278,12 +284,12 @@ export class Hud {
       const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
       const interval = w.sent === 0 ? CONFIG.waveFirst : CONFIG.waveInterval;
       const left = w.nextAt - game.time;
-      const preview = w.next.groups.map((g) => `${UNIT_ICON[g.kind]}${g.count}`).join(' ');
       const now = raiders > 0 ? `<span class="warn">Wave ${w.sent}: ${raiders} left</span> · ` : '';
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
-      setHtml(this.el.raid, last ? `${now}Last wave!` : `${now}Wave ${w.next.number}${of} in ${formatTime(left)} <span class="preview">${preview}</span>`);
+      setHtml(this.el.raid, last ? `${now}Last wave!` : `${now}Wave ${w.next.number}${of} in ${formatTime(left)}`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
+      this.updateScout(game, last);
     }
     this.el.clock.textContent = formatTime(game.time);
 
@@ -541,6 +547,7 @@ export class Hud {
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
         return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
       }
+      if (id === 'call') return `<b>Call the wave now</b><br>Send the next wave at once and get ${CONFIG.callEarlyGoldPerSec} gold for every second left on the timer (up to ${CONFIG.waveInterval}).`;
       if (id === 'score') return `<b>Score</b><br>100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.`;
       if (id === 'seed') return `<b>Map #${game.seed}</b><br>The same number always makes the same map and waves. Click to copy a link to this map.`;
       if (id === 'core') return '<b>Ember Core</b><br>Every hero that reaches the Core strikes it once and is gone, taking a bite out of it. The Core never heals; at zero the dungeon falls.';
@@ -612,6 +619,24 @@ export class Hud {
     return null;
   }
 
+  private updateScout(game: Game, last: boolean): void {
+    const w = game.waves!;
+    this.el.scout.style.display = last ? 'none' : '';
+    if (last) return;
+    const next = w.next;
+    this.el.scoutTitle.textContent = `Wave ${next.number}${game.endless ? '' : ` / ${CONFIG.waveCount}`}`;
+    this.el.scoutTime.textContent = formatTime(Math.max(0, w.nextAt - game.time));
+    const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${UNIT_STATS[g.kind].name} ×${g.count}</div>`).join('');
+    const champ = next.champion && CHAMPIONS[next.champion];
+    const banner = champ
+      ? `<div class="champ"><small>CHAMPION</small><b>${UNIT_ICON[champ.kind]} ${champ.name}</b><span>${champ.trait}</span><span>Bounty: ${dot('souls')}<b>${CONFIG.championBounty} souls</b></span></div>`
+      : '';
+    const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
+    const hint = notable && COUNTER_HINT[notable] ? `<div class="counter">💡 ${COUNTER_HINT[notable]}</div>` : '';
+    setHtml(this.el.scoutBody, `${banner}<div class="heroes">${heroes}</div>${hint}`);
+    setHtml(this.el.callNow, `Call now · ${dot('gold')}<b>+${w.callBonus(game)}</b>`);
+  }
+
   private describeHover(game: Game): string {
     if (this.input.placing) {
       const name = BUILDINGS[this.input.placing].name;
@@ -622,7 +647,7 @@ export class Hud {
     if (unit) {
       const name = unitName(unit);
       const hp = `HP ${Math.ceil(unit.hp)}/${unit.maxHp}`;
-      if (unit.faction === 'hero') return `<b>${name}</b> · hero · ${hp} · ${unit.stance === 'aggressive' ? 'raiding' : 'guarding'}`;
+      if (unit.faction === 'hero') return `<b>${name}</b> · ${unit.champion ? `champion · ${CHAMPIONS[unit.champion].trait} · ` : 'hero · '}${hp} · ${unit.stance === 'aggressive' ? 'raiding' : 'guarding'}`;
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${dot(r)}${Math.floor(unit.cargo[r])}`);
         return `<b>${name}</b> · ${hp} · ${unit.activity}${cargo.length ? ` · carrying ${cargo.join(' ')}` : ''}`;

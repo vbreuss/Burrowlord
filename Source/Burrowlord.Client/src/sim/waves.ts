@@ -1,6 +1,6 @@
-import { CONFIG } from './config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG } from './config';
 import type { Game } from './game';
-import type { UnitKind } from './types';
+import type { ChampionId, UnitKind } from './types';
 
 export interface WaveGroup {
   kind: UnitKind;
@@ -12,6 +12,16 @@ export interface Wave {
   groups: WaveGroup[];
   /** Every hero in the wave gets this much more health than normal. */
   hpMul: number;
+  /** The named hero leading it, every few waves. */
+  champion?: ChampionId;
+}
+
+interface Spawn {
+  kind: UnitKind;
+  wave: number;
+  hpMul: number;
+  champion?: ChampionId;
+  speedMul?: number;
 }
 
 /** What each hero costs from a wave's budget, and the wave it first marches in. */
@@ -56,14 +66,15 @@ export function waveFor(n: number): Wave {
   add('archer', archers);
   rest -= archers * 1.5;
   add('squire', Math.floor(rest));
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth) };
+  const champion = n % CONFIG.championEvery === 0 ? CHAMPION_ORDER[(n / CONFIG.championEvery - 1) % CHAMPION_ORDER.length] : undefined;
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth), champion };
 }
 
 /** Sends numbered hero waves on a fixed timer; they leave from the start of the predicted raid route and march on the Heart. */
 export class WaveDirector {
   sent = 0;
   nextAt = CONFIG.waveFirst;
-  private queue: { kind: UnitKind; wave: number; hpMul: number }[] = [];
+  private queue: Spawn[] = [];
   private spawnTimer = 0;
   private waveOf = new Map<number, number>();
 
@@ -86,8 +97,28 @@ export class WaveDirector {
     return this.cleared(g) >= CONFIG.waveCount;
   }
 
+  /** Whether another wave is still to come, so it can be called early. */
+  canCall(g: Game): boolean {
+    return this.sent < CONFIG.waveCount || g.endless;
+  }
+
+  /** Gold for sending the next wave right now. */
+  callBonus(g: Game): number {
+    return Math.floor(Math.max(0, Math.min(this.nextAt - g.time, CONFIG.waveInterval)) * CONFIG.callEarlyGoldPerSec);
+  }
+
+  /** Sends the next wave now and pays for the time given up. */
+  callEarly(g: Game): boolean {
+    if (!this.canCall(g) || g.status !== 'playing') return false;
+    const bonus = this.callBonus(g);
+    g.earn('gold', bonus);
+    g.log(`You called wave ${this.sent + 1} early: +${bonus} gold.`);
+    this.launch(g);
+    return true;
+  }
+
   update(g: Game, dt: number): void {
-    if (g.time >= this.nextAt && (this.sent < CONFIG.waveCount || g.endless)) this.launch(g);
+    if (g.time >= this.nextAt && this.canCall(g)) this.launch(g);
     if (this.queue.length === 0) return;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
@@ -99,16 +130,21 @@ export class WaveDirector {
     const wave = this.next;
     this.sent++;
     this.nextAt = g.time + CONFIG.waveInterval;
-    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul });
+    const champ = wave.champion && CHAMPIONS[wave.champion];
+    const speedMul = champ?.waveSpeedMul;
+    if (champ) this.queue.push({ kind: champ.kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: wave.champion, speedMul });
+    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul });
     this.spawnTimer = 0;
-    g.log(`Wave ${wave.number} is marching on your dungeon!`);
+    g.log(champ ? `Wave ${wave.number} is marching on your dungeon, led by ${champ.name}!` : `Wave ${wave.number} is marching on your dungeon!`);
   }
 
-  private spawn(g: Game, { kind, wave, hpMul }: { kind: UnitKind; wave: number; hpMul: number }): void {
+  private spawn(g: Game, { kind, wave, hpMul, champion, speedMul }: Spawn): void {
     const start = g.raidRoute()[0];
     if (start === undefined) return;
     const u = g.spawnUnit(kind, start);
     this.waveOf.set(u.id, wave);
+    u.champion = champion;
+    u.speedMul = speedMul;
     u.maxHp = Math.round(u.maxHp * hpMul);
     u.hp = u.maxHp;
     u.stance = 'aggressive';
