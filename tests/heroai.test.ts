@@ -50,23 +50,6 @@ describe('hero commander', () => {
     expect(runUntil(game, () => tower!.built, 30)).not.toBeNull();
   });
 
-  it('sends raids that tunnel to the heart, and postpones them when too weak', () => {
-    const game = world();
-    const c = game.commander!;
-    c.nextRaid = 1;
-    run(game, 1.1);
-    expect(c.raids).toBe(0);
-    expect(c.nextRaid).toBeGreaterThan(1);
-
-    for (let k = 0; k < c.raidSize(); k++) game.spawnUnit('squire', game.grid.idx(15 + k, 7));
-    c.nextRaid = game.time;
-    game.step(0.05);
-    expect(c.raids).toBe(1);
-    expect(game.heroes().filter((h) => h.stance === 'aggressive').length).toBe(3);
-    expect(game.messages.some((m) => m.text.includes('marching'))).toBe(true);
-    expect(runUntil(game, () => game.heart.hp < game.heart.maxHp, 200)).not.toBeNull();
-  });
-
   it('stays dormant on maps without a hero keep', () => {
     const game = makeGame(['#####', '#Hcc#', '#ccc#', '#ccc#', '#####']);
     expect(game.commander).toBeNull();

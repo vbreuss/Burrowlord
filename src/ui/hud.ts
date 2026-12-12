@@ -111,7 +111,7 @@ export class Hud {
       <div id="status" class="leather">
         <span class="seal" data-el="era"></span>
         <span class="eraName" data-el="eraName"></span>
-        <span class="raid"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
+        <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
         <span class="dim" data-el="clock"></span>
       </div>
       <div id="toasts" data-el="toasts"></div>
@@ -213,15 +213,14 @@ export class Hud {
     const era = game.era();
     this.el.era.textContent = ROMAN[era];
     this.el.eraName.textContent = ERA_NAMES[era];
-    const c = game.commander;
-    const raiding = game.heroes().some((h) => h.stance === 'aggressive');
-    if (raiding) {
-      setHtml(this.el.raid, '<span class="warn">Heroes are raiding!</span>');
-      this.el.ring.style.background = '#ff3a2a';
-    } else if (c) {
-      const interval = c.raids === 0 ? CONFIG.heroFirstRaid : CONFIG.heroRaidInterval;
-      const left = c.nextRaid - game.time;
-      setHtml(this.el.raid, `Raid in ${formatTime(left)}`);
+    const w = game.waves;
+    if (w) {
+      const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
+      const interval = w.sent === 0 ? CONFIG.waveFirst : CONFIG.waveInterval;
+      const left = w.nextAt - game.time;
+      const preview = w.next.groups.map((g) => `${UNIT_ICON[g.kind]}${g.count}`).join(' ');
+      const now = raiders > 0 ? `<span class="warn">Wave ${w.sent}: ${raiders} left</span> · ` : '';
+      setHtml(this.el.raid, `${now}Wave ${w.next.number} in ${formatTime(left)} <span class="preview">${preview}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
     }
     this.el.clock.textContent = formatTime(game.time);
@@ -429,6 +428,12 @@ export class Hud {
     const [kind, id] = this.tip.split(':');
     const have = game.resources;
     if (kind === 'r') {
+      if (id === 'wave' && game.waves) {
+        const w = game.waves.next;
+        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''}`).join('');
+        const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
+        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Heart.</span>`;
+      }
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')

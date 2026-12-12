@@ -94,18 +94,18 @@ describe('generateMap', () => {
     }
   });
 
-  it('plays a whole opening: diglings mine, and the first raid reaches the dungeon', () => {
+  it('plays a whole opening: diglings mine, and the first wave reaches the dungeon', () => {
     const game = Game.create(3);
     const h = game.heart;
     game.markDigRect(h.x - 6, h.y - 6, h.x + 8, h.y + 8);
     const stone = game.resources.stone;
     let attacked = false;
-    for (let t = 0; t < CONFIG.heroFirstRaid + 240; t += 0.05) {
+    for (let t = 0; t < CONFIG.waveFirst + 240; t += 0.05) {
       game.step(0.05);
       attacked ||= game.heroes().some((u) => u.stance === 'aggressive' && game.distanceTo(u, h) < 6);
     }
     expect(game.resources.stone).toBeGreaterThan(stone);
-    expect(game.commander!.raids).toBeGreaterThan(0);
+    expect(game.waves!.sent).toBeGreaterThan(0);
     expect(attacked).toBe(true);
   });
 });

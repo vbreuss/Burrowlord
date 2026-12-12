@@ -10,11 +10,9 @@ const WEIGHTS: [UnitKind, number][] = [
   ['paladin', 2],
 ];
 
-/** Runs the hero base: abstract income, training, watchtowers and raids that grow over time. */
+/** Runs the hero base: abstract income, training guards and raising watchtowers. Attacks come from the wave director. */
 export class HeroCommander {
   gold = 0;
-  raids = 0;
-  nextRaid = CONFIG.heroFirstRaid;
   nextTower = CONFIG.heroTowerInterval;
   private nextKind: UnitKind | null = null;
 
@@ -22,15 +20,10 @@ export class HeroCommander {
     this.gold += (CONFIG.heroIncome + CONFIG.heroIncomeGrowth * g.time) * dt;
     this.train(g);
     this.buildTowers(g);
-    this.raid(g);
   }
 
   popCap(g: Game): number {
     return Math.floor(CONFIG.heroBasePop + CONFIG.heroPopGrowth * g.time);
-  }
-
-  raidSize(): number {
-    return 3 + 2 * this.raids;
   }
 
   private train(g: Game): void {
@@ -66,24 +59,5 @@ export class HeroCommander {
     if (!slot || this.gold < CONFIG.heroTowerCost) return;
     this.gold -= CONFIG.heroTowerCost;
     g.addBuilding('tower', slot.x, slot.y, false);
-  }
-
-  private raid(g: Game): void {
-    if (g.time < this.nextRaid) return;
-    const defenders = g.heroes().filter((h) => h.stance === 'guard');
-    const size = this.raidSize();
-    if (defenders.length < size) {
-      this.nextRaid += 30;
-      return;
-    }
-    for (const h of defenders.slice(0, size)) {
-      h.stance = 'aggressive';
-      h.anchor = -1;
-      h.activity = 'raid';
-      h.path = [];
-    }
-    this.raids++;
-    this.nextRaid += CONFIG.heroRaidInterval;
-    g.log(`The heroes are marching on your dungeon! (raid ${this.raids})`);
   }
 }

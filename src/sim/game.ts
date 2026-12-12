@@ -2,6 +2,7 @@ import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCo
 import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from './config';
 import type { Grid } from './grid';
 import { HeroCommander } from './heroai';
+import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
@@ -68,6 +69,7 @@ export class Game {
   readonly heart: Building;
   readonly keep: Building | null;
   readonly commander: HeroCommander | null;
+  readonly waves: WaveDirector | null;
   resources: Record<Resource, number>;
   /** Everything ever gathered, so the UI can show income rates regardless of spending. */
   readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
@@ -98,6 +100,7 @@ export class Game {
     this.heart = heart;
     this.keep = this.buildings.find((b) => b.kind === 'keep') ?? null;
     this.commander = this.keep && options.heroAI !== false ? new HeroCommander() : null;
+    this.waves = this.keep && options.heroAI !== false ? new WaveDirector() : null;
     this.refreshPower();
     const spots = this.tilesAround(heart);
     const count = options.diglings ?? CONFIG.startDiglings;
@@ -772,6 +775,7 @@ export class Game {
     if (this.status !== 'playing') return;
     this.time += dt;
     this.commander?.update(this, dt);
+    this.waves?.update(this, dt);
     this.updateBanner(dt);
     this.refreshPower();
     this.updateBuildings(dt);

@@ -1,0 +1,93 @@
+import { CONFIG } from './config';
+import type { Game } from './game';
+import type { UnitKind } from './types';
+
+export interface WaveGroup {
+  kind: UnitKind;
+  count: number;
+}
+
+export interface Wave {
+  number: number;
+  groups: WaveGroup[];
+  /** Every hero in the wave gets this much more health than normal. */
+  hpMul: number;
+}
+
+/** What each hero costs from a wave's budget, and the wave it first marches in. */
+const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
+  { kind: 'squire', cost: 1, from: 1 },
+  { kind: 'archer', cost: 1.5, from: 2 },
+  { kind: 'scout', cost: 1, from: 3 },
+  { kind: 'priest', cost: 2, from: 4 },
+  { kind: 'knight', cost: 3, from: 5 },
+  { kind: 'dwarf', cost: 2, from: 6 },
+  { kind: 'gryphon', cost: 3, from: 7 },
+  { kind: 'paladin', cost: 4, from: 9 },
+  { kind: 'ram', cost: 6, from: 10 },
+];
+
+/**
+ * Deterministic, so the preview always shows exactly what will come. Half the budget goes to the wave's theme
+ * (a new hero on its debut wave, afterwards a rotation through everything unlocked), the rest to archers and squires.
+ */
+export function waveFor(n: number): Wave {
+  const budget = CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
+  const unlocked = ROSTER.filter((r) => r.from <= n);
+  const theme = unlocked.find((r) => r.from === n && n > 1) ?? unlocked[(n * 3) % unlocked.length];
+  const groups = new Map<UnitKind, number>();
+  const add = (kind: UnitKind, count: number) => {
+    if (count > 0) groups.set(kind, (groups.get(kind) ?? 0) + count);
+  };
+  const themed = Math.max(1, Math.floor(budget / 2 / theme.cost));
+  add(theme.kind, themed);
+  let rest = budget - themed * theme.cost;
+  const archers = n >= 2 ? Math.floor(rest / 3 / 1.5) : 0;
+  add('archer', archers);
+  rest -= archers * 1.5;
+  add('squire', Math.floor(rest));
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + CONFIG.waveHpGrowth * (n - 1) };
+}
+
+/** Sends numbered hero waves on a fixed timer; they leave from the start of the predicted raid route and march on the Heart. */
+export class WaveDirector {
+  sent = 0;
+  nextAt = CONFIG.waveFirst;
+  private queue: UnitKind[] = [];
+  private spawnTimer = 0;
+  private hpMul = 1;
+
+  get next(): Wave {
+    return waveFor(this.sent + 1);
+  }
+
+  update(g: Game, dt: number): void {
+    if (g.time >= this.nextAt) this.launch(g);
+    if (this.queue.length === 0) return;
+    this.spawnTimer -= dt;
+    if (this.spawnTimer > 0) return;
+    this.spawnTimer = CONFIG.waveSpawnInterval;
+    this.spawn(g, this.queue.shift()!);
+  }
+
+  private launch(g: Game): void {
+    const wave = this.next;
+    this.sent++;
+    this.nextAt = g.time + CONFIG.waveInterval;
+    this.hpMul = wave.hpMul;
+    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push(group.kind);
+    this.spawnTimer = 0;
+    g.log(`Wave ${wave.number} is marching on your dungeon!`);
+  }
+
+  private spawn(g: Game, kind: UnitKind): void {
+    const start = g.raidRoute()[0];
+    if (start === undefined) return;
+    const u = g.spawnUnit(kind, start);
+    u.maxHp = Math.round(u.maxHp * this.hpMul);
+    u.hp = u.maxHp;
+    u.stance = 'aggressive';
+    u.anchor = -1;
+    u.activity = 'raid';
+  }
+}

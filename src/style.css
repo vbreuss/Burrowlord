@@ -541,3 +541,8 @@ button {
   display: none;
   pointer-events: none;
 }
+
+.raid .preview {
+  margin-left: 6px;
+  letter-spacing: 1px;
+}
