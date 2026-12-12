@@ -22,7 +22,9 @@ import {
 } from './tools';
 
 const PAN_SPEED = 12;
-const EDGE_MARGIN = 8;
+const EDGE_MARGIN = 40;
+/** The HUD panels sit this far from the screen edge, so only the strip outside them scrolls while hovering a panel. */
+const HUD_EDGE_MARGIN = 10;
 
 const PAN_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -54,6 +56,7 @@ export class Input {
   private middleDrag: { x: number; y: number } | null = null;
   private pointer = { x: 0, y: 0 };
   private pointerInside = false;
+  private overHud = false;
 
   constructor(
     private readonly renderer: GameRenderer,
@@ -124,7 +127,7 @@ export class Input {
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
     if (this.selectedBuildingId >= 0 && !this.selectedBuilding) this.selectedBuildingId = -1;
-    let [dx, dz] = this.pointerInside ? edgeScroll(this.pointer.x, this.pointer.y, window.innerWidth, window.innerHeight, EDGE_MARGIN) : [0, 0];
+    let [dx, dz] = this.pointerInside ? edgeScroll(this.pointer.x, this.pointer.y, window.innerWidth, window.innerHeight, this.overHud ? HUD_EDGE_MARGIN : EDGE_MARGIN) : [0, 0];
     for (const code of this.keys) {
       const dir = PAN_KEYS[code];
       if (dir) {
@@ -153,6 +156,7 @@ export class Input {
   private onMove(e: PointerEvent): void {
     this.pointer = { x: e.clientX, y: e.clientY };
     this.pointerInside = true;
+    this.overHud = !(e.target instanceof HTMLCanvasElement);
     if (this.middleDrag) {
       this.renderer.pan(-(e.clientX - this.middleDrag.x) * 0.03, -(e.clientY - this.middleDrag.y) * 0.03);
       this.middleDrag = { x: e.clientX, y: e.clientY };
