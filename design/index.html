@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Burrowlord – UI sketches</title>
+<style>
+  body { margin: 0; padding: 40px; background: #0b0709; color: #e8dcc8; font-family: Georgia, serif; }
+  h1 { color: #ffb066; margin-top: 0; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; max-width: 1100px; }
+  a.card { display: block; padding: 20px; border: 1px solid #6b3a2a; border-radius: 10px; background: #1a0f10; color: inherit; text-decoration: none; }
+  a.card:hover { border-color: #ffb066; box-shadow: 0 0 14px #ff7a3a55; }
+  h2 { margin: 0 0 6px; color: #ffd36b; }
+  li { margin: 4px 0; font-size: 14px; }
+  p.note { max-width: 800px; opacity: .75; font-size: 14px; }
+</style>
+</head>
+<body>
+<h1>Burrowlord – UI sketches</h1>
+<p class="note">Static mockups with made-up game state. The 3D view is faked with a gradient, and the icons are emoji placeholders; the final icons would be custom drawn. Pick one direction, or mix parts, and tell me what to change.</p>
+<div class="cards">
+  <a class="card" href="a-command-deck.html">
+    <h2>A · Command Deck</h2>
+    <ul>
+      <li>Classic RTS: a carved-stone strip at the bottom</li>
+      <li>Minimap · context panel · info &amp; log</li>
+      <li>Icon grid with QWERT hotkeys for build / train / research</li>
+      <li>Resource rates (+/min) in the top bar</li>
+    </ul>
+  </a>
+  <a class="card" href="b-floating.html">
+    <h2>B · Floating Minimal</h2>
+    <ul>
+      <li>Modern and clean, maximum view of the dungeon</li>
+      <li>Small dock, build tray pops up as cards</li>
+      <li>Selected building gets a card that points to it in the world</li>
+      <li>Toast messages that fade out and merge duplicates (×3)</li>
+    </ul>
+  </a>
+  <a class="card" href="c-grimoire.html">
+    <h2>C · Grimoire</h2>
+    <ul>
+      <li>Dark fantasy: a leather-bound spellbook on the left</li>
+      <li>Tabs: Build · Research · Army · Powers</li>
+      <li>Entries with descriptions, so the game explains itself</li>
+      <li>Parchment "Chronicle" log and creature portraits</li>
+    </ul>
+  </a>
+</div>
+</body>
+</html>
