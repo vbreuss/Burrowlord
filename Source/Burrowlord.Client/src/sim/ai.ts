@@ -315,11 +315,11 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     return;
   }
   const splashOrChain = (u: Unit) => {
-    g.damage(u, g.mitigate(u, g.towerDamage(b), !!attack.magic));
+    g.damage(u, g.mitigate(u, g.towerDamage(b, false), !!attack.magic));
     slow(u);
   };
-  for (const target of targets.slice(0, attack.multi ?? 1)) {
-    g.hit(b, target);
+  for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
+    g.hit(b, target, g.towerDamage(b, k === 0));
     slow(target);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;

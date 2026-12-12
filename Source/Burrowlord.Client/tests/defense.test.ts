@@ -17,6 +17,8 @@ const game = () => makeGame(MAP, { resources: RICH, heroAI: false });
 const tower = (g: Game, x: number, y: number) => g.addBuilding('bonetower', x, y, true);
 const base = BUILDINGS.bonetower.attack!;
 const unmanned = base.damage * CONFIG.unmannedDamageMul;
+/** What one creature adds to each of the tower's shots: its damage per second over the tower's firing interval. */
+const crew = (kind: keyof typeof UNIT_STATS) => (UNIT_STATS[kind].damage / UNIT_STATS[kind].cooldown) * base.cooldown * CONFIG.garrisonDamageShare;
 
 describe('Bone Tower', () => {
   it('is available from the first era and shoots heroes in range', () => {
@@ -32,12 +34,14 @@ describe('Bone Tower', () => {
   it('is weak while empty and fights at full strength, plus its crew, once manned', () => {
     const g = game();
     const t = tower(g, 6, 2);
-    expect(g.towerDamage(t), 'an empty tower is only a deterrent').toBeLessThan(base.damage / 2);
+    expect(g.towerDamage(t), 'an empty tower fires, but well below its strength').toBeCloseTo(unmanned);
+    expect(unmanned).toBeLessThan(base.damage);
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
     g.orderGarrison([gnasher.id], t.id);
     run(g, 5);
     expect(t.garrison).toEqual([gnasher]);
-    expect(g.towerDamage(t)).toBeCloseTo(base.damage + UNIT_STATS.gnasher.damage);
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage + crew('gnasher'));
+    expect(g.towerDamage(t, false), 'splash, chains and extra volleys carry only the tower damage').toBeCloseTo(base.damage);
     expect(g.towerDamage(t), 'a creature fights harder from a tower than on foot').toBeGreaterThan(UNIT_STATS.gnasher.damage);
   });
 
@@ -81,8 +85,7 @@ describe('Bone Tower', () => {
     expect(t.garrison).toEqual([gnasher, warlock]);
     expect(g.units.includes(gnasher)).toBe(false);
     expect(g.popUsed()).toBe(pop);
-    const share = CONFIG.garrisonDamageShare;
-    expect(g.towerDamage(t)).toBeCloseTo(base.damage + share * (UNIT_STATS.gnasher.damage + UNIT_STATS.warlock.damage));
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage + crew('gnasher') + crew('warlock'));
     expect(g.towerRange(t)).toBeCloseTo(base.range + CONFIG.garrisonRangedRange);
   });
 

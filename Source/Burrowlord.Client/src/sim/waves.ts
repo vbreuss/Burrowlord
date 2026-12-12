@@ -29,12 +29,22 @@ const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
 
 /**
  * Deterministic, so the preview always shows exactly what will come. Half the budget goes to the wave's theme
- * (a new hero on its debut wave, afterwards a rotation through everything unlocked), the rest to archers and squires.
+ * (a new hero on its debut wave, afterwards a rotation through everything unlocked but the Squire), the rest to archers and squires.
  */
+/** Endless waves grow faster than the regular ones. */
+function growth(n: number, regularRate: number, endlessRate: number): number {
+  return regularRate * (Math.min(n, CONFIG.waveCount) - 1) + endlessRate * Math.max(0, n - CONFIG.waveCount);
+}
+
+export function waveBudget(n: number): number {
+  return CONFIG.waveBudget + growth(n, CONFIG.waveBudgetGrowth, CONFIG.endlessBudgetGrowth);
+}
+
 export function waveFor(n: number): Wave {
-  const budget = CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
+  const budget = waveBudget(n);
   const unlocked = ROSTER.filter((r) => r.from <= n);
-  const theme = unlocked.find((r) => r.from === n && n > 1) ?? unlocked[(n * 3) % unlocked.length];
+  const themes = unlocked.length > 1 ? unlocked.slice(1) : unlocked;
+  const theme = unlocked.find((r) => r.from === n && n > 1) ?? themes[n % themes.length];
   const groups = new Map<UnitKind, number>();
   const add = (kind: UnitKind, count: number) => {
     if (count > 0) groups.set(kind, (groups.get(kind) ?? 0) + count);
@@ -46,7 +56,7 @@ export function waveFor(n: number): Wave {
   add('archer', archers);
   rest -= archers * 1.5;
   add('squire', Math.floor(rest));
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + CONFIG.waveHpGrowth * (n - 1) };
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth) };
 }
 
 /** Sends numbered hero waves on a fixed timer; they leave from the start of the predicted raid route and march on the Heart. */

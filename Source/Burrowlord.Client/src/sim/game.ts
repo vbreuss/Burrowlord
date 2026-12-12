@@ -275,9 +275,12 @@ export class Game {
     return b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded;
   }
 
-  towerDamage(b: Building): number {
-    const base = (this.towerAttack(b)?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul);
-    const crew = b.garrison.reduce((s, u) => s + this.damageOf(u) * CONFIG.garrisonDamageShare, 0);
+  /** The crew only lends its strength to the tower's main target; splash, chains and extra volleys carry the tower's own damage. */
+  towerDamage(b: Building, primary = true): number {
+    const attack = this.towerAttack(b);
+    const base = (attack?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul);
+    const perSecond = b.garrison.reduce((s, u) => s + this.damageOf(u) / UNIT_STATS[u.kind].cooldown, 0);
+    const crew = primary ? perSecond * (attack?.cooldown ?? 0) * CONFIG.garrisonDamageShare : 0;
     return (base + crew) * (1 + CONFIG.towerLinkBonus * this.towerLinks(b).length);
   }
 
@@ -1037,8 +1040,7 @@ export class Game {
   }
 
   /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. */
-  hit(attacker: Unit | Building, target: Entity): void {
-    const raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker);
+  hit(attacker: Unit | Building, target: Entity, raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker)): void {
     if (raw <= 0) return;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;

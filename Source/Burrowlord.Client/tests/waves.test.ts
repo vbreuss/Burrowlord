@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii } from '../src/sim/map';
-import { waveFor } from '../src/sim/waves';
+import { waveBudget, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
 const WORLD = [
@@ -33,6 +33,22 @@ describe('wave plan', () => {
     expect(waveFor(7).groups[0].kind).toBe('gryphon');
     expect(waveFor(10).groups[0].kind).toBe('ram');
     for (let n = 1; n <= 9; n++) expect(waveFor(n).groups.some((g) => g.kind === 'ram')).toBe(false);
+  });
+
+  it('rotates its theme through every unlocked hero but the Squire, so no later wave is a squire flood', () => {
+    const themes = new Set<string>();
+    for (let n = 11; n <= 30; n++) {
+      const theme = waveFor(n).groups[0].kind;
+      expect(theme).not.toBe('squire');
+      themes.add(theme);
+    }
+    expect(themes.size).toBe(8);
+  });
+
+  it('grows faster once the endless waves begin', () => {
+    const last = CONFIG.waveCount;
+    expect(waveFor(last + 2).hpMul - waveFor(last + 1).hpMul).toBeGreaterThan(waveFor(last).hpMul - waveFor(last - 1).hpMul);
+    expect(waveBudget(last + 1) - waveBudget(last)).toBeGreaterThan(waveBudget(last) - waveBudget(last - 1));
   });
 });
 

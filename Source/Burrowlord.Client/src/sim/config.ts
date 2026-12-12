@@ -148,7 +148,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrade: { name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 },
     branches: [
-      { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 55, range: 9, cooldown: 3 } },
+      { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 9.5, cooldown: 3 } },
       { name: 'Splinter Volley', text: 'Showers three heroes at once, flyers included.', cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 12, multi: 3, cooldown: 1.2 } },
     ],
   },
@@ -195,7 +195,6 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 12,
     era: 2,
     attack: { damage: 0, range: 3.5, cooldown: 1, aura: true, slow: 1.2, air: true },
-    garrison: 2,
     upgrade: { name: 'Deep Gloom', cost: { stone: 100, souls: 20 }, time: 25, era: 2 },
     branches: [
       { name: 'Dread Totem', text: 'A far wider pall of slowing dread.', cost: { souls: 40, gold: 100 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
@@ -288,8 +287,8 @@ export interface TechDef {
 
 export const TECHS: Record<TechId, TechDef> = {
   era2: { name: 'Advance to the Warren', description: 'Unlocks the Archive, Forge and Shadow Spire', cost: { gold: 300, fungus: 300, stone: 200 }, time: 40, era: 1 },
-  era3: { name: 'Advance to the Deep Hold', description: 'Unlocks the Beast Den and stronger upgrades', cost: { gold: 600, fungus: 500, iron: 250 }, time: 60, era: 2, requires: 'era2' },
-  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, iron: 500, souls: 80 }, time: 80, era: 3, requires: 'era3' },
+  era3: { name: 'Advance to the Deep Hold', description: 'Unlocks the Beast Den and stronger upgrades', cost: { gold: 600, fungus: 500, iron: 150 }, time: 60, era: 2, requires: 'era2' },
+  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, iron: 300, souls: 80 }, time: 80, era: 3, requires: 'era3' },
   tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100 }, time: 30, era: 2 },
   bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100 }, time: 25, era: 2 },
   deepSight: { name: 'Deep Sight', description: 'See one tile further into the dark', cost: { gold: 150, souls: 10 }, time: 30, era: 2 },
@@ -332,10 +331,10 @@ export const CONFIG = {
   queueLimit: 5,
 
   digWork: { rock: 3, gold: 4, iron: 5, fortified: 12, granite: 15, crystal: 6 },
-  digYield: { rock: 15, gold: 100, iron: 60, crystal: 25 },
-  carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0, crystal: 25 } as Record<Resource, number>,
+  digYield: { rock: 15, gold: 100, iron: 90, crystal: 40 },
+  carry: { gold: 100, stone: 30, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
   /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
-  fighterUpkeep: 0.25,
+  fighterUpkeep: 0.4,
   /** Share of their damage starving fighters still deal. */
   hungryDamageMul: 0.5,
   farmWork: 6,
@@ -377,10 +376,10 @@ export const CONFIG = {
   towerLinkRange: 4,
   towerLinkBonus: 0.2,
   towerMaxLinks: 3,
-  /** Share of a garrisoned creature's damage the tower adds to its shots. */
-  garrisonDamageShare: 1,
+  /** Share of a garrisoned creature's damage per second the tower adds to its main target, scaled to the tower's own firing rate. */
+  garrisonDamageShare: 0.5,
   /** An empty tower only fires at this share of its damage: towers need a crew to be a real threat. */
-  unmannedDamageMul: 0.35,
+  unmannedDamageMul: 0.6,
   garrisonRangedRange: 0.5,
   upgradeDamageMul: 1.5,
   upgradeRange: 1,
@@ -417,7 +416,10 @@ export const CONFIG = {
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
   waveHpGrowth: 0.08,
+  /** Endless waves grow faster than the regular ones, so a strong defence is eventually overrun. */
+  endlessHpGrowth: 0.15,
+  endlessBudgetGrowth: 3.5,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
-  heroDamageGrowth: 1 / 300,
+  heroDamageGrowth: 1 / 120,
 };
