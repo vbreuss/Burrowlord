@@ -28,6 +28,9 @@ export class Game {
   readonly heartIdx: number;
   readonly portalIdx: number;
   readonly gateIdx: number;
+  readonly revealed: Uint8Array;
+  /** Bumped whenever new tiles are revealed. */
+  visionVersion = 0;
   gold: number;
   heartHp: number = CONFIG.heartHp;
   time = 0;
@@ -40,6 +43,7 @@ export class Game {
   private lastFullWarning = -Infinity;
   private roomCounts: number[] = [];
   private roomCountsVersion = -1;
+  private visionGridVersion = -1;
 
   constructor(
     readonly grid: Grid,
@@ -52,6 +56,9 @@ export class Game {
     if (this.heartIdx < 0) throw new Error('Map has no Dungeon Heart');
     this.portalIdx = grid.tiles.indexOf(Tile.Portal);
     this.gateIdx = grid.tiles.indexOf(Tile.HeroGate);
+    this.revealed = new Uint8Array(grid.size);
+    if (this.portalIdx >= 0) this.revealAround(this.portalIdx, 1);
+    this.updateVision();
     const spots = this.heartSpots();
     const count = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < count && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
@@ -125,7 +132,7 @@ export class Game {
 
   /** Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead. */
   markDigRect(x0: number, y0: number, x1: number, y1: number): void {
-    const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter((i) => this.grid.isDiggable(i));
+    const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter((i) => this.grid.isDiggable(i) && this.revealed[i]);
     const first = this.grid.idx(x0, y0);
     const on = !(this.grid.isDiggable(first) && this.grid.marked[first]);
     for (const i of tiles) this.grid.setMarked(i, on);
@@ -226,6 +233,7 @@ export class Game {
       else updateCreature(this, u, dt);
     }
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
+    this.updateVision();
 
     if (this.heartHp <= 0) {
       this.status = 'lost';
@@ -305,6 +313,39 @@ export class Game {
   log(text: string): void {
     this.messages.push({ text, time: this.time });
     if (this.messages.length > 50) this.messages.shift();
+  }
+
+  /** Reveals everything within vision range of floor connected to the heart; revealed tiles stay revealed. */
+  updateVision(): void {
+    if (this.visionGridVersion === this.grid.version) return;
+    this.visionGridVersion = this.grid.version;
+    const g = this.grid;
+    const seen = new Uint8Array(g.size);
+    const queue = [this.heartIdx];
+    seen[this.heartIdx] = 1;
+    let changed = false;
+    for (let k = 0; k < queue.length; k++) {
+      const i = queue[k];
+      changed = this.revealAround(i, CONFIG.visionRadius) || changed;
+      for (const n of g.neighbors4(i)) {
+        if (!seen[n] && g.isWalkable(n)) {
+          seen[n] = 1;
+          queue.push(n);
+        }
+      }
+    }
+    if (changed) this.visionVersion++;
+  }
+
+  private revealAround(i: number, r: number): boolean {
+    let changed = false;
+    for (const t of this.grid.tilesInRect(this.grid.x(i) - r, this.grid.y(i) - r, this.grid.x(i) + r, this.grid.y(i) + r)) {
+      if (!this.revealed[t]) {
+        this.revealed[t] = 1;
+        changed = true;
+      }
+    }
+    return changed;
   }
 
   private heartSpots(): number[] {

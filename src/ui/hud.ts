@@ -129,6 +129,7 @@ export class Hud {
       );
     }
     if (tile < 0) return '';
+    if (!game.revealed[tile]) return 'Unexplored';
     const g = game.grid;
     const t = g.tiles[tile] as Tile;
     const room = g.rooms[tile] as Room;

@@ -49,6 +49,7 @@ export const CONFIG = {
   startDiglings: 4,
   heartHp: 2500,
   heartStorage: 3000,
+  visionRadius: 2,
   treasuryTileStorage: 1000,
 
   rockDigWork: 3,

@@ -36,7 +36,7 @@ export function parseAscii(rows: string[]): Grid {
 
 export const MAP_SIZE = 40;
 export const HEART_POS = { x: 7, y: 20 };
-export const PORTAL_POS = { x: 18, y: 12 };
+export const PORTAL_POS = { x: 13, y: 16 };
 export const GATE_POS = { x: 32, y: 29 };
 
 export function generateMap(seed: number): Grid {

@@ -4,7 +4,9 @@ import type { Game } from '../sim/game';
 import { Room, Tile, type Unit, type UnitKind } from '../sim/types';
 
 const WALL_HEIGHT = 1.4;
-const MARK_COLOR = new THREE.Color(0xffd34d);
+export const MARK_HEX = 0x3ec5ff;
+const MARK_COLOR = new THREE.Color(MARK_HEX);
+const UNEXPLORED_COLOR = 0x0e0c12;
 
 const TILE_COLORS: Record<Tile, number> = {
   [Tile.Bedrock]: 0x16141c,
@@ -81,16 +83,18 @@ export class GameRenderer {
   private world = new THREE.Group();
   private walls!: THREE.InstancedMesh;
   private floors!: THREE.InstancedMesh;
+  private marks!: THREE.InstancedMesh;
   private props = new Map<Room, THREE.InstancedMesh>();
   private wallTiles: number[] = [];
   private floorTiles: number[] = [];
-  private gridVersion = -1;
+  private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
   private heart!: THREE.Mesh;
   private heartLight!: THREE.PointLight;
   private portal: THREE.Mesh | null = null;
   private portalLight: THREE.PointLight | null = null;
+  private gate: THREE.Group | null = null;
   private readonly torch = new THREE.PointLight(0xffb066, 18, 9, 1.6);
   private readonly cursor: THREE.LineSegments;
   private readonly selection: THREE.Mesh;
@@ -133,7 +137,7 @@ export class GameRenderer {
     this.unitViews.clear();
     this.buildTileMeshes();
     this.buildLandmarks();
-    this.gridVersion = -1;
+    this.tilesKey = '';
     this.target.set(game.grid.x(game.heartIdx), 0, game.grid.y(game.heartIdx));
   }
 
@@ -155,7 +159,7 @@ export class GameRenderer {
     for (const hit of this.raycaster.intersectObjects(this.unitGroup.children, true)) {
       let o: THREE.Object3D | null = hit.object;
       while (o && o.userData.unitId === undefined) o = o.parent;
-      const found = o && this.game.units.find((u) => u.id === o!.userData.unitId);
+      const found = o && this.game.units.find((u) => u.id === o!.userData.unitId && this.isVisible(u));
       if (found) {
         unit = found;
         break;
@@ -179,10 +183,12 @@ export class GameRenderer {
 
   render(dt: number, hover: Pick): void {
     this.elapsed += dt;
-    if (this.gridVersion !== this.game.grid.version) {
-      this.gridVersion = this.game.grid.version;
+    const key = `${this.game.grid.version}/${this.game.visionVersion}`;
+    if (this.tilesKey !== key) {
+      this.tilesKey = key;
       this.updateTiles();
     }
+    (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
     this.updateUnits();
     this.updateLandmarks();
     this.updateCursor(hover);
@@ -211,7 +217,13 @@ export class GameRenderer {
       this.walls.setColorAt(i, white);
       this.floors.setColorAt(i, white);
     }
-    this.world.add(this.walls, this.floors);
+    this.marks = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.06, 1, 1.06),
+      new THREE.MeshBasicMaterial({ color: MARK_HEX, transparent: true, opacity: 0.35, depthWrite: false }),
+      n,
+    );
+    this.marks.count = 0;
+    this.world.add(this.walls, this.floors, this.marks);
 
     const propSpecs: [Room, THREE.BufferGeometry, number][] = [
       [Room.Treasury, new THREE.ConeGeometry(0.25, 0.3, 6).translate(0, 0.15, 0), 0xffc533],
@@ -235,16 +247,23 @@ export class GameRenderer {
     const propCounts = new Map<Room, number>();
     let w = 0;
     let f = 0;
+    let marks = 0;
     for (let i = 0; i < g.size; i++) {
       const t = g.tiles[i] as Tile;
       const x = g.x(i);
       const y = g.y(i);
       const jitter = hash(i);
-      if (t === Tile.Rock || t === Tile.Gold || t === Tile.Bedrock) {
-        const h = WALL_HEIGHT + (t === Tile.Bedrock ? 0.3 : 0) + jitter * 0.15;
+      const explored = this.game.revealed[i] === 1;
+      if (!explored || t === Tile.Rock || t === Tile.Gold || t === Tile.Bedrock) {
+        const h = WALL_HEIGHT + (explored && t === Tile.Bedrock ? 0.3 : 0) + jitter * 0.15;
         m.makeScale(1, h, 1).setPosition(x, h / 2, y);
-        c.setHex(TILE_COLORS[t]).multiplyScalar(0.8 + jitter * 0.35);
-        if (g.marked[i]) c.lerp(MARK_COLOR, 0.5);
+        c.setHex(explored ? TILE_COLORS[t] : UNEXPLORED_COLOR).multiplyScalar(0.8 + jitter * 0.35);
+        if (explored && g.marked[i]) {
+          c.lerp(MARK_COLOR, 0.35);
+          m.makeScale(1, h + 0.06, 1).setPosition(x, (h + 0.06) / 2, y);
+          this.marks.setMatrixAt(marks++, m);
+          m.makeScale(1, h, 1).setPosition(x, h / 2, y);
+        }
         this.walls.setMatrixAt(w, m);
         this.walls.setColorAt(w, c);
         this.wallTiles[w++] = i;
@@ -266,6 +285,8 @@ export class GameRenderer {
     }
     this.walls.count = w;
     this.floors.count = f;
+    this.marks.count = marks;
+    this.marks.instanceMatrix.needsUpdate = true;
     for (const mesh of [this.walls, this.floors]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -292,6 +313,7 @@ export class GameRenderer {
 
     this.portal = null;
     this.portalLight = null;
+    this.gate = null;
     if (this.game.portalIdx >= 0) {
       this.portal = new THREE.Mesh(
         new THREE.TorusGeometry(0.38, 0.08, 10, 32),
@@ -307,11 +329,18 @@ export class GameRenderer {
         new THREE.TorusGeometry(0.42, 0.07, 10, 32),
         new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x66bbff, emissiveIntensity: 0.9 }),
       );
-      gate.position.set(g.x(this.game.gateIdx), 0.6, g.y(this.game.gateIdx));
+      gate.position.y = 0.6;
       const light = new THREE.PointLight(0x88ccff, 4, 6, 1.6);
-      light.position.set(gate.position.x, 1.2, gate.position.z);
-      this.world.add(gate, light);
+      light.position.y = 1.2;
+      this.gate = new THREE.Group();
+      this.gate.position.set(g.x(this.game.gateIdx), 0, g.y(this.game.gateIdx));
+      this.gate.add(gate, light);
+      this.world.add(this.gate);
     }
+  }
+
+  private isVisible(u: Unit): boolean {
+    return this.game.revealed[this.game.tileOf(u)] === 1;
   }
 
   private updateLandmarks(): void {
@@ -319,6 +348,7 @@ export class GameRenderer {
     const pulse = 1 + Math.sin(this.elapsed * (2.5 + danger * 8)) * 0.07;
     this.heart.scale.setScalar(pulse);
     this.heartLight.intensity = 5 + pulse * 2;
+    if (this.gate) this.gate.visible = this.game.revealed[this.game.gateIdx] === 1;
     if (this.portal && this.portalLight) {
       const active = this.game.isPortalActive();
       this.portal.rotation.y += active ? 0.03 : 0.004;
@@ -331,7 +361,7 @@ export class GameRenderer {
     const g = this.game.grid;
     this.cursor.visible = hover.tile >= 0 && !hover.unit;
     if (hover.tile >= 0) {
-      const solid = !g.isWalkable(hover.tile) && g.tiles[hover.tile] !== Tile.Heart;
+      const solid = !this.game.revealed[hover.tile] || (!g.isWalkable(hover.tile) && g.tiles[hover.tile] !== Tile.Heart);
       const h = solid ? WALL_HEIGHT + 0.2 : 0.05;
       this.cursor.scale.set(1, h, 1);
       this.cursor.position.set(g.x(hover.tile), h / 2, g.y(hover.tile));
@@ -355,6 +385,7 @@ export class GameRenderer {
       if (moving) view.group.rotation.y = Math.atan2(dx, dy);
       view.lastX = u.x;
       view.lastY = u.y;
+      view.group.visible = this.isVisible(u);
       const ox = (((u.id * 37) % 7) - 3) * 0.05;
       const oz = (((u.id * 53) % 7) - 3) * 0.05;
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;

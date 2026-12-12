@@ -1,6 +1,6 @@
 import type { Game } from '../sim/game';
 import { Room } from '../sim/types';
-import { ROOM_COLORS, type GameRenderer, type Pick } from '../render/renderer';
+import { MARK_HEX, ROOM_COLORS, type GameRenderer, type Pick } from '../render/renderer';
 
 export type Tool = 'dig' | 'treasury' | 'lair' | 'hatchery' | 'training' | 'sell';
 
@@ -128,6 +128,6 @@ export class Input {
   private toolColor(): number {
     const room = TOOL_ROOM[this.tool];
     if (room !== undefined) return ROOM_COLORS[room];
-    return this.tool === 'sell' ? 0xff4444 : 0xffd34d;
+    return this.tool === 'sell' ? 0xff4444 : MARK_HEX;
   }
 }

@@ -45,7 +45,7 @@ describe('digging', () => {
 
   it('does not dig marked tiles that cannot be reached', () => {
     const game = makeGame(['#########', '#cccr#rr#', '#cHcr#rr#', '#########'], { diglings: 1 });
-    game.markDigRect(7, 1, 7, 1);
+    game.grid.setMarked(game.grid.idx(7, 1), true);
     run(game, 10);
     expect(game.grid.tiles[game.grid.idx(7, 1)]).toBe(Tile.Rock);
     expect(game.units[0].activity).toBe('idle');
