@@ -56,7 +56,10 @@ export class Effects {
 
   clear(): void {
     this.particles.length = 0;
-    for (const t of this.texts) this.group.remove(t.sprite);
+    for (const t of this.texts) {
+      this.group.remove(t.sprite);
+      (t.sprite.material as THREE.SpriteMaterial).dispose();
+    }
     this.texts.length = 0;
   }
 

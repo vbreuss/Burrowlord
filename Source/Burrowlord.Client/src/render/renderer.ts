@@ -189,9 +189,15 @@ export class GameRenderer {
   private readonly rangeRings: THREE.Group[] = [];
   private bannerModel!: THREE.Group;
   private bannerFlag!: THREE.Mesh;
+  /** Outside the banner model and dimmed rather than hidden: a change in light count recompiles every lit material. */
+  private bannerLight!: THREE.PointLight;
   private readonly rallyMarker: THREE.Group;
   private readonly outline: THREE.LineSegments;
   private readonly torch = new THREE.PointLight(0xffa860, 22, 10, 1.6);
+  /** Measured from the camera's distance to its target each frame, so zooming out does not sink the map into fog. */
+  private readonly fog = new THREE.Fog(0x040207, 18, 42);
+  /** Brightened when zoomed out, where the torch and the Heart's light cover a smaller share of the view. */
+  private readonly ambient = new THREE.HemisphereLight(0x8a80b0, 0x2a1810, 0.8);
   private readonly cursor: THREE.LineSegments;
   private readonly selection: THREE.Mesh;
   private readonly dust: THREE.Points;
@@ -202,12 +208,12 @@ export class GameRenderer {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.25;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
 
     this.scene.background = new THREE.Color(0x040207);
-    this.scene.fog = new THREE.Fog(0x040207, 18, 42);
-    this.scene.add(new THREE.HemisphereLight(0x8a80b0, 0x2a1810, 0.8));
+    this.scene.fog = this.fog;
+    this.scene.add(this.ambient);
     const moon = new THREE.DirectionalLight(0xb8b0ff, 0.5);
     moon.position.set(-10, 20, 5);
     this.torch.castShadow = true;
@@ -258,6 +264,7 @@ export class GameRenderer {
   setGame(game: Game): void {
     this.game = game;
     this.scene.remove(this.world);
+    this.disposeWorld();
     this.world = new THREE.Group();
     this.scene.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
@@ -271,6 +278,17 @@ export class GameRenderer {
     this.tilesKey = '';
     const c = game.center(game.heart);
     this.target.set(c.x, 0, c.y);
+  }
+
+  /** Unit and building models share their resources, but the tile meshes and banner belong to one map. */
+  private disposeWorld(): void {
+    this.world.traverse((o) => {
+      if (o instanceof THREE.InstancedMesh || o instanceof THREE.Light) o.dispose();
+      if (!(o instanceof THREE.Mesh)) return;
+      if (o.geometry !== ROUTE_GEOMETRY) o.geometry.dispose();
+      (o.material as THREE.Material).dispose();
+    });
+    this.instanceTiles.clear();
   }
 
   pan(dx: number, dz: number): void {
@@ -398,6 +416,9 @@ export class GameRenderer {
     const offset = new THREE.Vector3(0, 15, 10).multiplyScalar(this.zoom);
     this.camera.position.copy(this.target).add(offset);
     this.camera.lookAt(this.target);
+    this.fog.near = offset.length();
+    this.fog.far = this.fog.near + 24;
+    this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
     this.composer.render(dt);
   }
 
@@ -634,11 +655,10 @@ export class GameRenderer {
     );
     this.bannerFlag.position.set(0.03, 1.45, 0);
     this.bannerFlag.castShadow = true;
-    const bannerLight = new THREE.PointLight(0xff3322, 4, 5, 1.6);
-    bannerLight.position.y = 1.6;
-    this.bannerModel.add(pole, this.bannerFlag, bannerLight);
+    this.bannerModel.add(pole, this.bannerFlag);
     this.bannerModel.visible = false;
-    this.world.add(this.bannerModel);
+    this.bannerLight = new THREE.PointLight(0xff3322, 0, 5, 1.6);
+    this.world.add(this.bannerModel, this.bannerLight);
   }
 
   private isVisible(u: Unit): boolean {
@@ -652,8 +672,10 @@ export class GameRenderer {
   private updateBanner(): void {
     const banner = this.game.banner;
     this.bannerModel.visible = banner >= 0;
+    this.bannerLight.intensity = banner >= 0 ? 4 : 0;
     if (banner >= 0) {
       this.bannerModel.position.set(this.game.grid.x(banner), 0, this.game.grid.y(banner));
+      this.bannerLight.position.set(this.game.grid.x(banner), 1.6, this.game.grid.y(banner));
       this.bannerFlag.rotation.y = Math.sin(this.elapsed * 3) * 0.35;
     }
   }
