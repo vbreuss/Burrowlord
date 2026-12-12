@@ -37,7 +37,7 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   relay: 'Carries power from the Ember Core. Powers buildings close by and links to every relay or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   storage: 'Diglings drop their loot here: build it near your digging for shorter trips.',
   farm: 'A Digling tends it and brings the fungus home.',
-  warpit: 'Trains Gnashers, sturdy melee brutes.',
+  warpit: 'Trains Gnashers, sturdy melee brutes. Upgrade it into the Shadow Spire and then the Beast Den for stronger creatures and more housing.',
   archive: 'Researches upgrades for your Diglings.',
   forge: 'Forges claws and hides for your fighters.',
   portal: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.',

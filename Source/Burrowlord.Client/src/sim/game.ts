@@ -1,5 +1,5 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CONFIG, ERA_NAMES, ERA_TECHS, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -254,7 +254,7 @@ export class Game {
   }
 
   era(): number {
-    return 1 + (['era2', 'era3', 'era4'] as TechId[]).filter((t) => this.techs.has(t)).length;
+    return 1 + ERA_TECHS.filter((t) => this.techs.has(t)).length;
   }
 
   popUsed(): number {
@@ -504,6 +504,11 @@ export class Game {
 
   canAfford(cost: Cost): boolean {
     return RESOURCES.every((r) => this.resources[r] >= (cost[r] ?? 0));
+  }
+
+  /** The era advance still to be researched, in order, or undefined once the Abyss is reached. */
+  nextEra(): TechId | undefined {
+    return ERA_TECHS.find((t) => !this.techs.has(t));
   }
 
   canResearch(tech: TechId): boolean {

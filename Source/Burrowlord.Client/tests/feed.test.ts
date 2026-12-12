@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { groupMessages, missingResources, RateTracker } from '../src/ui/feed';
 import { buildingActions, runAction } from '../src/ui/tools';
+import { TECHS } from '../src/sim/config';
 import { makeGame, RICH, run } from './helpers';
 
 const earned = (gold: number) => ({ gold, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
@@ -55,18 +56,23 @@ describe('missingResources', () => {
 });
 
 describe('building actions', () => {
-  it('lists train slots before research slots, and runs them', () => {
+  it('gives the Ember Core one upgrade slot for the next era, first like every upgrade, then its training', () => {
     const game = makeGame(['#####', '#Hcc#', '#ccc#', '#ccc#', '#####'], { resources: RICH });
     const actions = buildingActions(game.heart);
-    expect(actions).toEqual([
-      { type: 'unit', unit: 'digling' },
-      { type: 'tech', tech: 'era2' },
-      { type: 'tech', tech: 'era3' },
-      { type: 'tech', tech: 'era4' },
-    ]);
+    expect(actions).toEqual([{ type: 'advance' }, { type: 'unit', unit: 'digling' }]);
     expect(runAction(game, game.heart, actions[0])).toBe(true);
-    expect(runAction(game, game.heart, actions[1])).toBe(true);
-    expect(runAction(game, game.heart, actions[2])).toBe(false);
-    expect(game.heart.queue).toHaveLength(2);
+    expect(game.heart.queue[0]).toMatchObject({ type: 'tech', tech: 'era2' });
+    expect(runAction(game, game.heart, actions[0]), 'one era at a time').toBe(false);
+    run(game, TECHS.era2.time + 0.5);
+    expect(game.nextEra()).toBe('era3');
+    expect(runAction(game, game.heart, actions[0])).toBe(true);
+    expect(game.heart.queue[0]).toMatchObject({ type: 'tech', tech: 'era3' });
+  });
+
+  it('puts the upgrade in the first slot on every building that has one', () => {
+    const game = makeGame(['#####', '#Hcc#', '#ccc#', '#ccc#', '#####'], { resources: RICH });
+    for (const kind of ['burrow', 'warpit', 'bonetower'] as const) {
+      expect(buildingActions(game.addBuilding(kind, 0, 0, false))[0], kind).toEqual({ type: 'upgrade' });
+    }
   });
 });

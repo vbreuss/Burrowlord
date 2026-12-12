@@ -1,4 +1,4 @@
-import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../sim/config';
+import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
@@ -87,18 +87,23 @@ export function commandAt(game: Game, ids: number[], tile: number, target: Entit
   return moved;
 }
 
-export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'branch'; branch: number };
+/** `advance` is the Ember Core's single slot for researching the next era. */
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'advance' } | { type: 'branch'; branch: number };
 
-/** A building's train, research, upgrade and specialisation slots in a fixed order, so each keeps its hotkey once done. */
+/**
+ * A building's slots in a fixed order, so each keeps its hotkey: the upgrade (or the Core's next era) always comes
+ * first, so it sits in the same place on every building, then specialisations, training and research.
+ */
 export function buildingActions(b: Building): BuildingAction[] {
   if (b.faction !== 'keeper') return [];
   const def = BUILDINGS[b.kind];
   const trains = [...(def.trains ?? []), ...(def.upgrades ?? []).flatMap((u) => u.trains ?? [])];
   return [
-    ...trains.map((unit) => ({ type: 'unit' as const, unit })),
-    ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech })),
     ...(def.upgrades ? [{ type: 'upgrade' as const }] : []),
+    ...(def.researches?.some((t) => ERA_TECHS.includes(t)) ? [{ type: 'advance' as const }] : []),
     ...(def.branches ?? []).map((_, branch) => ({ type: 'branch' as const, branch })),
+    ...trains.map((unit) => ({ type: 'unit' as const, unit })),
+    ...(def.researches ?? []).filter((t) => !ERA_TECHS.includes(t)).map((tech) => ({ type: 'tech' as const, tech })),
   ];
 }
 
@@ -106,6 +111,10 @@ export function runAction(game: Game, b: Building, action: BuildingAction): bool
   if (action.type === 'unit') return game.queueUnit(b.id, action.unit);
   if (action.type === 'tech') return game.queueTech(b.id, action.tech);
   if (action.type === 'branch') return game.queueBranch(b.id, action.branch);
+  if (action.type === 'advance') {
+    const era = game.nextEra();
+    return !!era && game.queueTech(b.id, era);
+  }
   return game.queueUpgrade(b.id);
 }
 

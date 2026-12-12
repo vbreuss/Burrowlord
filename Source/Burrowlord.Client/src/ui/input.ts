@@ -49,6 +49,7 @@ function actionProblem(game: Game, b: Building, action: BuildingAction): string 
   if (!game.isPowered(b)) return 'It has no power.';
   if (b.queue.length >= CONFIG.queueLimit) return 'Its queue is full.';
   if (action.type === 'tech' && game.techs.has(action.tech)) return 'Already researched.';
+  if (action.type === 'advance' && !game.nextEra()) return 'You have reached the last era.';
   return 'Not unlocked yet, or not enough resources.';
 }
 

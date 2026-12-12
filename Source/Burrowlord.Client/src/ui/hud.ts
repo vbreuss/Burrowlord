@@ -61,7 +61,7 @@ function setHtml(el: HTMLElement, html: string): void {
 }
 
 function actionKey(a: BuildingAction): string {
-  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : 'up:';
+  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : 'up:';
 }
 
 /** Matches the ring colour the tower model shows for each specialisation. */
@@ -109,7 +109,8 @@ export class Hud {
   private idleCursor = 0;
   private game!: Game;
   private cardFor = -1;
-  private cardLevel = 0;
+  /** Upgrade level and next era the card was built for: either changes its upgrade button. */
+  private cardLevel = '';
   private queueKey = '';
   /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
   private tip: string | null = null;
@@ -358,7 +359,8 @@ export class Hud {
     const actions = buildingActions(b);
     const units = actions.filter((a) => a.type === 'unit');
     const techs = actions.filter((a) => a.type === 'tech');
-    const upgrades = actions.filter((a) => a.type === 'upgrade');
+    const upgrades = actions.filter((a) => a.type === 'upgrade' || a.type === 'advance');
+    const era = this.game.nextEra();
     const branches = actions.filter((a) => a.type === 'branch');
     const slot = (a: BuildingAction) => {
       const k = actions.indexOf(a);
@@ -366,6 +368,10 @@ export class Hud {
     };
     const wide = (a: BuildingAction) => {
       const k = actions.indexOf(a);
+      if (a.type === 'advance') {
+        const t = TECHS[era ?? 'era4'];
+        return `<button class="upgrade" data-slot="${k}" data-tip="t:${era ?? 'era4'}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span><i>⬆</i> ${t.name}</span><small>${formatCost(t.cost)}</small></button>`;
+      }
       const step = a.type === 'branch' ? def.branches![a.branch] : (this.game.nextUpgrade(b) ?? def.upgrades!.at(-1)!);
       const label = a.type === 'branch' ? `<i>${BRANCH_ICON[a.branch]}</i> ${step.name}` : `<i>⬆</i> Upgrade to ${step.name}`;
       return `<button class="upgrade" data-slot="${k}" data-tip="${actionKey(a)}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span>${label}</span><small>${formatCost(step.cost)}</small></button>`;
@@ -387,7 +393,7 @@ export class Hud {
       ${trainsFighters(b) ? '<div class="hint">Right-click the ground or one of your towers to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
     this.cardFor = b.id;
-    this.cardLevel = b.level;
+    this.cardLevel = `${b.level}/${this.game.nextEra()}`;
     this.queueKey = 'unset';
   }
 
@@ -395,7 +401,7 @@ export class Hud {
     const b = this.input.selectedBuilding;
     this.el.card.style.display = b ? 'block' : 'none';
     if (!b) return;
-    if (this.cardFor !== b.id || this.cardLevel !== b.level) this.buildCard(b);
+    if (this.cardFor !== b.id || this.cardLevel !== `${b.level}/${game.nextEra()}`) this.buildCard(b);
     const def = BUILDINGS[b.kind];
     const ratio = b.built ? b.hp / b.maxHp : b.progress / def.buildTime;
     this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
@@ -447,6 +453,9 @@ export class Hud {
       } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
+      } else if (a.type === 'advance') {
+        const era = game.nextEra();
+        button.disabled = !b.built || full || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
       } else if (a.type === 'branch') {
         button.disabled = full || !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
       } else {
@@ -455,7 +464,7 @@ export class Hud {
       }
     });
     const upgradeRow = part('upgrade');
-    if (upgradeRow) upgradeRow.style.display = game.nextUpgrade(b) ? '' : 'none';
+    if (upgradeRow) upgradeRow.style.display = game.nextUpgrade(b) || (actions.some((a) => a.type === 'advance') && game.nextEra()) ? '' : 'none';
     const branchRow = part('branch');
     if (branchRow) branchRow.style.display = b.level === 2 && b.branch < 0 ? '' : 'none';
 

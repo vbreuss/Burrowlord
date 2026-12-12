@@ -336,6 +336,9 @@ export const TERRAIN_NAMES: Partial<Record<Tile, string>> = { [Tile.Water]: 'wat
 
 export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
 
+/** The Ember Core's era advances, researched one after another. */
+export const ERA_TECHS: TechId[] = ['era2', 'era3', 'era4'];
+
 export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 export const CONFIG = {
