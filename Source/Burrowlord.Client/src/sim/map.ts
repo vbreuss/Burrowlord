@@ -153,14 +153,14 @@ function carveDisc(x: number, y: number, r: number, set: (x: number, y: number, 
  * Digs the heroes' winding road to the Core, swelling and narrowing as it goes. Its centre only ever steps towards
  * the goal, so the road is as short as any tunnel and heroes stay on it instead of digging shortcuts.
  */
-function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: number; y: number }, set: (x: number, y: number, t: Tile) => void): void {
+export function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: number; y: number }, set: (x: number, y: number, t: Tile) => void): void {
   const freq = 0.07 + rng() * 0.08;
   const phase = rng() * Math.PI * 2;
-  let radius = 1.5;
+  let radius = 1;
   let { x, y } = from;
   for (let step = 0; x !== to.x || y !== to.y; step++) {
-    radius = Math.min(2.6, Math.max(1, radius + (rng() - 0.5) * 0.5));
-    carveDisc(x, y, rng() < 0.03 ? radius + 1.5 : radius, set);
+    radius = Math.min(1.8, Math.max(0.8, radius + (rng() - 0.5) * 0.4));
+    carveDisc(x, y, rng() < 0.03 ? radius + 1 : radius, set);
     const rx = Math.abs(to.x - x);
     const ry = Math.abs(to.y - y);
     const pX = Math.min(0.95, Math.max(0.05, rx / (rx + ry) + 0.45 * Math.sin(phase + step * freq)));

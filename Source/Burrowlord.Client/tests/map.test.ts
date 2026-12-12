@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
+import { carveLane, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
+import { createRng } from '../src/sim/rng';
 import { Tile } from '../src/sim/types';
 
 describe('parseAscii', () => {
@@ -93,6 +94,14 @@ describe('generateMap', () => {
       const route = game.raidRoute();
       expect(route.length, `seed ${seed}`).toBeGreaterThan(20);
       expect(route.every((i) => game.grid.isWalkable(i)), `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it('keeps the hero road narrow on average', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const carved = new Set<string>();
+      carveLane(createRng(seed), { x: 0, y: 0 }, { x: 60, y: 40 }, (x, y) => carved.add(`${x},${y}`));
+      expect(carved.size / 100, `seed ${seed}`).toBeLessThan(3.6);
     }
   });
 
