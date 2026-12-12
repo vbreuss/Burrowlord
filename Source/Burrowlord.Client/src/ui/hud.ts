@@ -691,7 +691,7 @@ export class Hud {
         houses: '<b>Housing</b><br>Room for this many creatures.',
         heals: `<b>Healing</b><br>Fighters within ${game.healRadius(b)} tiles slowly heal.`,
         power: `<b>Power</b><br>Powers buildings within ${game.supplyRadius(b)} tiles${def.relay ? ` and links to relays within ${def.relay.link}` : ''}. ${lines.length} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
-        unpowered: `<b>No power</b><br>Out of reach of the Ember Core and every Power Relay.${b.built ? ' It does nothing and slowly crumbles.' : ''}`,
+        unpowered: `<b>No power</b><br>Out of reach of the Ember Core and every Ember Brazier.${b.built ? ' It does nothing and slowly crumbles.' : ''}`,
         garrison: `<b>Empty seat</b><br>Select creatures and right-click this tower to man it, or select a War Pit and right-click this tower to send its recruits here. Unmanned towers deal ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage.`,
       };
       return texts[id] ?? null;
