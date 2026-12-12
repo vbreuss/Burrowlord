@@ -110,7 +110,7 @@ export class Hud {
   private tip: string | null = null;
   private readonly spellButtons = new Map<SpellKind, HTMLElement>();
   private linkCopiedAt = -Infinity;
-  private scoutOpen = true;
+  private scoutOpen = false;
   /** Card slot under the pointer, so its tooltip can name the hotkey. */
   private tipSlot: string | null = null;
   /** Holds every element of the HUD, so a language change can drop it and build a new one. */
