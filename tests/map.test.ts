@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { generateMap, HEART_POS, MAP_SIZE, parseAscii } from '../src/sim/map';
+import { generateMap, HEART_POS, HERO_CAVE, MAP_SIZE, parseAscii } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { Tile } from '../src/sim/types';
 
@@ -52,6 +52,30 @@ describe('generateMap', () => {
   it('gives the player claimed ground around the heart', () => {
     const { grid } = generateMap(3);
     for (const i of grid.tilesInRect(HEART_POS.x - 2, HEART_POS.y - 2, HEART_POS.x + 4, HEART_POS.y + 4)) expect(grid.tiles[i]).toBe(Tile.Claimed);
+  });
+
+  it('opens free floor beyond the claimed ground around the heart', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { grid } = generateMap(seed);
+      for (const i of grid.tilesInRect(HEART_POS.x - 4, HEART_POS.y - 4, HEART_POS.x + 6, HEART_POS.y + 6)) {
+        if (Math.abs(grid.x(i) - HEART_POS.x - 1) + Math.abs(grid.y(i) - HEART_POS.y - 1) > 8) continue;
+        expect(grid.isOpen(i), `seed ${seed} tile ${grid.x(i)},${grid.y(i)}`).toBe(true);
+      }
+    }
+  });
+
+  it('scatters open caverns across the rock, away from both bases', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { grid } = generateMap(seed);
+      const caverns = grid.tiles.filter((t, i) => {
+        const x = grid.x(i);
+        const y = grid.y(i);
+        const farFromHeart = Math.max(Math.abs(x - HEART_POS.x - 1), Math.abs(y - HEART_POS.y - 1)) > 6;
+        const outsideHeroCave = x < HERO_CAVE.x0 || x > HERO_CAVE.x1 || y < HERO_CAVE.y0 || y > HERO_CAVE.y1;
+        return t === Tile.Floor && farFromHeart && outsideHeroCave;
+      }).length;
+      expect(caverns, `seed ${seed}`).toBeGreaterThan(40);
+    }
   });
 
   it('is deterministic per seed and varies between seeds', () => {

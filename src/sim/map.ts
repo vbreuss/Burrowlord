@@ -86,6 +86,10 @@ export function generateMap(seed: number): MapData {
     const p = randomSpot();
     if (!nearPlayer(p.x, p.y, 7) && !nearHeroes(p.x, p.y, 3)) randomWalk(grid, rng, p.x, p.y, 7, Tile.Bedrock);
   }
+  for (let k = 0; k < 12; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 9) && !nearHeroes(p.x, p.y, 3)) randomWalk(grid, rng, p.x, p.y, 20 + Math.floor(rng() * 25), Tile.Floor);
+  }
   for (let k = 0; k < 16; k++) {
     const p = randomSpot();
     if (!nearPlayer(p.x, p.y, 4) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 6), Tile.Gold);
@@ -97,7 +101,11 @@ export function generateMap(seed: number): MapData {
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
 
-  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Claimed);
+  for (let dy = -5; dy <= 5; dy++) {
+    for (let dx = -5; dx <= 5; dx++) {
+      if (Math.abs(dx) + Math.abs(dy) <= 8) set(heartCenter.x + dx, heartCenter.y + dy, Math.max(Math.abs(dx), Math.abs(dy)) <= 3 ? Tile.Claimed : Tile.Floor);
+    }
+  }
   for (const i of grid.tilesInRect(HERO_CAVE.x0, HERO_CAVE.y0, HERO_CAVE.x1, HERO_CAVE.y1)) set(grid.x(i), grid.y(i), Tile.Floor);
 
   return {
