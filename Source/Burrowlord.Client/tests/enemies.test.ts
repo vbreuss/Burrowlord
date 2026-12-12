@@ -140,6 +140,19 @@ describe('Ember Core breach', () => {
     expect(g.heart.hp).toBe(90);
   });
 
+  it('slows a hero carrying a shard home to 70% of its normal speed', () => {
+    const g = raid();
+    const carrier = g.spawnUnit('knight', g.grid.idx(5, 2));
+    const runner = g.spawnUnit('knight', g.grid.idx(5, 4));
+    carrier.escaping = runner.escaping = true;
+    carrier.shard = 10;
+    const start = { carrier: g.distanceTo(carrier, g.portal!), runner: g.distanceTo(runner, g.portal!) };
+    run(g, 2);
+    const carried = start.carrier - g.distanceTo(carrier, g.portal!);
+    const ran = start.runner - g.distanceTo(runner, g.portal!);
+    expect(carried / ran, 'a shard weighs its carrier down').toBeCloseTo(CONFIG.shardCarrierSpeedMul, 1);
+  });
+
   it('loses the game once enough heroes break through', () => {
     const g = game();
     for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
