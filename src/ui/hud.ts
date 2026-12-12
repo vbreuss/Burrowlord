@@ -126,22 +126,24 @@ export class Hud {
     private readonly input: Input,
     private readonly renderer: GameRenderer,
     getGame: () => Game,
-    private readonly actions: { restart: () => void; toggleMusic: () => void },
+    private readonly actions: { newGame: (seed?: number) => void; toggleMusic: () => void },
   ) {
     root.insertAdjacentHTML(
       'beforeend',
       `<div id="res" class="leather" data-el="res">
         ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b></span>
+        <span class="pill" data-tip="r:score">★ <b data-el="score"></b></span>
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
         <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
       </div>
-      <div id="status" class="leather">
+      <div id="status" class="leather" data-el="status">
         <span class="seal" data-el="era"></span>
         <span class="eraName" data-el="eraName"></span>
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
         <span class="dim" data-el="clock"></span>
+        <button class="seed" data-el="seed" data-tip="r:seed"></button>
       </div>
       <div id="toasts" data-el="toasts"></div>
       <div id="card" class="leather" data-el="card"></div>
@@ -171,7 +173,7 @@ export class Hud {
         WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
         Space: pause · M: music · H: this help
       </div>
-      <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><button data-el="restart">Play again</button></div></div>
+      <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -200,12 +202,18 @@ export class Hud {
       this.trayCards.set(kind, card);
     });
 
-    for (const panel of [this.el.res, this.el.dock, this.el.tray, this.el.card]) {
+    for (const panel of [this.el.res, this.el.status, this.el.dock, this.el.tray, this.el.card]) {
       panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
       panel.addEventListener('pointerleave', () => (this.tip = null));
     }
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
-    this.el.restart.addEventListener('click', () => this.actions.restart());
+    this.el.endless.addEventListener('click', () => getGame().continueEndless());
+    this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
+    this.el.newMap.addEventListener('click', () => this.actions.newGame());
+    this.el.seed.addEventListener('click', () => {
+      void navigator.clipboard?.writeText(location.href);
+      getGame().log('Link to this map copied. Send it to a friend and compare scores!');
+    });
     this.el.idle.addEventListener('click', () => {
       if (!this.idle.length) return;
       const u = this.idle[this.idleCursor++ % this.idle.length];
@@ -228,6 +236,8 @@ export class Hud {
       this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r));
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
+    this.el.score.textContent = String(game.score());
+    this.el.seed.textContent = `🗺 #${game.seed}`;
     this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
@@ -251,7 +261,9 @@ export class Hud {
       const left = w.nextAt - game.time;
       const preview = w.next.groups.map((g) => `${UNIT_ICON[g.kind]}${g.count}`).join(' ');
       const now = raiders > 0 ? `<span class="warn">Wave ${w.sent}: ${raiders} left</span> · ` : '';
-      setHtml(this.el.raid, `${now}Wave ${w.next.number} in ${formatTime(left)} <span class="preview">${preview}</span>`);
+      const of = game.endless ? '' : `/${CONFIG.waveCount}`;
+      const last = !game.endless && w.sent >= CONFIG.waveCount;
+      setHtml(this.el.raid, last ? `${now}Last wave!` : `${now}Wave ${w.next.number}${of} in ${formatTime(left)} <span class="preview">${preview}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
     }
     this.el.clock.textContent = formatTime(game.time);
@@ -292,9 +304,13 @@ export class Hud {
 
     this.el.overlay.style.display = game.status === 'playing' ? 'none' : 'flex';
     if (game.status !== 'playing') {
-      this.el.overlayTitle.textContent = game.status === 'won' ? 'Victory!' : 'Defeat';
-      this.el.overlayText.textContent =
-        game.status === 'won' ? `You survived all ${CONFIG.waveCount} waves in ${formatTime(game.time)}.` : 'The heroes destroyed your Ember Core.';
+      const won = game.status === 'won';
+      const result = `Score ${game.score()} on map #${game.seed}.`;
+      this.el.overlayTitle.textContent = won ? 'Victory!' : 'Defeat';
+      this.el.overlayText.textContent = won
+        ? `You survived all ${CONFIG.waveCount} waves in ${formatTime(game.time)}. ${result} Keep going for a higher score?`
+        : `The heroes destroyed your Ember Core after ${game.waves?.cleared(game) ?? 0} waves. ${result}`;
+      this.el.endless.style.display = won ? '' : 'none';
     }
   }
 
@@ -480,6 +496,8 @@ export class Hud {
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
         return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
       }
+      if (id === 'score') return `<b>Score</b><br>100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.`;
+      if (id === 'seed') return `<b>Map #${game.seed}</b><br>The same number always makes the same map and waves. Click to copy a link to this map.`;
       if (id === 'core') return '<b>Ember Core</b><br>Every hero that reaches the Core strikes it once and is gone, taking a bite out of it. The Core never heals; at zero the dungeon falls.';
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';

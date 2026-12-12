@@ -523,8 +523,25 @@ button {
   color: #ffb066;
 }
 
+#overlay .row {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.seed {
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: none;
+  border: 1px solid #ffffff30;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
 #overlay button {
-  margin: 16px auto 0;
+  margin: 16px 0 0;
   padding: 8px 18px;
   font-size: 16px;
 }

@@ -7,9 +7,18 @@ import { Input } from './ui/input';
 
 const STEP = 1 / 30;
 const root = document.getElementById('app')!;
-const newSeed = () => Math.floor(Math.random() * 1e9);
+const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
 
-let game = Game.create(newSeed());
+/** Puts the seed into the address bar, so the URL is always a link to the map being played. */
+function createGame(seed: number): Game {
+  const url = new URL(location.href);
+  url.searchParams.set('seed', String(seed));
+  history.replaceState(null, '', url);
+  return Game.create(seed);
+}
+
+const linked = Number(new URLSearchParams(location.search).get('seed'));
+let game = createGame(Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
 let paused = false;
 const togglePause = () => (paused = !paused);
 
@@ -25,8 +34,8 @@ const renderer = new GameRenderer(root);
 renderer.setGame(game);
 const input = new Input(renderer, () => game, togglePause);
 const hud = new Hud(root, input, renderer, () => game, {
-  restart: () => {
-    game = Game.create(newSeed());
+  newGame: (seed = randomSeed()) => {
+    game = createGame(seed);
     renderer.setGame(game);
     input.reset();
     paused = false;

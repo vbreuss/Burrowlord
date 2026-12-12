@@ -61,13 +61,19 @@ export class WaveDirector {
     return waveFor(this.sent + 1);
   }
 
-  /** True once the final wave has been sent and every hero of it is gone. */
+  /** Waves sent whose heroes are all gone. */
+  cleared(g: Game): number {
+    const marching = this.queue.length > 0 || g.heroes().some((h) => h.stance === 'aggressive');
+    return marching ? Math.max(0, this.sent - 1) : this.sent;
+  }
+
+  /** True once the final regular wave has been sent and beaten. */
   survived(g: Game): boolean {
-    return this.sent >= CONFIG.waveCount && this.queue.length === 0 && !g.heroes().some((h) => h.stance === 'aggressive');
+    return this.cleared(g) >= CONFIG.waveCount;
   }
 
   update(g: Game, dt: number): void {
-    if (g.time >= this.nextAt && this.sent < CONFIG.waveCount) this.launch(g);
+    if (g.time >= this.nextAt && (this.sent < CONFIG.waveCount || g.endless)) this.launch(g);
     if (this.queue.length === 0) return;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;

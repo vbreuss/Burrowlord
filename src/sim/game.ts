@@ -55,6 +55,8 @@ const NO_POWER = 'Needs power: build near the Ember Core or a Power Relay.';
 
 export class Game {
   readonly rng: Rng;
+  /** The map seed: the same seed gives the same map and waves, so players can compare scores. */
+  readonly seed: number;
   readonly grid: Grid;
   readonly units: Unit[] = [];
   readonly buildings: Building[] = [];
@@ -80,6 +82,8 @@ export class Game {
   readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
   time = 0;
   status: Status = 'playing';
+  /** Set when the player keeps going after the last regular wave: waves never stop and the game only ends in defeat. */
+  endless = false;
   /** Tile of the War Banner, or -1. */
   banner = -1;
   /** Bumped whenever new tiles are revealed. */
@@ -95,7 +99,8 @@ export class Game {
 
   constructor(map: MapData, options: GameOptions = {}) {
     this.grid = map.grid;
-    this.rng = createRng(options.seed ?? 1);
+    this.seed = options.seed ?? 1;
+    this.rng = createRng(this.seed);
     this.resources = { ...CONFIG.startResources, ...options.resources };
     this.revealed = new Uint8Array(this.grid.size);
     for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
@@ -856,10 +861,23 @@ export class Game {
     if (this.heart.dead) {
       this.status = 'lost';
       this.log('Your Ember Core has been destroyed!');
-    } else if (this.waves?.survived(this)) {
+    } else if (!this.endless && this.waves?.survived(this)) {
       this.status = 'won';
       this.log('The last wave is broken. The underworld is yours!');
     }
+  }
+
+  /** After victory, carries on with an endless stream of ever harder waves. */
+  continueEndless(): void {
+    if (this.status !== 'won') return;
+    this.status = 'playing';
+    this.endless = true;
+    this.log('The portal keeps spewing heroes. How long can you hold?');
+  }
+
+  /** 100 per wave beaten plus whatever is left of the Core, so on equal waves the cleaner defence wins. */
+  score(): number {
+    return (this.waves?.cleared(this) ?? 0) * 100 + Math.max(0, Math.ceil(this.heart.hp));
   }
 
   spawnUnit(kind: UnitKind, tile: number): Unit {

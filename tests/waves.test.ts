@@ -60,3 +60,50 @@ describe('wave director', () => {
     expect(runUntil(g, () => g.heart.hp < g.heart.maxHp, 200)).not.toBeNull();
   });
 });
+
+describe('victory and endless mode', () => {
+  it('wins once the last regular wave is beaten, then offers endless, ever harder waves', () => {
+    const g = world();
+    const waves = g.waves!;
+    waves.sent = CONFIG.waveCount - 1;
+    waves.nextAt = 0;
+    g.step(0.05);
+    expect(waves.sent).toBe(CONFIG.waveCount);
+    expect(g.status).toBe('playing');
+    for (const h of g.heroes()) h.dead = true;
+    runUntil(g, () => g.status !== 'playing', 30);
+    for (const h of g.heroes()) h.dead = true;
+    runUntil(g, () => g.status !== 'playing', 30);
+    expect(g.status).toBe('won');
+    expect(g.score()).toBe(CONFIG.waveCount * 100 + g.heart.hp);
+
+    g.continueEndless();
+    expect(g.status).toBe('playing');
+    waves.nextAt = g.time;
+    g.step(0.05);
+    expect(waves.sent).toBe(CONFIG.waveCount + 1);
+    expect(waveFor(CONFIG.waveCount + 1).hpMul).toBeGreaterThan(waveFor(CONFIG.waveCount).hpMul);
+    for (let k = 0; k < 40; k++) {
+      for (const h of g.heroes()) h.dead = true;
+      g.step(0.5);
+    }
+    expect(g.status, 'endless never ends in victory').toBe('playing');
+  });
+
+  it('stops sending waves after the last one unless the player continues', () => {
+    const g = world();
+    g.waves!.sent = CONFIG.waveCount;
+    g.waves!.nextAt = 0;
+    g.spawnUnit('squire', g.grid.idx(20, 6)).stance = 'aggressive';
+    g.step(0.05);
+    expect(g.waves!.sent).toBe(CONFIG.waveCount);
+  });
+});
+
+describe('map seed', () => {
+  it('is kept on the game and always builds the same map', () => {
+    const a = Game.create(123456);
+    expect(a.seed).toBe(123456);
+    expect(Array.from(a.grid.tiles)).toEqual(Array.from(Game.create(123456).grid.tiles));
+  });
+});
