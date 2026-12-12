@@ -62,24 +62,22 @@ export interface BuildingDef {
   upgrade?: { name: string; cost: Cost; time: number; era: number; pop?: number; healRadius?: number; healMul?: number };
   /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only that tile), optional slow. */
   trap?: { damage: number; radius: number; rearm: number; slow?: number };
-  /** Magma power this building adds to the grid. */
-  power?: number;
-  /** Magma power this building needs to work at full speed. */
-  draw?: number;
+  /** Powers buildings within supply and links to every relay or the Heart within link. */
+  relay?: { supply: number; link: number };
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  heart: { name: 'Dungeon Heart', faction: 'keeper', size: 3, hp: 3000, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'], power: 6 },
-  burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true, draw: 1,
+  heart: { name: 'Dungeon Heart', faction: 'keeper', size: 3, hp: 3000, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
+  burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
     upgrade: { name: 'Deep Burrow', cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 1, healMul: 1.25 } },
   storage: { name: 'Storage Pit', faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
-  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: true, draw: 1 },
-  well: { name: 'Magma Well', faction: 'keeper', size: 2, hp: 500, cost: { stone: 80, gold: 40 }, buildTime: 15, era: 1, power: 10 },
-  warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'], draw: 2 },
-  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'deepSight', 'fungalBloom'], draw: 2 },
-  forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'], draw: 3 },
-  spire: { name: 'Shadow Spire', faction: 'keeper', size: 3, hp: 700, cost: { stone: 150, gold: 150, iron: 50 }, buildTime: 30, era: 2, trains: ['shade', 'warlock'], draw: 3 },
-  den: { name: 'Beast Den', faction: 'keeper', size: 3, hp: 1000, cost: { stone: 200, iron: 100 }, buildTime: 35, era: 3, trains: ['horror', 'fiend'], draw: 4 },
+  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: true },
+  relay: { name: 'Power Relay', faction: 'keeper', size: 1, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 5, link: 9 } },
+  warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'] },
+  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'deepSight', 'fungalBloom'] },
+  forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
+  spire: { name: 'Shadow Spire', faction: 'keeper', size: 3, hp: 700, cost: { stone: 150, gold: 150, iron: 50 }, buildTime: 30, era: 2, trains: ['shade', 'warlock'] },
+  den: { name: 'Beast Den', faction: 'keeper', size: 3, hp: 1000, cost: { stone: 200, iron: 100 }, buildTime: 35, era: 3, trains: ['horror', 'fiend'] },
   keep: { name: 'Hero Keep', faction: 'hero', size: 3, hp: 4000, cost: {}, buildTime: 0, era: 1, souls: 100 },
   barracks: { name: 'Barracks', faction: 'hero', size: 3, hp: 1200, cost: {}, buildTime: 0, era: 1, trains: ['squire', 'archer', 'dwarf', 'paladin'], souls: 20 },
   chapel: { name: 'Chapel', faction: 'hero', size: 2, hp: 800, cost: {}, buildTime: 0, era: 1, trains: ['priest'], souls: 20 },
@@ -95,14 +93,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 10, range: 5, cooldown: 1.5 },
     garrison: 3,
     upgrade: { name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 },
-    draw: 2,
   },
-  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, iron: 20 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 }, draw: 1 },
+  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, iron: 20 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
   tar: { name: 'Tar Pit', faction: 'keeper', size: 1, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
-  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, iron: 30, gold: 20 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 }, draw: 1 },
+  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, iron: 30, gold: 20 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'well', 'warpit', 'archive', 'forge', 'spire', 'den', 'bonetower', 'spikes', 'tar', 'vent'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'relay', 'warpit', 'archive', 'forge', 'spire', 'den', 'bonetower', 'spikes', 'tar', 'vent'];
 
 export interface TechDef {
   name: string;
@@ -173,6 +170,14 @@ export const CONFIG = {
   upgradeRange: 1,
   upgradeHpMul: 1.5,
   tarSlowMul: 0.35,
+
+  heartPowerRadius: 9,
+  heartPowerPerEra: 2,
+  linkHp: 200,
+  /** Seconds one Digling needs to repair a link from broken to whole. */
+  linkRepairTime: 8,
+  /** Share of max HP an unpowered building loses per second. */
+  unpoweredDecay: 0.004,
 
   slapDuration: 8,
   slapSpeedMul: 1.6,

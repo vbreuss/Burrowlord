@@ -90,13 +90,18 @@ export interface RangeMark {
   y: number;
   r: number;
   color: number;
+  fill?: number;
 }
 
-export const RANGE_COLORS = { keeper: 0xc080ff, hero: 0xff4433, heal: 0x66dd88 } as const;
+/** Power areas overlap a lot, so their inside stays faint. */
+const POWER_FILL = 0.025;
+
+export const RANGE_COLORS = { keeper: 0xc080ff, hero: 0xff4433, heal: 0x66dd88, power: 0xffc040, link: 0x8a6a30 } as const;
 
 /**
- * Circles to draw: attack ranges of towers and healing reach of Burrows (and the Heart), for the building being placed
- * or moved and for any hovered or selected one, with its current bonuses.
+ * Circles to draw: attack ranges of towers, healing reach of Burrows and power reach of the Heart and relays, for the
+ * building being placed or moved and for any hovered or selected one, with its current bonuses. While placing,
+ * every powered area is shown so the player sees where building is allowed.
  */
 export function rangeMarks(
   game: Game,
@@ -105,9 +110,17 @@ export function rangeMarks(
   const marks: RangeMark[] = [];
   const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number }, x: number, y: number, towerRange: number, healRadius: number) => {
     const half = (b.size - 1) / 2;
+    const relay = BUILDINGS[b.kind].relay;
     if (BUILDINGS[b.kind].attack) marks.push({ x, y, r: towerRange + half, color: RANGE_COLORS[b.faction] });
     if (BUILDINGS[b.kind].heals) marks.push({ x, y, r: healRadius + half, color: RANGE_COLORS.heal });
+    if (relay) marks.push({ x, y, r: relay.supply, color: RANGE_COLORS.power, fill: POWER_FILL }, { x, y, r: relay.link, color: RANGE_COLORS.link, fill: 0 });
   };
+  if (state.placing) {
+    for (const n of game.connectedNodes(state.moving ?? undefined)) {
+      const c = game.center(n);
+      marks.push({ x: c.x, y: c.y, r: game.supplyRadius(n), color: RANGE_COLORS.power, fill: POWER_FILL });
+    }
+  }
   if (state.placing && state.tile >= 0) {
     const r = placementRect(game, state.placing, state.tile);
     const def = BUILDINGS[state.placing];
@@ -120,6 +133,7 @@ export function rangeMarks(
     if (!b || b.dead || b === state.moving) continue;
     const c = game.center(b);
     markFor(b, c.x, c.y, game.towerRange(b), game.healRadius(b));
+    if (b.kind === 'heart' && !state.placing) marks.push({ x: c.x, y: c.y, r: game.heartPowerRadius(), color: RANGE_COLORS.power, fill: POWER_FILL });
   }
   return marks;
 }

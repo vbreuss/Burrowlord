@@ -108,8 +108,9 @@ describe('tower range display', () => {
     const g = game();
     const none = { placing: null, moving: null, tile: -1, hovered: null, selected: null };
     expect(rangeMarks(g, none)).toEqual([]);
-    expect(rangeMarks(g, { ...none, placing: 'bonetower', tile: g.grid.idx(6, 2) })).toEqual([{ x: 6, y: 2, r: base.range, color: RANGE_COLORS.keeper }]);
-    expect(rangeMarks(g, { ...none, placing: 'storage', tile: g.grid.idx(6, 2) })).toEqual([]);
+    const notPower = (marks: { color: number }[]) => marks.filter((m) => m.color !== RANGE_COLORS.power);
+    expect(notPower(rangeMarks(g, { ...none, placing: 'bonetower', tile: g.grid.idx(6, 2) }))).toEqual([{ x: 6, y: 2, r: base.range, color: RANGE_COLORS.keeper }]);
+    expect(notPower(rangeMarks(g, { ...none, placing: 'storage', tile: g.grid.idx(6, 2) }))).toEqual([]);
 
     const t = tower(g, 6, 2);
     t.level = 2;

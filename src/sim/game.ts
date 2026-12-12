@@ -14,6 +14,7 @@ import {
   type Cost,
   type Entity,
   type Faction,
+  type PowerLink,
   type QueueItem,
   type Resource,
   type Shot,
@@ -42,6 +43,13 @@ interface Point {
   y: number;
 }
 
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+}
+
 export class Game {
   readonly rng: Rng;
   readonly grid: Grid;
@@ -50,6 +58,7 @@ export class Game {
   readonly hand: Unit[] = [];
   readonly messages: Message[] = [];
   readonly shots: Shot[] = [];
+  readonly links: PowerLink[] = [];
   readonly techs = new Set<TechId>();
   readonly revealed: Uint8Array;
   readonly towerSlots: Point[];
@@ -69,6 +78,8 @@ export class Game {
   private visionGridVersion = -1;
   private bannerDebt = 0;
   private popWarned = false;
+  /** Ids of keeper buildings with power, as of the last `refreshPower`. */
+  private powered = new Set<number>();
 
   constructor(map: MapData, options: GameOptions = {}) {
     this.grid = map.grid;
@@ -82,6 +93,7 @@ export class Game {
     this.heart = heart;
     this.keep = this.buildings.find((b) => b.kind === 'keep') ?? null;
     this.commander = this.keep && options.heroAI !== false ? new HeroCommander() : null;
+    this.refreshPower();
     const spots = this.tilesAround(heart);
     const count = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < count && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
@@ -159,7 +171,7 @@ export class Game {
       this.grid.isWalkable(tile) &&
       this.grid.neighbors4(tile).some((n) => {
         const b = this.buildingAt(n);
-        return !!b && b.built && b.faction === 'keeper' && !!BUILDINGS[b.kind].storage;
+        return !!b && b.built && b.faction === 'keeper' && !!BUILDINGS[b.kind].storage && this.isPowered(b);
       })
     );
   }
@@ -171,8 +183,8 @@ export class Game {
   /** Healing speed multiplier at a point: the strongest healer in reach, 0 if none. */
   healPower(p: Point): number {
     return this.buildings
-      .filter((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.distanceTo(p, b) <= this.healRadius(b))
-      .reduce((best, b) => Math.max(best, this.powerMul(b) * (this.levelBonus(b)?.healMul ?? 1)), 0);
+      .filter((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.isPowered(b) && this.distanceTo(p, b) <= this.healRadius(b))
+      .reduce((best, b) => Math.max(best, this.levelBonus(b)?.healMul ?? 1), 0);
   }
 
   healRadius(b: Building): number {
@@ -239,7 +251,7 @@ export class Game {
 
   canUpgrade(b: Building): boolean {
     const up = BUILDINGS[b.kind].upgrade;
-    return !!up && b.faction === 'keeper' && b.built && !b.dead && b.level < 2 && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
+    return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level < 2 && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
   }
 
   popCap(): number {
@@ -248,26 +260,117 @@ export class Game {
   }
 
   private ownBuilt(): Building[] {
-    return this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper');
+    return this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper' && this.isPowered(b));
   }
 
-  powerSupply(): number {
-    return this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].power ?? 0), 0);
+  // ---- power grid ----
+
+  heartPowerRadius(): number {
+    return CONFIG.heartPowerRadius + CONFIG.heartPowerPerEra * (this.era() - 1);
   }
 
-  powerDraw(): number {
-    return this.ownBuilt().reduce((s, b) => s + (BUILDINGS[b.kind].draw ?? 0), 0);
+  /** Hero buildings and the Heart always work; everything else of the keeper needs power. */
+  isPowered(b: Building): boolean {
+    return b.faction !== 'keeper' || b.kind === 'heart' || this.powered.has(b.id);
   }
 
-  /** Share of their full speed that power-hungry buildings work at. */
-  powerFactor(): number {
-    const draw = this.powerDraw();
-    return draw <= 0 ? 1 : Math.min(1, this.powerSupply() / draw);
+  /** The Heart and finished relays: the nodes power lines run between. */
+  private powerNodes(exclude?: Building): Building[] {
+    return this.buildings.filter((b) => b !== exclude && !b.dead && b.faction === 'keeper' && (b.kind === 'heart' || (b.built && !!BUILDINGS[b.kind].relay)));
   }
 
-  /** Work speed of a building: slowed by a power shortage only if it draws power. */
-  powerMul(b: Building): number {
-    return b.faction === 'keeper' && BUILDINGS[b.kind].draw ? this.powerFactor() : 1;
+  /** How far from a node's centre it hands out power. */
+  supplyRadius(node: Building): number {
+    return node.kind === 'heart' ? this.heartPowerRadius() : (BUILDINGS[node.kind].relay?.supply ?? 0);
+  }
+
+  /** Relays link from their centre to the edge of the Heart, or to another relay's centre. */
+  private linkDistance(p: Point, node: Building): number {
+    return node.kind === 'heart' ? this.distanceTo(p, node) : Math.hypot(this.center(node).x - p.x, this.center(node).y - p.y);
+  }
+
+  /** Nodes that currently get power from the Heart through unbroken lines. */
+  connectedNodes(exclude?: Building): Building[] {
+    const nodes = this.powerNodes(exclude);
+    const live = new Set([this.heart.id]);
+    for (let changed = true; changed; ) {
+      changed = false;
+      for (const l of this.links) {
+        if (l.hp <= 0 || live.has(l.a) === live.has(l.b)) continue;
+        const next = live.has(l.a) ? l.b : l.a;
+        if (exclude && next === exclude.id) continue;
+        live.add(next);
+        changed = true;
+      }
+    }
+    return nodes.filter((n) => live.has(n.id));
+  }
+
+  /** Whether a building centred here would get power, optionally ignoring one building (the one being moved). */
+  suppliedAt(p: Point, exclude?: Building): boolean {
+    return this.connectedNodes(exclude).some((n) => Math.hypot(this.center(n).x - p.x, this.center(n).y - p.y) <= this.supplyRadius(n));
+  }
+
+  /** Whether a relay centred here could link into the powered grid. */
+  canLinkAt(p: Point, exclude?: Building): boolean {
+    return this.connectedNodes(exclude).some((n) => this.linkDistance(p, n) <= BUILDINGS.relay.relay!.link);
+  }
+
+  linkEnds(l: PowerLink): [Point, Point] | null {
+    const a = this.building(l.a);
+    const b = this.building(l.b);
+    return a && b ? [this.center(a), this.center(b)] : null;
+  }
+
+  /** An unbroken line passing within `range` of the point, for heroes to hack at. */
+  linkInReach(p: Point, range: number): PowerLink | null {
+    for (const l of this.links) {
+      const ends = l.hp > 0 ? this.linkEnds(l) : null;
+      if (ends && distanceToSegment(p, ends[0], ends[1]) <= range) return l;
+    }
+    return null;
+  }
+
+  damageLink(l: PowerLink, amount: number): void {
+    if (l.hp <= 0) return;
+    l.hp = Math.max(0, l.hp - amount);
+    if (l.hp === 0) {
+      this.log('A power line was cut!');
+      this.refreshPower();
+    }
+  }
+
+  repairLink(l: PowerLink, amount: number): void {
+    const wasBroken = l.hp <= 0;
+    l.hp = Math.min(l.maxHp, l.hp + amount);
+    if (wasBroken && l.hp > 0) this.refreshPower();
+  }
+
+  /** Re-links every pair of nodes in range (keeping the damage of existing lines) and works out which buildings get power. */
+  refreshPower(): void {
+    const nodes = this.powerNodes();
+    const range = BUILDINGS.relay.relay!.link;
+    const lines: PowerLink[] = [];
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const [relay, other] = nodes[i].kind === 'heart' ? [nodes[j], nodes[i]] : [nodes[i], nodes[j]];
+        if (this.linkDistance(this.center(relay), other) > range) continue;
+        const a = Math.min(relay.id, other.id);
+        const b = Math.max(relay.id, other.id);
+        lines.push(this.links.find((l) => l.a === a && l.b === b) ?? { id: this.nextId++, a, b, hp: CONFIG.linkHp, maxHp: CONFIG.linkHp });
+      }
+    }
+    this.links.splice(0, this.links.length, ...lines);
+
+    const sources = this.connectedNodes();
+    const before = this.powered;
+    this.powered = new Set(sources.map((n) => n.id));
+    for (const b of this.buildings) {
+      if (b.dead || b.faction !== 'keeper' || b.kind === 'heart') continue;
+      const c = this.center(b);
+      if (sources.some((n) => Math.hypot(this.center(n).x - c.x, this.center(n).y - c.y) <= this.supplyRadius(n))) this.powered.add(b.id);
+      else if (b.built && before.has(b.id)) this.log(`${BUILDINGS[b.kind].name} has lost power!`);
+    }
   }
 
   workMul(): number {
@@ -326,6 +429,8 @@ export class Game {
         if (!this.revealed[i] || this.grid.tiles[i] !== Tile.Claimed || taken) return 'Needs free claimed ground.';
       }
     }
+    const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
+    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return 'Needs power: build near the Heart or a Power Relay.';
     if (!moving && !this.canAfford(def.cost)) return 'Not enough resources.';
     return null;
   }
@@ -406,6 +511,7 @@ export class Game {
     b.rally = -1;
     b.cooldown = 0;
     this.occupy(b);
+    this.refreshPower();
     this.log(`${BUILDINGS[b.kind].name} is being moved.`);
     return true;
   }
@@ -422,7 +528,7 @@ export class Game {
   /** Sends fighters into one of your towers; they walk there and step inside while there is room. */
   orderGarrison(ids: number[], towerId: number): number {
     const b = this.building(towerId);
-    const room = b && b.faction === 'keeper' && b.built && !b.dead ? (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length : 0;
+    const room = b && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) ? (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length : 0;
     if (!b || room <= 0) return 0;
     const units = this.commandable(ids).slice(0, room);
     for (const u of units) {
@@ -437,7 +543,7 @@ export class Game {
 
   /** Moves a unit standing next to the tower inside; false when it is full or gone. */
   enterTower(u: Unit, b: Building): boolean {
-    if (b.dead || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return false;
+    if (b.dead || !this.isPowered(b) || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return false;
     this.units.splice(this.units.indexOf(u), 1);
     u.path = [];
     u.activity = 'idle';
@@ -456,7 +562,7 @@ export class Game {
 
   queueUnit(buildingId: number, kind: UnitKind): boolean {
     const b = this.building(buildingId);
-    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].trains?.includes(kind)) return false;
+    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !BUILDINGS[b.kind].trains?.includes(kind)) return false;
     if (!this.canTrain(kind) || b.queue.length >= CONFIG.queueLimit || !this.pay(UNIT_STATS[kind].cost)) return false;
     b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
     return true;
@@ -469,7 +575,7 @@ export class Game {
 
   queueTech(buildingId: number, tech: TechId): boolean {
     const b = this.building(buildingId);
-    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].researches?.includes(tech)) return false;
+    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !BUILDINGS[b.kind].researches?.includes(tech)) return false;
     if (!this.canResearch(tech) || b.queue.length >= CONFIG.queueLimit || !this.pay(TECHS[tech].cost)) return false;
     b.queue.push({ type: 'tech', tech, remaining: TECHS[tech].time });
     return true;
@@ -600,6 +706,7 @@ export class Game {
     this.time += dt;
     this.commander?.update(this, dt);
     this.updateBanner(dt);
+    this.refreshPower();
     this.updateBuildings(dt);
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
@@ -674,6 +781,7 @@ export class Game {
     };
     this.buildings.push(b);
     this.occupy(b);
+    if (this.heart) this.refreshPower();
     return b;
   }
 
@@ -693,6 +801,7 @@ export class Game {
     if (b.progress >= def.buildTime) {
       b.built = true;
       if (b.faction === 'keeper') this.log(`${def.name} completed.`);
+      this.refreshPower();
     }
   }
 
@@ -822,6 +931,7 @@ export class Game {
     b.dead = true;
     for (const i of this.footprint(b)) if (this.grid.occupant[i] === b.id) this.grid.setOccupant(i, -1);
     this.buildings.splice(this.buildings.indexOf(b), 1);
+    this.refreshPower();
   }
 
   private updateBuildings(dt: number): void {
@@ -831,9 +941,12 @@ export class Game {
         if (b.faction === 'hero') this.advanceConstruction(b, dt);
         continue;
       }
-      const work = dt * this.powerMul(b);
-      if (BUILDINGS[b.kind].attack) updateTower(this, b, work);
-      if (BUILDINGS[b.kind].trap) updateTrap(this, b, work);
+      if (!this.isPowered(b)) {
+        this.damage(b, b.maxHp * CONFIG.unpoweredDecay * dt);
+        continue;
+      }
+      if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
+      if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       const head = b.queue[0];
       if (!head) continue;
       if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
@@ -841,7 +954,7 @@ export class Game {
         this.popWarned = true;
         continue;
       }
-      head.remaining -= work;
+      head.remaining -= dt;
       if (head.remaining > 0) continue;
       if (head.type === 'unit') {
         if (!this.completeUnit(b, head.unit)) continue;

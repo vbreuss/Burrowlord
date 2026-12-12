@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { BUILDINGS, CONFIG } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { RESOURCES, type Cost } from '../src/sim/types';
 import { RANGE_COLORS, rangeMarks, tryMove } from '../src/ui/tools';
@@ -17,43 +17,102 @@ const MAP = [
 
 const game = () => makeGame(MAP, { resources: RICH, heroAI: false });
 const none = { placing: null, moving: null, tile: -1, hovered: null, selected: null };
-/** Bone Towers draw 2 power each, so five of them double what the Heart supplies. */
-const overload = (g: Game) => {
-  for (let k = 0; k < 5; k++) g.addBuilding('bonetower', 5 + k, 5, true);
-};
 
-describe('magma power', () => {
-  it('is supplied by the Heart and Magma Wells and drawn by finished buildings only', () => {
-    const g = game();
-    expect(g.powerSupply()).toBe(BUILDINGS.heart.power);
-    expect(g.powerDraw()).toBe(0);
-    g.addBuilding('farm', 5, 1, true);
-    g.addBuilding('warpit', 7, 1, false);
-    expect(g.powerDraw()).toBe(BUILDINGS.farm.draw);
-    g.addBuilding('well', 11, 1, true);
-    expect(g.powerSupply()).toBe(BUILDINGS.heart.power! + BUILDINGS.well.power!);
+/** A long hall: the Heart in the west, room for a chain of relays to the east. */
+const HALL = ['################################', ...Array.from({ length: 5 }, (_, k) => (k === 0 ? '#H' : '#c') + 'c'.repeat(29) + '#'), '################################'];
+const hall = () => makeGame(HALL, { resources: RICH, heroAI: false });
+
+/**
+ * Relays A and B both link to the Heart and to each other; relay C is too far from the Heart and links to both A and B,
+ * so it stays powered when either of its lines is cut. The farm only gets power through C.
+ */
+function grid(g: Game) {
+  const a = g.addBuilding('relay', 10, 1, true);
+  const b = g.addBuilding('relay', 10, 5, true);
+  const c = g.addBuilding('relay', 17, 3, true);
+  const farm = g.addBuilding('farm', 19, 2, true);
+  const line = (x: { id: number }, y: { id: number }) => g.links.find((l) => (l.a === x.id && l.b === y.id) || (l.a === y.id && l.b === x.id));
+  return { a, b, c, farm, line };
+}
+
+describe('power grid', () => {
+  it('lets you build only where the Heart or a connected relay reaches; relays may go wherever they can link', () => {
+    const g = hall();
+    expect(g.placementProblem('burrow', 9, 2)).toBeNull();
+    expect(g.placementProblem('burrow', 14, 2)).toMatch(/power/);
+    expect(g.placementProblem('relay', 12, 3)).toBeNull();
+    expect(g.placementProblem('relay', 14, 3)).toMatch(/power/);
+    g.addBuilding('relay', 12, 3, true);
+    expect(g.placementProblem('burrow', 14, 2)).toBeNull();
   });
 
-  it('slows every power-hungry building in proportion to the shortage, but not the Heart', () => {
-    const g = game();
-    const pit = g.addBuilding('warpit', 5, 1, true);
-    overload(g);
-    expect(g.powerFactor()).toBeCloseTo(BUILDINGS.heart.power! / (BUILDINGS.warpit.draw! + 5 * BUILDINGS.bonetower.draw!));
-    const factor = g.powerFactor();
-    g.queueUnit(pit.id, 'gnasher');
-    g.queueUnit(g.heart.id, 'digling');
-    const digling = runUntil(g, () => g.units.some((u) => u.kind === 'digling'), 30)!;
-    const gnasher = digling + runUntil(g, () => g.units.some((u) => u.kind === 'gnasher'), 60)!;
-    expect(digling).toBeCloseTo(UNIT_STATS.digling.trainTime, 0);
-    expect(gnasher).toBeCloseTo(UNIT_STATS.gnasher.trainTime / factor, 0);
+  it('reaches further from the Heart with every era', () => {
+    const g = hall();
+    expect(g.heartPowerRadius()).toBe(CONFIG.heartPowerRadius);
+    expect(g.placementProblem('burrow', 11, 2)).toMatch(/power/);
+    g.techs.add('era2');
+    expect(g.heartPowerRadius()).toBe(CONFIG.heartPowerRadius + CONFIG.heartPowerPerEra);
+    expect(g.placementProblem('burrow', 11, 2)).toBeNull();
   });
 
-  it('runs at full speed again once a Magma Well is built', () => {
-    const g = game();
-    overload(g);
-    expect(g.powerFactor()).toBeLessThan(1);
-    g.addBuilding('well', 11, 1, true);
-    expect(g.powerFactor()).toBe(1);
+  it('links every relay to all relays and the Heart in reach, so a single cut line does not black out a redundant area', () => {
+    const g = hall();
+    const { a, b, c, farm, line } = grid(g);
+    expect(g.links).toHaveLength(5);
+    expect(line(c, g.heart)).toBeUndefined();
+    expect(g.isPowered(farm)).toBe(true);
+    g.damageLink(line(c, a)!, 1e6);
+    expect(g.isPowered(farm)).toBe(true);
+    g.damageLink(line(c, b)!, 1e6);
+    expect(g.isPowered(c)).toBe(false);
+    expect(g.isPowered(farm)).toBe(false);
+    expect(g.messages.some((m) => m.text.includes('lost power'))).toBe(true);
+  });
+
+  it('switches unpowered buildings off: no work, no housing, locked actions, slowly crumbling', () => {
+    const g = hall();
+    const { a, b, c, line } = grid(g);
+    const pit = g.addBuilding('warpit', 18, 4, true);
+    const burrow = g.addBuilding('burrow', 15, 4, true);
+    const cap = g.popCap();
+    g.damageLink(line(c, a)!, 1e6);
+    g.damageLink(line(c, b)!, 1e6);
+    expect(g.popCap()).toBe(cap - BUILDINGS.burrow.pop!);
+    expect(g.queueUnit(pit.id, 'gnasher')).toBe(false);
+    run(g, 10);
+    expect(pit.hp).toBeCloseTo(pit.maxHp * (1 - CONFIG.unpoweredDecay * 10), 0);
+    expect(burrow.hp).toBeLessThan(burrow.maxHp);
+    run(g, 1 / CONFIG.unpoweredDecay);
+    expect(g.buildings).not.toContain(pit);
+  });
+
+  it('works again once power is back', () => {
+    const g = hall();
+    const { a, b, c, farm, line } = grid(g);
+    g.damageLink(line(c, a)!, 1e6);
+    g.damageLink(line(c, b)!, 1e6);
+    g.repairLink(line(c, b)!, 1);
+    expect(g.isPowered(farm)).toBe(true);
+  });
+
+  it('has heroes hack at power lines they pass, and Diglings repair them', () => {
+    const g = hall();
+    const relay = g.addBuilding('relay', 12, 3, true);
+    const l = g.links[0];
+    const aggro = CONFIG.heroAggroRange;
+    CONFIG.heroAggroRange = 1;
+    try {
+      const hero = g.spawnUnit('squire', g.grid.idx(7, 3));
+      hero.stance = 'aggressive';
+      run(g, 3);
+      expect(l.hp).toBeLessThan(l.maxHp);
+      hero.dead = true;
+    } finally {
+      CONFIG.heroAggroRange = aggro;
+    }
+    g.damageLink(l, 1e6);
+    g.spawnUnit('digling', g.tilesAround(relay)[0]);
+    expect(runUntil(g, () => l.hp >= l.maxHp, CONFIG.linkRepairTime + 5)).not.toBeNull();
   });
 });
 
@@ -130,9 +189,20 @@ describe('Burrow upgrade', () => {
 });
 
 describe('range display', () => {
+  const powered = <T extends { color: number }>(marks: T[]) => marks.filter((m) => m.color === RANGE_COLORS.power);
+  const other = <T extends { color: number }>(marks: T[]) => marks.filter((m) => m.color !== RANGE_COLORS.power);
+
+  it('shows every powered area while placing, and the Heart reach when it is selected', () => {
+    const g = hall();
+    g.addBuilding('relay', 12, 3, true);
+    expect(powered(rangeMarks(g, none))).toEqual([]);
+    expect(powered(rangeMarks(g, { ...none, placing: 'burrow', tile: g.grid.idx(5, 1) })).map((m) => m.r)).toEqual([CONFIG.heartPowerRadius, BUILDINGS.relay.relay!.supply]);
+    expect(powered(rangeMarks(g, { ...none, selected: g.heart }))).toMatchObject([{ x: 2, y: 2, r: CONFIG.heartPowerRadius, color: RANGE_COLORS.power }]);
+  });
+
   it('shows how far a Burrow heals while placing it, and with its upgrade once selected', () => {
     const g = game();
-    expect(rangeMarks(g, { ...none, placing: 'burrow', tile: g.grid.idx(5, 1) })).toEqual([{ x: 5.5, y: 1.5, r: CONFIG.regenRadius + 0.5, color: RANGE_COLORS.heal }]);
+    expect(other(rangeMarks(g, { ...none, placing: 'burrow', tile: g.grid.idx(5, 1) }))).toEqual([{ x: 5.5, y: 1.5, r: CONFIG.regenRadius + 0.5, color: RANGE_COLORS.heal }]);
     const burrow = g.addBuilding('burrow', 5, 1, true);
     burrow.level = 2;
     expect(rangeMarks(g, { ...none, selected: burrow })).toEqual([{ x: 5.5, y: 1.5, r: g.healRadius(burrow) + 0.5, color: RANGE_COLORS.heal }]);
@@ -143,6 +213,6 @@ describe('range display', () => {
     const tower = g.addBuilding('bonetower', 5, 1, true);
     tower.level = 2;
     const marks = rangeMarks(g, { ...none, placing: 'bonetower', moving: tower, tile: g.grid.idx(9, 3), selected: tower });
-    expect(marks).toEqual([{ x: 9, y: 3, r: g.towerRange(tower), color: RANGE_COLORS.keeper }]);
+    expect(other(marks)).toEqual([{ x: 9, y: 3, r: g.towerRange(tower), color: RANGE_COLORS.keeper }]);
   });
 });

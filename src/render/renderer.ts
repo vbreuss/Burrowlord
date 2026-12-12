@@ -44,6 +44,18 @@ const RANGE_EDGE = new THREE.RingGeometry(0.97, 1, 72).rotateX(-Math.PI / 2);
 const RANGE_FILL = new THREE.CircleGeometry(0.97, 72).rotateX(-Math.PI / 2);
 const LINK_GEOMETRY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
 const LINK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xd090ff, transparent: true, opacity: 0.6, depthWrite: false });
+const POWER_GEOMETRY = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
+const POWER_COLOR = new THREE.Color(0xffb030);
+const POWER_HEIGHT = 0.45;
+
+/** Stretches a unit-length cylinder between two map points at the given height. */
+function placeBeam(beam: THREE.Mesh, p: { x: number; y: number }, q: { x: number; y: number }, height: number): void {
+  beam.visible = true;
+  beam.position.set((p.x + q.x) / 2, height, (p.y + q.y) / 2);
+  beam.scale.set(1, Math.hypot(q.x - p.x, q.y - p.y), 1);
+  beam.rotation.set(0, Math.atan2(q.x - p.x, q.y - p.y), 0);
+  beam.rotateX(Math.PI / 2);
+}
 const SHOT_GEOMETRY = new THREE.SphereGeometry(0.08, 8, 6);
 const SHOT_MATERIALS = Object.fromEntries(
   (Object.keys(SHOT_COLORS) as Shot['kind'][]).map((k) => [k, new THREE.MeshBasicMaterial({ color: SHOT_COLORS[k] })]),
@@ -131,6 +143,7 @@ export class GameRenderer {
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly shotMeshes: THREE.Mesh[] = [];
   private readonly linkMeshes: THREE.Mesh[] = [];
+  private readonly powerMeshes: THREE.Mesh[] = [];
   private readonly rangeRings: THREE.Group[] = [];
   private bannerModel!: THREE.Group;
   private bannerFlag!: THREE.Mesh;
@@ -284,8 +297,8 @@ export class GameRenderer {
     return { tile, unit, building, point: tileHit?.point ?? null };
   }
 
-  /** Range circles on the floor, centred on tile positions. */
-  showRanges(ranges: { x: number; y: number; r: number; color: number }[]): void {
+  /** Range circles on the floor, centred on tile positions; `fill` is the opacity inside the ring. */
+  showRanges(ranges: { x: number; y: number; r: number; color: number; fill?: number }[]): void {
     while (this.rangeRings.length < ranges.length) {
       const ring = new THREE.Group();
       ring.add(
@@ -303,6 +316,7 @@ export class GameRenderer {
       ring.position.set(range.x, 0.04, range.y);
       ring.scale.setScalar(range.r);
       for (const m of ring.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(range.color);
+      ((ring.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = range.fill ?? 0.1;
     });
   }
 
@@ -500,6 +514,7 @@ export class GameRenderer {
       this.buildingViews.delete(id);
     }
     this.updateTowerLinks();
+    this.updatePowerLines();
   }
 
   /** Glowing beams between towers that reinforce each other. */
@@ -517,18 +532,39 @@ export class GameRenderer {
           this.linkMeshes.push(beam);
           this.scene.add(beam);
         }
-        const p = this.game.center(b);
-        const q = this.game.center(o);
-        const beam = this.linkMeshes[k++];
-        beam.visible = true;
-        beam.position.set((p.x + q.x) / 2, 1.15, (p.y + q.y) / 2);
-        beam.scale.set(1, Math.hypot(q.x - p.x, q.y - p.y), 1);
-        beam.rotation.set(0, Math.atan2(q.x - p.x, q.y - p.y), 0);
-        beam.rotateX(Math.PI / 2);
+        placeBeam(this.linkMeshes[k++], this.game.center(b), this.game.center(o), 1.15);
       }
     }
     for (; k < this.linkMeshes.length; k++) this.linkMeshes[k].visible = false;
     LINK_MATERIAL.opacity = 0.55 + Math.sin(this.elapsed * 3) * 0.25;
+  }
+
+  /** Power lines: bright while whole, reddening as heroes hack at them, dark and thin once cut. */
+  private updatePowerLines(): void {
+    const links = this.game.links;
+    while (this.powerMeshes.length < links.length) {
+      const mesh = new THREE.Mesh(POWER_GEOMETRY, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      this.powerMeshes.push(mesh);
+      this.scene.add(mesh);
+    }
+    links.forEach((l, k) => {
+      const mesh = this.powerMeshes[k];
+      const ends = this.game.linkEnds(l);
+      mesh.visible = !!ends;
+      if (!ends) return;
+      placeBeam(mesh, ends[0], ends[1], POWER_HEIGHT);
+      const material = mesh.material as THREE.MeshBasicMaterial;
+      const health = l.hp / l.maxHp;
+      if (health <= 0) {
+        material.color.setHex(0x601010);
+        material.opacity = 0.6;
+        mesh.scale.x = mesh.scale.z = 0.5;
+      } else {
+        material.color.setHex(0xff3020).lerp(POWER_COLOR, health);
+        material.opacity = 0.6 + Math.sin(this.elapsed * 4 + k) * 0.2;
+      }
+    });
+    for (let k = links.length; k < this.powerMeshes.length; k++) this.powerMeshes[k].visible = false;
   }
 
   private updateShots(): void {

@@ -260,25 +260,20 @@ function burrow(root: THREE.Group): BuildingModel {
   return { root, height: 0.7, update: (_t, b) => (deep.visible = b.level >= 2) };
 }
 
-function well(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a1a14);
-  root.add(part(new THREE.CylinderGeometry(0.62, 0.7, 0.3, 16, 1, true), stone(0x3a3030), 0, 0.2, 0));
-  const lava = part(new THREE.CircleGeometry(0.58, 20).rotateX(-Math.PI / 2), glow(0xff5a10, 2), 0, 0.3, 0);
-  root.add(lava);
-  for (let k = 0; k < 3; k++) {
-    const a = (k / 3) * Math.PI * 2;
-    const post = part(new THREE.BoxGeometry(0.1, 1.1, 0.1), stone(0x2a2028), Math.cos(a) * 0.7, 0.6, Math.sin(a) * 0.7);
-    post.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
-    root.add(post);
-  }
-  const ember = part(new THREE.OctahedronGeometry(0.12), glow(0xffa030, 3), 0, 1.15, 0);
+function relay(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a1a14);
+  root.add(part(new THREE.CylinderGeometry(0.22, 0.3, 0.2, 6), stone(0x3a3030), 0, 0.18, 0));
+  root.add(part(new THREE.CylinderGeometry(0.06, 0.12, 0.9, 6), stone(0x2a2028), 0, 0.73, 0));
+  const ring = part(new THREE.TorusGeometry(0.2, 0.025, 6, 20), mat(0x6a4a20, { metalness: 0.8, roughness: 0.3 }), 0, 1.1, 0);
+  ring.rotation.x = Math.PI / 2;
+  root.add(ring);
+  const ember = part(new THREE.OctahedronGeometry(0.13), glow(0xffb030, 3), 0, 1.35, 0);
   root.add(ember);
   return {
     root,
-    height: 1.3,
+    height: 1.5,
     update(t, b) {
-      lava.scale.setScalar(0.9 + Math.sin(t * 2) * 0.05);
-      ember.position.y = 1.15 + Math.sin(t * 1.7) * 0.08;
+      ember.position.y = 1.35 + Math.sin(t * 1.7) * 0.06;
       ember.rotation.y = t * 1.5;
       ember.visible = b.built;
     },
@@ -509,7 +504,7 @@ const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel
   spikes,
   tar,
   vent,
-  well,
+  relay,
   heart,
   burrow,
   storage,

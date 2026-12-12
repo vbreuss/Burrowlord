@@ -228,6 +228,16 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   if (stats.heal && healAllies(g, u, dt, cost)) return;
   if (combat(g, u, dt, cost)) return;
   if (u.faction === 'hero' && u.stance === 'aggressive') {
+    const line = g.damageOf(u) > 0 ? g.linkInReach(u, stats.range) : null;
+    if (line) {
+      u.activity = 'raid';
+      u.path = [];
+      if (u.cooldown <= 0) {
+        u.cooldown = stats.cooldown;
+        g.damageLink(line, g.damageOf(u));
+      }
+      return;
+    }
     if (!g.heart.dead) pursue(g, u, dt, g.heart, cost, 'raid');
     return;
   }
@@ -335,11 +345,18 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       g.advanceConstruction(b, work);
       return;
     }
+    case 'repair': {
+      const l = g.links.find((k) => k.id === u.target);
+      if (!l || l.hp >= l.maxHp) return setIdle(u);
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      g.repairLink(l, (l.maxHp / CONFIG.linkRepairTime) * work);
+      return;
+    }
     case 'farm': {
       const b = g.building(u.target);
-      if (!b || b.dead || !b.built) return setIdle(u);
+      if (!b || b.dead || !b.built || !g.isPowered(b)) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
-      u.timer -= work * g.powerMul(b);
+      u.timer -= work;
       if (u.timer <= 0) {
         u.cargo.fungus += g.farmYield();
         setIdle(u);
@@ -387,7 +404,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const tendFarm = (): boolean => {
     const farmAt = new Map<number, number>();
     for (const b of g.buildings) {
-      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || count('farm', b.id) > 0) continue;
+      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0) continue;
       for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
     }
     if (farmAt.size === 0) return false;
@@ -403,6 +420,19 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   if (siteAt.size > 0) {
     const path = findPath(grid, start, (i) => siteAt.has(i), cost);
     if (path) return assign(u, 'build', siteAt.get(path[path.length - 1])!, path, 0);
+  }
+
+  const repairAt = new Map<number, number>();
+  for (const l of g.links) {
+    if (l.hp >= l.maxHp || count('repair', l.id) > 0) continue;
+    for (const id of [l.a, l.b]) {
+      const node = g.building(id);
+      if (node && node.kind !== 'heart') for (const i of g.tilesAround(node)) repairAt.set(i, l.id);
+    }
+  }
+  if (repairAt.size > 0) {
+    const path = findPath(grid, start, (i) => repairAt.has(i), cost);
+    if (path) return assign(u, 'repair', repairAt.get(path[path.length - 1])!, path, 0);
   }
 
   const farmers = others.filter((o) => o.activity === 'farm').length;
@@ -437,7 +467,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return tendFarm();
 }
 
-function assign(u: Unit, activity: 'build' | 'dig' | 'claim' | 'farm', target: number, path: number[], timer: number): boolean {
+function assign(u: Unit, activity: 'build' | 'repair' | 'dig' | 'claim' | 'farm', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;

@@ -181,8 +181,10 @@ export class Hud {
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
     this.el.pop.parentElement!.classList.toggle('short', housed);
-    this.el.power.textContent = `${game.powerDraw()}/${game.powerSupply()}`;
-    this.el.power.parentElement!.classList.toggle('short', game.powerFactor() < 1);
+    const dark = game.buildings.filter((b) => b.built && !game.isPowered(b)).length;
+    const cut = game.links.filter((l) => l.hp <= 0).length;
+    this.el.power.textContent = [dark ? `${dark} unpowered` : '', cut ? `${cut} cut` : ''].filter(Boolean).join(' · ') || 'ok';
+    this.el.power.parentElement!.classList.toggle('short', dark + cut > 0);
 
     const era = game.era();
     this.el.era.textContent = ROMAN[era];
@@ -274,7 +276,7 @@ export class Hud {
       <div class="hp"><span data-c="hp"></span></div>
       <div class="sub" data-c="status"></div>
       ${def.attack ? '<div class="sub" data-c="tower"></div>' : ''}
-      ${own(b) && (def.power || def.draw || def.heals || def.pop) ? '<div class="sub" data-c="power"></div>' : ''}
+      ${own(b) ? '<div class="sub" data-c="power"></div>' : ''}
       <div class="desc">${BUILDING_TEXT[b.kind]}</div>
       ${own(b) && def.garrison ? `<div class="q">Garrison <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
@@ -311,11 +313,12 @@ export class Hud {
       const bonus = b.level >= 2 ? def.upgrade : undefined;
       if (def.pop) bits.push(`Houses ${def.pop + (bonus?.pop ?? 0)}`);
       if (def.heals) bits.push(`Heals within ${game.healRadius(b)}${bonus?.healMul ? ` (+${Math.round((bonus.healMul - 1) * 100)}%)` : ''}`);
-      if (def.power) bits.push(`⚡ +${def.power}`);
-      if (def.draw) {
-        const f = game.powerFactor();
-        bits.push(`⚡ uses ${def.draw}${f < 1 ? ` · <span class="warn">working at ${Math.round(f * 100)}%</span>` : ''}`);
+      if (b.kind === 'heart' || def.relay) {
+        const lines = game.links.filter((l) => l.a === b.id || l.b === b.id);
+        const cut = lines.filter((l) => l.hp <= 0).length;
+        bits.push(`⚡ Powers within ${game.supplyRadius(b)}${def.relay ? ` · links within ${def.relay.link}` : ''} · ${lines.length} lines${cut ? ` <span class="warn">(${cut} cut)</span>` : ''}`);
       }
+      if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="warn">⚡ No power!${b.built ? ' Crumbling · actions locked' : ''}</span>`);
       setHtml(powerLine, bits.join(' · '));
     }
     const garrison = part('garrison');
@@ -334,10 +337,10 @@ export class Hud {
     card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
       const a = actions[Number(button.dataset.slot)];
       if (a.type === 'unit') {
-        button.disabled = !b.built || full || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
+        button.disabled = !b.built || !game.isPowered(b) || full || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
       } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
-        button.disabled = !b.built || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
+        button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
       } else {
         button.disabled = full || !game.canUpgrade(b) || !game.canAfford(def.upgrade!.cost);
       }
@@ -404,7 +407,7 @@ export class Hud {
     if (kind === 'r') {
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')
-        return '<b>Magma power</b> · used / produced<br>Most buildings need power. Short on it, they all work slower: training, research, farms, towers, traps and healing. Build Magma Wells.';
+        return '<b>Power</b><br>The Heart powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
       return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
     }
@@ -418,7 +421,7 @@ export class Hud {
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];
       const lock = def.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[def.era]}</div>` : '';
-      const power = def.power ? ` · ⚡ +${def.power}` : def.draw ? ` · ⚡ uses ${def.draw}` : '';
+      const power = def.relay ? ` · ⚡ powers within ${def.relay.supply}, links within ${def.relay.link}` : '';
       return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s${power}</div>${lock}`;
     }
     if (kind === 'u') {

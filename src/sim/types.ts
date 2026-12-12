@@ -1,4 +1,4 @@
-export enum Tile {
+﻿export enum Tile {
   Bedrock,
   Rock,
   Gold,
@@ -42,7 +42,7 @@ export type BuildingKind =
   | 'spikes'
   | 'tar'
   | 'vent'
-  | 'well';
+  | 'relay';
 
 export type TechId =
   | 'era2'
@@ -72,7 +72,8 @@ export type Activity =
   | 'recover'
   | 'rally'
   | 'raid'
-  | 'enter';
+  | 'enter'
+  | 'repair';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -136,6 +137,15 @@ export interface Building {
 }
 
 export type Entity = Unit | Building;
+
+/** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
+export interface PowerLink {
+  id: number;
+  a: number;
+  b: number;
+  hp: number;
+  maxHp: number;
+}
 
 export function isBuilding(e: Entity): e is Building {
   return 'size' in e;
