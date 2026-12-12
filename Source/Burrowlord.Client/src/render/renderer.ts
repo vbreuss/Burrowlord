@@ -382,7 +382,7 @@ export class GameRenderer {
       this.updateTiles();
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
-    (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
+    (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.2 + Math.sin(this.elapsed * 3) * 0.06;
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
     this.updateRoute();
     this.updateUnits(dt, selection, hover);
@@ -547,8 +547,10 @@ export class GameRenderer {
     }
     this.marks.count = marks;
     this.marks.instanceMatrix.needsUpdate = true;
+    this.marks.computeBoundingSphere();
     this.wallMarks.count = wallMarks;
     this.wallMarks.instanceMatrix.needsUpdate = true;
+    this.wallMarks.computeBoundingSphere();
   }
 
   private wallHeight(i: number): number {
