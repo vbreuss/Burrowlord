@@ -2,7 +2,7 @@ import './style.css';
 import { Music } from './audio/music';
 import { GameRenderer } from './render/renderer';
 import { Game } from './sim/game';
-import { Hud } from './ui/hud';
+import { GOALS_DONE_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
 
 const STEP = 1 / 30;
@@ -14,7 +14,7 @@ function createGame(seed: number): Game {
   const url = new URL(location.href);
   url.searchParams.set('seed', String(seed));
   history.replaceState(null, '', url);
-  return Game.create(seed);
+  return Game.create(seed, { objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1' });
 }
 
 const linked = Number(new URLSearchParams(location.search).get('seed'));

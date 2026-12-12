@@ -3,6 +3,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_NAMES, ERA_TECHS, RESOURCE_NA
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
+import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import {
@@ -40,6 +41,8 @@ export interface GameOptions {
   /** Diglings at the start; the Core replaces lost ones up to this number. */
   diglings?: number;
   heroAI?: boolean;
+  /** Teaches the first-session goals; off by default so tests and replays stay free of rewards. */
+  objectives?: boolean;
 }
 
 interface Point {
@@ -64,6 +67,11 @@ export class Game {
   readonly units: Unit[] = [];
   readonly buildings: Building[] = [];
   readonly hand: Unit[] = [];
+  /** Earth and ore tiles Diglings have dug out. */
+  tilesDug = 0;
+  spellsCast = 0;
+  /** Index into OBJECTIVES of the goal being taught; -1 while goals are off. */
+  objective = -1;
   readonly messages: Message[] = [];
   readonly shots: Shot[] = [];
   readonly shards: Shard[] = [];
@@ -121,12 +129,13 @@ export class Game {
     this.waves = this.portal && options.heroAI !== false ? new WaveDirector() : null;
     this.refreshPower();
     const spots = this.tilesAround(heart);
+    this.objective = options.objectives ? 0 : -1;
     this.diglingFloor = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < this.diglingFloor && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
   }
 
-  static create(seed: number): Game {
-    return new Game(generateMap(seed), { seed });
+  static create(seed: number, options: GameOptions = {}): Game {
+    return new Game(generateMap(seed), { seed, ...options });
   }
 
   // ---- queries ----
@@ -854,6 +863,7 @@ export class Game {
       return false;
     }
     this.mana -= this.spellStat(kind, 'mana');
+    this.spellsCast++;
     this.spellCooldown[kind] = this.spellStat(kind, 'cooldown');
     if (kind === 'bolt') {
       const u = this.units.find((x) => x.id === target)!;
@@ -1003,6 +1013,7 @@ export class Game {
     if (this.status !== 'playing') return;
     this.time += dt;
     this.waves?.update(this, dt);
+    this.updateObjective();
     this.updateUpkeep(dt);
     this.updateIncome(dt);
     this.updateMana(dt);
@@ -1457,6 +1468,22 @@ export class Game {
     if (paid === 0) return;
     this.earn('gold', paid);
     this.goldOwed -= paid;
+  }
+
+  /** Turns the goals on for a game that started without them; goals already reached are never paid twice. */
+  showObjectives(): void {
+    if (this.objective < 0) this.objective = 0;
+  }
+
+  private updateObjective(): void {
+    const goal = OBJECTIVES[this.objective];
+    if (!goal || !goal.done(this)) return;
+    const { resource, amount } = goal.reward;
+    const paid = resource === 'stone' ? Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone)) : amount;
+    this.earn(resource, paid);
+    this.log(`Goal reached: ${goal.text}. +${paid} ${RESOURCE_NAMES[resource].toLowerCase()}`);
+    this.objective++;
+    if (this.objective === OBJECTIVES.length) this.log('Your dungeon stands. Now hold it against every wave!');
   }
 
   private updateUpkeep(dt: number): void {

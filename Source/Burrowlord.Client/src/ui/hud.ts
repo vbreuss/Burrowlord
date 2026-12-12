@@ -1,6 +1,7 @@
 import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, SPELL_KINDS, SPELLS, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
+import { OBJECTIVES } from '../sim/objectives';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
@@ -18,6 +19,10 @@ const RESOURCE_TEXT: Record<Resource, string> = {
   crystal: 'Dig crystal veins (the glowing pink walls).',
 };
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
+/** localStorage key set once a player has finished the first-session goals, so later games skip them. */
+export const GOALS_DONE_KEY = 'burrowlord.objectivesDone';
+/** Seconds the finished goal list lingers before fading away. */
+const GOALS_LINGER = 6;
 /** Seconds without a job before a Digling counts as idle. */
 const IDLE_AFTER = 3;
 const TOAST_TTL = 8;
@@ -109,6 +114,9 @@ export class Hud {
   private idleCursor = 0;
   private game!: Game;
   private cardFor = -1;
+  private goalsKey = '';
+  private goalsHidden = false;
+  private goalsDoneAt = -1;
   /** Upgrade level and next era the card was built for: either changes its upgrade button. */
   private cardLevel = '';
   private queueKey = '';
@@ -141,6 +149,7 @@ export class Hud {
         <span class="dim" data-el="clock"></span>
         <button class="seed" data-el="seed" data-tip="r:seed"></button>
       </div>
+      <div id="goals" class="parchment" data-el="goals"></div>
       <div id="scout" class="leather" data-el="scout">
         <h4><span data-el="scoutTitle"></span><span class="dim" data-el="scoutTime"></span></h4>
         <div data-el="scoutBody"></div>
@@ -180,7 +189,7 @@ export class Hud {
         Space: pause · Esc: menu · M: music · H: this help
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
-      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="menuHelp">How to rule <kbd>H</kbd></button><button data-el="menuMusic"></button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
+      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="menuHelp">How to rule <kbd>H</kbd></button><button data-el="menuMusic"></button><button data-el="menuGoals">Show goals</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -233,6 +242,22 @@ export class Hud {
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
+    this.el.menuGoals.addEventListener('click', () => {
+      getGame().showObjectives();
+      this.goalsHidden = false;
+      this.input.menuOpen = false;
+    });
+    this.el.goals.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      if (target.closest('[data-goal-close]')) {
+        this.goalsHidden = true;
+        return;
+      }
+      const game = getGame();
+      const row = target.closest<HTMLElement>('[data-goal]');
+      const spot = row && Number(row.dataset.goal) === game.objective ? OBJECTIVES[game.objective].focus(game) : null;
+      if (spot) this.renderer.focus(spot.x, spot.y);
+    });
     this.el.menuHelp.addEventListener('click', () => {
       this.input.menuOpen = false;
       this.input.helpOpen = true;
@@ -263,8 +288,35 @@ export class Hud {
     this.el.selRetreat.addEventListener('click', () => this.input.toggleRetreat());
   }
 
+  private updateGoals(game: Game): void {
+    const panel = this.el.goals;
+    const finished = game.objective >= OBJECTIVES.length;
+    if (finished && this.goalsDoneAt < 0) {
+      this.goalsDoneAt = game.time;
+      localStorage.setItem(GOALS_DONE_KEY, '1');
+    }
+    const faded = finished && game.time - this.goalsDoneAt > GOALS_LINGER;
+    const visible = game.objective >= 0 && !this.goalsHidden && !this.input.helpOpen && !faded;
+    panel.style.display = visible ? 'block' : 'none';
+    panel.classList.toggle('fading', finished && game.time - this.goalsDoneAt > GOALS_LINGER - 2);
+    const key = String(game.objective);
+    if (!visible || key === this.goalsKey) return;
+    this.goalsKey = key;
+    const rows = OBJECTIVES.map((o, k) => {
+      const state = k < game.objective ? 'done' : k === game.objective ? 'now' : '';
+      return `<div class="goal ${state}" data-goal="${k}"><span class="box">${k < game.objective ? '✓' : ''}</span><span>${o.text}</span><span class="reward">${dot(o.reward.resource)}+${o.reward.amount}</span></div>`;
+    });
+    panel.innerHTML = `<button class="close" data-goal-close title="Hide goals">×</button><h4>Rise, Burrowlord</h4>${rows.join('')}${finished ? '<p class="stands">Your dungeon stands.</p>' : ''}`;
+  }
+
   update(game: Game, paused: boolean, musicOn: boolean): void {
-    if (this.game !== game) this.cardFor = -1;
+    if (this.game !== game) {
+      this.cardFor = -1;
+      this.goalsKey = '';
+      this.goalsHidden = false;
+      this.goalsDoneAt = -1;
+    }
+    this.updateGoals(game);
     this.game = game;
     const tipCost = this.tipCost();
     const short = tipCost ? missingResources(game.resources, tipCost) : [];

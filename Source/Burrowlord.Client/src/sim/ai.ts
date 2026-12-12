@@ -434,6 +434,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       if (u.timer <= 0) {
         const { resource, amount } = g.digOut(u.target);
         u.cargo[resource] += amount;
+        g.tilesDug++;
         setIdle(u);
       }
       return;

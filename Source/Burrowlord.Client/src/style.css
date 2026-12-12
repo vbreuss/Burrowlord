@@ -180,6 +180,73 @@ kbd {
   font-size: 10px;
 }
 
+#goals {
+  position: absolute;
+  top: 62px;
+  left: 10px;
+  width: 300px;
+  padding: 8px 14px 10px;
+  font-size: 13px;
+  transition: opacity 2s;
+}
+
+#goals.fading {
+  opacity: 0;
+}
+
+#goals h4 {
+  margin: 0 0 4px;
+  color: #6a1408;
+  font-variant: small-caps;
+  font-size: 15px;
+}
+
+#goals .goal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  opacity: 0.75;
+}
+
+#goals .goal.now {
+  font-weight: bold;
+  opacity: 1;
+  cursor: pointer;
+}
+
+#goals .goal.now:hover {
+  color: #a01a08;
+}
+
+#goals .goal.done {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+#goals .box {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border: 1px solid #6a4a2a;
+  border-radius: 3px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+}
+
+#goals .reward {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+#goals .stands {
+  margin: 6px 0 0;
+  font-style: italic;
+  color: #6a1408;
+}
+
 #scout {
   position: absolute;
   top: 62px;
@@ -806,6 +873,7 @@ button {
 
 #tray .close,
 #help .close,
+#goals .close,
 #card .close,
 #menu .close {
   position: absolute;
@@ -826,6 +894,7 @@ button {
 
 #tray .close:hover,
 #help .close:hover,
+#goals .close:hover,
 #card .close:hover,
 #menu .close:hover {
   background: #a3322a;
