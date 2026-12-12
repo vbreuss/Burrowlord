@@ -35,6 +35,7 @@ export function raidCost(g: Game): CostFn {
 
 function heroCostFor(g: Game, kind: UnitKind): CostFn {
   const stats = UNIT_STATS[kind];
+  if (stats.flying) return (i) => (g.grid.tiles[i] === Tile.Bedrock ? Infinity : 1);
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
   return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : g.grid.isDiggable(i) ? 1 + digPenalty * hardness(g, i) : Infinity);
 }
@@ -48,10 +49,10 @@ function hardness(g: Game, i: number): number {
 export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const stats = UNIT_STATS[u.kind];
-  let step = stats.speed * boost(u) * grid.speedAt(g.tileOf(u)) * dt;
+  let step = stats.speed * boost(u) * (stats.flying ? 1 : grid.speedAt(g.tileOf(u))) * dt;
   while (step > 0 && u.path.length > 0) {
     const next = u.path[0];
-    if (grid.isDiggable(next) && u.faction === 'hero') {
+    if (grid.isDiggable(next) && u.faction === 'hero' && !stats.flying) {
       if (u.target !== next) {
         u.target = next;
         u.digProgress = 0;
@@ -63,7 +64,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!grid.isWalkable(next) && next !== g.tileOf(u)) {
+    if (!stats.flying && !grid.isWalkable(next) && next !== g.tileOf(u)) {
       u.path = [];
       return;
     }
@@ -94,7 +95,7 @@ function nearestEnemy(g: Game, u: Unit, range: number, accept: (e: Entity) => bo
   let best: Entity | null = null;
   let bestD = range;
   for (const e of g.hostiles(u.faction)) {
-    if (!accept(e)) continue;
+    if (!accept(e) || !g.canHit(u, e)) continue;
     const d = g.distanceTo(u, e);
     if (d <= bestD) {
       best = e;
@@ -206,7 +207,7 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   if (!fights) return false;
   if (u.attackTarget >= 0) {
     const target = g.entity(u.attackTarget);
-    if (target && !target.dead && pursue(g, u, dt, target, cost)) return true;
+    if (target && !target.dead && g.canHit(u, target) && pursue(g, u, dt, target, cost)) return true;
     u.attackTarget = -1;
     setIdle(u);
   }
@@ -258,7 +259,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!g.heart.dead) pursue(g, u, dt, g.heart, raidCost(g), 'raid');
+    if (!g.heart.dead) pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid');
     return;
   }
   if (u.stance === 'guard' && u.anchor >= 0) {
@@ -280,7 +281,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   let target: Unit | null = null;
   let bestD = Infinity;
   for (const u of g.units) {
-    if (u.dead || u.faction === b.faction) continue;
+    if (u.dead || u.faction === b.faction || !g.canHit(b, u)) continue;
     const d = g.distanceTo(u, b);
     if (d <= range && d < bestD && g.hasLineOfSight(from, u)) {
       target = u;
@@ -298,7 +299,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0) return;
   const tile = g.grid.idx(b.x, b.y);
-  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction);
+  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u));
   if (!heroes.some((u) => g.tileOf(u) === tile)) return;
   const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - b.x, u.y - b.y) <= trap.radius) : heroes.filter((u) => g.tileOf(u) === tile);
   for (const u of victims) {
@@ -388,6 +389,13 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       if (!l || l.hp >= l.maxHp) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       g.repairLink(l, (l.maxHp / CONFIG.linkRepairTime) * work);
+      return;
+    }
+    case 'mend': {
+      const b = g.building(u.target);
+      if (!b || !mendable(g, b)) return setIdle(u);
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      b.hp = Math.min(b.maxHp, b.hp + (b.maxHp / CONFIG.towerRepairTime) * work);
       return;
     }
     case 'farm': {
@@ -482,6 +490,16 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     if (path) return assign(u, 'repair', repairAt.get(path[path.length - 1])!, path, 0);
   }
 
+  const mendAt = new Map<number, number>();
+  for (const b of g.buildings) {
+    if (!mendable(g, b) || count('mend', b.id) >= 2) continue;
+    for (const i of g.tilesAround(b)) mendAt.set(i, b.id);
+  }
+  if (mendAt.size > 0) {
+    const path = findPath(grid, start, (i) => mendAt.has(i), cost);
+    if (path) return assign(u, 'mend', mendAt.get(path[path.length - 1])!, path, 0);
+  }
+
   const farmers = others.filter((o) => o.activity === 'farm').length;
   if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
 
@@ -519,7 +537,13 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return tendFarm();
 }
 
-function assign(u: Unit, activity: 'build' | 'repair' | 'dig' | 'claim' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
+/** A damaged tower of yours with no hero close enough to make the repair work dangerous. */
+export function mendable(g: Game, b: Building): boolean {
+  if (b.dead || !b.built || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack || b.hp >= b.maxHp) return false;
+  return !g.heroes().some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
+}
+
+function assign(u: Unit, activity: 'build' | 'repair' | 'mend' | 'dig' | 'claim' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;

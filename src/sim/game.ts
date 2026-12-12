@@ -780,7 +780,7 @@ export class Game {
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slapTimer = Math.max(0, u.slapTimer - dt);
       u.slowTimer = Math.max(0, u.slowTimer - dt);
-      if (this.grid.nearLava(this.tileOf(u))) {
+      if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
         if (u.dead) continue;
       }
@@ -901,17 +901,34 @@ export class Game {
     this.earned[r] += amount;
   }
 
-  /** Resolves one attack: damage minus armor (at least 1), with a visible projectile for ranged attackers. */
+  /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. */
   hit(attacker: Unit | Building, target: Entity): void {
     const raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker);
     if (raw <= 0) return;
+    const magic = isBuilding(attacker) ? !!BUILDINGS[attacker.kind].attack?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
     if (ranged) {
       const from = this.center(attacker);
       const to = this.center(target);
       this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow' });
     }
-    this.damage(target, Math.max(1, raw - (isBuilding(target) ? 0 : this.armorOf(target))));
+    this.damage(target, this.mitigate(target, raw, magic));
+  }
+
+  mitigate(target: Entity, raw: number, magic: boolean): number {
+    if (isBuilding(target)) return raw;
+    return magic ? raw * (1 - (UNIT_STATS[target.kind].ward ?? 0)) : Math.max(1, raw - this.armorOf(target));
+  }
+
+  isFlying(e: Entity): boolean {
+    return !isBuilding(e) && !!UNIT_STATS[e.kind].flying;
+  }
+
+  /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings. */
+  canHit(attacker: Unit | Building, target: Entity): boolean {
+    if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
+    if (!this.isFlying(target)) return true;
+    return isBuilding(attacker) ? !!BUILDINGS[attacker.kind].attack?.air : UNIT_STATS[attacker.kind].range > 2;
   }
 
   damage(target: Entity, amount: number): void {

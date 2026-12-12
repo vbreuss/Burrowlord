@@ -1,4 +1,4 @@
-﻿export enum Tile {
+export enum Tile {
   Bedrock,
   Rock,
   Gold,
@@ -36,7 +36,11 @@ export type UnitKind =
   | 'archer'
   | 'priest'
   | 'dwarf'
-  | 'paladin';
+  | 'paladin'
+  | 'knight'
+  | 'scout'
+  | 'gryphon'
+  | 'ram';
 
 export type BuildingKind =
   | 'heart'
@@ -90,7 +94,8 @@ export type Activity =
   | 'repair'
   | 'fill'
   | 'fortify'
-  | 'flee';
+  | 'flee'
+  | 'mend';
 
 export type Stance = 'aggressive' | 'guard';
 

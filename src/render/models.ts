@@ -115,6 +115,7 @@ function digling(seed: number): UnitModel {
           return struck;
         }
         case 'build':
+        case 'mend':
         case 'repair': {
           const { phase, struck } = cycle(t, 3, 0.8);
           pick.rotation.set(phase < 0.8 ? -1.1 * (phase / 0.8) : -1.1 + 2 * ((phase - 0.8) / 0.2), 0, -0.2);
@@ -278,7 +279,58 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
     }
     case 'paladin':
       return knight(1.2, 0xe8c860, 0xf0f0f0, true);
+    case 'knight': {
+      const m = knight(1.15, 0x4a505a, 0x6a1a1a, true);
+      m.root.scale.x *= 1.2;
+      return m;
+    }
+    case 'scout': {
+      const m = knight(0.85, 0x9a7a50, 0x30a0a0, false);
+      m.root.scale.x *= 0.85;
+      return m;
+    }
+    case 'gryphon':
+      return gryphon();
+    case 'ram':
+      return ram();
   }
+}
+
+/** Built hovering above the ground, so it reads as flying over walls. */
+function gryphon(): UnitModel {
+  const root = new THREE.Group();
+  const fur = mat(0xb08040);
+  const body = part(new THREE.CapsuleGeometry(0.2, 0.45, 4, 10), fur, 0, 1.5, 0);
+  body.rotation.x = Math.PI / 2;
+  root.add(body);
+  root.add(part(new THREE.SphereGeometry(0.16, 12, 10), mat(0xf0e8d8), 0, 1.65, 0.35));
+  root.add(part(new THREE.ConeGeometry(0.05, 0.16, 6), mat(0xe0a020), 0, 1.62, 0.52).rotateX(Math.PI / 2));
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.75, 0.15), new THREE.Vector2(0.55, -0.3)]);
+    const w = part(new THREE.ShapeGeometry(wing), mat(0xd8c8a8, { side: THREE.DoubleSide }), side * 0.15, 1.6, 0);
+    w.rotation.set(-Math.PI / 2, 0, side > 0 ? 0 : Math.PI);
+    root.add(w);
+  }
+  root.add(part(new THREE.SphereGeometry(0.12, 10, 8), mat(0x2a5aa8), 0, 1.78, -0.05));
+  eyes(root, 1.68, 0.1, 0.48, 0.025, 0x66ccff);
+  return { root, height: 2 };
+}
+
+function ram(): UnitModel {
+  const root = new THREE.Group();
+  const wood = mat(0x6a4a2a, { roughness: 0.9 });
+  root.add(part(new THREE.BoxGeometry(0.6, 0.35, 1), wood, 0, 0.45, 0));
+  root.add(part(new THREE.ConeGeometry(0.45, 0.5, 4), mat(0x5a3a20), 0, 0.85, 0).rotateY(Math.PI / 4));
+  const beam = part(new THREE.CylinderGeometry(0.09, 0.09, 1.3, 8), wood, 0, 0.5, 0.2);
+  beam.rotation.x = Math.PI / 2;
+  root.add(beam);
+  root.add(part(new THREE.SphereGeometry(0.14, 10, 8), mat(0x9aa0aa, { metalness: 0.8, roughness: 0.3 }), 0, 0.5, 0.85));
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const wheel = part(new THREE.CylinderGeometry(0.16, 0.16, 0.08, 12), mat(0x3a2a1a), sx * 0.34, 0.16, sz * 0.32);
+    wheel.rotation.z = Math.PI / 2;
+    root.add(wheel);
+  }
+  return { root, height: 1.2 };
 }
 
 // ---- buildings ----

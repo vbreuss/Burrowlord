@@ -17,6 +17,14 @@ export interface UnitStats {
   heal?: number;
   /** Multiplier on the time it takes this unit to tunnel through a tile. */
   digMul?: number;
+  /** Its attacks are magic: they ignore armor but are reduced by ward. */
+  magic?: boolean;
+  /** Share of magic damage it shrugs off. */
+  ward?: number;
+  /** Flies over walls, lava and chasms; only ranged attackers and anti-air towers can hit it. */
+  flying?: boolean;
+  /** Ignores creatures and only attacks buildings. */
+  siege?: boolean;
 }
 
 const melee = 1.3;
@@ -25,14 +33,18 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   digling: { name: 'Digling', faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 2.6, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
   gnasher: { name: 'Gnasher', faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 1.9, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
   shade: { name: 'Shade', faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 60 }, trainTime: 14, souls: 0 },
-  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 70, iron: 20 }, trainTime: 18, souls: 0 },
+  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 70, iron: 20 }, trainTime: 18, souls: 0, magic: true },
   horror: { name: 'Horror', faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, iron: 80, gold: 50 }, trainTime: 30, souls: 0 },
   fiend: { name: 'Fiend', faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100, iron: 50 }, trainTime: 30, souls: 0 },
   squire: { name: 'Squire', faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 1.6, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3 },
   archer: { name: 'Archer', faction: 'hero', hp: 90, damage: 11, armor: 0, range: 4.5, speed: 1.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3 },
   priest: { name: 'Priest', faction: 'hero', hp: 100, damage: 0, armor: 0, range: 3.5, speed: 1.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12 },
   dwarf: { name: 'Dwarf', faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35 },
-  paladin: { name: 'Paladin', faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 1.4, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10 },
+  paladin: { name: 'Paladin', faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 1.4, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5 },
+  knight: { name: 'Knight', faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.25, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8 },
+  scout: { name: 'Scout', faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 3.4, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2 },
+  gryphon: { name: 'Gryphon Rider', faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 2.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true },
+  ram: { name: 'Battering Ram', faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 0.9, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true },
 };
 
 export function unitName(u: Unit): string {
@@ -54,7 +66,7 @@ export interface BuildingDef {
   heals?: boolean;
   trains?: UnitKind[];
   researches?: TechId[];
-  attack?: { damage: number; range: number; cooldown: number };
+  attack?: { damage: number; range: number; cooldown: number; magic?: boolean; air?: boolean };
   souls?: number;
   /** How many creatures fit inside. */
   garrison?: number;
@@ -90,7 +102,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, gold: 40 },
     buildTime: 15,
     era: 1,
-    attack: { damage: 10, range: 5, cooldown: 1.5 },
+    attack: { damage: 10, range: 5, cooldown: 1.5, air: true },
     garrison: 3,
     upgrade: { name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 },
   },
@@ -204,6 +216,10 @@ export const CONFIG = {
   linkHp: 200,
   /** Seconds one Digling needs to repair a link from broken to whole. */
   linkRepairTime: 8,
+  /** Seconds one Digling needs to repair a tower from ruin to whole. */
+  towerRepairTime: 20,
+  /** Diglings only repair a tower while no hero is this close to it. */
+  towerRepairSafeRange: 6,
   /** Share of max HP an unpowered building loses per second. */
   unpoweredDecay: 0.004,
 

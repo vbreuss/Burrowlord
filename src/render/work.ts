@@ -1,8 +1,8 @@
-﻿import { BUILDINGS, CONFIG, digWorkFor } from '../sim/config';
+import { BUILDINGS, CONFIG, digWorkFor } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Activity, Tile, Unit } from '../sim/types';
 
-const JOBS: Activity[] = ['dig', 'claim', 'build', 'farm', 'repair', 'fill', 'fortify'];
+const JOBS: Activity[] = ['dig', 'claim', 'build', 'farm', 'repair', 'fill', 'fortify', 'mend'];
 
 export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
   dig: '⛏️',
@@ -10,6 +10,7 @@ export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
   build: '🔨',
   farm: '🍄',
   repair: '🔧',
+  mend: '🛠️',
   fill: '🧱',
   fortify: '🛡️',
   flee: '😱',
@@ -26,7 +27,7 @@ export function isWorking(u: Unit): boolean {
 export function workTarget(game: Game, u: Unit): { x: number; y: number } | null {
   const grid = game.grid;
   if (u.activity === 'dig' || u.activity === 'claim' || u.activity === 'fill' || u.activity === 'fortify') return { x: grid.x(u.target), y: grid.y(u.target) };
-  if (u.activity === 'build' || u.activity === 'farm') {
+  if (u.activity === 'build' || u.activity === 'farm' || u.activity === 'mend') {
     const b = game.building(u.target);
     return b ? game.nearestPoint(u, b) : null;
   }
@@ -57,6 +58,10 @@ export function workProgress(game: Game, u: Unit): number | null {
     case 'build': {
       const b = game.building(u.target);
       return b ? Math.min(1, b.progress / BUILDINGS[b.kind].buildTime) : null;
+    }
+    case 'mend': {
+      const b = game.building(u.target);
+      return b ? b.hp / b.maxHp : null;
     }
     case 'repair': {
       const line = game.links.find((l) => l.id === u.target);

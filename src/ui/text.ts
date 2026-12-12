@@ -62,13 +62,24 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   priest: '✨',
   dwarf: '⚒️',
   paladin: '🛡️',
+  knight: '🪖',
+  scout: '🏃',
+  gryphon: '🦅',
+  ram: '🪵',
 };
 
 export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
   digling: 'Digs, claims, builds, farms and hauls. Cannot fight.',
   gnasher: 'Cheap, sturdy melee brute.',
   shade: 'Fast, hard-hitting but fragile.',
-  warlock: 'Casts bolts from range.',
+  warlock: 'Casts magic bolts from range: they ignore armor and can hit flyers.',
+  paladin: 'Holy warrior: shrugs off half of all magic damage.',
+  knight: 'Heavily armored: physical attacks barely scratch it. Use magic.',
+  scout: 'Very fast and fragile: slow it down or it slips past.',
+  gryphon: 'Flies over walls, lava and chasms. Only anti-air towers and ranged creatures can hit it.',
+  ram: 'Siege engine: ignores your creatures and batters buildings.',
+  priest: 'Heals other heroes.',
+  dwarf: 'Tunnels through earth very quickly.',
   horror: 'A slow, enormous wall of flesh. Takes 3 population.',
   fiend: 'An elite demon. Takes 2 population.',
 };
