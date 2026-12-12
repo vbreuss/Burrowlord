@@ -8,13 +8,16 @@ import { Input } from './ui/input';
 const STEP = 1 / 30;
 const root = document.getElementById('app')!;
 const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
+/** `?debug` on the dev server starts every map rich, to try out buildings and upgrades; never in a real build, where it would spoil shared scores. */
+const debug = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
+const DEBUG_RESOURCES = { gold: 99999, stone: 99999, iron: 99999, fungus: 99999, souls: 99999, crystal: 99999 };
 
 /** Puts the seed into the address bar, so the URL is always a link to the map being played. */
 function createGame(seed: number): Game {
   const url = new URL(location.href);
   url.searchParams.set('seed', String(seed));
   history.replaceState(null, '', url);
-  return Game.create(seed, { objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1' });
+  return Game.create(seed, { objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1', resources: debug ? DEBUG_RESOURCES : undefined });
 }
 
 const linked = Number(new URLSearchParams(location.search).get('seed'));
