@@ -430,7 +430,8 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       u.timer -= work;
       if (u.timer <= 0) {
-        u.cargo.fungus += g.farmYield();
+        const r = BUILDINGS[b.kind].farm!;
+        u.cargo[r] += g.farmYield(r);
         g.effect({ type: 'harvest', x: u.x, y: u.y });
         setIdle(u);
       }

@@ -465,6 +465,14 @@ function farm(root: THREE.Group): BuildingModel {
   return { root, height: 0.5 };
 }
 
+function quarry(root: THREE.Group): BuildingModel {
+  base(root, 2, 0x2a2622);
+  const rock = stone(0x8a8070);
+  const blocks = [[-0.45, -0.4, 0.5], [0.4, -0.45, 0.35], [-0.1, 0.1, 0.7], [0.5, 0.4, 0.45], [-0.5, 0.5, 0.3]];
+  for (const [x, z, s] of blocks) root.add(part(geo(THREE.DodecahedronGeometry, s / 2), rock, x, 0.08 + s / 3, z));
+  return { root, height: 0.6 };
+}
+
 function warpit(root: THREE.Group): BuildingModel {
   base(root, 3, 0x4a2018);
   const bone = mat(0xe8dcc0);
@@ -777,6 +785,7 @@ const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel
   burrow,
   storage,
   farm,
+  quarry,
   warpit,
   archive,
   forge,

@@ -46,6 +46,7 @@ export type BuildingKind =
   | 'burrow'
   | 'storage'
   | 'farm'
+  | 'quarry'
   | 'warpit'
   | 'archive'
   | 'forge'

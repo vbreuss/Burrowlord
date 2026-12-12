@@ -62,11 +62,11 @@ describe('upgrade effects', () => {
 
   it('economy upgrades raise carrying and farm yield', () => {
     const game = makeGame(HOME);
-    const before = [game.carryCap('stone'), game.farmYield()];
+    const before = [game.carryCap('stone'), game.farmYield('fungus')];
     research(game, 'bigPacks');
     research(game, 'fungalBloom');
     expect(game.carryCap('stone')).toBe(before[0] * 1.5);
-    expect(game.farmYield()).toBe(before[1] * 1.5);
+    expect(game.farmYield('fungus')).toBe(before[1] * 1.5);
   });
 
   it('forge upgrades add damage and armor to fighters but not diglings', () => {

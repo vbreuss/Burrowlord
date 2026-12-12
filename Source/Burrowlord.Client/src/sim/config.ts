@@ -34,10 +34,10 @@ const melee = 1.3;
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   digling: { name: 'Digling', faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 2.6, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
   gnasher: { name: 'Gnasher', faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 1.9, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
-  shade: { name: 'Shade', faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 60 }, trainTime: 14, souls: 0 },
-  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 70, iron: 20 }, trainTime: 18, souls: 0, magic: true },
-  horror: { name: 'Horror', faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, iron: 80, gold: 50 }, trainTime: 30, souls: 0 },
-  fiend: { name: 'Fiend', faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100, iron: 50 }, trainTime: 30, souls: 0 },
+  shade: { name: 'Shade', faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
+  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
+  horror: { name: 'Horror', faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
+  fiend: { name: 'Fiend', faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
   squire: { name: 'Squire', faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 1.6, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
   archer: { name: 'Archer', faction: 'hero', hp: 90, damage: 11, armor: 0, range: 4.5, speed: 1.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
   priest: { name: 'Priest', faction: 'hero', hp: 100, damage: 0, armor: 0, range: 3.5, speed: 1.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
@@ -110,7 +110,8 @@ export interface BuildingDef {
   era: number;
   pop?: number;
   storage?: boolean;
-  farm?: boolean;
+  /** A Digling works it for this resource and hauls the harvest home. */
+  farm?: Resource;
   /** Fighters standing near this building slowly heal. */
   heals?: boolean;
   trains?: UnitKind[];
@@ -140,14 +141,15 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
     upgrades: [{ name: 'Deep Burrow', cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 1, healMul: 1.25 }] },
   storage: { name: 'Storage Pit', faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
-  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: true },
+  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
+  quarry: { name: 'Stone Quarry', faction: 'keeper', size: 2, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
   relay: { name: 'Power Relay', faction: 'keeper', size: 1, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 5, link: 9 } },
   warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'],
     upgrades: [
-      { name: 'Shadow Spire', cost: { stone: 150, gold: 150, iron: 50 }, time: 30, era: 2, pop: 3, trains: ['shade', 'warlock'] },
-      { name: 'Beast Den', cost: { stone: 200, iron: 100 }, time: 35, era: 3, pop: 4, trains: ['horror', 'fiend'] },
+      { name: 'Shadow Spire', cost: { stone: 150, gold: 100, iron: 60 }, time: 30, era: 2, pop: 3, trains: ['shade', 'warlock'] },
+      { name: 'Beast Den', cost: { stone: 200, gold: 100, crystal: 50 }, time: 35, era: 3, pop: 4, trains: ['horror', 'fiend'] },
     ] },
-  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
+  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
   forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
   portal: { name: 'Hero Portal', faction: 'hero', size: 3, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
@@ -180,8 +182,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ name: 'Greater Hex', cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.', cost: { gold: 150, souls: 10 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
-      { name: 'Soul Siphon', text: 'Bolts arc between up to four heroes.', cost: { gold: 150, souls: 15 }, time: 30, era: 2, attack: { damage: 20, chain: 3 } },
+      { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.', cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
+      { name: 'Soul Siphon', text: 'Bolts arc between up to four heroes.', cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 20, chain: 3 } },
     ],
   },
   mortar: {
@@ -197,8 +199,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ name: 'Heavy Mortar', cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
-      { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.', cost: { fungus: 200, iron: 80 }, time: 35, era: 3, attack: { splash: 2.5, slow: 2 } },
-      { name: 'Boulder Thrower', text: 'Crushing shells for packed, armored columns.', cost: { stone: 250, iron: 120 }, time: 35, era: 3, attack: { damage: 85, splash: 1.2, cooldown: 4.5 } },
+      { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.', cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 2.5, slow: 2 } },
+      { name: 'Boulder Thrower', text: 'Crushing shells for packed, armored columns.', cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 1.2, cooldown: 4.5 } },
     ],
   },
   totem: {
@@ -206,14 +208,14 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     faction: 'keeper',
     size: 1,
     hp: 400,
-    cost: { stone: 80, souls: 10 },
+    cost: { stone: 80, iron: 30 },
     buildTime: 12,
     era: 2,
     attack: { damage: 0, range: 3.5, cooldown: 1, aura: true, slow: 1.2, air: true },
-    upgrades: [{ name: 'Deep Gloom', cost: { stone: 100, souls: 20 }, time: 25, era: 2 }],
+    upgrades: [{ name: 'Deep Gloom', cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Dread Totem', text: 'A far wider pall of slowing dread.', cost: { souls: 40, gold: 100 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
-      { name: 'Hush Totem', text: 'Priests in range cannot heal.', cost: { souls: 40, gold: 100 }, time: 30, era: 3, attack: { silence: true } },
+      { name: 'Dread Totem', text: 'A far wider pall of slowing dread.', cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
+      { name: 'Hush Totem', text: 'Priests in range cannot heal.', cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
     ],
   },
   geyser: {
@@ -229,8 +231,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ name: 'Great Geyser', cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 3, attack: { damage: 28, splash: 2, magic: true } },
-      { name: 'Whirlpool', text: 'Holds a whole column in place for ages.', cost: { stone: 150, gold: 80 }, time: 30, era: 3, attack: { range: 5.5, slow: 5 } },
+      { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.', cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 2, magic: true } },
+      { name: 'Whirlpool', text: 'Holds a whole column in place for ages.', cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 5.5, slow: 5 } },
     ],
   },
   magma: {
@@ -238,16 +240,16 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     faction: 'keeper',
     size: 2,
     hp: 900,
-    cost: { stone: 150, iron: 100, gold: 80 },
+    cost: { stone: 150, gold: 80, crystal: 50 },
     buildTime: 30,
     era: 3,
     near: Tile.Lava,
     attack: { damage: 60, range: 6, cooldown: 4, splash: 1.5 },
     garrison: 2,
-    upgrades: [{ name: 'Magma Battery', cost: { iron: 150, gold: 100 }, time: 35, era: 3 }],
+    upgrades: [{ name: 'Magma Battery', cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     branches: [
-      { name: 'Eruption', text: 'Huge molten blasts.', cost: { iron: 200, souls: 30 }, time: 40, era: 3, attack: { damage: 90, splash: 2.5 } },
-      { name: 'Flame Jet', text: 'A constant stream of fire that melts through armor.', cost: { iron: 200, souls: 30 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 4.5, splash: 0, magic: true } },
+      { name: 'Eruption', text: 'Huge molten blasts.', cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 90, splash: 2.5 } },
+      { name: 'Flame Jet', text: 'A constant stream of fire that melts through armor.', cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 4.5, splash: 0, magic: true } },
     ],
   },
   prism: {
@@ -273,23 +275,23 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     faction: 'keeper',
     size: 2,
     hp: 800,
-    cost: { souls: 60, iron: 120, gold: 150 },
+    cost: { souls: 60, gold: 150 },
     buildTime: 35,
     era: 4,
     attack: { damage: 60, range: 11, cooldown: 3, magic: true, air: true },
     garrison: 2,
-    upgrades: [{ name: 'Open Eye', cost: { souls: 80, iron: 100 }, time: 35, era: 4 }],
+    upgrades: [{ name: 'Open Eye', cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
       { name: 'Doom Gaze', text: 'Annihilates one hero at a time.', cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 150, cooldown: 4.5 } },
       { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave.', cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5 } },
     ],
   },
-  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, iron: 20 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
+  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
   tar: { name: 'Tar Pit', faction: 'keeper', size: 1, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
-  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, iron: 30, gold: 20 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
+  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'relay', 'warpit', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'quarry', 'relay', 'warpit', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
 
 export interface TechDef {
   name: string;
@@ -303,16 +305,16 @@ export interface TechDef {
 export const TECHS: Record<TechId, TechDef> = {
   era2: { name: 'Advance to the Warren', description: 'Unlocks the Archive, Forge and the Shadow Spire upgrade of the War Pit', cost: { gold: 300, fungus: 300, stone: 200 }, time: 40, era: 1 },
   era3: { name: 'Advance to the Deep Hold', description: 'Unlocks the Beast Den upgrade of the War Pit and stronger tower upgrades', cost: { gold: 600, fungus: 500, iron: 150 }, time: 60, era: 2, requires: 'era2' },
-  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, iron: 300, souls: 80 }, time: 80, era: 3, requires: 'era3' },
-  tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100 }, time: 30, era: 2 },
-  bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100 }, time: 25, era: 2 },
-  fungalBloom: { name: 'Fungal Bloom', description: 'Farms yield 50% more fungus', cost: { fungus: 150, gold: 50 }, time: 30, era: 2 },
-  sporecraft: { name: 'Sporecraft', description: 'Unlocks the Spore Mortar', cost: { fungus: 200, gold: 100 }, time: 35, era: 2 },
+  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, crystal: 120 }, time: 80, era: 3, requires: 'era3' },
+  tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100, iron: 30 }, time: 30, era: 2 },
+  bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100, iron: 20 }, time: 25, era: 2 },
+  fungalBloom: { name: 'Fungal Bloom', description: 'Farms yield 50% more fungus', cost: { fungus: 150, gold: 50, iron: 20 }, time: 30, era: 2 },
+  sporecraft: { name: 'Sporecraft', description: 'Unlocks the Spore Mortar', cost: { fungus: 200, gold: 100, iron: 30 }, time: 35, era: 2 },
   runecraft: { name: 'Runecraft', description: 'Unlocks the Prism Tower', cost: { crystal: 50, gold: 200 }, time: 45, era: 3 },
   claws1: { name: 'Sharpened Claws', description: '+3 damage for fighters', cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
   hide1: { name: 'Iron Hide', description: '+1 armor for fighters', cost: { iron: 120, gold: 80 }, time: 35, era: 2 },
-  claws2: { name: 'Rending Claws', description: '+3 more damage for fighters', cost: { iron: 200, gold: 200 }, time: 45, era: 3, requires: 'claws1' },
-  hide2: { name: 'Obsidian Hide', description: '+2 more armor for fighters', cost: { iron: 250, gold: 150 }, time: 45, era: 3, requires: 'hide1' },
+  claws2: { name: 'Rending Claws', description: '+3 more damage for fighters', cost: { gold: 200, crystal: 60 }, time: 45, era: 3, requires: 'claws1' },
+  hide2: { name: 'Obsidian Hide', description: '+2 more armor for fighters', cost: { gold: 150, crystal: 70 }, time: 45, era: 3, requires: 'hide1' },
 };
 
 /** Seconds a Digling needs to dig out a tile of this kind. */
@@ -358,6 +360,9 @@ export const CONFIG = {
   hungryDamageMul: 0.5,
   farmWork: 6,
   farmYield: 25,
+  quarryYield: 20,
+  /** Gold every finished, powered Burrow earns per second: the steady gold income. */
+  burrowGold: 0.2,
   maxBuilders: 3,
   demolishRefund: 0.5,
 

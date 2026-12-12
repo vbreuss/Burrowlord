@@ -88,6 +88,7 @@ export class Game {
   abandoned = false;
   private nextId = 1;
   private upkeepDebt = 0;
+  private goldOwed = 0;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   private popWarned = false;
@@ -477,8 +478,13 @@ export class Game {
     return CONFIG.carry[r] * (this.techs.has('bigPacks') ? 1.5 : 1);
   }
 
-  farmYield(): number {
-    return CONFIG.farmYield * (this.techs.has('fungalBloom') ? 1.5 : 1);
+  farmYield(r: Resource): number {
+    return r === 'stone' ? CONFIG.quarryYield : CONFIG.farmYield * (this.techs.has('fungalBloom') ? 1.5 : 1);
+  }
+
+  /** Gold per second from finished, powered Burrows. */
+  goldIncome(): number {
+    return this.buildings.filter((b) => b.kind === 'burrow' && b.built && !b.dead && this.isPowered(b)).length * CONFIG.burrowGold;
   }
 
   damageOf(u: Unit): number {
@@ -881,6 +887,7 @@ export class Game {
     this.time += dt;
     this.waves?.update(this, dt);
     this.updateUpkeep(dt);
+    this.updateIncome(dt);
     this.refillDiglings(dt);
     this.refreshPower();
     this.updateBuildings(dt);
@@ -1209,6 +1216,14 @@ export class Game {
     this.refillTimer = CONFIG.diglingRefill;
     this.spawnUnit('digling', spot);
     this.log('The Ember Core grew a new Digling.');
+  }
+
+  private updateIncome(dt: number): void {
+    this.goldOwed += this.goldIncome() * dt;
+    const paid = Math.floor(this.goldOwed);
+    if (paid === 0) return;
+    this.earn('gold', paid);
+    this.goldOwed -= paid;
   }
 
   private updateUpkeep(dt: number): void {
