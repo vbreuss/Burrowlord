@@ -57,7 +57,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }
 
-const NO_POWER = 'Needs power: build near the Ember Core or a Power Relay.';
+const NO_POWER = 'Needs power: build near the Ember Core or an Ember Brazier.';
 
 export class Game {
   readonly rng: Rng;

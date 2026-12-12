@@ -637,7 +637,7 @@ export class Hud {
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')
-        return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
+        return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
       const tier = RESOURCE_ERA[r] === 1 ? 'Basic resource: never runs out.' : `Rare resource: needed from Era ${ROMAN[RESOURCE_ERA[r]]} (${ERA_NAMES[RESOURCE_ERA[r]]}) on.`;
       const stored = r === 'stone' ? `<br>Stored: <b>${Math.floor(game.resources.stone)} / ${game.stoneCap()}</b>. Each Storage Pit holds ${CONFIG.stonePerPit} more; stone beyond that is lost.` : '';
