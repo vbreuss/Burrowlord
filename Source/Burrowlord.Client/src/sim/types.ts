@@ -20,7 +20,7 @@ export enum Tile {
   Chasm,
 }
 
-export const RESOURCES = ['gold', 'stone', 'iron', 'fungus', 'souls', 'crystal'] as const;
+export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls'] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 

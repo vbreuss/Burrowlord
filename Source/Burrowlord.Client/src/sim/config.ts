@@ -341,6 +341,9 @@ export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
 /** The Ember Core's era advances, researched one after another. */
 export const ERA_TECHS: TechId[] = ['era2', 'era3', 'era4'];
 
+/** The era whose buildings first need this resource: era 1 means a basic, replenishable resource; later ones are rare. */
+export const RESOURCE_ERA: Record<Resource, number> = { gold: 1, stone: 1, fungus: 1, iron: 2, crystal: 3, souls: 4 };
+
 export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 export const CONFIG = {

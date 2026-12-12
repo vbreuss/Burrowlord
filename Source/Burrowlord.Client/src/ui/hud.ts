@@ -1,5 +1,5 @@
 import type { GameRenderer } from '../render/renderer';
-import { BUILDINGS, CONFIG, ERA_NAMES, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CONFIG, ERA_NAMES, RESOURCE_ERA, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
@@ -10,8 +10,8 @@ import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type Buildin
 
 const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
 const RESOURCE_TEXT: Record<Resource, string> = {
-  gold: 'Dig gold seams (the glowing yellow walls).',
-  stone: 'Dig plain earth.',
+  gold: 'Every powered Burrow earns a steady trickle; gold seams (the glowing yellow walls) give a bonus.',
+  stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
   iron: 'Dig iron veins (the bluish speckled walls).',
   fungus: `Grown in Fungus Farms, tended by Diglings. Every fighter eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
   souls: 'Harvested from slain heroes and razed hero buildings.',
@@ -125,7 +125,8 @@ export class Hud {
     root.insertAdjacentHTML(
       'beforeend',
       `<div id="res" class="leather" data-el="res">
-        ${RESOURCES.map((r) => `<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        <span class="sep"></span>
         <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b></span>
         <span class="pill" data-tip="r:score">★ <b data-el="score"></b></span>
         <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
@@ -251,6 +252,7 @@ export class Hud {
       const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
       this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? `+${Math.round(rates[r])}` : '', eaten > 0 ? `−${eaten}` : ''].filter(Boolean).join(' ');
       this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry));
+      this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
     this.el.score.textContent = String(game.score());
@@ -547,7 +549,8 @@ export class Hud {
       if (id === 'power')
         return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
-      return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
+      const tier = RESOURCE_ERA[r] === 1 ? 'Basic resource: never runs out.' : `Rare resource: needed from Era ${ROMAN[RESOURCE_ERA[r]]} (${ERA_NAMES[RESOURCE_ERA[r]]}) on.`;
+      return `<b>${RESOURCE_NAMES[r]}</b><br><span class="dim">${tier}</span><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
     }
     if (kind === 'menu') {
       const s = Number(id);
