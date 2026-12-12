@@ -59,18 +59,22 @@ export class Hud {
         <span class="stat" data-el="raid"></span>
         <span class="stat dim" data-el="clock"></span>
       </div>
-      <div id="buildbar" data-el="buildbar"></div>
-      <div id="toolbar"></div>
       <div id="panel" data-el="panel"></div>
-      <div id="hand" data-el="hand"></div>
-      <div id="selection" data-el="selection">
-        <span data-el="selCount"></span>
-        <button data-el="selAggressive"><span class="key">F</span>Aggressive</button>
-        <button data-el="selGuard"><span class="key">G</span>Guard here</button>
-        <button data-el="selRetreat"><span class="key">R</span><span data-el="selRetreatLabel"></span></button>
+      <div id="bottom">
+        <div id="hand" data-el="hand"></div>
+        <div id="selection" data-el="selection">
+          <span data-el="selCount"></span>
+          <button data-el="selAggressive"><span class="key">F</span>Aggressive</button>
+          <button data-el="selGuard"><span class="key">G</span>Guard here</button>
+          <button data-el="selRetreat"><span class="key">R</span><span data-el="selRetreatLabel"></span></button>
+        </div>
+        <div id="feed">
+          <div id="log" data-el="log"></div>
+          <div id="info" data-el="info"></div>
+        </div>
+        <div id="buildbar" data-el="buildbar"></div>
+        <div id="toolbar"></div>
       </div>
-      <div id="log" data-el="log"></div>
-      <div id="info" data-el="info"></div>
       <div id="help">
         <b>Burrowlord</b><br>
         Left-drag: dig marks · 1–4: tools · Esc: cancel<br>

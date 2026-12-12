@@ -40,28 +40,35 @@ body {
   opacity: 0.6;
 }
 
-#toolbar {
+#bottom {
   position: absolute;
+  left: 0;
+  right: 0;
   bottom: 14px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 6px;
+  pointer-events: none;
 }
 
+#toolbar,
 #buildbar {
-  position: absolute;
-  bottom: 74px;
-  left: 50%;
-  transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
+  max-width: calc(100% - 28px);
+  pointer-events: auto;
 }
 
-#buildbar button {
-  min-width: 96px;
-  padding: 5px 8px;
-  font-size: 13px;
+#feed {
+  align-self: stretch;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 0 14px;
 }
 
 #toolbar button,
@@ -79,6 +86,13 @@ body {
   flex-direction: column;
   align-items: center;
   min-width: 78px;
+}
+
+#buildbar button {
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 13px;
+  white-space: nowrap;
 }
 
 #toolbar button:hover,
@@ -218,10 +232,6 @@ body {
 }
 
 #hand {
-  position: absolute;
-  bottom: 176px;
-  left: 50%;
-  transform: translateX(-50%);
   background: #000a;
   padding: 4px 12px;
   border-radius: 6px;
@@ -229,10 +239,7 @@ body {
 }
 
 #selection {
-  position: absolute;
-  bottom: 130px;
-  left: 50%;
-  transform: translateX(-50%);
+  pointer-events: auto;
   display: none;
   gap: 8px;
   align-items: center;
@@ -263,25 +270,17 @@ body {
 }
 
 #log {
-  position: absolute;
-  left: 14px;
-  bottom: 130px;
-  width: 380px;
+  max-width: 380px;
   font-size: 13px;
   line-height: 1.5;
   text-shadow: 0 1px 2px #000;
-  pointer-events: none;
 }
 
 #info {
-  position: absolute;
-  right: 14px;
-  bottom: 130px;
   max-width: 420px;
   text-align: right;
   font-size: 13px;
   text-shadow: 0 1px 2px #000;
-  pointer-events: none;
 }
 
 .warn {
