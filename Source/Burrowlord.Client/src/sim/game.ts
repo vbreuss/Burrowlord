@@ -665,7 +665,7 @@ export class Game {
    */
   moveBuilding(id: number, x: number, y: number): boolean {
     const b = this.building(id);
-    if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
+    if (!b || b.dead || b.ruined || b.faction !== 'keeper' || b.kind === 'heart') return false;
     const problem = this.placementProblem(b.kind, x, y, b);
     if (problem) {
       this.log(problem);
@@ -1302,6 +1302,7 @@ export class Game {
   /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
+    if (isBuilding(target) && target.ruined) return false;
     if (!isBuilding(target) && this.isSheltered(target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
@@ -1315,6 +1316,7 @@ export class Game {
       if (!isBuilding(target)) this.championRally(target);
       return;
     }
+    if (isBuilding(target) && target.faction === 'keeper' && BUILDINGS[target.kind].attack) return this.ruin(target);
     target.dead = true;
     if (isBuilding(target)) {
       const def = BUILDINGS[target.kind];
@@ -1378,6 +1380,29 @@ export class Game {
   private nearestWalkable(from: number): number {
     const path = findPath(this.grid, from, (i) => this.grid.isWalkable(i), (i) => (this.grid.isOpen(i) ? 1 : Infinity));
     return path ? path[path.length - 1] : from;
+  }
+
+  /** A fallen tower stays as rubble anyone can walk over, so it never walls off a route while it cannot be fought. */
+  private ruin(b: Building): void {
+    this.ejectGarrison(b);
+    b.hp = 0;
+    b.built = false;
+    b.ruined = true;
+    b.cooldown = 0;
+    for (const i of this.footprint(b)) this.grid.setOccupant(i, b.id, true);
+    this.refreshPower();
+    this.log(t().log.towerRuined(t().buildings[b.kind].name));
+  }
+
+  /** Diglings patch up a damaged tower; a ruin rises again once it is whole. */
+  mend(b: Building, amount: number): void {
+    b.hp = Math.min(b.maxHp, b.hp + amount);
+    if (!b.ruined || b.hp < b.maxHp) return;
+    b.ruined = false;
+    b.built = true;
+    this.occupy(b);
+    this.refreshPower();
+    this.log(t().log.repaired(t().buildings[b.kind].name));
   }
 
   private removeBuilding(b: Building): void {

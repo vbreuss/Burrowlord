@@ -484,14 +484,14 @@ export class Hud {
     const def = BUILDINGS[b.kind];
     const tx = t().hud;
     const names = t().buildings[b.kind];
-    const ratio = b.built ? b.hp / b.maxHp : b.progress / def.buildTime;
+    const ratio = b.built || b.ruined ? b.hp / b.maxHp : b.progress / def.buildTime;
     this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
     const reachedUpgrade = game.reachedUpgrades(b).at(-1);
     part('name')!.textContent = b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
-    part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : tx.underConstruction(Math.floor(100 * ratio));
+    part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {
       const { level, max } = levels(game, b);
@@ -781,7 +781,11 @@ export class Hud {
     }
     if (building) {
       const def = BUILDINGS[building.kind];
-      const state = building.built ? tx.hpShort(Math.ceil(building.hp), building.maxHp) : tx.buildingProgress(Math.floor((100 * building.progress) / def.buildTime));
+      const state = building.built
+        ? tx.hpShort(Math.ceil(building.hp), building.maxHp)
+        : building.ruined
+          ? tx.ruinProgress(Math.floor((100 * building.hp) / building.maxHp))
+          : tx.buildingProgress(Math.floor((100 * building.progress) / def.buildTime));
       return `<b>${t().buildings[building.kind].name}</b>${building.faction === 'hero' ? ` · ${tx.heroes}` : ''} · ${state}`;
     }
     if (tile < 0) return '';

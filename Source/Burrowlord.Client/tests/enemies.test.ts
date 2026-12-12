@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { mendable } from '../src/sim/ai';
 import { CONFIG } from '../src/sim/config';
 import { Tile, type Resource } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
@@ -251,6 +252,43 @@ describe('tower repair', () => {
     expect(tower.hp).toBe(tower.maxHp / 2);
 
     hero.dead = true;
+    expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
+  });
+
+  it('leaves a destroyed tower as a harmless, walkable ruin that Diglings rebuild to a working tower', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 8, 2, true);
+    const hero = g.spawnUnit('squire', g.grid.idx(12, 2));
+    hero.stance = 'guard';
+    hero.anchor = g.grid.idx(12, 2);
+    g.damage(tower, 1e6);
+    expect(g.buildings, 'a ruin stays on the map').toContain(tower);
+    expect(tower.ruined).toBe(true);
+    expect(g.canHit(hero, tower), 'heroes leave rubble alone').toBe(false);
+    expect(g.grid.isWalkable(g.grid.idx(8, 2)), 'rubble never walls off a route').toBe(true);
+    run(g, 2);
+    expect(hero.hp, 'a ruin does not shoot').toBe(hero.maxHp);
+
+    hero.dead = true;
+    g.spawnUnit('digling', g.grid.idx(4, 3));
+    expect(runUntil(g, () => tower.built, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(tower.ruined).toBe(false);
+    expect(tower.hp).toBe(tower.maxHp);
+    expect(g.grid.isWalkable(g.grid.idx(8, 2)), 'the repaired tower blocks its ground again').toBe(false);
+  });
+
+  it('lets Diglings ignore heroes carrying spoils home and repair towers in their path', () => {
+    const g = raid();
+    const tower = g.addBuilding('bonetower', 8, 2, true);
+    tower.hp = tower.maxHp / 2;
+    const digling = g.spawnUnit('digling', g.grid.idx(6, 3));
+    const carrier = g.spawnUnit('knight', g.grid.idx(9, 4));
+    carrier.escaping = true;
+    carrier.shard = 10;
+    expect(g.distanceTo(carrier, tower)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);
+    expect(mendable(g, tower), 'a carrier cannot attack, so repairs ahead of it are safe').toBe(true);
+    g.step(0.05);
+    expect(digling.activity, 'a carrier is no reason to run').not.toBe('flee');
     expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
   });
 });
