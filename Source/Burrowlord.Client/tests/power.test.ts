@@ -145,6 +145,16 @@ describe('moving buildings', () => {
     expect(g.popCap()).toBe(cap);
   });
 
+  it('is rebuilt only to the health it had, so moving never repairs it', () => {
+    const g = game();
+    const burrow = g.addBuilding('burrow', 5, 1, true);
+    burrow.hp = burrow.maxHp / 2;
+    expect(tryMove(g, burrow, g.grid.idx(9, 3))).toBe(true);
+    g.spawnUnit('digling', g.grid.idx(5, 4));
+    expect(runUntil(g, () => burrow.built, 60)).not.toBeNull();
+    expect(burrow.hp).toBeCloseTo(burrow.maxHp / 2, 0);
+  });
+
   it('may overlap its own spot, but needs free open floor and never moves the Heart', () => {
     const g = game();
     const burrow = g.addBuilding('burrow', 5, 1, true);

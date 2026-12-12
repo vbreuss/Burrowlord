@@ -646,7 +646,8 @@ export class Game {
     b.y = y;
     b.built = false;
     b.progress = 0;
-    b.hp = Math.max(1, Math.round(b.maxHp * 0.1));
+    b.hpTarget = b.hp;
+    b.hp = Math.max(1, Math.round(b.hp * 0.1));
     b.rally = -1;
     b.cooldown = 0;
     this.occupy(b);
@@ -998,9 +999,11 @@ export class Game {
     if (b.built) return;
     const def = BUILDINGS[b.kind];
     b.progress += seconds;
-    b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.9 * seconds) / def.buildTime);
+    const target = b.hpTarget ?? b.maxHp;
+    b.hp = Math.min(target, b.hp + (target * 0.9 * seconds) / def.buildTime);
     if (b.progress >= def.buildTime) {
       b.built = true;
+      b.hpTarget = undefined;
       if (b.faction === 'keeper') this.log(`${def.name} completed.`);
       this.refreshPower();
     }
@@ -1208,6 +1211,7 @@ export class Game {
   }
 
   private updateUpkeep(dt: number): void {
+    if (this.upkeep() === 0) this.hungry = false;
     this.upkeepDebt += this.upkeep() * dt;
     const due = Math.floor(this.upkeepDebt);
     if (due === 0) return;

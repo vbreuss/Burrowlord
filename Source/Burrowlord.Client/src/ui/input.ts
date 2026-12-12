@@ -1,6 +1,6 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX } from '../render/renderer';
-import { KEEPER_BUILDINGS } from '../sim/config';
+import { CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, Stance } from '../sim/types';
 import { HOTKEYS } from './text';
@@ -9,14 +9,16 @@ import {
   buildingActions,
   commandAt,
   edgeScroll,
+  leftReleaseAction,
   placementRect,
   rightClickAction,
   runAction,
   rangeMarks,
   selectInRect,
-  TOOLS,
+  TRAY,
   tryMove,
   tryPlace,
+  type BuildingAction,
   type Rect,
   type Tool,
 } from './tools';
@@ -25,6 +27,8 @@ const PAN_SPEED = 12;
 const EDGE_MARGIN = 40;
 /** The HUD panels sit this far from the screen edge, so only the strip outside them scrolls while hovering a panel. */
 const HUD_EDGE_MARGIN = 10;
+/** How far the pointer must travel with a creature held down before it counts as carrying rather than clicking. */
+const CARRY_THRESHOLD = 6;
 
 const PAN_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -37,7 +41,16 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, command: 0x66ff88, banner: 0xff4433, demolish: 0xff4444, wall: 0xffa040 };
+const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, banner: 0xff4433, wall: 0xffa040 };
+
+/** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
+function actionProblem(game: Game, b: Building, action: BuildingAction): string {
+  if (!b.built) return 'It is still under construction.';
+  if (!game.isPowered(b)) return 'It has no power.';
+  if (b.queue.length >= CONFIG.queueLimit) return 'Its queue is full.';
+  if (action.type === 'tech' && game.techs.has(action.tech)) return 'Already researched.';
+  return 'Not unlocked yet, or not enough resources.';
+}
 
 export class Input {
   tool: Tool = 'dig';
@@ -52,6 +65,10 @@ export class Input {
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
   readonly selection = new Set<number>();
   private dragStart = -1;
+  /** The last tile the pointer was over during a drag, so releasing it off the map still uses the drag. */
+  private dragEnd = -1;
+  /** A creature pressed with the left button: a click selects it, dragging picks it up. */
+  private press: { id: number; x: number; y: number; carrying: boolean } | null = null;
   private readonly keys = new Set<string>();
   private middleDrag: { x: number; y: number } | null = null;
   private pointer = { x: 0, y: 0 };
@@ -90,6 +107,13 @@ export class Input {
   setTool(tool: Tool): void {
     this.tool = tool;
     this.placing = null;
+  }
+
+  /** Picks the wall or banner order from the build menu. */
+  chooseTool(tool: Tool): void {
+    this.setTool(tool);
+    this.trayOpen = false;
+    this.selectedBuildingId = -1;
   }
 
   startPlacing(kind: BuildingKind): void {
@@ -141,6 +165,7 @@ export class Input {
     }
     if (dx || dz) this.renderer.pan(Math.sign(dx) * PAN_SPEED * dt, Math.sign(dz) * PAN_SPEED * dt);
     this.hover = this.renderer.pick(this.pointer.x, this.pointer.y);
+    if (this.dragStart >= 0 && this.hover.tile >= 0) this.dragEnd = this.hover.tile;
 
     this.placementProblem = null;
     const moving = this.moving;
@@ -165,11 +190,20 @@ export class Input {
       this.renderer.pan(-(e.clientX - this.middleDrag.x) * 0.03, -(e.clientY - this.middleDrag.y) * 0.03);
       this.middleDrag = { x: e.clientX, y: e.clientY };
     }
+    const press = this.press;
+    if (press && !press.carrying && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CARRY_THRESHOLD) {
+      const game = this.getGame();
+      if (game.pickUp(press.id)) press.carrying = true;
+      else {
+        if (game.hand.length >= CONFIG.handCapacity) game.log('Your hand is full. Drop someone first.');
+        this.press = null;
+      }
+    }
   }
 
   private onDown(e: PointerEvent): void {
-    if (this.menuOpen) return;
     const game = this.getGame();
+    if (this.menuOpen || game.status !== 'playing') return;
     this.pointer = { x: e.clientX, y: e.clientY };
     this.hover = this.renderer.pick(e.clientX, e.clientY);
     const { tile, unit, building } = this.hover;
@@ -180,14 +214,11 @@ export class Input {
       if (this.placing) {
         const moving = this.moving;
         if (tile >= 0 && (moving ? tryMove(game, moving, tile) : tryPlace(game, this.placing, tile))) this.setTool('dig');
-      } else if (this.tool === 'command' && unit && game.commandable([unit.id]).length > 0) {
-        if (!e.shiftKey) this.selection.clear();
-        this.selection.add(unit.id);
-        this.selectedBuildingId = -1;
-      } else if (this.tool !== 'command' && unit && unit.faction === 'keeper') {
-        game.pickUp(unit.id);
+      } else if (this.tool === 'dig' && unit && unit.faction === 'keeper') {
+        this.press = { id: unit.id, x: e.clientX, y: e.clientY, carrying: false };
       } else if (tile >= 0) {
         this.dragStart = tile;
+        this.dragEnd = tile;
       }
     } else if (e.button === 2) {
       const selected = this.selectedBuilding;
@@ -196,14 +227,17 @@ export class Input {
         case 'cancelPlacing':
           this.placing = null;
           break;
+        case 'cancelTool':
+          this.setTool('dig');
+          break;
         case 'drop':
-          if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on free red floor.');
+          if (!game.drop(tile)) game.log('You can only drop units on free red floor.');
           break;
         case 'command':
           commandAt(game, [...this.selection], tile, unit ?? building);
           break;
         case 'rally':
-          if (tile >= 0 && !game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground or one of your towers.');
+          if (!game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground or one of your towers.');
           break;
         case 'slap':
           game.slap(unit!.id);
@@ -214,26 +248,43 @@ export class Input {
 
   private onUp(e: PointerEvent): void {
     if (e.button === 1) this.middleDrag = null;
-    if (e.button !== 0 || this.dragStart < 0) return;
+    if (e.button !== 0) return;
+    const game = this.getGame();
+    const press = this.press;
+    this.press = null;
+    if (press) {
+      if (press.carrying) {
+        if (!game.drop(this.hover.tile)) game.log('You can only drop units on free red floor. Right-click there to drop them.');
+      } else if (game.commandable([press.id]).length > 0) {
+        if (!e.shiftKey) this.selection.clear();
+        this.selection.add(press.id);
+        this.selectedBuildingId = -1;
+      }
+      return;
+    }
+    if (this.dragStart < 0) return;
     const rect = this.dragRect();
     this.dragStart = -1;
-    const game = this.getGame();
-    const clicked = rect.x0 === rect.x1 && rect.y0 === rect.y1 ? game.buildingAt(game.grid.idx(rect.x0, rect.y0)) : undefined;
-    if (clicked && (this.tool === 'dig' || this.tool === 'command')) {
-      this.selectedBuildingId = clicked.id;
-      this.selection.clear();
-      return;
+    switch (leftReleaseAction(game, this.tool, rect)) {
+      case 'selectBuilding':
+        this.selectedBuildingId = game.buildingAt(game.grid.idx(rect.x0, rect.y0))!.id;
+        this.selection.clear();
+        break;
+      case 'selectUnits':
+        if (!e.shiftKey) this.selection.clear();
+        for (const id of selectInRect(game, rect)) this.selection.add(id);
+        this.selectedBuildingId = -1;
+        break;
+      case 'apply':
+        applyTool(game, this.tool, rect);
+        if (this.tool === 'banner') this.setTool('dig');
+        break;
     }
-    if (this.tool === 'command') {
-      if (!e.shiftKey) this.selection.clear();
-      for (const id of selectInRect(game, rect)) this.selection.add(id);
-      if (this.selection.size > 0) this.selectedBuildingId = -1;
-      return;
-    }
-    applyTool(game, this.tool, rect);
   }
 
   private onKey(e: KeyboardEvent): void {
+    const game = this.getGame();
+    if (game.status !== 'playing') return;
     if (e.code === 'Escape') {
       const busy = !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || this.helpOpen || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
@@ -247,25 +298,31 @@ export class Input {
       this.keys.add(e.code);
       e.preventDefault();
     }
+    if (e.repeat) return;
     if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
     if (e.code === 'KeyB') {
       this.trayOpen = !this.trayOpen;
       this.placing = null;
       return;
     }
-    const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     const building = this.selectedBuilding;
+    if ((e.code === 'Delete' || e.code === 'Backspace') && building) {
+      if (building.kind === 'heart') game.log('The Ember Core cannot be demolished.');
+      else if (game.demolish(building.id)) this.selectedBuildingId = -1;
+      return;
+    }
+    const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     if (slot >= 0 && this.trayOpen) {
-      if (KEEPER_BUILDINGS[slot]) this.startPlacing(KEEPER_BUILDINGS[slot]);
+      const item = TRAY[slot];
+      if (item === 'wall' || item === 'banner') this.chooseTool(item);
+      else if (item) this.startPlacing(item);
       return;
     }
     if (slot >= 0 && building) {
       const action = buildingActions(building)[slot];
-      if (action) runAction(this.getGame(), building, action);
+      if (action && !runAction(game, building, action)) game.log(actionProblem(game, building, action));
       return;
     }
-    const n = Number(e.key);
-    if (n >= 1 && n <= TOOLS.length) this.setTool(TOOLS[n - 1]);
     if (e.code === 'Space') {
       e.preventDefault();
       this.onTogglePause();
@@ -277,7 +334,7 @@ export class Input {
 
   private dragRect(): Rect {
     const g = this.getGame().grid;
-    const end = this.hover.tile >= 0 ? this.hover.tile : this.dragStart;
+    const end = this.dragEnd >= 0 ? this.dragEnd : this.dragStart;
     return { x0: g.x(this.dragStart), y0: g.y(this.dragStart), x1: g.x(end), y1: g.y(end) };
   }
 }

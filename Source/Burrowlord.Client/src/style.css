@@ -635,3 +635,35 @@ button {
     box-shadow: 0 0 10px #ffb84088;
   }
 }
+#tray,
+#menu > div {
+  position: relative;
+}
+
+#tray .close,
+#help .close,
+#card .close,
+#menu .close {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 22px;
+  height: 22px;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #0006;
+  color: #e8d8c0;
+  font-size: 16px;
+  line-height: 22px;
+  cursor: pointer;
+}
+
+#tray .close:hover,
+#help .close:hover,
+#card .close:hover,
+#menu .close:hover {
+  background: #a3322a;
+  color: #fff;
+}

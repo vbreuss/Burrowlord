@@ -161,6 +161,8 @@ export interface Building {
   branch: number;
   /** Creatures sheltering inside; they are off the map until released. */
   garrison: Unit[];
+  /** HP a moved building is rebuilt to: moving it never repairs it. */
+  hpTarget?: number;
   dead: boolean;
 }
 

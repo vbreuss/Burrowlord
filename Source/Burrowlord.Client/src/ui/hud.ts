@@ -1,20 +1,18 @@
 import type { GameRenderer } from '../render/renderer';
-import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CONFIG, ERA_NAMES, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON } from './text';
-import { buildingActions, runAction, TOOLS, type BuildingAction, type Tool } from './tools';
+import { buildingActions, runAction, trainsFighters, TRAY, type BuildingAction, type Tool } from './tools';
 
-const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'War Banner', demolish: 'Demolish', wall: 'Wall' };
-const TOOL_TEXT: Record<Tool, string> = {
-  dig: 'Drag over walls to mark them. Diglings dig them out and haul the loot home.',
-  command: 'Drag to select creatures, right-click to move or attack.',
-  banner: 'Plant a banner your idle creatures gather at. Costs gold over time.',
-  demolish: 'Click one of your buildings to tear it down for half its cost.',
-  wall: 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel.',
+type Order = Exclude<Tool, 'dig'>;
+const TOOL_LABEL: Record<Order, string> = { banner: 'War Banner', wall: 'Walls' };
+const TOOL_TEXT: Record<Order, string> = {
+  banner: 'Click open floor to plant a banner your idle creatures gather at. Costs gold over time; click it again to take it down.',
+  wall: 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.',
 };
 const RESOURCE_TEXT: Record<Resource, string> = {
   gold: 'Dig gold seams (the glowing yellow walls).',
@@ -108,7 +106,6 @@ const own = (b: Building) => b.faction === 'keeper';
 
 export class Hud {
   private readonly el: Record<string, HTMLElement> = {};
-  private readonly toolButtons = new Map<Tool, HTMLElement>();
   private readonly trayCards = new Map<BuildingKind, HTMLElement>();
   private readonly minimap: Minimap;
   private readonly rates = new RateTracker();
@@ -155,7 +152,7 @@ export class Hud {
           <button data-el="selGuard"><kbd>G</kbd>Guard here</button>
           <button data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
         </div>
-        <div id="tray" class="leather" data-el="tray"></div>
+        <div id="tray" class="leather" data-el="tray"><button class="close" data-el="trayClose" title="Close">×</button></div>
       </div>
       <div id="dock" class="leather" data-el="dock"></div>
       <div id="right">
@@ -163,29 +160,26 @@ export class Hud {
         <div id="mapframe" class="leather" data-el="mapframe"></div>
       </div>
       <div id="help" class="parchment" data-el="help">
+        <button class="close" data-el="helpClose" title="Close">×</button>
         <h4>How to rule</h4>
-        <b>Dig</b>: drag over walls · Diglings dig and haul<br>
-        <b>B</b>: build menu · click a building to train &amp; research<br>
-        <b>Q E R T Y U I O P</b>: slots in the build menu or building card<br>
-        Right-click ground with a building selected: rally point<br>
-        <b>Command (2)</b>: select creatures, right-click to move / attack<br>
-        Left-click creature: pick up · right-click: drop / slap<br>
+        Drag over earth: mark it for digging · Diglings dig and haul<br>
+        Click a creature or drag over floor: select · right-click: move / attack / man a tower<br>
+        Drag a creature: carry it in your hand · release on red floor to drop · right-click a creature: slap<br>
+        <b>B</b>: build menu, also walls and the War Banner<br>
+        Click a building: train, research, upgrade, move or demolish (<b>Del</b>)<br>
+        <b>Q E T Y U I O P …</b>: slots in the build menu or building card<br>
+        Right-click ground with a War Pit or Spire selected: rally point<br>
+        <b>F G R</b>: selected creatures attack / guard / retreat when hurt<br>
         WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
         Space: pause · Esc: menu · M: music · H: this help
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
-      <div id="menu" data-el="menu"><div class="parchment"><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
+      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
-    TOOLS.forEach((tool, k) => {
-      const b = this.round(TOOL_ICON[tool], String(k + 1), `tool:${tool}`);
-      b.addEventListener('click', () => this.input.setTool(tool));
-      this.toolButtons.set(tool, b);
-    });
-    this.el.dock.insertAdjacentHTML('beforeend', '<span class="sep"></span>');
     this.round('🏗️', 'B', 'tool:build').addEventListener('click', () => {
       this.input.trayOpen = !this.input.trayOpen;
       this.input.placing = null;
@@ -193,14 +187,20 @@ export class Hud {
     this.round('🎵', 'M', 'tool:music').addEventListener('click', () => this.actions.toggleMusic());
     this.round('❔', 'H', 'tool:help').addEventListener('click', () => (this.input.helpOpen = !this.input.helpOpen));
 
-    KEEPER_BUILDINGS.forEach((kind, k) => {
+    TRAY.forEach((item, k) => {
       const card = document.createElement('div');
       card.className = 'bcard';
-      card.dataset.tip = `b:${kind}`;
-      card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[kind]}</div><div class="nm">${BUILDINGS[kind].name}</div><div class="ct"></div>`;
-      card.addEventListener('click', () => this.input.startPlacing(kind));
+      if (item === 'wall' || item === 'banner') {
+        card.dataset.tip = `tool:${item}`;
+        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${TOOL_ICON[item]}</div><div class="nm">${TOOL_LABEL[item]}</div><div class="ct">${item === 'banner' ? formatCost(CONFIG.bannerCost) : ''}</div>`;
+        card.addEventListener('click', () => this.input.chooseTool(item));
+      } else {
+        card.dataset.tip = `b:${item}`;
+        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${BUILDINGS[item].name}</div><div class="ct"></div>`;
+        card.addEventListener('click', () => this.input.startPlacing(item));
+        this.trayCards.set(item, card);
+      }
       this.el.tray.appendChild(card);
-      this.trayCards.set(kind, card);
     });
 
     for (const panel of [this.el.res, this.el.status, this.el.dock, this.el.tray, this.el.card]) {
@@ -212,6 +212,9 @@ export class Hud {
     this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
     this.el.newMap.addEventListener('click', () => this.actions.newGame());
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.helpClose.addEventListener('click', () => (this.input.helpOpen = false));
+    this.el.trayClose.addEventListener('click', () => (this.input.trayOpen = false));
     this.el.restartMap.addEventListener('click', () => this.actions.newGame(getGame().seed));
     this.el.menuNewMap.addEventListener('click', () => this.actions.newGame());
     this.el.quit.addEventListener('click', () => {
@@ -219,8 +222,12 @@ export class Hud {
       getGame().abandon();
     });
     this.el.seed.addEventListener('click', () => {
-      void navigator.clipboard?.writeText(location.href);
-      getGame().log('Link to this map copied. Send it to a friend and compare scores!');
+      const game = getGame();
+      const copied = navigator.clipboard?.writeText(location.href) ?? Promise.reject(new Error('no clipboard'));
+      copied.then(
+        () => game.log('Link to this map copied. Send it to a friend and compare scores!'),
+        () => game.log(`Could not copy the link. Share map #${game.seed}: ${location.href}`),
+      );
     });
     this.el.idle.addEventListener('click', () => {
       if (!this.idle.length) return;
@@ -277,8 +284,7 @@ export class Hud {
     }
     this.el.clock.textContent = formatTime(game.time);
 
-    for (const [tool, button] of this.toolButtons) button.classList.toggle('on', !this.input.placing && !this.input.trayOpen && tool === this.input.tool);
-    this.el.dock.querySelector('[data-tip="tool:build"]')!.classList.toggle('on', this.input.trayOpen || !!this.input.placing);
+    this.el.dock.querySelector('[data-tip="tool:build"]')!.classList.toggle('on', this.input.trayOpen || !!this.input.placing || this.input.tool !== 'dig');
     this.el.dock.querySelector('[data-tip="tool:music"]')!.classList.toggle('off', !musicOn);
     this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
 
@@ -302,7 +308,7 @@ export class Hud {
       this.el.selCount.textContent = `${selected.length} selected${guarding ? ` · ${guarding} guarding` : ''}`;
       this.el.selRetreatLabel.textContent = `Retreat when hurt: ${selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off'}`;
     }
-    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop` : '';
+    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop · drag more creatures to pick them up` : '';
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
 
     const info = this.describeTip(game) ?? this.describeHover(game);
@@ -363,6 +369,7 @@ export class Hud {
       return `<button class="upgrade" data-slot="${k}" data-tip="${actionKey(a)}"><kbd>${HOTKEYS[k] ?? ''}</kbd><span>${label}</span><small>${formatCost(step.cost)}</small></button>`;
     };
     this.el.card.innerHTML = `
+      <button class="close" data-close="1" title="Close">×</button>
       <h3>${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ' <span class="dim">· heroes</span>'}</h3>
       <div class="hp"><span data-c="hp"></span></div>
       <div class="sub" data-c="status"></div>
@@ -375,7 +382,7 @@ export class Hud {
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
       ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
-      ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
+      ${trainsFighters(b) ? '<div class="hint">Right-click the ground or one of your towers to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<div class="row"><button data-move="1" data-tip="move:">Move</button><button class="danger" data-demolish="1">Demolish</button></div>' : ''}`;
     this.cardFor = b.id;
     this.queueKey = 'unset';
@@ -422,7 +429,7 @@ export class Hud {
         garrison,
         b.garrison.length
           ? `${b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`).join('')}<button class="danger" data-release="1">Release</button>`
-          : '<span class="dim">empty · select creatures (Command) and right-click this tower, or select a War Pit and right-click this tower to send its recruits here</span>',
+          : '<span class="dim">empty · select creatures and right-click this tower, or select a War Pit and right-click this tower to send its recruits here</span>',
       );
     }
 
@@ -476,8 +483,9 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, demolish, release, move } = button.dataset;
-    if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
+    const { slot, cancel, demolish, release, move, close } = button.dataset;
+    if (close) this.input.selectedBuildingId = -1;
+    else if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (move) this.input.startMoving(b);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
     else if (release) this.game.releaseGarrison(b.id);
@@ -511,6 +519,7 @@ export class Hud {
     const have = game.resources;
     if (kind === 'r') {
       if (id === 'wave' && game.waves) {
+        if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>Last wave</b><br>No more waves are coming. Beat the heroes still on their way and the dungeon is yours.`;
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} <span class="dim">(🔥-${UNIT_STATS[g.kind].breach ?? 0})</span>`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
@@ -530,7 +539,7 @@ export class Hud {
       if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on the red floor, which is as far as your power reaches; Diglings build them.';
       if (id === 'music') return '<b>Music</b> <kbd>M</kbd>';
       if (id === 'help') return '<b>Help</b> <kbd>H</kbd>';
-      const tool = id as Tool;
+      const tool = id as Order;
       return `<b>${TOOL_LABEL[tool]}</b><br>${TOOL_TEXT[tool]}${tool === 'banner' ? `<div class="cost">${formatCost(CONFIG.bannerCost, have)}</div>` : ''}`;
     }
     if (kind === 'b') {

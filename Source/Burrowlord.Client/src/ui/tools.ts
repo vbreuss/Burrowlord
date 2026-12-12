@@ -1,10 +1,12 @@
-import { BUILDINGS, CONFIG } from '../sim/config';
+import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
-export type Tool = 'dig' | 'command' | 'banner' | 'demolish' | 'wall';
+/** What a left click or drag does: dig and select by default, or the wall or banner order picked in the build menu. */
+export type Tool = 'dig' | 'wall' | 'banner';
 
-export const TOOLS: Tool[] = ['dig', 'command', 'banner', 'demolish', 'wall'];
+/** The build menu: the wall and banner orders, then every building, in hotkey order. */
+export const TRAY: (Exclude<Tool, 'dig'> | BuildingKind)[] = ['wall', 'banner', ...KEEPER_BUILDINGS];
 
 export interface Rect {
   x0: number;
@@ -41,13 +43,22 @@ export function applyTool(game: Game, tool: Tool, { x0, y0, x1, y1 }: Rect): voi
   const tile = game.grid.idx(x1, y1);
   if (tool === 'dig') game.markDigRect(x0, y0, x1, y1);
   else if (tool === 'wall') game.markWallRect(x0, y0, x1, y1);
-  else if (tool === 'banner') {
-    if (game.banner === tile) game.removeBanner();
-    else game.placeBanner(tile);
-  } else if (tool === 'demolish') {
-    const b = game.buildingAt(tile);
-    if (b) game.demolish(b.id);
-  }
+  else if (game.banner === tile) game.removeBanner();
+  else if (!game.grid.isWalkable(tile)) game.log('The War Banner must stand on open floor.');
+  else game.placeBanner(tile);
+}
+
+export type LeftRelease = 'selectBuilding' | 'selectUnits' | 'apply';
+
+/**
+ * What releasing a left click or drag means without a placement: clicking a building selects it; with the default
+ * tool, a drag that starts on open floor selects creatures and one that starts on earth marks it for digging.
+ */
+export function leftReleaseAction(game: Game, tool: Tool, rect: Rect): LeftRelease {
+  const start = game.grid.idx(rect.x0, rect.y0);
+  const click = rect.x0 === rect.x1 && rect.y0 === rect.y1;
+  if (click && tool !== 'banner' && game.buildingAt(start)) return 'selectBuilding';
+  return tool === 'dig' && game.grid.isOpen(start) ? 'selectUnits' : 'apply';
 }
 
 /** Ids of own creatures standing inside the tile rectangle. */
@@ -60,11 +71,17 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .map((u) => u.id);
 }
 
-/** Right-click order for the selection: attack a hero, garrison an own tower, otherwise move to and guard the tile. */
+/** Right-click order for the selection: attack a hero, garrison an own tower, otherwise move to and guard the tile; says why when nobody can obey. */
 export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
   if (target && target.faction === 'hero' && target !== game.portal) return game.orderAttack(ids, target.id);
-  if (target && isBuilding(target) && BUILDINGS[target.kind].garrison) return game.orderGarrison(ids, target.id);
-  return tile >= 0 ? game.orderMove(ids, tile) : 0;
+  if (target && isBuilding(target) && BUILDINGS[target.kind].garrison && target.faction === 'keeper') {
+    const sent = game.orderGarrison(ids, target.id);
+    if (sent === 0) game.log('No tower nearby has room for them.');
+    return sent;
+  }
+  const moved = tile >= 0 ? game.orderMove(ids, tile) : 0;
+  if (moved === 0) game.log('Your creatures cannot go there.');
+  return moved;
 }
 
 export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'branch'; branch: number };
@@ -141,9 +158,9 @@ export function rangeMarks(
   return marks;
 }
 
-export type RightClick = 'cancelPlacing' | 'drop' | 'rally' | 'command' | 'slap' | 'none';
+export type RightClick = 'cancelPlacing' | 'cancelTool' | 'drop' | 'rally' | 'command' | 'slap' | 'none';
 
-/** What a right-click means; units held in the hand always take precedence over orders. */
+/** What a right-click means; units held in the hand always take precedence over orders. Only buildings that train fighters have a rally point. */
 export function rightClickAction(
   game: Game,
   state: { placing: boolean; tool: Tool; selected: number; building: Building | null },
@@ -151,10 +168,15 @@ export function rightClickAction(
 ): RightClick {
   if (state.placing) return 'cancelPlacing';
   if (game.hand.length > 0) return 'drop';
-  if (state.tool === 'command' && state.selected > 0) return 'command';
-  if (state.building && state.building.faction === 'keeper') return 'rally';
+  if (state.tool !== 'dig') return 'cancelTool';
+  if (state.selected > 0) return 'command';
+  if (state.building && trainsFighters(state.building)) return 'rally';
   if (unit && unit.faction === 'keeper') return 'slap';
   return 'none';
+}
+
+export function trainsFighters(b: Building): boolean {
+  return b.faction === 'keeper' && !!BUILDINGS[b.kind].trains?.some((u) => u !== 'digling');
 }
 
 /** Direction to scroll when the pointer is within `margin` pixels of the viewport edge. */

@@ -53,4 +53,15 @@ describe('fighter upkeep', () => {
     expect(g.hungry).toBe(false);
     expect(g.damageOf(gnasher)).toBe(full);
   });
+
+  it('is no longer hungry once there is nobody left to feed', () => {
+    const g = game(2);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    gnasher.stance = 'guard';
+    run(g, 20);
+    expect(g.hungry).toBe(true);
+    gnasher.dead = true;
+    run(g, 1);
+    expect(g.hungry).toBe(false);
+  });
 });

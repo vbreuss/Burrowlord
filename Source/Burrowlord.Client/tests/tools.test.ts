@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, CONFIG } from '../src/sim/config';
-import { applyTool, commandAt, edgeScroll, placementOrigin, placementRect, rightClickAction, selectInRect, tryPlace } from '../src/ui/tools';
+import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
+import { HOTKEYS } from '../src/ui/text';
+import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
 const MAP = [
@@ -58,21 +59,35 @@ describe('applyTool', () => {
     expect(g.banner).toBe(-1);
   });
 
-  it('demolish tears down the clicked own building for a partial refund, but never the heart', () => {
+  it('says why a banner cannot stand on a wall', () => {
     const g = game();
-    tryPlace(g, 'burrow', g.grid.idx(5, 2));
-    const stone = g.resources.stone;
-    applyTool(g, 'demolish', { x0: 6, y0: 3, x1: 6, y1: 3 });
-    expect(g.buildings.some((b) => b.kind === 'burrow')).toBe(false);
-    expect(g.resources.stone).toBe(stone + Math.floor(BUILDINGS.burrow.cost.stone! * CONFIG.demolishRefund));
-    applyTool(g, 'demolish', { x0: 2, y0: 2, x1: 2, y1: 2 });
-    expect(g.heart.dead).toBe(false);
+    applyTool(g, 'banner', { x0: 9, y0: 4, x1: 9, y1: 4 });
+    expect(g.banner).toBe(-1);
+    expect(g.messages.at(-1)?.text).toMatch(/open floor/);
+  });
+});
+
+describe('left click and drag without a toolbar', () => {
+  const rect = (x0: number, y0: number, x1 = x0, y1 = y0) => ({ x0, y0, x1, y1 });
+
+  it('selects a clicked building, selects creatures when dragged from floor, and digs when dragged from earth', () => {
+    const g = game();
+    expect(leftReleaseAction(g, 'dig', rect(2, 2))).toBe('selectBuilding');
+    expect(leftReleaseAction(g, 'dig', rect(5, 2, 7, 3))).toBe('selectUnits');
+    expect(leftReleaseAction(g, 'dig', rect(9, 4, 10, 4))).toBe('apply');
   });
 
-  it('command drags do not dig', () => {
+  it('applies the wall order picked from the build menu even over open floor', () => {
     const g = game();
-    applyTool(g, 'command', { x0: 9, y0: 4, x1: 10, y1: 4 });
-    expect(g.grid.marked[g.grid.idx(9, 4)]).toBe(0);
+    expect(leftReleaseAction(g, 'wall', rect(5, 2, 7, 3))).toBe('apply');
+    expect(leftReleaseAction(g, 'banner', rect(5, 2))).toBe('apply');
+  });
+
+  it('offers walls, the banner and every building in the build menu, each with its own hotkey', () => {
+    expect(TRAY.slice(0, 2)).toEqual(['wall', 'banner']);
+    expect(TRAY.slice(2)).toEqual(KEEPER_BUILDINGS);
+    expect(HOTKEYS.length).toBeGreaterThanOrEqual(TRAY.length);
+    expect(HOTKEYS, 'R toggles Retreat').not.toContain('R');
   });
 });
 
@@ -109,17 +124,20 @@ describe('rightClickAction', () => {
     const d = g.spawnUnit('digling', g.grid.idx(5, 2));
     g.pickUp(d.id);
     expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('drop');
-    expect(rightClickAction(g, { ...idle, tool: 'command', selected: 2 }, null)).toBe('drop');
+    expect(rightClickAction(g, { ...idle, selected: 2 }, null)).toBe('drop');
     expect(rightClickAction(g, { ...idle, placing: true }, null)).toBe('cancelPlacing');
     expect(g.drop(g.grid.idx(5, 4))).toBe(true);
     expect(g.hand.length).toBe(0);
   });
 
-  it('otherwise commands, sets a rally point, or slaps', () => {
+  it('otherwise ends a wall order, commands, sets a rally point, or slaps', () => {
     const g = game();
     const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
-    expect(rightClickAction(g, { ...idle, tool: 'command', selected: 1 }, null)).toBe('command');
-    expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('rally');
+    expect(rightClickAction(g, { ...idle, tool: 'wall', selected: 1 }, null)).toBe('cancelTool');
+    expect(rightClickAction(g, { ...idle, selected: 1 }, null)).toBe('command');
+    const pit = g.addBuilding('warpit', 9, 1, true);
+    expect(rightClickAction(g, { ...idle, building: pit }, null)).toBe('rally');
+    expect(rightClickAction(g, { ...idle, building: g.heart }, null), 'Diglings need no rally point').toBe('none');
     expect(rightClickAction(g, { ...idle, building: g.portal }, c)).toBe('slap');
     expect(rightClickAction(g, idle, null)).toBe('none');
   });

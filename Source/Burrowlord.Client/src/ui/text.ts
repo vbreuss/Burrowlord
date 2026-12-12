@@ -1,7 +1,8 @@
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
 /** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
-export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N', '6', '7', '8'];
+/** R is left out: it toggles Retreat for selected creatures. */
+export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N', '1', '2', '3', '4', '5', '6', '7', '8'];
 
 export const UPGRADE_ICON = '⏫';
 
@@ -78,6 +79,8 @@ export const UNIT_ICON: Record<UnitKind, string> = {
 
 export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
   digling: 'Digs, builds, farms, repairs and hauls. Cannot fight.',
+  squire: 'Plain foot soldier: the bulk of every wave.',
+  archer: 'Shoots your creatures and buildings from range.',
   gnasher: 'Cheap, sturdy melee brute.',
   shade: 'Fast, hard-hitting but fragile.',
   warlock: 'Casts magic bolts from range: they ignore armor and can hit flyers.',
@@ -107,4 +110,4 @@ export const TECH_ICON: Record<TechId, string> = {
   runecraft: '💠',
 };
 
-export const TOOL_ICON = { dig: '⛏️', command: '✋', banner: '🚩', demolish: '💥', wall: '🧱' } as const;
+export const TOOL_ICON = { banner: '🚩', wall: '🧱' } as const;
