@@ -91,6 +91,9 @@ export class Game {
   private nextId = 1;
   private visionGridVersion = -1;
   private bannerDebt = 0;
+  private upkeepDebt = 0;
+  /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
+  hungry = false;
   private popWarned = false;
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
@@ -465,7 +468,15 @@ export class Game {
     const base = UNIT_STATS[u.kind].damage;
     if (base <= 0) return 0;
     if (u.faction === 'hero') return base + Math.floor(this.time * CONFIG.heroDamageGrowth);
-    return base + (this.techs.has('claws1') ? 3 : 0) + (this.techs.has('claws2') ? 3 : 0);
+    const fed = this.hungry && u.kind !== 'digling' ? CONFIG.hungryDamageMul : 1;
+    return (base + (this.techs.has('claws1') ? 3 : 0) + (this.techs.has('claws2') ? 3 : 0)) * fed;
+  }
+
+  /** Fungus all your fighters eat per second, wherever they are: walking, in a tower or in the hand. */
+  upkeep(): number {
+    const sheltered = this.buildings.flatMap((b) => b.garrison);
+    const fighters = [...this.units, ...this.hand, ...sheltered].filter((u) => !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
+    return fighters.reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0) * CONFIG.fighterUpkeep;
   }
 
   armorOf(u: Unit): number {
@@ -846,6 +857,7 @@ export class Game {
     this.time += dt;
     this.waves?.update(this, dt);
     this.updateBanner(dt);
+    this.updateUpkeep(dt);
     this.refreshPower();
     this.updateBuildings(dt);
     for (const u of [...this.units]) {
@@ -1186,6 +1198,18 @@ export class Game {
       if (near !== undefined) this.orderMove([u.id], near);
     }
     return true;
+  }
+
+  private updateUpkeep(dt: number): void {
+    this.upkeepDebt += this.upkeep() * dt;
+    const due = Math.floor(this.upkeepDebt);
+    if (due === 0) return;
+    const hungry = this.resources.fungus < due;
+    if (hungry && !this.hungry) this.log('Your fighters are starving! Without fungus they hit only half as hard.');
+    if (!hungry && this.hungry) this.log('Your fighters are fed again.');
+    this.hungry = hungry;
+    this.resources.fungus = Math.max(0, this.resources.fungus - due);
+    this.upkeepDebt -= due;
   }
 
   private updateBanner(dt: number): void {

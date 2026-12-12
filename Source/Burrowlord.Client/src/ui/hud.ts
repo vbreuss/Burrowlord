@@ -20,7 +20,7 @@ const RESOURCE_TEXT: Record<Resource, string> = {
   gold: 'Dig gold seams (the glowing yellow walls).',
   stone: 'Dig plain earth.',
   iron: 'Dig iron veins (the bluish speckled walls).',
-  fungus: 'Grown in Fungus Farms, tended by Diglings.',
+  fungus: `Grown in Fungus Farms, tended by Diglings. Every fighter eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
   souls: 'Harvested from slain heroes and razed hero buildings.',
   crystal: 'Dig crystal veins (the glowing pink walls).',
 };
@@ -232,8 +232,9 @@ export class Hud {
     const rates = this.rates.update(game.time, game.earned);
     for (const r of RESOURCES) {
       this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
-      this.el[`rate-${r}`].textContent = rates[r] >= 1 ? `+${Math.round(rates[r])}` : '';
-      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r));
+      const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
+      this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? `+${Math.round(rates[r])}` : '', eaten > 0 ? `−${eaten}` : ''].filter(Boolean).join(' ');
+      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry));
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
     this.el.score.textContent = String(game.score());
@@ -505,7 +506,7 @@ export class Hud {
       if (id === 'power')
         return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
-      return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
+      return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute${r === 'fungus' ? ', then what your fighters eat per minute' : ''}.</span>`;
     }
     if (kind === 'tool') {
       if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on the red floor, which is as far as your power reaches; Diglings build them.';

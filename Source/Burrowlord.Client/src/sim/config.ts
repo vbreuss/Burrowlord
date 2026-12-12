@@ -330,6 +330,10 @@ export const CONFIG = {
   digWork: { rock: 3, gold: 4, iron: 5, fortified: 12, granite: 15, crystal: 6 },
   digYield: { rock: 15, gold: 100, iron: 60, crystal: 25 },
   carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0, crystal: 25 } as Record<Resource, number>,
+  /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
+  fighterUpkeep: 0.25,
+  /** Share of their damage starving fighters still deal. */
+  hungryDamageMul: 0.5,
   farmWork: 6,
   farmYield: 25,
   maxBuilders: 3,
