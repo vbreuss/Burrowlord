@@ -56,6 +56,11 @@ export interface BuildingDef {
   researches?: TechId[];
   attack?: { damage: number; range: number; cooldown: number };
   souls?: number;
+  /** How many creatures fit inside. */
+  garrison?: number;
+  upgrade?: { name: string; cost: Cost; time: number; era: number };
+  /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only that tile), optional slow. */
+  trap?: { damage: number; radius: number; rearm: number; slow?: number };
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -72,9 +77,24 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   barracks: { name: 'Barracks', faction: 'hero', size: 3, hp: 1200, cost: {}, buildTime: 0, era: 1, trains: ['squire', 'archer', 'dwarf', 'paladin'], souls: 20 },
   chapel: { name: 'Chapel', faction: 'hero', size: 2, hp: 800, cost: {}, buildTime: 0, era: 1, trains: ['priest'], souls: 20 },
   tower: { name: 'Watchtower', faction: 'hero', size: 2, hp: 900, cost: {}, buildTime: 20, era: 1, attack: { damage: 12, range: 5, cooldown: 1.5 }, souls: 15 },
+  bonetower: {
+    name: 'Bone Tower',
+    faction: 'keeper',
+    size: 1,
+    hp: 600,
+    cost: { stone: 80, gold: 40 },
+    buildTime: 15,
+    era: 1,
+    attack: { damage: 10, range: 5, cooldown: 1.5 },
+    garrison: 3,
+    upgrade: { name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 },
+  },
+  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, iron: 20 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
+  tar: { name: 'Tar Pit', faction: 'keeper', size: 1, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
+  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, iron: 30, gold: 20 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'warpit', 'archive', 'forge', 'spire', 'den'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'warpit', 'archive', 'forge', 'spire', 'den', 'bonetower', 'spikes', 'tar', 'vent'];
 
 export interface TechDef {
   name: string;
@@ -134,6 +154,17 @@ export const CONFIG = {
   bannerCost: { gold: 100 } as Cost,
   bannerUpkeep: 2,
   bannerGatherRadius: 2,
+
+  towerLinkRange: 4,
+  towerLinkBonus: 0.2,
+  towerMaxLinks: 3,
+  /** Share of a garrisoned creature's damage the tower adds to its shots. */
+  garrisonDamageShare: 0.5,
+  garrisonRangedRange: 0.5,
+  upgradeDamageMul: 1.5,
+  upgradeRange: 1,
+  upgradeHpMul: 1.5,
+  tarSlowMul: 0.35,
 
   slapDuration: 8,
   slapSpeedMul: 1.6,

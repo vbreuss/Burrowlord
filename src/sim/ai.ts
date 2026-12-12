@@ -4,7 +4,7 @@ import { findPath, type CostFn } from './path';
 import { RESOURCES, Tile, type Building, type Entity, type Unit } from './types';
 
 function boost(u: Unit): number {
-  return u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1;
+  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? CONFIG.tarSlowMul : 1);
 }
 
 function setIdle(u: Unit): void {
@@ -224,6 +224,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   if (u.faction === 'keeper' && u.activity !== 'fight' && g.isNearHealer(u)) {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * dt);
   }
+  if (u.activity === 'enter') return enterTower(g, u, dt);
   if (stats.heal && healAllies(g, u, dt, cost)) return;
   if (combat(g, u, dt, cost)) return;
   if (u.faction === 'hero' && u.stance === 'aggressive') {
@@ -245,12 +246,13 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0) return;
   const from = g.center(b);
+  const range = g.towerRange(b);
   let target: Unit | null = null;
   let bestD = Infinity;
   for (const u of g.units) {
     if (u.dead || u.faction === b.faction) continue;
     const d = g.distanceTo(u, b);
-    if (d <= attack.range && d < bestD && g.hasLineOfSight(from, u)) {
+    if (d <= range && d < bestD && g.hasLineOfSight(from, u)) {
       target = u;
       bestD = d;
     }
@@ -258,6 +260,39 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   if (!target) return;
   b.cooldown = attack.cooldown;
   g.hit(b, target);
+}
+
+/** Fires when a hero stands on the trap, then waits to re-arm. */
+export function updateTrap(g: Game, b: Building, dt: number): void {
+  const trap = BUILDINGS[b.kind].trap!;
+  b.cooldown = Math.max(0, b.cooldown - dt);
+  if (b.cooldown > 0) return;
+  const tile = g.grid.idx(b.x, b.y);
+  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction);
+  if (!heroes.some((u) => g.tileOf(u) === tile)) return;
+  const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - b.x, u.y - b.y) <= trap.radius) : heroes.filter((u) => g.tileOf(u) === tile);
+  for (const u of victims) {
+    if (trap.slow) u.slowTimer = trap.slow;
+    if (trap.damage > 0) g.damage(u, Math.max(1, trap.damage - g.armorOf(u)));
+  }
+  b.cooldown = trap.rearm;
+}
+
+function enterTower(g: Game, u: Unit, dt: number): void {
+  const b = g.building(u.target);
+  if (!b || b.dead || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return setIdle(u);
+  if (g.distanceTo(u, b) <= 1.1) {
+    if (!g.enterTower(u, b)) setIdle(u);
+    return;
+  }
+  u.thinkTimer -= dt;
+  if (u.path.length === 0 || u.thinkTimer <= 0) {
+    u.thinkTimer = CONFIG.repathInterval;
+    const path = findPath(g.grid, g.tileOf(u), (i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b) <= 1, walkCost(g));
+    if (!path) return setIdle(u);
+    u.path = path.length > 1 ? path.slice(1) : path;
+  }
+  moveAlongPath(g, u, dt);
 }
 
 // ---- diglings ----

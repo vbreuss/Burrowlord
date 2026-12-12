@@ -1,6 +1,6 @@
 import { BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import type { Building, BuildingKind, Entity, TechId, Unit, UnitKind } from '../sim/types';
+import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
 export type Tool = 'dig' | 'command' | 'banner' | 'demolish';
 
@@ -54,23 +54,30 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .map((u) => u.id);
 }
 
-/** Right-click order for the selection: attack the clicked hero or hero building, otherwise move to and guard the clicked tile. */
+/** Right-click order for the selection: attack a hero or hero building, garrison an own tower, otherwise move to and guard the tile. */
 export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
   if (target && target.faction === 'hero') return game.orderAttack(ids, target.id);
+  if (target && isBuilding(target) && BUILDINGS[target.kind].garrison) return game.orderGarrison(ids, target.id);
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
 }
 
-export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId };
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' };
 
-/** A building's train and research slots in a fixed order, so each keeps its hotkey once researched. */
+/** A building's train, research and upgrade slots in a fixed order, so each keeps its hotkey once done. */
 export function buildingActions(b: Building): BuildingAction[] {
   if (b.faction !== 'keeper') return [];
   const def = BUILDINGS[b.kind];
-  return [...(def.trains ?? []).map((unit) => ({ type: 'unit' as const, unit })), ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech }))];
+  return [
+    ...(def.trains ?? []).map((unit) => ({ type: 'unit' as const, unit })),
+    ...(def.researches ?? []).map((tech) => ({ type: 'tech' as const, tech })),
+    ...(def.upgrade ? [{ type: 'upgrade' as const }] : []),
+  ];
 }
 
 export function runAction(game: Game, b: Building, action: BuildingAction): boolean {
-  return action.type === 'unit' ? game.queueUnit(b.id, action.unit) : game.queueTech(b.id, action.tech);
+  if (action.type === 'unit') return game.queueUnit(b.id, action.unit);
+  if (action.type === 'tech') return game.queueTech(b.id, action.tech);
+  return game.queueUpgrade(b.id);
 }
 
 export type RightClick = 'cancelPlacing' | 'drop' | 'rally' | 'command' | 'slap' | 'none';

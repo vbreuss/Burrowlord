@@ -37,6 +37,8 @@ const hud = new Hud(root, input, renderer, () => game, {
   },
 });
 
+if (import.meta.env.DEV) Object.assign(window, { burrowlord: { game: () => game, input, renderer } });
+
 let last = performance.now();
 let acc = 0;
 function frame(now: number): void {

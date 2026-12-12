@@ -5,6 +5,8 @@ export class Grid {
   readonly marked: Uint8Array;
   /** Id of the building covering each tile, or -1. */
   readonly occupant: Int32Array;
+  /** Occupied tiles units can still walk over (traps). */
+  readonly passable: Uint8Array;
   /** Bumped on every change so the renderer and caches know when to rebuild. */
   version = 0;
 
@@ -15,6 +17,7 @@ export class Grid {
     this.tiles = new Uint8Array(width * height);
     this.marked = new Uint8Array(width * height);
     this.occupant = new Int32Array(width * height).fill(-1);
+    this.passable = new Uint8Array(width * height);
   }
 
   get size(): number {
@@ -48,8 +51,9 @@ export class Grid {
     this.version++;
   }
 
-  setOccupant(i: number, id: number): void {
+  setOccupant(i: number, id: number, passable = false): void {
     this.occupant[i] = id;
+    this.passable[i] = id >= 0 && passable ? 1 : 0;
     this.version++;
   }
 
@@ -59,7 +63,7 @@ export class Grid {
   }
 
   isWalkable(i: number): boolean {
-    return this.isOpen(i) && this.occupant[i] < 0;
+    return this.isOpen(i) && (this.occupant[i] < 0 || this.passable[i] === 1);
   }
 
   isDiggable(i: number): boolean {

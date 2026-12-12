@@ -1,0 +1,167 @@
+import { describe, expect, it } from 'vitest';
+import { moveAlongPath } from '../src/sim/ai';
+import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import type { Game } from '../src/sim/game';
+import { commandAt } from '../src/ui/tools';
+import { makeGame, RICH, run } from './helpers';
+
+const MAP = [
+  '##############',
+  '#Hcccccccccc.#',
+  '#ccccccccccc.#',
+  '#ccccccccccc.#',
+  '##############',
+];
+
+const game = () => makeGame(MAP, { resources: RICH, heroAI: false });
+const tower = (g: Game, x: number, y: number) => g.addBuilding('bonetower', x, y, true);
+const base = BUILDINGS.bonetower.attack!;
+
+describe('Bone Tower', () => {
+  it('is available from the first era and shoots heroes in range', () => {
+    const g = game();
+    expect(g.placementProblem('bonetower', 6, 2)).toBeNull();
+    const t = tower(g, 6, 2);
+    const hero = g.spawnUnit('squire', g.grid.idx(10, 2));
+    run(g, 2);
+    expect(hero.hp).toBeLessThan(hero.maxHp);
+    expect(g.towerDamage(t)).toBe(base.damage);
+  });
+
+  it('gets +20% damage per nearby tower, counting at most three', () => {
+    const g = game();
+    const a = tower(g, 6, 1);
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage);
+    tower(g, 8, 1);
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.2);
+    g.addBuilding('bonetower', 6, 3, false);
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.2);
+    tower(g, 8, 3);
+    tower(g, 10, 1);
+    tower(g, 4, 3);
+    expect(g.towerLinks(a)).toHaveLength(CONFIG.towerMaxLinks);
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.6);
+  });
+
+  it('takes creatures inside, who add their strength and stay counted as population', () => {
+    const g = game();
+    const t = tower(g, 6, 2);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
+    const warlock = g.spawnUnit('warlock', g.grid.idx(9, 3));
+    const pop = g.popUsed();
+    expect(commandAt(g, [gnasher.id, warlock.id], g.grid.idx(6, 2), t)).toBe(2);
+    run(g, 5);
+    expect(t.garrison).toEqual([gnasher, warlock]);
+    expect(g.units.includes(gnasher)).toBe(false);
+    expect(g.popUsed()).toBe(pop);
+    const share = CONFIG.garrisonDamageShare;
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage + share * (UNIT_STATS.gnasher.damage + UNIT_STATS.warlock.damage));
+    expect(g.towerRange(t)).toBeCloseTo(base.range + CONFIG.garrisonRangedRange);
+  });
+
+  it('has limited room, releases its garrison on demand and when destroyed', () => {
+    const g = game();
+    const t = tower(g, 6, 2);
+    const ids = [8, 9, 10, 11].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 1)).id);
+    expect(g.orderGarrison(ids, t.id)).toBe(BUILDINGS.bonetower.garrison);
+    run(g, 6);
+    expect(t.garrison).toHaveLength(3);
+    expect(g.releaseGarrison(t.id)).toBe(3);
+    expect(g.creatures()).toHaveLength(4);
+    g.orderGarrison(ids, t.id);
+    run(g, 6);
+    g.damage(t, 1e6);
+    expect(g.creatures()).toHaveLength(4);
+    expect(g.creatures().every((u) => g.grid.isWalkable(g.tileOf(u)))).toBe(true);
+  });
+
+  it('can be upgraded once the Warren is reached', () => {
+    const g = game();
+    const t = tower(g, 6, 2);
+    expect(g.queueUpgrade(t.id)).toBe(false);
+    g.techs.add('era2');
+    const iron = g.resources.iron;
+    expect(g.queueUpgrade(t.id)).toBe(true);
+    expect(g.resources.iron).toBe(iron - BUILDINGS.bonetower.upgrade!.cost.iron!);
+    expect(g.queueUpgrade(t.id)).toBe(false);
+    run(g, BUILDINGS.bonetower.upgrade!.time + 0.5);
+    expect(t.level).toBe(2);
+    expect(t.maxHp).toBe(BUILDINGS.bonetower.hp * CONFIG.upgradeHpMul);
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage * CONFIG.upgradeDamageMul);
+    expect(g.towerRange(t)).toBe(base.range + CONFIG.upgradeRange);
+    expect(g.canUpgrade(t)).toBe(false);
+  });
+
+  it('refunds a cancelled upgrade', () => {
+    const g = game();
+    g.techs.add('era2');
+    const t = tower(g, 6, 2);
+    const stone = g.resources.stone;
+    g.queueUpgrade(t.id);
+    g.cancelQueued(t.id, 0);
+    expect(g.resources.stone).toBe(stone);
+  });
+});
+
+describe('traps', () => {
+  it('are hidden, walkable ground that heroes never attack', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 8, 2, true);
+    expect(g.grid.isWalkable(g.grid.idx(8, 2))).toBe(true);
+    expect(g.hostiles('hero').includes(trap)).toBe(false);
+  });
+
+  it('spikes hurt the hero standing on them, then re-arm', () => {
+    const g = game();
+    g.addBuilding('spikes', 8, 2, true);
+    g.spawnUnit('gnasher', g.grid.idx(8, 2));
+    const hero = g.spawnUnit('paladin', g.grid.idx(8, 2));
+    hero.anchor = g.grid.idx(8, 2);
+    g.step(0.05);
+    const hit = UNIT_STATS.paladin.hp - (BUILDINGS.spikes.trap!.damage - UNIT_STATS.paladin.armor);
+    expect(hero.hp).toBeLessThanOrEqual(hit);
+    const after = hero.hp;
+    g.units.filter((u) => u.faction === 'keeper').forEach((u) => (u.dead = true));
+    run(g, BUILDINGS.spikes.trap!.rearm - 1);
+    expect(hero.hp).toBe(after);
+    run(g, 1.5);
+    expect(hero.hp).toBeLessThan(after);
+  });
+
+  it('only heroes set traps off', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 8, 2, true);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(8, 2));
+    g.step(0.05);
+    expect(gnasher.hp).toBe(gnasher.maxHp);
+    expect(trap.cooldown).toBe(0);
+  });
+
+  it('tar slows heroes down', () => {
+    const g = game();
+    g.addBuilding('tar', 8, 2, true);
+    const hero = g.spawnUnit('squire', g.grid.idx(8, 2));
+    g.step(0.05);
+    expect(hero.slowTimer).toBeGreaterThan(0);
+    const walk = (slowed: boolean) => {
+      const u = g.spawnUnit('squire', g.grid.idx(4, 1));
+      u.slowTimer = slowed ? 3 : 0;
+      u.path = [5, 6, 7, 8].map((x) => g.grid.idx(x, 1));
+      moveAlongPath(g, u, 1);
+      return u.x - 4;
+    };
+    expect(walk(true)).toBeCloseTo(walk(false) * CONFIG.tarSlowMul);
+  });
+
+  it('fire vents burn every hero close to the vent', () => {
+    const g = game();
+    g.addBuilding('vent', 8, 2, true);
+    const on = g.spawnUnit('squire', g.grid.idx(8, 2));
+    const next = g.spawnUnit('squire', g.grid.idx(9, 2));
+    const far = g.spawnUnit('squire', g.grid.idx(11, 2));
+    g.step(0.05);
+    expect(on.hp).toBeLessThan(on.maxHp);
+    expect(next.hp).toBeLessThan(next.maxHp);
+    expect(far.hp).toBe(far.maxHp);
+  });
+});

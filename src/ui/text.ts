@@ -1,7 +1,9 @@
 import type { BuildingKind, Resource, TechId, UnitKind } from '../sim/types';
 
-/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera. */
-export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O'];
+/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, and B, F, G, H and M. */
+export const HOTKEYS = ['Q', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'Z', 'X', 'C', 'V'];
+
+export const UPGRADE_ICON = '⏫';
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff' };
 
@@ -19,6 +21,10 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   barracks: '🛡️',
   chapel: '⛪',
   tower: '🗼',
+  bonetower: '💀',
+  spikes: '🔱',
+  tar: '⚫',
+  vent: '🔥',
 };
 
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
@@ -35,6 +41,11 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   barracks: 'Trains squires, archers, dwarves and paladins.',
   chapel: 'Trains priests who heal other heroes.',
   tower: 'Shoots any creature that comes close.',
+  bonetower:
+    'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each tower within 4 tiles adds +20% damage (max +60%).',
+  spikes: 'Hidden. Impales the hero who steps on it, then re-arms.',
+  tar: 'Hidden. Heroes wading through it are badly slowed for a few seconds.',
+  vent: 'Hidden. Bursts into flame, burning every hero next to it. Slow to re-arm.',
 };
 
 export const UNIT_ICON: Record<UnitKind, string> = {

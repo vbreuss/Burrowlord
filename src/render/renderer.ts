@@ -38,6 +38,8 @@ const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
 ) as Record<Resource, THREE.MeshStandardMaterial>;
+const LINK_GEOMETRY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
+const LINK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xd090ff, transparent: true, opacity: 0.6, depthWrite: false });
 const SHOT_GEOMETRY = new THREE.SphereGeometry(0.08, 8, 6);
 const SHOT_MATERIALS = Object.fromEntries(
   (Object.keys(SHOT_COLORS) as Shot['kind'][]).map((k) => [k, new THREE.MeshBasicMaterial({ color: SHOT_COLORS[k] })]),
@@ -124,6 +126,7 @@ export class GameRenderer {
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly shotMeshes: THREE.Mesh[] = [];
+  private readonly linkMeshes: THREE.Mesh[] = [];
   private bannerModel!: THREE.Group;
   private bannerFlag!: THREE.Mesh;
   private readonly rallyMarker: THREE.Group;
@@ -461,7 +464,7 @@ export class GameRenderer {
       }
       view.group.visible = this.isBuildingVisible(b);
       view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
-      view.model.update?.(this.elapsed, b.hp / b.maxHp);
+      view.model.update?.(this.elapsed, b);
       updateBar(view.bar, b.built ? b.hp / b.maxHp : b.progress / BUILDINGS[b.kind].buildTime, view.group, this.camera);
     }
     for (const [id, view] of this.buildingViews) {
@@ -469,6 +472,36 @@ export class GameRenderer {
       this.buildingGroup.remove(view.group);
       this.buildingViews.delete(id);
     }
+    this.updateTowerLinks();
+  }
+
+  /** Glowing beams between towers that reinforce each other. */
+  private updateTowerLinks(): void {
+    const drawn = new Set<string>();
+    let k = 0;
+    for (const b of this.game.buildings) {
+      if (!b.built || b.faction !== 'keeper') continue;
+      for (const o of this.game.towerLinks(b)) {
+        const key = b.id < o.id ? `${b.id}-${o.id}` : `${o.id}-${b.id}`;
+        if (drawn.has(key)) continue;
+        drawn.add(key);
+        if (k === this.linkMeshes.length) {
+          const beam = new THREE.Mesh(LINK_GEOMETRY, LINK_MATERIAL);
+          this.linkMeshes.push(beam);
+          this.scene.add(beam);
+        }
+        const p = this.game.center(b);
+        const q = this.game.center(o);
+        const beam = this.linkMeshes[k++];
+        beam.visible = true;
+        beam.position.set((p.x + q.x) / 2, 1.15, (p.y + q.y) / 2);
+        beam.scale.set(1, Math.hypot(q.x - p.x, q.y - p.y), 1);
+        beam.rotation.set(0, Math.atan2(q.x - p.x, q.y - p.y), 0);
+        beam.rotateX(Math.PI / 2);
+      }
+    }
+    for (; k < this.linkMeshes.length; k++) this.linkMeshes[k].visible = false;
+    LINK_MATERIAL.opacity = 0.55 + Math.sin(this.elapsed * 3) * 0.25;
   }
 
   private updateShots(): void {

@@ -37,7 +37,11 @@ export type BuildingKind =
   | 'keep'
   | 'barracks'
   | 'chapel'
-  | 'tower';
+  | 'tower'
+  | 'bonetower'
+  | 'spikes'
+  | 'tar'
+  | 'vent';
 
 export type TechId =
   | 'era2'
@@ -66,7 +70,8 @@ export type Activity =
   | 'retreat'
   | 'recover'
   | 'rally'
-  | 'raid';
+  | 'raid'
+  | 'enter';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -88,6 +93,8 @@ export interface Unit {
   thinkTimer: number;
   cargo: Record<Resource, number>;
   slapTimer: number;
+  /** Seconds left of being slowed by a Tar Pit. */
+  slowTimer: number;
   digProgress: number;
   stance: Stance;
   /** Tile a guarding unit holds, or -1. */
@@ -99,7 +106,10 @@ export interface Unit {
   dead: boolean;
 }
 
-export type QueueItem = { type: 'unit'; unit: UnitKind; remaining: number } | { type: 'tech'; tech: TechId; remaining: number };
+export type QueueItem =
+  | { type: 'unit'; unit: UnitKind; remaining: number }
+  | { type: 'tech'; tech: TechId; remaining: number }
+  | { type: 'upgrade'; remaining: number };
 
 export interface Building {
   id: number;
@@ -117,6 +127,10 @@ export interface Building {
   queue: QueueItem[];
   rally: number;
   cooldown: number;
+  /** 1, or 2 once upgraded. */
+  level: number;
+  /** Creatures sheltering inside; they are off the map until released. */
+  garrison: Unit[];
   dead: boolean;
 }
 

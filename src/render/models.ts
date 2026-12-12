@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { BuildingKind, UnitKind } from '../sim/types';
+import { BUILDINGS } from '../sim/config';
+import type { Building, BuildingKind, UnitKind } from '../sim/types';
 
 const materials = new Map<string, THREE.Material>();
 
@@ -194,7 +195,7 @@ export function buildUnitModel(kind: UnitKind): UnitModel {
 export interface BuildingModel {
   root: THREE.Group;
   height: number;
-  update?: (time: number, hpRatio: number) => void;
+  update?: (time: number, b: Building) => void;
 }
 
 const glow = (color: number, intensity = 1.5) => mat(color, { emissive: color, emissiveIntensity: intensity });
@@ -231,8 +232,8 @@ function heart(root: THREE.Group): BuildingModel {
   return {
     root,
     height: 2.2,
-    update(t, hp) {
-      const pulse = 1 + Math.sin(t * (2.5 + (1 - hp) * 8)) * 0.07;
+    update(t, b) {
+      const pulse = 1 + Math.sin(t * (2.5 + (1 - b.hp / b.maxHp) * 8)) * 0.07;
       core.scale.setScalar(pulse);
       light.intensity = 6 + pulse * 2;
       rings[0].rotation.set(t * 0.7, t * 0.4, 0);
@@ -395,7 +396,87 @@ function tower(root: THREE.Group): BuildingModel {
   return { root, height: 3.1 };
 }
 
+function bonetower(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a2028);
+  const bone = mat(0xe0d4b4);
+  [0.3, 0.26, 0.22, 0.19, 0.16].forEach((r, k) => root.add(part(new THREE.CylinderGeometry(r * 0.85, r, 0.24, 10), bone, 0, 0.2 + k * 0.28, 0)));
+  root.add(part(new THREE.SphereGeometry(0.2, 14, 10), bone, 0, 1.68, 0));
+  const eye = glow(0xff3322, 2);
+  for (const side of [-1, 1]) root.add(part(new THREE.SphereGeometry(0.045, 8, 6), eye, side * 0.07, 1.7, 0.17));
+  const crown = new THREE.Group();
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const horn = part(new THREE.ConeGeometry(0.05, 0.4, 6), mat(0x1a1010), Math.cos(a) * 0.2, 1.85, Math.sin(a) * 0.2);
+    horn.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
+    crown.add(horn);
+  }
+  crown.add(part(new THREE.OctahedronGeometry(0.1), glow(0xff3322, 2.5), 0, 2.15, 0));
+  root.add(crown);
+  const souls = [0, 1, 2].map(() => part(new THREE.SphereGeometry(0.06, 8, 6), glow(0xb070ff, 3)));
+  root.add(...souls);
+  return {
+    root,
+    height: 2.2,
+    update(t, b) {
+      crown.visible = b.level >= 2;
+      souls.forEach((s, k) => {
+        s.visible = k < b.garrison.length;
+        const a = t * 1.5 + (k * Math.PI * 2) / 3;
+        s.position.set(Math.cos(a) * 0.38, 1.1 + Math.sin(t * 2 + k) * 0.15, Math.sin(a) * 0.38);
+      });
+    },
+  };
+}
+
+/** True for a moment after the trap fired, to show it going off. */
+function justFired(b: Building, window: number): boolean {
+  const trap = BUILDINGS[b.kind].trap;
+  return !!trap && trap.rearm > 0 && b.cooldown > trap.rearm - window;
+}
+
+function spikes(root: THREE.Group): BuildingModel {
+  root.add(part(new THREE.BoxGeometry(0.86, 0.05, 0.86), mat(0x3a3a40, { metalness: 0.7, roughness: 0.4 }), 0, 0.025, 0));
+  const set = new THREE.Group();
+  const steel = mat(0xc8ccd4, { metalness: 0.9, roughness: 0.25 });
+  for (const x of [-0.25, 0, 0.25]) for (const z of [-0.25, 0, 0.25]) set.add(part(new THREE.ConeGeometry(0.05, 0.4, 6), steel, x, 0.2, z));
+  root.add(set);
+  return { root, height: 0.5, update: (_t, b) => (set.position.y = justFired(b, 0.6) ? 0 : -0.3) };
+}
+
+function tar(root: THREE.Group): BuildingModel {
+  const pool = part(new THREE.CircleGeometry(0.44, 24), mat(0x0a0806, { roughness: 0.08, metalness: 0.3 }), 0, 0.02, 0);
+  pool.rotation.x = -Math.PI / 2;
+  root.add(pool);
+  const bubbles = [0, 1, 2].map((k) => part(new THREE.SphereGeometry(0.05, 8, 6), mat(0x1a1410, { roughness: 0.1 }), -0.15 + k * 0.15, 0.02, 0.1 - k * 0.1));
+  root.add(...bubbles);
+  return { root, height: 0.2, update: (t) => bubbles.forEach((s, k) => s.scale.setScalar(0.4 + ((t * 0.7 + k * 0.33) % 1))) };
+}
+
+function vent(root: THREE.Group): BuildingModel {
+  root.add(part(new THREE.CylinderGeometry(0.4, 0.44, 0.06, 16), stone(0x2a2420), 0, 0.03, 0));
+  root.add(part(new THREE.CircleGeometry(0.3, 16).rotateX(-Math.PI / 2), glow(0xff5a10, 0.8), 0, 0.065, 0));
+  for (const x of [-0.15, 0, 0.15]) root.add(part(new THREE.BoxGeometry(0.04, 0.04, 0.62), mat(0x1a1a1a, { metalness: 0.8 }), x, 0.08, 0));
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.32, 1.1, 12, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff7a20, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  );
+  flame.position.y = 0.6;
+  root.add(flame);
+  return {
+    root,
+    height: 0.2,
+    update(t, b) {
+      flame.visible = justFired(b, 0.8);
+      flame.scale.set(1 + Math.sin(t * 30) * 0.1, 1, 1 + Math.cos(t * 27) * 0.1);
+    },
+  };
+}
+
 const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel> = {
+  bonetower,
+  spikes,
+  tar,
+  vent,
   heart,
   burrow,
   storage,

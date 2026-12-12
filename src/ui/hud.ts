@@ -1,11 +1,11 @@
 import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CONFIG, ERA_NAMES, KEEPER_BUILDINGS, RESOURCE_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type Resource, type TechId, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type TechId, type UnitKind } from '../sim/types';
 import { groupMessages, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT } from './text';
+import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON } from './text';
 import { buildingActions, runAction, TOOLS, type BuildingAction, type Tool } from './tools';
 
 const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'War Banner', demolish: 'Demolish' };
@@ -58,8 +58,14 @@ function setHtml(el: HTMLElement, html: string): void {
 }
 
 function actionKey(a: BuildingAction): string {
-  return a.type === 'unit' ? `u:${a.unit}` : `t:${a.tech}`;
+  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : 'up:';
 }
+
+function iconOf(a: BuildingAction | QueueItem): string {
+  return a.type === 'unit' ? UNIT_ICON[a.unit] : a.type === 'tech' ? TECH_ICON[a.tech] : UPGRADE_ICON;
+}
+
+const own = (b: Building) => b.faction === 'keeper';
 
 export class Hud {
   private readonly el: Record<string, HTMLElement> = {};
@@ -255,23 +261,26 @@ export class Hud {
     const actions = buildingActions(b);
     const units = actions.filter((a) => a.type === 'unit');
     const techs = actions.filter((a) => a.type === 'tech');
+    const upgrades = actions.filter((a) => a.type === 'upgrade');
     const slot = (a: BuildingAction) => {
       const k = actions.indexOf(a);
-      const icon = a.type === 'unit' ? UNIT_ICON[a.unit] : TECH_ICON[a.tech];
-      return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${icon}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
+      return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
     };
     this.el.card.innerHTML = `
-      <h3>${BUILDING_ICON[b.kind]} ${def.name}${b.faction === 'hero' ? ' <span class="dim">· heroes</span>' : ''}</h3>
+      <h3>${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ' <span class="dim">· heroes</span>'}</h3>
       <div class="hp"><span data-c="hp"></span></div>
       <div class="sub" data-c="status"></div>
+      ${def.attack ? '<div class="sub" data-c="tower"></div>' : ''}
       <div class="desc">${BUILDING_TEXT[b.kind]}</div>
+      ${own(b) && def.garrison ? `<div class="q">Garrison <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">Train</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">Research</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
+      ${upgrades.length ? `<div data-c="upgrade"><div class="q">Upgrade</div><div class="row">${upgrades.map(slot).join('')}</div></div>` : ''}
       ${actions.length ? '<div class="q">Queue <span class="dim">· click to cancel</span></div><div class="row" data-c="queue"></div>' : ''}
       ${units.length ? '<div class="hint">Right-click the ground to set a rally point.</div>' : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? '<button class="danger" data-demolish="1">Demolish</button>' : ''}`;
     this.cardFor = b.id;
-    this.queueKey = '';
+    this.queueKey = 'unset';
   }
 
   private updateCard(game: Game): void {
@@ -282,35 +291,56 @@ export class Hud {
     const def = BUILDINGS[b.kind];
     const ratio = b.built ? b.hp / b.maxHp : b.progress / def.buildTime;
     this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
-    this.el.card.querySelector<HTMLElement>('[data-c="status"]')!.textContent = b.built
-      ? `HP ${Math.ceil(b.hp)} / ${b.maxHp}`
-      : `Under construction · ${Math.floor(100 * ratio)}%`;
+    const card = this.el.card;
+    const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
+    part('name')!.textContent = b.level >= 2 && def.upgrade ? def.upgrade.name : def.name;
+    const trapState = def.trap && b.built ? (b.cooldown > 0 ? ` · re-arming ${Math.ceil(b.cooldown)}s` : ' · armed') : '';
+    part('status')!.textContent = b.built ? `HP ${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : `Under construction · ${Math.floor(100 * ratio)}%`;
+    const towerLine = part('tower');
+    if (towerLine) {
+      const links = game.towerLinks(b).length;
+      towerLine.textContent = `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}`;
+    }
+    const garrison = part('garrison');
+    if (garrison) {
+      part('room')!.textContent = `· ${b.garrison.length} / ${def.garrison}`;
+      setHtml(
+        garrison,
+        b.garrison.length
+          ? `${b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`).join('')}<button class="danger" data-release="1">Release</button>`
+          : '<span class="dim">empty · select creatures (Command) and right-click this tower</span>',
+      );
+    }
 
     const actions = buildingActions(b);
     const full = b.queue.length >= CONFIG.queueLimit;
-    this.el.card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
+    card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
       const a = actions[Number(button.dataset.slot)];
       if (a.type === 'unit') {
         button.disabled = !b.built || full || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
-      } else {
+      } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
+      } else {
+        button.disabled = full || !game.canUpgrade(b) || !game.canAfford(def.upgrade!.cost);
       }
     });
+    const upgradeRow = part('upgrade');
+    if (upgradeRow) upgradeRow.style.display = b.level >= 2 ? 'none' : '';
 
-    const queue = this.el.card.querySelector<HTMLElement>('[data-c="queue"]');
+    const queue = part('queue');
     if (queue) {
-      const key = b.queue.map((q) => (q.type === 'unit' ? q.unit : q.tech)).join(',');
+      const key = b.queue.map((q) => q.type + (q.type === 'unit' ? q.unit : q.type === 'tech' ? q.tech : '')).join(',');
       if (key !== this.queueKey) {
         this.queueKey = key;
         queue.innerHTML = b.queue.length
-          ? b.queue.map((q, k) => `<button class="round small" data-cancel="${k}">${q.type === 'unit' ? UNIT_ICON[q.unit] : TECH_ICON[q.tech]}</button>`).join('')
+          ? b.queue.map((q, k) => `<button class="round small" data-cancel="${k}">${iconOf(q)}</button>`).join('')
           : '<span class="dim">empty</span>';
       }
       const head = b.queue[0];
       const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
       if (head && first) {
-        const total = head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : TECHS[head.tech].time;
+        const total = head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : def.upgrade!.time;
         first.style.background = `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - head.remaining / total))}%, #ffffff12 0)`;
       }
     }
@@ -327,9 +357,10 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, demolish } = button.dataset;
+    const { slot, cancel, demolish, release } = button.dataset;
     if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
+    else if (release) this.game.releaseGarrison(b.id);
     else if (demolish && this.game.demolish(b.id)) this.input.selectedBuildingId = -1;
   }
 
@@ -338,8 +369,14 @@ export class Hud {
     if (kind === 'b') return BUILDINGS[id as BuildingKind].cost;
     if (kind === 'u') return UNIT_STATS[id as UnitKind].cost;
     if (kind === 't') return TECHS[id as TechId].cost;
+    if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
     if (this.tip === 'tool:banner') return CONFIG.bannerCost;
     return null;
+  }
+
+  private selectedUpgrade() {
+    const b = this.input.selectedBuilding;
+    return b ? BUILDINGS[b.kind].upgrade : undefined;
   }
 
   private describeTip(game: Game): string | null {
@@ -369,6 +406,13 @@ export class Hud {
       const lock = era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[era]}</div>` : '';
       const stats = s.damage > 0 ? `HP ${s.hp} · Dmg ${s.damage} · Armor ${s.armor}${s.range > 2 ? ' · ranged' : ''} · Pop ${s.pop}` : `HP ${s.hp} · Pop ${s.pop}`;
       return `<b>${s.name}</b><br>${UNIT_TEXT[id as UnitKind] ?? ''}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ⏱ ${s.trainTime}s</div>${lock}`;
+    }
+    if (kind === 'up') {
+      const up = this.selectedUpgrade();
+      if (!up) return null;
+      const lock = up.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[up.era]}</div>` : '';
+      const gain = `+${Math.round((CONFIG.upgradeDamageMul - 1) * 100)}% damage, +${CONFIG.upgradeRange} range, +${Math.round((CONFIG.upgradeHpMul - 1) * 100)}% HP`;
+      return `<b>Upgrade to ${up.name}</b><br>${gain}. The tower keeps shooting while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ⏱ ${up.time}s</div>${lock}`;
     }
     if (kind === 't') {
       const t = TECHS[id as TechId];

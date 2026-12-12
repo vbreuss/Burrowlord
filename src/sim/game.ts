@@ -1,4 +1,4 @@
-import { updateDigling, updateFighter, updateTower, walkCost } from './ai';
+import { updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from './config';
 import type { Grid } from './grid';
 import { HeroCommander } from './heroai';
@@ -14,6 +14,7 @@ import {
   type Cost,
   type Entity,
   type Faction,
+  type QueueItem,
   type Resource,
   type Shot,
   type Stance,
@@ -167,8 +168,12 @@ export class Game {
     return this.buildings.some((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.distanceTo(p, b) <= CONFIG.regenRadius);
   }
 
+  /** Everything of the other side that can be fought; hidden traps never are. */
   hostiles(faction: Faction): Entity[] {
-    return [...this.units.filter((u) => !u.dead && u.faction !== faction), ...this.buildings.filter((b) => !b.dead && b.faction !== faction)];
+    return [
+      ...this.units.filter((u) => !u.dead && u.faction !== faction),
+      ...this.buildings.filter((b) => !b.dead && b.faction !== faction && !BUILDINGS[b.kind].trap),
+    ];
   }
 
   creatures(): Unit[] {
@@ -188,7 +193,37 @@ export class Game {
   }
 
   popUsed(): number {
-    return [...this.units, ...this.hand].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
+    const sheltered = this.buildings.flatMap((b) => b.garrison);
+    return [...this.units, ...this.hand, ...sheltered].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
+  }
+
+  /** Other own towers close enough to reinforce this one, capped at the maximum that counts. */
+  towerLinks(b: Building): Building[] {
+    if (b.faction !== 'keeper' || !BUILDINGS[b.kind].attack) return [];
+    const c = this.center(b);
+    return this.buildings
+      .filter((o) => o !== b && o.built && !o.dead && o.faction === 'keeper' && BUILDINGS[o.kind].attack)
+      .filter((o) => {
+        const oc = this.center(o);
+        return Math.hypot(oc.x - c.x, oc.y - c.y) <= CONFIG.towerLinkRange;
+      })
+      .slice(0, CONFIG.towerMaxLinks);
+  }
+
+  towerDamage(b: Building): number {
+    const base = (BUILDINGS[b.kind].attack?.damage ?? 0) * (b.level >= 2 ? CONFIG.upgradeDamageMul : 1);
+    const crew = b.garrison.reduce((s, u) => s + this.damageOf(u) * CONFIG.garrisonDamageShare, 0);
+    return (base + crew) * (1 + CONFIG.towerLinkBonus * this.towerLinks(b).length);
+  }
+
+  towerRange(b: Building): number {
+    const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 2).length;
+    return (BUILDINGS[b.kind].attack?.range ?? 0) + (b.level >= 2 ? CONFIG.upgradeRange : 0) + ranged * CONFIG.garrisonRangedRange;
+  }
+
+  canUpgrade(b: Building): boolean {
+    const up = BUILDINGS[b.kind].upgrade;
+    return !!up && b.faction === 'keeper' && b.built && !b.dead && b.level < 2 && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
   }
 
   popCap(): number {
@@ -296,9 +331,53 @@ export class Game {
     const b = this.building(id);
     if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
     this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
-    for (const q of b.queue) this.refund(q.type === 'unit' ? UNIT_STATS[q.unit].cost : TECHS[q.tech].cost);
+    for (const q of b.queue) this.refund(this.itemCost(b, q));
     this.removeBuilding(b);
     return true;
+  }
+
+  queueUpgrade(buildingId: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || !this.canUpgrade(b) || b.queue.length >= CONFIG.queueLimit) return false;
+    const up = BUILDINGS[b.kind].upgrade!;
+    if (!this.pay(up.cost)) return false;
+    b.queue.push({ type: 'upgrade', remaining: up.time });
+    return true;
+  }
+
+  /** Sends fighters into one of your towers; they walk there and step inside while there is room. */
+  orderGarrison(ids: number[], towerId: number): number {
+    const b = this.building(towerId);
+    const room = b && b.faction === 'keeper' && b.built && !b.dead ? (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length : 0;
+    if (!b || room <= 0) return 0;
+    const units = this.commandable(ids).slice(0, room);
+    for (const u of units) {
+      u.activity = 'enter';
+      u.target = b.id;
+      u.attackTarget = -1;
+      u.path = [];
+      u.thinkTimer = 0;
+    }
+    return units.length;
+  }
+
+  /** Moves a unit standing next to the tower inside; false when it is full or gone. */
+  enterTower(u: Unit, b: Building): boolean {
+    if (b.dead || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return false;
+    this.units.splice(this.units.indexOf(u), 1);
+    u.path = [];
+    u.activity = 'idle';
+    u.target = -1;
+    b.garrison.push(u);
+    return true;
+  }
+
+  releaseGarrison(id: number): number {
+    const b = this.building(id);
+    if (!b || b.faction !== 'keeper') return 0;
+    const count = b.garrison.length;
+    this.ejectGarrison(b);
+    return count;
   }
 
   queueUnit(buildingId: number, kind: UnitKind): boolean {
@@ -327,8 +406,12 @@ export class Game {
     const item = b?.queue[index];
     if (!b || !item || b.faction !== 'keeper') return false;
     b.queue.splice(index, 1);
-    this.refund(item.type === 'unit' ? UNIT_STATS[item.unit].cost : TECHS[item.tech].cost);
+    this.refund(this.itemCost(b, item));
     return true;
+  }
+
+  private itemCost(b: Building, q: QueueItem): Cost {
+    return q.type === 'unit' ? UNIT_STATS[q.unit].cost : q.type === 'tech' ? TECHS[q.tech].cost : (BUILDINGS[b.kind].upgrade?.cost ?? {});
   }
 
   setRally(buildingId: number, tile: number): boolean {
@@ -444,10 +527,11 @@ export class Game {
     this.commander?.update(this, dt);
     this.updateBanner(dt);
     this.updateBuildings(dt);
-    for (const u of this.units) {
-      if (u.dead) continue;
+    for (const u of [...this.units]) {
+      if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slapTimer = Math.max(0, u.slapTimer - dt);
+      u.slowTimer = Math.max(0, u.slowTimer - dt);
       if (u.kind === 'digling') updateDigling(this, u, dt);
       else updateFighter(this, u, dt);
     }
@@ -482,6 +566,7 @@ export class Game {
       thinkTimer: 0,
       cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 },
       slapTimer: 0,
+      slowTimer: 0,
       digProgress: 0,
       stance: s.faction === 'hero' ? 'guard' : 'aggressive',
       anchor: s.faction === 'hero' ? tile : -1,
@@ -509,12 +594,15 @@ export class Game {
       queue: [],
       rally: -1,
       cooldown: 0,
+      level: 1,
+      garrison: [],
       dead: false,
     };
     this.buildings.push(b);
     const tiles = this.footprint(b);
-    for (const i of tiles) this.grid.setOccupant(i, b.id);
-    for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
+    const trap = !!def.trap;
+    for (const i of tiles) this.grid.setOccupant(i, b.id, trap);
+    if (!trap) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
     return b;
   }
 
@@ -552,7 +640,7 @@ export class Game {
 
   /** Resolves one attack: damage minus armor (at least 1), with a visible projectile for ranged attackers. */
   hit(attacker: Unit | Building, target: Entity): void {
-    const raw = isBuilding(attacker) ? (BUILDINGS[attacker.kind].attack?.damage ?? 0) : this.damageOf(attacker);
+    const raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker);
     if (raw <= 0) return;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
     if (ranged) {
@@ -624,15 +712,34 @@ export class Game {
   }
 
   private evict(u: Unit): void {
-    const open = (i: number) => (this.grid.isOpen(i) ? 1 : Infinity);
-    const path = findPath(this.grid, this.tileOf(u), (i) => this.grid.isWalkable(i), open);
-    const tile = path ? path[path.length - 1] : this.tileOf(u);
+    const tile = this.nearestWalkable(this.tileOf(u));
     u.x = this.grid.x(tile);
     u.y = this.grid.y(tile);
     u.path = [];
   }
 
+  /** Puts every sheltered creature back on the ground next to the building. */
+  private ejectGarrison(b: Building): void {
+    const spots = this.tilesAround(b);
+    b.garrison.forEach((u, k) => {
+      const tile = spots.length ? spots[k % spots.length] : this.nearestWalkable(this.grid.idx(b.x, b.y));
+      u.x = this.grid.x(tile);
+      u.y = this.grid.y(tile);
+      u.path = [];
+      u.activity = 'idle';
+      u.thinkTimer = 0;
+      this.units.push(u);
+    });
+    b.garrison = [];
+  }
+
+  private nearestWalkable(from: number): number {
+    const path = findPath(this.grid, from, (i) => this.grid.isWalkable(i), (i) => (this.grid.isOpen(i) ? 1 : Infinity));
+    return path ? path[path.length - 1] : from;
+  }
+
   private removeBuilding(b: Building): void {
+    this.ejectGarrison(b);
     b.dead = true;
     for (const i of this.footprint(b)) if (this.grid.occupant[i] === b.id) this.grid.setOccupant(i, -1);
     this.buildings.splice(this.buildings.indexOf(b), 1);
@@ -646,6 +753,7 @@ export class Game {
         continue;
       }
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
+      if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       const head = b.queue[0];
       if (!head) continue;
       if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
@@ -658,6 +766,12 @@ export class Game {
       if (head.type === 'unit') {
         if (!this.completeUnit(b, head.unit)) continue;
         this.popWarned = false;
+      } else if (head.type === 'upgrade') {
+        const extra = b.maxHp * (CONFIG.upgradeHpMul - 1);
+        b.level = 2;
+        b.maxHp += extra;
+        b.hp += extra;
+        this.log(`${BUILDINGS[b.kind].name} upgraded to ${BUILDINGS[b.kind].upgrade!.name}.`);
       } else {
         this.techs.add(head.tech);
         this.log(head.tech.startsWith('era') ? `You have entered the ${ERA_NAMES[this.era()]}!` : `${TECHS[head.tech].name} researched.`);
