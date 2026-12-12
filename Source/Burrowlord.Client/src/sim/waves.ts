@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { CHAMPION_ORDER, CHAMPIONS, CONFIG } from './config';
 import type { Game } from './game';
 import type { ChampionId, UnitKind } from './types';
@@ -113,7 +114,7 @@ export class WaveDirector {
     if (!this.canCall(g) || g.status !== 'playing') return false;
     const bonus = this.callBonus(g);
     g.earn('gold', bonus);
-    g.log(`You called wave ${this.sent + 1} early: +${bonus} gold.`);
+    g.log(t().log.calledEarly(this.sent + 1, bonus));
     this.launch(g);
     return true;
   }
@@ -136,7 +137,7 @@ export class WaveDirector {
     if (champ) this.queue.push({ kind: champ.kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: wave.champion, speedMul });
     for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul });
     this.spawnTimer = 0;
-    g.log(champ ? `Wave ${wave.number} is marching on your dungeon, led by ${champ.name}!` : `Wave ${wave.number} is marching on your dungeon!`);
+    g.log(wave.champion ? t().log.championWave(wave.number, t().champions[wave.champion].name) : t().log.waveMarching(wave.number));
   }
 
   private spawn(g: Game, { kind, wave, hpMul, champion, speedMul }: Spawn): void {

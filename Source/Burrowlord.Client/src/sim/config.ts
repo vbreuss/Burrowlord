@@ -1,7 +1,6 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type UnitKind } from './types';
 
 export interface UnitStats {
-  name: string;
   faction: Faction;
   hp: number;
   damage: number;
@@ -32,32 +31,26 @@ export interface UnitStats {
 const melee = 1.3;
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  digling: { name: 'Digling', faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 2.6, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
-  gnasher: { name: 'Gnasher', faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 1.9, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
-  shade: { name: 'Shade', faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
-  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
-  horror: { name: 'Horror', faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
-  fiend: { name: 'Fiend', faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
-  squire: { name: 'Squire', faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 1.6, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
-  archer: { name: 'Archer', faction: 'hero', hp: 90, damage: 11, armor: 0, range: 4.5, speed: 1.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
-  priest: { name: 'Priest', faction: 'hero', hp: 100, damage: 0, armor: 0, range: 3.5, speed: 1.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
-  dwarf: { name: 'Dwarf', faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8 },
-  paladin: { name: 'Paladin', faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 1.4, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15 },
-  knight: { name: 'Knight', faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.25, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
-  scout: { name: 'Scout', faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 3.4, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
-  gryphon: { name: 'Gryphon Rider', faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 2.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
-  thief: { name: 'Thief', faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 3, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
-  ram: { name: 'Battering Ram', faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 0.9, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25 },
+  digling: { faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 2.6, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
+  gnasher: { faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 1.9, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
+  shade: { faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
+  warlock: { faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
+  horror: { faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
+  fiend: { faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
+  squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 1.6, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
+  archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 4.5, speed: 1.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
+  priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 3.5, speed: 1.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
+  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8 },
+  paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 1.4, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15 },
+  knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.25, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
+  scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 3.4, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
+  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 2.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
+  thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 3, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
+  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 0.9, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25 },
 };
 
-export function unitName(u: Unit): string {
-  return u.champion ? CHAMPIONS[u.champion].name : UNIT_STATS[u.kind].name;
-}
-
 export interface ChampionDef {
-  name: string;
   kind: UnitKind;
-  trait: string;
   /** Damage multiplier against buildings, and how much faster it tunnels through walls. */
   siegeMul?: number;
   /** Once, when it drops to half health, fully heals every hero within this radius. */
@@ -68,7 +61,6 @@ export interface ChampionDef {
 
 /** A Keeper spell, per level (empowered with souls): mana cost, cooldown in seconds and strength. */
 export interface SpellDef {
-  name: string;
   mana: number[];
   cooldown: number[];
   /** Damage for the Ember Bolt and the Cave-in. */
@@ -78,17 +70,17 @@ export interface SpellDef {
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
-  bolt: { name: 'Ember Bolt', mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
-  cavein: { name: 'Cave-in', mana: [40, 35, 30], cooldown: [20, 17, 14], power: [150, 220, 300], radius: [1, 1, 2] },
-  call: { name: 'Call to Arms', mana: [30, 25, 20], cooldown: [15, 12, 9] },
+  bolt: { mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
+  cavein: { mana: [40, 35, 30], cooldown: [20, 17, 14], power: [150, 220, 300], radius: [1, 1, 2] },
+  call: { mana: [30, 25, 20], cooldown: [15, 12, 9] },
 };
 
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'call'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
-  aldric: { name: 'Sir Aldric the Siege-breaker', kind: 'knight', trait: 'Smashes walls and buildings twice as fast.', siegeMul: 2 },
-  elune: { name: 'Mother Elune', kind: 'priest', trait: 'Once, at half health, fully heals every hero around her.', healRadius: 6 },
-  kestrel: { name: 'Swift Kestrel', kind: 'scout', trait: 'Her whole wave marches 40% faster.', waveSpeedMul: 1.4 },
+  aldric: { kind: 'knight', siegeMul: 2 },
+  elune: { kind: 'priest', healRadius: 6 },
+  kestrel: { kind: 'scout', waveSpeedMul: 1.4 },
 };
 
 /** Champions lead every `championEvery`-th wave, in this order. */
@@ -121,8 +113,6 @@ export interface TowerAttack {
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
 export interface Branch {
-  name: string;
-  text: string;
   cost: Cost;
   time: number;
   era: number;
@@ -130,7 +120,6 @@ export interface Branch {
 }
 
 export interface UpgradeDef {
-  name: string;
   cost: Cost;
   time: number;
   era: number;
@@ -142,7 +131,6 @@ export interface UpgradeDef {
 }
 
 export interface BuildingDef {
-  name: string;
   faction: Faction;
   size: number;
   hp: number;
@@ -178,23 +166,22 @@ export interface BuildingDef {
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  heart: { name: 'Ember Core', faction: 'keeper', size: 3, hp: 100, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
-  burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
-    upgrades: [{ name: 'Deep Burrow', cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 1, healMul: 1.25 }] },
-  storage: { name: 'Storage Pit', faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
-  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
-  quarry: { name: 'Stone Quarry', faction: 'keeper', size: 2, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
-  relay: { name: 'Ember Brazier', faction: 'keeper', size: 1, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 5, link: 9 } },
-  warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'],
+  heart: { faction: 'keeper', size: 3, hp: 100, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
+  burrow: { faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
+    upgrades: [{ cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 1, healMul: 1.25 }] },
+  storage: { faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
+  farm: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
+  quarry: { faction: 'keeper', size: 2, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
+  relay: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 5, link: 9 } },
+  warpit: { faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'],
     upgrades: [
-      { name: 'Shadow Spire', cost: { stone: 150, gold: 100, iron: 60 }, time: 30, era: 2, pop: 3, trains: ['shade', 'warlock'] },
-      { name: 'Beast Den', cost: { stone: 200, gold: 100, crystal: 50 }, time: 35, era: 3, pop: 4, trains: ['horror', 'fiend'] },
+      { cost: { stone: 150, gold: 100, iron: 60 }, time: 30, era: 2, pop: 3, trains: ['shade', 'warlock'] },
+      { cost: { stone: 200, gold: 100, crystal: 50 }, time: 35, era: 3, pop: 4, trains: ['horror', 'fiend'] },
     ] },
-  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
-  forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
-  portal: { name: 'Hero Portal', faction: 'hero', size: 3, hp: 1, cost: {}, buildTime: 0, era: 1 },
+  archive: { faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
+  forge: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
+  portal: { faction: 'hero', size: 3, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
-    name: 'Bone Tower',
     faction: 'keeper',
     size: 1,
     hp: 600,
@@ -204,14 +191,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 10, range: 5, cooldown: 1.5, air: true },
     garrison: 3,
     links: true,
-    upgrades: [{ name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
+    upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 9.5, cooldown: 3 } },
-      { name: 'Splinter Volley', text: 'Showers three heroes at once, flyers included.', cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 12, multi: 3, cooldown: 1.2 } },
+      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 9.5, cooldown: 3 } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 12, multi: 3, cooldown: 1.2 } },
     ],
   },
   hextower: {
-    name: 'Hex Tower',
     faction: 'keeper',
     size: 1,
     hp: 450,
@@ -221,14 +207,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 14, range: 4.5, cooldown: 1.6, magic: true },
     garrison: 2,
     links: true,
-    upgrades: [{ name: 'Greater Hex', cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
+    upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.', cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
-      { name: 'Soul Siphon', text: 'Bolts arc between up to four heroes.', cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 20, chain: 3 } },
+      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 20, chain: 3 } },
     ],
   },
   mortar: {
-    name: 'Spore Mortar',
     faction: 'keeper',
     size: 2,
     hp: 700,
@@ -238,14 +223,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     requires: 'sporecraft',
     attack: { damage: 26, range: 7, cooldown: 3.5, splash: 1.5, minRange: 2 },
     garrison: 2,
-    upgrades: [{ name: 'Heavy Mortar', cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
+    upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
-      { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.', cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 2.5, slow: 2 } },
-      { name: 'Boulder Thrower', text: 'Crushing shells for packed, armored columns.', cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 1.2, cooldown: 4.5 } },
+      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 2.5, slow: 2 } },
+      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 1.2, cooldown: 4.5 } },
     ],
   },
   totem: {
-    name: 'Gloom Totem',
     faction: 'keeper',
     size: 1,
     hp: 400,
@@ -253,14 +237,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 12,
     era: 2,
     attack: { damage: 0, range: 3.5, cooldown: 1, aura: true, slow: 1.2, air: true },
-    upgrades: [{ name: 'Deep Gloom', cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
+    upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Dread Totem', text: 'A far wider pall of slowing dread.', cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
-      { name: 'Hush Totem', text: 'Priests in range cannot heal.', cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
     ],
   },
   geyser: {
-    name: 'Geyser Tower',
     faction: 'keeper',
     size: 1,
     hp: 500,
@@ -270,14 +253,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     near: Tile.Water,
     attack: { damage: 10, range: 4, cooldown: 3, splash: 1.5, slow: 3 },
     garrison: 2,
-    upgrades: [{ name: 'Great Geyser', cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
+    upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
-      { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.', cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 2, magic: true } },
-      { name: 'Whirlpool', text: 'Holds a whole column in place for ages.', cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 5.5, slow: 5 } },
+      { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 2, magic: true } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 5.5, slow: 5 } },
     ],
   },
   magma: {
-    name: 'Magma Cannon',
     faction: 'keeper',
     size: 2,
     hp: 900,
@@ -287,14 +269,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     near: Tile.Lava,
     attack: { damage: 60, range: 6, cooldown: 4, splash: 1.5 },
     garrison: 2,
-    upgrades: [{ name: 'Magma Battery', cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
+    upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     branches: [
-      { name: 'Eruption', text: 'Huge molten blasts.', cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 90, splash: 2.5 } },
-      { name: 'Flame Jet', text: 'A constant stream of fire that melts through armor.', cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 4.5, splash: 0, magic: true } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 90, splash: 2.5 } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 4.5, splash: 0, magic: true } },
     ],
   },
   prism: {
-    name: 'Prism Tower',
     faction: 'keeper',
     size: 1,
     hp: 500,
@@ -305,14 +286,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     requires: 'runecraft',
     attack: { damage: 22, range: 6, cooldown: 1.8, magic: true, air: true, chain: 2 },
     garrison: 2,
-    upgrades: [{ name: 'Focused Prism', cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
+    upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     branches: [
-      { name: 'Refractor', text: 'Light splits across up to seven heroes.', cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6 } },
-      { name: 'Sun Lance', text: 'A searing beam that fells the mightiest.', cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 3, range: 8, chain: 0 } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6 } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 3, range: 8, chain: 0 } },
     ],
   },
   eye: {
-    name: 'Abyssal Eye',
     faction: 'keeper',
     size: 2,
     hp: 800,
@@ -321,22 +301,20 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 4,
     attack: { damage: 60, range: 11, cooldown: 3, magic: true, air: true },
     garrison: 2,
-    upgrades: [{ name: 'Open Eye', cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
+    upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
-      { name: 'Doom Gaze', text: 'Annihilates one hero at a time.', cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 150, cooldown: 4.5 } },
-      { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave.', cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 150, cooldown: 4.5 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5 } },
     ],
   },
-  spikes: { name: 'Spike Trap', faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
-  tar: { name: 'Tar Pit', faction: 'keeper', size: 1, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
-  vent: { name: 'Fire Vent', faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
+  spikes: { faction: 'keeper', size: 1, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
+  tar: { faction: 'keeper', size: 1, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
+  vent: { faction: 'keeper', size: 1, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 1.5, rearm: 10 } },
 };
 
 export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'quarry', 'relay', 'warpit', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
 
 export interface TechDef {
-  name: string;
-  description: string;
   cost: Cost;
   time: number;
   era: number;
@@ -344,18 +322,18 @@ export interface TechDef {
 }
 
 export const TECHS: Record<TechId, TechDef> = {
-  era2: { name: 'Advance to the Warren', description: 'Unlocks the Archive, Forge and the Shadow Spire upgrade of the War Pit', cost: { gold: 300, fungus: 300, stone: 200 }, time: 40, era: 1 },
-  era3: { name: 'Advance to the Deep Hold', description: 'Unlocks the Beast Den upgrade of the War Pit and stronger tower upgrades', cost: { gold: 600, fungus: 500, iron: 150 }, time: 60, era: 2, requires: 'era2' },
-  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, crystal: 120 }, time: 80, era: 3, requires: 'era3' },
-  tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100, iron: 30 }, time: 30, era: 2 },
-  bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100, iron: 20 }, time: 25, era: 2 },
-  fungalBloom: { name: 'Fungal Bloom', description: 'Farms yield 50% more fungus', cost: { fungus: 150, gold: 50, iron: 20 }, time: 30, era: 2 },
-  sporecraft: { name: 'Sporecraft', description: 'Unlocks the Spore Mortar', cost: { fungus: 200, gold: 100, iron: 30 }, time: 35, era: 2 },
-  runecraft: { name: 'Runecraft', description: 'Unlocks the Prism Tower', cost: { crystal: 50, gold: 200 }, time: 45, era: 3 },
-  claws1: { name: 'Sharpened Claws', description: '+3 damage for fighters', cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
-  hide1: { name: 'Iron Hide', description: '+1 armor for fighters', cost: { iron: 120, gold: 80 }, time: 35, era: 2 },
-  claws2: { name: 'Rending Claws', description: '+3 more damage for fighters', cost: { gold: 200, crystal: 60 }, time: 45, era: 3, requires: 'claws1' },
-  hide2: { name: 'Obsidian Hide', description: '+2 more armor for fighters', cost: { gold: 150, crystal: 70 }, time: 45, era: 3, requires: 'hide1' },
+  era2: { cost: { gold: 300, fungus: 300, stone: 200 }, time: 40, era: 1 },
+  era3: { cost: { gold: 600, fungus: 500, iron: 150 }, time: 60, era: 2, requires: 'era2' },
+  era4: { cost: { gold: 1000, crystal: 120 }, time: 80, era: 3, requires: 'era3' },
+  tireless: { cost: { fungus: 150, gold: 100, iron: 30 }, time: 30, era: 2 },
+  bigPacks: { cost: { fungus: 100, stone: 100, iron: 20 }, time: 25, era: 2 },
+  fungalBloom: { cost: { fungus: 150, gold: 50, iron: 20 }, time: 30, era: 2 },
+  sporecraft: { cost: { fungus: 200, gold: 100, iron: 30 }, time: 35, era: 2 },
+  runecraft: { cost: { crystal: 50, gold: 200 }, time: 45, era: 3 },
+  claws1: { cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
+  hide1: { cost: { iron: 120, gold: 80 }, time: 35, era: 2 },
+  claws2: { cost: { gold: 200, crystal: 60 }, time: 45, era: 3, requires: 'claws1' },
+  hide2: { cost: { gold: 150, crystal: 70 }, time: 45, era: 3, requires: 'hide1' },
 };
 
 /** Seconds a Digling needs to dig out a tile of this kind. */
@@ -375,10 +353,6 @@ export function digWorkFor(t: Tile): number {
 
 export const UNIT_ERA: Partial<Record<UnitKind, number>> = { fiend: 4 };
 
-export const TERRAIN_NAMES: Partial<Record<Tile, string>> = { [Tile.Water]: 'water', [Tile.Lava]: 'lava', [Tile.Crystal]: 'a crystal vein' };
-
-export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
-
 /** The Ember Core's era advances, researched one after another. */
 export const ERA_TECHS: TechId[] = ['era2', 'era3', 'era4'];
 
@@ -387,8 +361,6 @@ export const THIEF_PRIORITY: Resource[] = ['souls', 'crystal', 'iron', 'gold', '
 
 /** The era whose buildings first need this resource: era 1 means a basic, replenishable resource; later ones are rare. */
 export const RESOURCE_ERA: Record<Resource, number> = { gold: 1, stone: 1, fungus: 1, iron: 2, crystal: 3, souls: 4 };
-
-export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 export const CONFIG = {
   startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0, crystal: 0 } as Record<Resource, number>,

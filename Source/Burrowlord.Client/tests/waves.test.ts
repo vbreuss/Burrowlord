@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii } from '../src/sim/map';
@@ -243,6 +244,6 @@ describe('champion waves', () => {
     aldric.champion = 'aldric';
     g.damage(aldric, aldric.hp);
     expect(g.resources.souls).toBe(UNIT_STATS.knight.souls + CONFIG.championBounty);
-    expect(g.messages.some((m) => m.text.includes(CHAMPIONS.aldric.name))).toBe(true);
+    expect(g.messages.some((m) => m.text.includes(t().champions.aldric.name))).toBe(true);
   });
 });

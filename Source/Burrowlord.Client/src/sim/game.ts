@@ -1,5 +1,6 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_NAMES, ERA_TECHS, RESOURCE_NAMES, TECHS, THIEF_PRIORITY, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack, type UpgradeDef } from './config';
+import { t, unitName, upgradeName } from '../i18n';
+import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_TECHS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -56,8 +57,6 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }
-
-const NO_POWER = 'Needs power: build near the Ember Core or an Ember Brazier.';
 
 export class Game {
   readonly rng: Rng;
@@ -445,7 +444,7 @@ export class Game {
     if (l.hp <= 0) return;
     l.hp = Math.max(0, l.hp - amount);
     if (l.hp === 0) {
-      this.log('A power line was cut!');
+      this.log(t().log.lineCut);
       this.refreshPower();
     }
   }
@@ -484,7 +483,7 @@ export class Game {
       if (b.dead || b.faction !== 'keeper' || b.kind === 'heart') continue;
       const c = this.center(b);
       if (sources.some((n) => Math.hypot(this.center(n).x - c.x, this.center(n).y - c.y) <= this.supplyRadius(n))) this.powered.add(b.id);
-      else if (b.built && before.has(b.id)) this.log(`${BUILDINGS[b.kind].name} has lost power!`);
+      else if (b.built && before.has(b.id)) this.log(t().log.lostPower(t().buildings[b.kind].name));
     }
   }
 
@@ -548,22 +547,22 @@ export class Game {
   /** Why the building cannot go there, or null if it can. A building being moved may overlap its own spot and costs nothing. */
   placementProblem(kind: BuildingKind, x: number, y: number, moving?: Building): string | null {
     const def = BUILDINGS[kind];
-    if (def.faction !== 'keeper' || kind === 'heart') return 'You cannot build that.';
-    if (!moving && def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
-    if (!moving && def.requires && !this.techs.has(def.requires)) return `Requires ${TECHS[def.requires].name} research.`;
+    if (def.faction !== 'keeper' || kind === 'heart') return t().problems.cannotBuild;
+    if (!moving && def.era > this.era()) return t().problems.requiresEra(t().eras[def.era]);
+    if (!moving && def.requires && !this.techs.has(def.requires)) return t().problems.requiresResearch(t().techs[def.requires].name);
     for (let dy = 0; dy < def.size; dy++) {
       for (let dx = 0; dx < def.size; dx++) {
-        if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free open floor.';
+        if (!this.grid.inBounds(x + dx, y + dy)) return t().problems.needsFloor;
         const i = this.grid.idx(x + dx, y + dy);
         const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
-        if (!this.grid.isGround(i) || taken) return 'Needs free open floor.';
-        if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return NO_POWER;
+        if (!this.grid.isGround(i) || taken) return t().problems.needsFloor;
+        if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return t().problems.noPower;
       }
     }
-    if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return `Must stand next to ${TERRAIN_NAMES[def.near]}.`;
+    if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return t().problems.near[def.near]!;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
-    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return NO_POWER;
-    if (!moving && !this.canAfford(def.cost)) return 'Not enough resources.';
+    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower;
+    if (!moving && !this.canAfford(def.cost)) return t().problems.noResources;
     return null;
   }
 
@@ -579,7 +578,7 @@ export class Game {
 
   pay(cost: Cost): boolean {
     if (!this.canAfford(cost)) {
-      this.log('Not enough resources.');
+      this.log(t().problems.noResources);
       return false;
     }
     for (const r of RESOURCES) this.resources[r] -= cost[r] ?? 0;
@@ -693,7 +692,7 @@ export class Game {
     b.cooldown = 0;
     this.occupy(b);
     this.refreshPower();
-    this.log(`${BUILDINGS[b.kind].name} is being moved.`);
+    this.log(t().log.moving(t().buildings[b.kind].name));
     return true;
   }
 
@@ -843,16 +842,16 @@ export class Game {
 
   /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. */
   spellProblem(kind: SpellKind, target: number): string | null {
-    const name = SPELLS[kind].name;
-    if (this.spellCooldown[kind] > 0) return `${name} is not ready yet (${Math.ceil(this.spellCooldown[kind])}s).`;
-    if (this.mana < this.spellStat(kind, 'mana')) return `Not enough mana for ${name}.`;
+    const name = t().spells[kind];
+    if (this.spellCooldown[kind] > 0) return t().problems.spellNotReady(name, Math.ceil(this.spellCooldown[kind]));
+    if (this.mana < this.spellStat(kind, 'mana')) return t().problems.noMana(name);
     if (kind === 'bolt') {
       const u = this.units.find((x) => x.id === target);
-      return u && !u.dead && u.faction === 'hero' ? null : 'The Ember Bolt must strike a hero.';
+      return u && !u.dead && u.faction === 'hero' ? null : t().problems.boltTarget;
     }
-    if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : 'A Cave-in needs open floor with no building on it.';
-    if (target < 0 || !this.grid.isWalkable(target)) return 'Call your fighters to open ground.';
-    return this.fieldFighters().length > 0 ? null : 'You have no fighters to call.';
+    if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : t().problems.caveinTarget;
+    if (target < 0 || !this.grid.isWalkable(target)) return t().problems.callTarget;
+    return this.fieldFighters().length > 0 ? null : t().problems.noFighters;
   }
 
   /** Casts a spell for mana; logs why when it cannot. */
@@ -881,15 +880,15 @@ export class Game {
   empowerSpell(kind: SpellKind): boolean {
     const cost = { souls: CONFIG.spellEmpowerCost[this.spellLevel[kind] - 1] ?? 0 };
     if (this.spellLevel[kind] > CONFIG.spellEmpowerCost.length) {
-      this.log(`${SPELLS[kind].name} is already at full strength.`);
+      this.log(t().log.spellMaxed(t().spells[kind]));
       return false;
     }
     if (!this.pay(cost)) {
-      this.log(`Empowering ${SPELLS[kind].name} takes ${cost.souls} souls.`);
+      this.log(t().log.empowerCost(t().spells[kind], cost.souls!));
       return false;
     }
     this.spellLevel[kind]++;
-    this.log(`${SPELLS[kind].name} grows stronger (level ${this.spellLevel[kind]}).`);
+    this.log(t().log.empowered(t().spells[kind], this.spellLevel[kind]));
     return true;
   }
 
@@ -1038,10 +1037,10 @@ export class Game {
 
     if (this.heart.dead) {
       this.status = 'lost';
-      this.log('Your Ember Core has been destroyed!');
+      this.log(t().log.coreDestroyed);
     } else if (!this.endless && this.waves?.survived(this)) {
       this.status = 'won';
-      this.log('The last wave is broken. The underworld is yours!');
+      this.log(t().log.won);
     }
   }
 
@@ -1050,7 +1049,7 @@ export class Game {
     if (this.status !== 'playing') return;
     this.status = 'lost';
     this.abandoned = true;
-    this.log('You left your dungeon to the heroes.');
+    this.log(t().log.abandoned);
   }
 
   /** After victory, carries on with an endless stream of ever harder waves. */
@@ -1059,7 +1058,7 @@ export class Game {
     this.status = 'playing';
     this.endless = true;
     if (this.waves) this.waves.nextAt = Math.max(this.waves.nextAt, this.time + CONFIG.waveInterval);
-    this.log('The portal keeps spewing heroes. How long can you hold?');
+    this.log(t().log.endless);
   }
 
   /** 100 per wave beaten plus whatever is left of the Core, so on equal waves the cleaner defence wins. */
@@ -1141,7 +1140,7 @@ export class Game {
     if (b.progress >= def.buildTime) {
       b.built = true;
       b.hpTarget = undefined;
-      if (b.faction === 'keeper') this.log(`${def.name} completed.`);
+      if (b.faction === 'keeper') this.log(t().log.completed(t().buildings[b.kind].name));
       this.refreshPower();
     }
   }
@@ -1171,7 +1170,7 @@ export class Game {
         amount = Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone));
         if (amount < u.cargo[r] && this.time - this.stoneFullAt > 20) {
           this.stoneFullAt = this.time;
-          this.log('Stone storage is full: build a Storage Pit to hold more.');
+          this.log(t().log.stoneFull);
         }
       }
       if (amount > 0) this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount });
@@ -1209,7 +1208,7 @@ export class Game {
     u.shard = UNIT_STATS[u.kind].breach ?? 0;
     this.flee(u);
     this.effect({ type: 'breach', x: u.x, y: u.y });
-    this.log(`A ${unitName(u)} tore a shard out of the Ember Core! Kill it before it escapes, or the Core loses ${u.shard}.`);
+    this.log(t().log.shardTorn(unitName(u), u.shard!));
   }
 
   /** Shards out of the Core right now, carried or dropped, and the Core HP they are worth. */
@@ -1228,8 +1227,8 @@ export class Game {
       u.cargo[r] += take;
     }
     this.flee(u);
-    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => `${u.cargo[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
-    this.log(loot.length > 0 ? `A Thief stole ${loot.join(' and ')}! Catch it before it escapes!` : 'A Thief found your stores empty and slinks off.');
+    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
+    this.log(loot.length > 0 ? t().log.thiefStole(loot) : t().log.thiefEmpty);
   }
 
 /** Dropped shards creep back to the Core, safe once they arrive; any hero not already carrying one snatches it up on the way. */
@@ -1242,7 +1241,7 @@ export class Game {
         this.shards.splice(k, 1);
         thief.shard = s.amount;
         this.flee(thief);
-        this.log(`A ${unitName(thief)} snatched up the Core shard and runs for the portal!`);
+        this.log(t().log.shardSnatched(unitName(thief)));
         continue;
       }
       const d = Math.hypot(home.x - s.x, home.y - s.y);
@@ -1254,7 +1253,7 @@ export class Game {
       }
       this.shards.splice(k, 1);
       this.effect({ type: 'harvest', x: s.x, y: s.y });
-      this.log('A shard has drifted safely back into your Ember Core.');
+      this.log(t().log.shardHome);
     }
   }
 
@@ -1269,18 +1268,18 @@ export class Game {
   escape(u: Unit): void {
     u.dead = true;
     if (u.shard) {
-      this.log(`A ${unitName(u)} escaped with a shard of your Ember Core! (-${u.shard})`);
+      this.log(t().log.shardEscaped(unitName(u), u.shard));
       this.damage(this.heart, u.shard);
     }
-    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => `${u.cargo[r]} ${RESOURCE_NAMES[r].toLowerCase()}`);
-    if (loot.length > 0) this.log(`A Thief escaped with ${loot.join(' and ')}.`);
+    const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
+    if (loot.length > 0) this.log(t().log.thiefEscaped(loot));
   }
 
   /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
   private recover(u: Unit): void {
     if (u.shard) {
       this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard });
-      this.log(`The ${unitName(u)} dropped its Core shard! It drifts home slowly; keep other heroes away from it.`);
+      this.log(t().log.shardDropped(unitName(u)));
     }
     for (const r of RESOURCES) {
       if (u.cargo[r] <= 0) continue;
@@ -1313,14 +1312,14 @@ export class Game {
     if (isBuilding(target)) {
       const def = BUILDINGS[target.kind];
       this.earn('souls', def.souls ?? 0);
-      this.log(target.faction === 'hero' ? `The heroes' ${def.name} has been destroyed!` : `Your ${def.name} was destroyed!`);
+      this.log(target.faction === 'hero' ? t().log.heroBuildingDestroyed(t().buildings[target.kind].name) : t().log.buildingDestroyed(t().buildings[target.kind].name));
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
       this.recover(target);
       this.earn('souls', UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0));
-      this.log(target.champion ? `${unitName(target)} has fallen! +${CONFIG.championBounty} souls.` : `A ${unitName(target)} has been slain.`);
+      this.log(target.champion ? t().log.championFallen(unitName(target), CONFIG.championBounty) : t().log.heroSlain(unitName(target)));
     } else {
-      this.log(`Your ${unitName(target)} was killed!`);
+      this.log(t().log.creatureKilled(unitName(target)));
     }
   }
 
@@ -1334,7 +1333,7 @@ export class Game {
       h.hp = h.maxHp;
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
-    this.log(`${unitName(u)} calls down a healing light on her wave!`);
+    this.log(t().log.healingLight(unitName(u)));
   }
 
   effect(e: GameEffect): void {
@@ -1398,7 +1397,7 @@ export class Game {
       const head = b.queue[0];
       if (!head) continue;
       if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
-        if (!this.popWarned) this.log('Population limit reached. Build more Burrows.');
+        if (!this.popWarned) this.log(t().log.popLimit);
         this.popWarned = true;
         continue;
       }
@@ -1413,14 +1412,14 @@ export class Game {
         b.level++;
         b.maxHp += extra;
         b.hp += extra;
-        this.log(`${BUILDINGS[b.kind].name} upgraded to ${up.name}.`);
+        this.log(t().log.upgraded(t().buildings[b.kind].name, upgradeName(b.kind, up)));
       } else if (head.type === 'branch') {
         b.level = 3;
         b.branch = head.branch;
-        this.log(`${BUILDINGS[b.kind].name} became a ${BUILDINGS[b.kind].branches![head.branch].name}.`);
+        this.log(t().log.specialised(t().buildings[b.kind].name, t().buildings[b.kind].branches![head.branch].name));
       } else {
         this.techs.add(head.tech);
-        this.log(head.tech.startsWith('era') ? `You have entered the ${ERA_NAMES[this.era()]}!` : `${TECHS[head.tech].name} researched.`);
+        this.log(head.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[head.tech].name));
       }
       b.queue.shift();
     }
@@ -1454,7 +1453,7 @@ export class Game {
     if (this.refillTimer > 0 || spot === undefined) return;
     this.refillTimer = CONFIG.diglingRefill;
     this.spawnUnit('digling', spot);
-    this.log('The Ember Core grew a new Digling.');
+    this.log(t().log.diglingGrown);
   }
 
   private updateMana(dt: number): void {
@@ -1481,9 +1480,9 @@ export class Game {
     const { resource, amount } = goal.reward;
     const paid = resource === 'stone' ? Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone)) : amount;
     this.earn(resource, paid);
-    this.log(`Goal reached: ${goal.text}. +${paid} ${RESOURCE_NAMES[resource].toLowerCase()}`);
+    this.log(t().log.goalReached(t().objectives[goal.id], t().resourceAmount(paid, resource)));
     this.objective++;
-    if (this.objective === OBJECTIVES.length) this.log('Your dungeon stands. Now hold it against every wave!');
+    if (this.objective === OBJECTIVES.length) this.log(t().log.goalsDone);
   }
 
   private updateUpkeep(dt: number): void {
@@ -1492,8 +1491,8 @@ export class Game {
     const due = Math.floor(this.upkeepDebt);
     if (due === 0) return;
     const hungry = this.resources.fungus < due;
-    if (hungry && !this.hungry) this.log('Your fighters are starving! Without fungus they hit only half as hard.');
-    if (!hungry && this.hungry) this.log('Your fighters are fed again.');
+    if (hungry && !this.hungry) this.log(t().log.starving);
+    if (!hungry && this.hungry) this.log(t().log.fed);
     this.hungry = hungry;
     this.resources.fungus = Math.max(0, this.resources.fungus - due);
     this.upkeepDebt -= due;
