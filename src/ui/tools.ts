@@ -80,6 +80,35 @@ export function runAction(game: Game, b: Building, action: BuildingAction): bool
   return game.queueUpgrade(b.id);
 }
 
+export interface RangeMark {
+  x: number;
+  y: number;
+  r: number;
+  color: number;
+}
+
+export const RANGE_COLORS = { keeper: 0xc080ff, hero: 0xff4433 } as const;
+
+/** Attack ranges to draw: the tower being placed, plus any hovered or selected tower (with its current bonuses). */
+export function towerRanges(
+  game: Game,
+  state: { placing: BuildingKind | null; tile: number; hovered: Building | null; selected: Building | null },
+): RangeMark[] {
+  const marks: RangeMark[] = [];
+  const attack = state.placing ? BUILDINGS[state.placing].attack : undefined;
+  if (state.placing && attack && state.tile >= 0) {
+    const r = placementRect(game, state.placing, state.tile);
+    const size = BUILDINGS[state.placing].size;
+    marks.push({ x: (r.x0 + r.x1) / 2, y: (r.y0 + r.y1) / 2, r: attack.range + (size - 1) / 2, color: RANGE_COLORS.keeper });
+  }
+  for (const b of new Set([state.hovered, state.selected])) {
+    if (!b || b.dead || !BUILDINGS[b.kind].attack) continue;
+    const c = game.center(b);
+    marks.push({ x: c.x, y: c.y, r: game.towerRange(b) + (b.size - 1) / 2, color: RANGE_COLORS[b.faction] });
+  }
+  return marks;
+}
+
 export type RightClick = 'cancelPlacing' | 'drop' | 'rally' | 'command' | 'slap' | 'none';
 
 /** What a right-click means; units held in the hand always take precedence over orders. */

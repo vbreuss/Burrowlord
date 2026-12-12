@@ -10,6 +10,8 @@ import { buildBuildingModel, buildUnitModel, type BuildingModel } from './models
 import { createTextures, type Textures } from './textures';
 
 const WALL_HEIGHT = 1.4;
+/** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
+const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
 export const MARK_HEX = 0x3ec5ff;
 const MARK_COLOR = new THREE.Color(MARK_HEX);
 const UNEXPLORED_COLOR = 0x0e0c12;
@@ -38,6 +40,8 @@ const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
 ) as Record<Resource, THREE.MeshStandardMaterial>;
+const RANGE_EDGE = new THREE.RingGeometry(0.97, 1, 72).rotateX(-Math.PI / 2);
+const RANGE_FILL = new THREE.CircleGeometry(0.97, 72).rotateX(-Math.PI / 2);
 const LINK_GEOMETRY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
 const LINK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xd090ff, transparent: true, opacity: 0.6, depthWrite: false });
 const SHOT_GEOMETRY = new THREE.SphereGeometry(0.08, 8, 6);
@@ -127,6 +131,7 @@ export class GameRenderer {
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly shotMeshes: THREE.Mesh[] = [];
   private readonly linkMeshes: THREE.Mesh[] = [];
+  private readonly rangeRings: THREE.Group[] = [];
   private bannerModel!: THREE.Group;
   private bannerFlag!: THREE.Mesh;
   private readonly rallyMarker: THREE.Group;
@@ -279,13 +284,35 @@ export class GameRenderer {
     return { tile, unit, building, point: tileHit?.point ?? null };
   }
 
+  /** Range circles on the floor, centred on tile positions. */
+  showRanges(ranges: { x: number; y: number; r: number; color: number }[]): void {
+    while (this.rangeRings.length < ranges.length) {
+      const ring = new THREE.Group();
+      ring.add(
+        new THREE.Mesh(RANGE_EDGE, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false })),
+        new THREE.Mesh(RANGE_FILL, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false })),
+      );
+      ring.children.forEach((m) => ((m as THREE.Mesh).raycast = () => {}));
+      this.rangeRings.push(ring);
+      this.scene.add(ring);
+    }
+    this.rangeRings.forEach((ring, k) => {
+      const range = ranges[k];
+      ring.visible = !!range;
+      if (!range) return;
+      ring.position.set(range.x, 0.04, range.y);
+      ring.scale.setScalar(range.r);
+      for (const m of ring.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(range.color);
+    });
+  }
+
   showSelection(rect: { x0: number; y0: number; x1: number; y1: number } | null, color: number): void {
     this.selection.visible = rect !== null;
     if (!rect) return;
     const w = Math.abs(rect.x1 - rect.x0) + 1;
     const d = Math.abs(rect.y1 - rect.y0) + 1;
-    this.selection.scale.set(w + 0.04, WALL_HEIGHT + 0.1, d + 0.04);
-    this.selection.position.set(Math.min(rect.x0, rect.x1) + (w - 1) / 2, WALL_HEIGHT / 2, Math.min(rect.y0, rect.y1) + (d - 1) / 2);
+    this.selection.scale.set(w + 0.04, SELECTION_HEIGHT, d + 0.04);
+    this.selection.position.set(Math.min(rect.x0, rect.x1) + (w - 1) / 2, SELECTION_HEIGHT / 2, Math.min(rect.y0, rect.y1) + (d - 1) / 2);
     (this.selection.material as THREE.MeshBasicMaterial).color.setHex(color);
   }
 

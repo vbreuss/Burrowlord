@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { moveAlongPath } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { commandAt } from '../src/ui/tools';
+import { commandAt, RANGE_COLORS, towerRanges } from '../src/ui/tools';
 import { makeGame, RICH, run } from './helpers';
 
 const MAP = [
@@ -100,6 +100,22 @@ describe('Bone Tower', () => {
     g.queueUpgrade(t.id);
     g.cancelQueued(t.id, 0);
     expect(g.resources.stone).toBe(stone);
+  });
+});
+
+describe('tower range display', () => {
+  it('shows the range of the tower being placed, and of hovered or selected towers with their bonuses', () => {
+    const g = game();
+    const none = { placing: null, tile: -1, hovered: null, selected: null };
+    expect(towerRanges(g, none)).toEqual([]);
+    expect(towerRanges(g, { ...none, placing: 'bonetower', tile: g.grid.idx(6, 2) })).toEqual([{ x: 6, y: 2, r: base.range, color: RANGE_COLORS.keeper }]);
+    expect(towerRanges(g, { ...none, placing: 'burrow', tile: g.grid.idx(6, 2) })).toEqual([]);
+
+    const t = tower(g, 6, 2);
+    t.level = 2;
+    const marks = towerRanges(g, { ...none, hovered: t, selected: t });
+    expect(marks).toEqual([{ x: 6, y: 2, r: base.range + CONFIG.upgradeRange, color: RANGE_COLORS.keeper }]);
+    expect(towerRanges(g, { ...none, selected: g.heart })).toEqual([]);
   });
 });
 

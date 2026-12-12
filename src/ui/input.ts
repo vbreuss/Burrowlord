@@ -14,6 +14,7 @@ import {
   runAction,
   selectInRect,
   TOOLS,
+  towerRanges,
   tryPlace,
   type Rect,
   type Tool,
@@ -128,6 +129,7 @@ export class Input {
     } else {
       this.renderer.showSelection(this.dragStart >= 0 ? this.dragRect() : null, TOOL_COLORS[this.tool]);
     }
+    this.renderer.showRanges(towerRanges(game, { placing: this.placing, tile: this.hover.tile, hovered: this.hover.building, selected: this.selectedBuilding }));
   }
 
   private onMove(e: PointerEvent): void {
