@@ -25,11 +25,10 @@ const renderer = new GameRenderer(root);
 renderer.setGame(game);
 const input = new Input(renderer, () => game, togglePause);
 const hud = new Hud(root, input, {
-  summon: () => game.summonDigling(),
   restart: () => {
     game = Game.create(newSeed());
     renderer.setGame(game);
-    input.selection.clear();
+    input.reset();
     paused = false;
   },
   toggleMusic: () => {
@@ -50,9 +49,9 @@ function frame(now: number): void {
       acc -= STEP;
     }
   }
-  music.setTension(game.heroes().length > 0);
+  music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
-  renderer.render(dt, input.hover, input.selection);
+  renderer.render(dt, input.hover, input.selection, input.selectedBuilding);
   hud.update(game, paused, !music.muted);
   requestAnimationFrame(frame);
 }

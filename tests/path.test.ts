@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+﻿import { describe, expect, it } from 'vitest';
 import { parseAscii } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { Tile } from '../src/sim/types';
 
 describe('findPath', () => {
-  const grid = parseAscii([
+  const { grid } = parseAscii([
     '#####',
     '#...#',
     '#.#.#',
@@ -39,7 +39,7 @@ describe('findPath', () => {
   });
 
   it('weighs tile costs, detouring around expensive tiles', () => {
-    const g = parseAscii([
+    const { grid: g } = parseAscii([
       '#####',
       '#.r.#',
       '#...#',

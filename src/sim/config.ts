@@ -1,116 +1,158 @@
-import { Room, type Faction, type Unit, type UnitKind } from './types';
+import type { BuildingKind, Cost, Faction, Resource, TechId, Unit, UnitKind } from './types';
 
 export interface UnitStats {
   name: string;
   faction: Faction;
   hp: number;
   damage: number;
+  armor: number;
+  range: number;
   speed: number;
   cooldown: number;
-  wage: number;
+  pop: number;
+  cost: Cost;
+  trainTime: number;
+  /** Souls the keeper harvests when this hero dies. */
+  souls: number;
+  heal?: number;
+  /** Multiplier on the time it takes this unit to tunnel through a tile. */
+  digMul?: number;
 }
 
+const melee = 1.3;
+
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  digling: { name: 'Digling', faction: 'keeper', hp: 60, damage: 0, speed: 2.6, cooldown: 1, wage: 0 },
-  gnasher: { name: 'Gnasher', faction: 'keeper', hp: 220, damage: 22, speed: 1.8, cooldown: 1.1, wage: 60 },
-  shade: { name: 'Shade', faction: 'keeper', hp: 140, damage: 16, speed: 2.8, cooldown: 0.7, wage: 90 },
-  squire: { name: 'Squire', faction: 'hero', hp: 160, damage: 14, speed: 1.6, cooldown: 1, wage: 0 },
-  paladin: { name: 'Paladin', faction: 'hero', hp: 360, damage: 28, speed: 1.4, cooldown: 1.3, wage: 0 },
+  digling: { name: 'Digling', faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 2.6, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
+  gnasher: { name: 'Gnasher', faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 1.9, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
+  shade: { name: 'Shade', faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 3, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 60 }, trainTime: 14, souls: 0 },
+  warlock: { name: 'Warlock', faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 4.5, speed: 1.7, cooldown: 1.6, pop: 1, cost: { gold: 70, iron: 20 }, trainTime: 18, souls: 0 },
+  horror: { name: 'Horror', faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 1.5, speed: 1.4, cooldown: 1.8, pop: 3, cost: { fungus: 150, iron: 80, gold: 50 }, trainTime: 30, souls: 0 },
+  fiend: { name: 'Fiend', faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 2.4, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100, iron: 50 }, trainTime: 30, souls: 0 },
+  squire: { name: 'Squire', faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 1.6, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3 },
+  archer: { name: 'Archer', faction: 'hero', hp: 90, damage: 11, armor: 0, range: 4.5, speed: 1.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3 },
+  priest: { name: 'Priest', faction: 'hero', hp: 100, damage: 0, armor: 0, range: 3.5, speed: 1.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12 },
+  dwarf: { name: 'Dwarf', faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35 },
+  paladin: { name: 'Paladin', faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 1.4, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10 },
 };
 
 export function unitName(u: Unit): string {
   return UNIT_STATS[u.kind].name;
 }
 
-export const ROOM_COST: Record<Room, number> = {
-  [Room.None]: 0,
-  [Room.Treasury]: 50,
-  [Room.Lair]: 75,
-  [Room.Hatchery]: 100,
-  [Room.Training]: 150,
-};
-
-export const ROOM_NAME: Record<Room, string> = {
-  [Room.None]: '',
-  [Room.Treasury]: 'Treasury',
-  [Room.Lair]: 'Lair',
-  [Room.Hatchery]: 'Hatchery',
-  [Room.Training]: 'Training Room',
-};
-
-export interface WaveDef {
-  at: number;
-  squire: number;
-  paladin: number;
+export interface BuildingDef {
+  name: string;
+  faction: Faction;
+  size: number;
+  hp: number;
+  cost: Cost;
+  buildTime: number;
+  era: number;
+  pop?: number;
+  storage?: boolean;
+  farm?: boolean;
+  /** Fighters standing near this building slowly heal. */
+  heals?: boolean;
+  trains?: UnitKind[];
+  researches?: TechId[];
+  attack?: { damage: number; range: number; cooldown: number };
+  souls?: number;
 }
 
+export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
+  heart: { name: 'Dungeon Heart', faction: 'keeper', size: 3, hp: 3000, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
+  burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true },
+  storage: { name: 'Storage Pit', faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
+  farm: { name: 'Fungus Farm', faction: 'keeper', size: 2, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: true },
+  warpit: { name: 'War Pit', faction: 'keeper', size: 3, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'] },
+  archive: { name: 'Dark Archive', faction: 'keeper', size: 2, hp: 500, cost: { stone: 100, gold: 100 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'deepSight', 'fungalBloom'] },
+  forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
+  spire: { name: 'Shadow Spire', faction: 'keeper', size: 3, hp: 700, cost: { stone: 150, gold: 150, iron: 50 }, buildTime: 30, era: 2, trains: ['shade', 'warlock'] },
+  den: { name: 'Beast Den', faction: 'keeper', size: 3, hp: 1000, cost: { stone: 200, iron: 100 }, buildTime: 35, era: 3, trains: ['horror', 'fiend'] },
+  keep: { name: 'Hero Keep', faction: 'hero', size: 3, hp: 4000, cost: {}, buildTime: 0, era: 1, souls: 100 },
+  barracks: { name: 'Barracks', faction: 'hero', size: 3, hp: 1200, cost: {}, buildTime: 0, era: 1, trains: ['squire', 'archer', 'dwarf', 'paladin'], souls: 20 },
+  chapel: { name: 'Chapel', faction: 'hero', size: 2, hp: 800, cost: {}, buildTime: 0, era: 1, trains: ['priest'], souls: 20 },
+  tower: { name: 'Watchtower', faction: 'hero', size: 2, hp: 900, cost: {}, buildTime: 20, era: 1, attack: { damage: 12, range: 5, cooldown: 1.5 }, souls: 15 },
+};
+
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'warpit', 'archive', 'forge', 'spire', 'den'];
+
+export interface TechDef {
+  name: string;
+  description: string;
+  cost: Cost;
+  time: number;
+  era: number;
+  requires?: TechId;
+}
+
+export const TECHS: Record<TechId, TechDef> = {
+  era2: { name: 'Advance to the Warren', description: 'Unlocks the Archive, Forge and Shadow Spire', cost: { gold: 300, fungus: 300, stone: 200 }, time: 40, era: 1 },
+  era3: { name: 'Advance to the Deep Hold', description: 'Unlocks the Beast Den and stronger upgrades', cost: { gold: 600, fungus: 500, iron: 250 }, time: 60, era: 2, requires: 'era2' },
+  era4: { name: 'Advance to the Abyss', description: 'Unlocks the Fiend', cost: { gold: 1000, iron: 500, souls: 80 }, time: 80, era: 3, requires: 'era3' },
+  tireless: { name: 'Tireless Diglings', description: 'Diglings work 25% faster', cost: { fungus: 150, gold: 100 }, time: 30, era: 2 },
+  bigPacks: { name: 'Bigger Packs', description: 'Diglings carry 50% more', cost: { fungus: 100, stone: 100 }, time: 25, era: 2 },
+  deepSight: { name: 'Deep Sight', description: 'See one tile further into the dark', cost: { gold: 150, souls: 10 }, time: 30, era: 2 },
+  fungalBloom: { name: 'Fungal Bloom', description: 'Farms yield 50% more fungus', cost: { fungus: 150, gold: 50 }, time: 30, era: 2 },
+  claws1: { name: 'Sharpened Claws', description: '+3 damage for fighters', cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
+  hide1: { name: 'Iron Hide', description: '+1 armor for fighters', cost: { iron: 120, gold: 80 }, time: 35, era: 2 },
+  claws2: { name: 'Rending Claws', description: '+3 more damage for fighters', cost: { iron: 200, gold: 200 }, time: 45, era: 3, requires: 'claws1' },
+  hide2: { name: 'Obsidian Hide', description: '+2 more armor for fighters', cost: { iron: 250, gold: 150 }, time: 45, era: 3, requires: 'hide1' },
+};
+
+export const UNIT_ERA: Partial<Record<UnitKind, number>> = { fiend: 4 };
+
+export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
+
+export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls' };
+
 export const CONFIG = {
-  startGold: 2500,
+  startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0 } as Record<Resource, number>,
   startDiglings: 4,
-  heartHp: 2500,
-  heartStorage: 3000,
-  visionRadius: 2,
-  treasuryTileStorage: 1000,
+  maxPop: 100,
+  queueLimit: 5,
 
-  rockDigWork: 3,
-  goldDigWork: 4,
+  digWork: { rock: 3, gold: 4, iron: 5 },
+  digYield: { rock: 15, gold: 100, iron: 60 },
   claimWork: 1.5,
-  goldPerTile: 300,
+  carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0 } as Record<Resource, number>,
+  farmWork: 6,
+  farmYield: 25,
+  maxBuilders: 3,
+  demolishRefund: 0.5,
 
-  diglingBaseCost: 100,
-  diglingCostStep: 50,
-  maxDiglings: 16,
-  sellRefund: 0.5,
+  visionRadius: 2,
+  unitSight: 3,
 
-  firstSpawnDelay: 10,
-  portalSpawnInterval: 30,
-  maxCreatures: 20,
-  shadeChance: 0.4,
-
-  paydayInterval: 120,
-  unpaidPenalty: 30,
-
-  startHappiness: 80,
-  happinessGain: 1,
-  noBedPenalty: 2,
-  starvingPenalty: 3,
-  hungerRate: 1,
-  hungerThreshold: 70,
-  eatTime: 3,
-  energyRate: 0.8,
-  sleepThreshold: 25,
-  sleepRestore: 12,
-  sleepHealRate: 0.04,
-  retreatThreshold: 0.3,
-  guardRadius: 4,
-  bannerCost: 100,
-  bannerUpkeep: 4,
-  bannerGatherRadius: 2,
-
-  trainXpRate: 10,
-  xpPerLevel: 100,
-  levelBonus: 0.15,
-  maxLevel: 10,
-
-  aggroRange: 7,
+  aggroRange: 6,
   heroAggroRange: 5,
-  attackRange: 1.3,
+  guardRadius: 4,
   heroDigWork: 4,
+  regenRate: 0.02,
+  regenRadius: 3,
+  retreatThreshold: 0.3,
+
+  bannerCost: { gold: 100 } as Cost,
+  bannerUpkeep: 2,
+  bannerGatherRadius: 2,
 
   slapDuration: 8,
   slapSpeedMul: 1.6,
   slapDamageFrac: 0.05,
-  slapHappinessLoss: 5,
   handCapacity: 8,
 
   idleSearchInterval: 0.5,
   repathInterval: 0.5,
+  shotLifetime: 0.35,
 
-  waves: [
-    { at: 300, squire: 2, paladin: 0 },
-    { at: 480, squire: 3, paladin: 1 },
-    { at: 660, squire: 4, paladin: 2 },
-    { at: 840, squire: 5, paladin: 3 },
-    { at: 1020, squire: 6, paladin: 4 },
-  ] as WaveDef[],
+  heroIncome: 1.5,
+  heroIncomeGrowth: 1 / 180,
+  heroBasePop: 6,
+  heroPopGrowth: 1 / 30,
+  heroFirstRaid: 360,
+  heroRaidInterval: 180,
+  heroTowerInterval: 150,
+  heroTowerCost: 200,
+  heroDamageGrowth: 1 / 300,
+  heroUnitCost: { squire: 50, archer: 60, priest: 80, dwarf: 70, paladin: 150 } as Partial<Record<UnitKind, number>>,
+  heroUnlock: { squire: 0, archer: 0, priest: 240, dwarf: 360, paladin: 540 } as Partial<Record<UnitKind, number>>,
 };

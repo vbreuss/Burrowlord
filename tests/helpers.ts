@@ -1,8 +1,11 @@
 import { Game, type GameOptions } from '../src/sim/game';
 import { parseAscii } from '../src/sim/map';
 
+/** Plenty of everything so tests only run out of resources when they mean to. */
+export const RICH = { gold: 10000, stone: 10000, iron: 10000, fungus: 10000, souls: 1000 };
+
 export function makeGame(rows: string[], options: GameOptions = {}): Game {
-  return new Game(parseAscii(rows), { diglings: 0, waves: [], ...options });
+  return new Game(parseAscii(rows), { diglings: 0, ...options });
 }
 
 export function run(game: Game, seconds: number, dt = 0.05): void {
@@ -19,3 +22,13 @@ export function runUntil(game: Game, predicate: () => boolean, maxSeconds: numbe
   }
   return predicate() ? maxSeconds : null;
 }
+
+/** A small home with the heart in the top-left corner; rock, gold and iron to the east. */
+export const HOME = [
+  '############',
+  '#Hcccccccrr#',
+  '#ccccccccrr#',
+  '#ccccccccgi#',
+  '#cccccccc..#',
+  '############',
+];

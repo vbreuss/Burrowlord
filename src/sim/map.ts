@@ -1,45 +1,71 @@
 import { Grid } from './grid';
 import { createRng, type Rng } from './rng';
-import { Room, Tile } from './types';
+import { Tile, type BuildingKind } from './types';
 
-const LEGEND: Record<string, [Tile, Room]> = {
-  '#': [Tile.Bedrock, Room.None],
-  r: [Tile.Rock, Room.None],
-  g: [Tile.Gold, Room.None],
-  '.': [Tile.Floor, Room.None],
-  c: [Tile.Claimed, Room.None],
-  H: [Tile.Heart, Room.None],
-  P: [Tile.Portal, Room.None],
-  E: [Tile.HeroGate, Room.None],
-  T: [Tile.Claimed, Room.Treasury],
-  L: [Tile.Claimed, Room.Lair],
-  F: [Tile.Claimed, Room.Hatchery],
-  X: [Tile.Claimed, Room.Training],
+export interface Placement {
+  kind: BuildingKind;
+  x: number;
+  y: number;
+}
+
+export interface MapData {
+  grid: Grid;
+  buildings: Placement[];
+  /** Where the hero commander may raise watchtowers. */
+  towerSlots: { x: number; y: number }[];
+}
+
+const TILE_LEGEND: Record<string, Tile> = {
+  '#': Tile.Bedrock,
+  r: Tile.Rock,
+  g: Tile.Gold,
+  i: Tile.Iron,
+  '.': Tile.Floor,
+  c: Tile.Claimed,
 };
 
-/** Builds a grid from a text drawing; used by tests and handy for hand-made levels. */
-export function parseAscii(rows: string[]): Grid {
+/** Upper-case letters mark the top-left tile of a building; the tile itself is claimed for keeper buildings, floor for hero ones. */
+const BUILDING_LEGEND: Record<string, BuildingKind> = {
+  H: 'heart',
+  B: 'burrow',
+  S: 'storage',
+  F: 'farm',
+  W: 'warpit',
+  A: 'archive',
+  O: 'forge',
+  P: 'spire',
+  D: 'den',
+  K: 'keep',
+  R: 'barracks',
+  C: 'chapel',
+  T: 'tower',
+};
+
+const HERO_KINDS = new Set<BuildingKind>(['keep', 'barracks', 'chapel', 'tower']);
+
+/** Builds a map from a text drawing; used by tests and handy for hand-made levels. */
+export function parseAscii(rows: string[]): MapData {
   const width = Math.max(...rows.map((r) => r.length));
   const grid = new Grid(width, rows.length);
+  const buildings: Placement[] = [];
   rows.forEach((row, y) => {
     for (let x = 0; x < width; x++) {
       const ch = row[x] ?? '#';
-      const entry = LEGEND[ch];
-      if (!entry) throw new Error(`Unknown map character '${ch}'`);
-      const i = grid.idx(x, y);
-      grid.tiles[i] = entry[0];
-      grid.rooms[i] = entry[1];
+      const kind = BUILDING_LEGEND[ch];
+      const tile = kind ? (HERO_KINDS.has(kind) ? Tile.Floor : Tile.Claimed) : TILE_LEGEND[ch];
+      if (tile === undefined) throw new Error(`Unknown map character '${ch}'`);
+      grid.tiles[grid.idx(x, y)] = tile;
+      if (kind) buildings.push({ kind, x, y });
     }
   });
-  return grid;
+  return { grid, buildings, towerSlots: [] };
 }
 
-export const MAP_SIZE = 40;
-export const HEART_POS = { x: 7, y: 20 };
-export const PORTAL_POS = { x: 13, y: 16 };
-export const GATE_POS = { x: 32, y: 29 };
+export const MAP_SIZE = 48;
+export const HEART_POS = { x: 6, y: 38 };
+export const HERO_CAVE = { x0: 31, y0: 2, x1: 45, y1: 16 };
 
-export function generateMap(seed: number): Grid {
+export function generateMap(seed: number): MapData {
   const rng = createRng(seed);
   const grid = new Grid(MAP_SIZE, MAP_SIZE);
   const interior = (x: number, y: number) => x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1;
@@ -50,32 +76,46 @@ export function generateMap(seed: number): Grid {
     for (let x = 0; x < MAP_SIZE; x++) grid.tiles[grid.idx(x, y)] = interior(x, y) ? Tile.Rock : Tile.Bedrock;
   }
 
-  const landmarks = [HEART_POS, PORTAL_POS, GATE_POS];
-  const nearLandmark = (x: number, y: number, r: number) =>
-    landmarks.some((p) => Math.abs(p.x - x) <= r && Math.abs(p.y - y) <= r);
+  const heartCenter = { x: HEART_POS.x + 1, y: HEART_POS.y + 1 };
+  const nearPlayer = (x: number, y: number, r: number) => Math.abs(x - heartCenter.x) <= r && Math.abs(y - heartCenter.y) <= r;
+  const nearHeroes = (x: number, y: number, r: number) =>
+    x >= HERO_CAVE.x0 - r && x <= HERO_CAVE.x1 + r && y >= HERO_CAVE.y0 - r && y <= HERO_CAVE.y1 + r;
+  const randomSpot = () => ({ x: 3 + Math.floor(rng() * (MAP_SIZE - 6)), y: 3 + Math.floor(rng() * (MAP_SIZE - 6)) });
 
-  for (let k = 0; k < 7; k++) {
-    const x = 3 + Math.floor(rng() * (MAP_SIZE - 6));
-    const y = 3 + Math.floor(rng() * (MAP_SIZE - 6));
-    if (!nearLandmark(x, y, 5)) randomWalk(grid, rng, x, y, 6, Tile.Bedrock);
+  for (let k = 0; k < 10; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 7) && !nearHeroes(p.x, p.y, 3)) randomWalk(grid, rng, p.x, p.y, 7, Tile.Bedrock);
   }
-  for (let k = 0; k < 12; k++) {
-    const x = 3 + Math.floor(rng() * (MAP_SIZE - 6));
-    const y = 3 + Math.floor(rng() * (MAP_SIZE - 6));
-    if (!nearLandmark(x, y, 3)) randomWalk(grid, rng, x, y, 3 + Math.floor(rng() * 6), Tile.Gold);
+  for (let k = 0; k < 16; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 4) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 6), Tile.Gold);
   }
-  for (let dy = -1; dy <= 1; dy++) set(HEART_POS.x + 5, HEART_POS.y + dy, Tile.Gold);
-  set(HEART_POS.x + 6, HEART_POS.y, Tile.Gold);
+  for (let k = 0; k < 10; k++) {
+    const p = randomSpot();
+    if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 4), Tile.Iron);
+  }
+  for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
+  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
 
-  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) set(HEART_POS.x + dx, HEART_POS.y + dy, Tile.Claimed);
-  set(HEART_POS.x, HEART_POS.y, Tile.Heart);
+  for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Claimed);
+  for (const i of grid.tilesInRect(HERO_CAVE.x0, HERO_CAVE.y0, HERO_CAVE.x1, HERO_CAVE.y1)) set(grid.x(i), grid.y(i), Tile.Floor);
 
-  set(PORTAL_POS.x, PORTAL_POS.y, Tile.Portal);
-  for (const n of grid.neighbors4(grid.idx(PORTAL_POS.x, PORTAL_POS.y))) set(grid.x(n), grid.y(n), Tile.Floor);
-
-  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) set(GATE_POS.x + dx, GATE_POS.y + dy, Tile.Floor);
-  set(GATE_POS.x, GATE_POS.y, Tile.HeroGate);
-  return grid;
+  return {
+    grid,
+    buildings: [
+      { kind: 'heart', ...HEART_POS },
+      { kind: 'keep', x: 38, y: 7 },
+      { kind: 'barracks', x: 33, y: 4 },
+      { kind: 'chapel', x: 42, y: 3 },
+      { kind: 'tower', x: 33, y: 13 },
+    ],
+    towerSlots: [
+      { x: 38, y: 13 },
+      { x: 32, y: 9 },
+      { x: 43, y: 12 },
+      { x: 42, y: 8 },
+    ],
+  };
 }
 
 function randomWalk(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: Tile): void {

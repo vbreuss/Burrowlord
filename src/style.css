@@ -49,7 +49,24 @@ body {
   gap: 6px;
 }
 
+#buildbar {
+  position: absolute;
+  bottom: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+}
+
+#buildbar button {
+  min-width: 96px;
+  padding: 5px 8px;
+  font-size: 13px;
+}
+
 #toolbar button,
+#buildbar button,
+#panel button,
 #overlay button {
   background: #2a1616;
   color: #e8dcc8;
@@ -64,29 +81,135 @@ body {
   min-width: 78px;
 }
 
-#toolbar button:hover {
+#toolbar button:hover,
+#buildbar button:hover,
+#panel button:hover {
   background: #3a1e1e;
 }
 
-#toolbar button.active {
+#toolbar button.active,
+#buildbar button.active {
   background: #6b2a1a;
   border-color: #ffb066;
   box-shadow: 0 0 10px #ff7a3a88;
 }
 
-#toolbar button:disabled {
+#toolbar button:disabled,
+#buildbar button:disabled,
+#panel button:disabled {
   opacity: 0.45;
   cursor: default;
 }
 
-#toolbar button.summon,
 #toolbar button.music {
   margin-left: 16px;
 }
 
-#toolbar small {
+#toolbar small,
+#buildbar small,
+#panel small {
   color: #ffd36b;
   font-size: 12px;
+}
+
+.res {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin: 0 3px 0 4px;
+  vertical-align: middle;
+}
+
+.res-gold {
+  background: #ffcc33;
+  box-shadow: 0 0 4px #ffcc33;
+}
+
+.res-stone {
+  background: #9a9a9a;
+}
+
+.res-iron {
+  background: #b8c8dc;
+  border-radius: 2px;
+}
+
+.res-fungus {
+  background: #30d0b0;
+  box-shadow: 0 0 4px #30d0b0;
+}
+
+.res-souls {
+  background: #a060ff;
+  box-shadow: 0 0 4px #a060ff;
+}
+
+#panel {
+  position: absolute;
+  right: 14px;
+  top: 56px;
+  width: 270px;
+  display: none;
+  background: #120a0cdd;
+  border: 1px solid #6b3a2a;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+#panel h3 {
+  margin: 0 0 4px;
+  color: #ffb066;
+}
+
+#panel .section {
+  margin: 10px 0 4px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  opacity: 0.7;
+}
+
+#panel .buttons,
+#panel .queue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#panel button {
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+#panel .buttons button {
+  flex: 1 1 110px;
+}
+
+#panel .progress {
+  display: block;
+  width: 100%;
+  height: 3px;
+  background: #000;
+  margin-top: 3px;
+}
+
+#panel .progress span {
+  display: block;
+  height: 100%;
+  background: #66ff88;
+}
+
+#panel .hint {
+  margin-top: 8px;
+  font-size: 11px;
+}
+
+#panel button.danger {
+  margin-top: 10px;
+  border-color: #aa3333;
 }
 
 #toolbar .key {
@@ -96,7 +219,7 @@ body {
 
 #hand {
   position: absolute;
-  bottom: 130px;
+  bottom: 176px;
   left: 50%;
   transform: translateX(-50%);
   background: #000a;
@@ -107,7 +230,7 @@ body {
 
 #selection {
   position: absolute;
-  bottom: 84px;
+  bottom: 130px;
   left: 50%;
   transform: translateX(-50%);
   display: none;
@@ -142,7 +265,7 @@ body {
 #log {
   position: absolute;
   left: 14px;
-  bottom: 84px;
+  bottom: 130px;
   width: 380px;
   font-size: 13px;
   line-height: 1.5;
@@ -153,7 +276,7 @@ body {
 #info {
   position: absolute;
   right: 14px;
-  bottom: 84px;
+  bottom: 130px;
   max-width: 420px;
   text-align: right;
   font-size: 13px;
@@ -168,10 +291,9 @@ body {
 #help {
   position: absolute;
   top: 48px;
-  right: 14px;
+  left: 14px;
   font-size: 12px;
   line-height: 1.6;
-  text-align: right;
   opacity: 0.7;
   pointer-events: none;
 }

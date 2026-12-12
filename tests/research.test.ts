@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest';
+import { CONFIG, TECHS, UNIT_STATS } from '../src/sim/config';
+import type { Game } from '../src/sim/game';
+import { Tile, type TechId } from '../src/sim/types';
+import { HOME, makeGame, RICH, run, runUntil } from './helpers';
+
+const research = (game: Game, tech: TechId) => game.techs.add(tech);
+
+describe('eras', () => {
+  it('the heart researches the next era, which unlocks new buildings', () => {
+    const game = makeGame(HOME, { resources: RICH });
+    expect(game.era()).toBe(1);
+    expect(game.placementProblem('archive', 5, 1)).not.toBeNull();
+    expect(game.queueTech(game.heart.id, 'era2')).toBe(true);
+    expect(game.resources.gold).toBe(RICH.gold - TECHS.era2.cost.gold!);
+    run(game, TECHS.era2.time + 0.5);
+    expect(game.era()).toBe(2);
+    expect(game.placementProblem('archive', 5, 1)).toBeNull();
+    expect(game.messages.some((m) => m.text.includes('Warren'))).toBe(true);
+  });
+
+  it('eras must be taken in order and only once', () => {
+    const game = makeGame(HOME, { resources: RICH });
+    expect(game.queueTech(game.heart.id, 'era3')).toBe(false);
+    expect(game.queueTech(game.heart.id, 'era2')).toBe(true);
+    expect(game.queueTech(game.heart.id, 'era2')).toBe(false);
+  });
+
+  it('upgrades need their era, their prerequisite and the right building', () => {
+    const game = makeGame(['############', '#HccAcOcccc#', '#cccccccccc#', '#cccccccccc#', '############'], { resources: RICH });
+    const archive = game.buildings.find((b) => b.kind === 'archive')!;
+    const forge = game.buildings.find((b) => b.kind === 'forge')!;
+    expect(game.queueTech(archive.id, 'tireless')).toBe(false);
+    research(game, 'era2');
+    expect(game.queueTech(forge.id, 'tireless')).toBe(false);
+    expect(game.queueTech(archive.id, 'tireless')).toBe(true);
+    research(game, 'era3');
+    expect(game.queueTech(forge.id, 'claws2')).toBe(false);
+    research(game, 'claws1');
+    expect(game.queueTech(forge.id, 'claws2')).toBe(true);
+  });
+
+  it('the fiend needs the Abyss', () => {
+    const game = makeGame(HOME, { resources: RICH });
+    expect(game.canTrain('fiend')).toBe(false);
+    ['era2', 'era3', 'era4'].forEach((t) => research(game, t as TechId));
+    expect(game.canTrain('fiend')).toBe(true);
+  });
+});
+
+describe('upgrade effects', () => {
+  it('Tireless Diglings dig faster', () => {
+    const timeToDig = (tireless: boolean) => {
+      const game = makeGame(HOME, { diglings: 0 });
+      if (tireless) research(game, 'tireless');
+      game.spawnUnit('digling', game.grid.idx(8, 1));
+      game.markDigRect(9, 1, 9, 1);
+      return runUntil(game, () => game.grid.tiles[game.grid.idx(9, 1)] !== Tile.Rock, 10)!;
+    };
+    expect(timeToDig(true)).toBeLessThan(timeToDig(false) * 0.85);
+  });
+
+  it('economy upgrades raise carrying, farm yield and sight', () => {
+    const game = makeGame(HOME);
+    const before = [game.carryCap('stone'), game.farmYield(), game.visionRadius()];
+    research(game, 'bigPacks');
+    research(game, 'fungalBloom');
+    research(game, 'deepSight');
+    expect(game.carryCap('stone')).toBe(before[0] * 1.5);
+    expect(game.farmYield()).toBe(before[1] * 1.5);
+    expect(game.visionRadius()).toBe(before[2] + 1);
+  });
+
+  it('forge upgrades add damage and armor to fighters but not diglings', () => {
+    const game = makeGame(HOME);
+    const g = game.spawnUnit('gnasher', game.grid.idx(5, 2));
+    const d = game.spawnUnit('digling', game.grid.idx(6, 2));
+    research(game, 'claws1');
+    research(game, 'claws2');
+    research(game, 'hide1');
+    research(game, 'hide2');
+    expect(game.damageOf(g)).toBe(UNIT_STATS.gnasher.damage + 6);
+    expect(game.armorOf(g)).toBe(UNIT_STATS.gnasher.armor + 3);
+    expect(game.armorOf(d)).toBe(UNIT_STATS.digling.armor);
+  });
+
+  it('heroes grow stronger over time', () => {
+    const game = makeGame(HOME);
+    const h = game.spawnUnit('squire', game.grid.idx(5, 2));
+    expect(game.damageOf(h)).toBe(UNIT_STATS.squire.damage);
+    game.time = 1 / CONFIG.heroDamageGrowth;
+    expect(game.damageOf(h)).toBe(UNIT_STATS.squire.damage + 1);
+  });
+});

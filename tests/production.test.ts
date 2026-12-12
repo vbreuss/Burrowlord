@@ -1,0 +1,97 @@
+import { describe, expect, it } from 'vitest';
+import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { makeGame, RICH, run, runUntil } from './helpers';
+
+const BASE = [
+  '##############',
+  '#HcccWcccFccc#',
+  '#cccccccccccc#',
+  '#cccccccccccc#',
+  '#cccccccccccc#',
+  '#cccccccccccc#',
+  '#cccccccccccc#',
+  '#cccccccccccc#',
+  '##############',
+];
+
+describe('training units', () => {
+  it('the heart trains diglings for fungus', () => {
+    const game = makeGame(BASE, { resources: { fungus: 100 } });
+    expect(game.queueUnit(game.heart.id, 'digling')).toBe(true);
+    expect(game.resources.fungus).toBe(100 - UNIT_STATS.digling.cost.fungus!);
+    run(game, UNIT_STATS.digling.trainTime - 0.5);
+    expect(game.diglingCount()).toBe(0);
+    run(game, 1);
+    expect(game.diglingCount()).toBe(1);
+    expect(game.queueUnit(game.heart.id, 'digling')).toBe(true);
+    expect(game.queueUnit(game.heart.id, 'digling')).toBe(false);
+  });
+
+  it('only trains what the building offers, and only once it is built', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
+    expect(game.queueUnit(pit.id, 'digling')).toBe(false);
+    expect(game.queueUnit(pit.id, 'gnasher')).toBe(true);
+    const site = game.placeBuilding('warpit', 9, 4)!;
+    expect(game.queueUnit(site.id, 'gnasher')).toBe(false);
+  });
+
+  it('limits the queue length and refunds cancelled items', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    for (let k = 0; k < CONFIG.queueLimit; k++) expect(game.queueUnit(game.heart.id, 'digling')).toBe(true);
+    expect(game.queueUnit(game.heart.id, 'digling')).toBe(false);
+    const fungus = game.resources.fungus;
+    expect(game.cancelQueued(game.heart.id, 4)).toBe(true);
+    expect(game.resources.fungus).toBe(fungus + UNIT_STATS.digling.cost.fungus!);
+  });
+
+  it('pauses training while the population is at its cap', () => {
+    const game = makeGame(BASE, { resources: RICH, diglings: BUILDINGS.heart.pop });
+    for (const u of game.units) u.thinkTimer = 1e9;
+    game.queueUnit(game.heart.id, 'digling');
+    run(game, UNIT_STATS.digling.trainTime + 2);
+    expect(game.diglingCount()).toBe(BUILDINGS.heart.pop);
+    expect(game.messages.some((m) => m.text.includes('Population limit'))).toBe(true);
+    game.addBuilding('burrow', 9, 4, true);
+    run(game, UNIT_STATS.digling.trainTime + 0.5);
+    expect(game.diglingCount()).toBe(BUILDINGS.heart.pop! + 1);
+  });
+
+  it('new fighters walk to the rally point and guard it', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
+    const rally = game.grid.idx(10, 5);
+    expect(game.setRally(pit.id, rally)).toBe(true);
+    game.queueUnit(pit.id, 'gnasher');
+    run(game, UNIT_STATS.gnasher.trainTime + 8);
+    const [g] = game.creatures();
+    expect(g.kind).toBe('gnasher');
+    expect(game.tileOf(g)).toBe(rally);
+    expect(g.stance).toBe('guard');
+  });
+});
+
+describe('fungus farms', () => {
+  it('idle diglings tend farms and haul the fungus home', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { fungus: 0 } });
+    expect(runUntil(game, () => game.resources.fungus > 0, 40)).not.toBeNull();
+    expect(game.resources.fungus).toBe(CONFIG.farmYield);
+  });
+
+  it('a farm takes only one worker at a time', () => {
+    const game = makeGame(BASE, { diglings: 3 });
+    run(game, 15);
+    expect(game.units.filter((u) => u.activity === 'farm')).toHaveLength(1);
+  });
+});
+
+describe('storage pits', () => {
+  it('tiles next to finished storage pits accept deliveries', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    const pit = game.placeBuilding('storage', 9, 4)!;
+    const beside = game.grid.idx(11, 4);
+    expect(game.isDropOff(beside)).toBe(false);
+    game.advanceConstruction(pit, 100);
+    expect(game.isDropOff(beside)).toBe(true);
+  });
+});

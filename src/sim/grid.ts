@@ -1,11 +1,10 @@
-import { Room, Tile } from './types';
-
-const WALKABLE = new Set<number>([Tile.Floor, Tile.Claimed, Tile.Portal, Tile.HeroGate]);
+import { Tile } from './types';
 
 export class Grid {
   readonly tiles: Uint8Array;
-  readonly rooms: Uint8Array;
   readonly marked: Uint8Array;
+  /** Id of the building covering each tile, or -1. */
+  readonly occupant: Int32Array;
   /** Bumped on every change so the renderer and caches know when to rebuild. */
   version = 0;
 
@@ -14,8 +13,8 @@ export class Grid {
     readonly height: number,
   ) {
     this.tiles = new Uint8Array(width * height);
-    this.rooms = new Uint8Array(width * height);
     this.marked = new Uint8Array(width * height);
+    this.occupant = new Int32Array(width * height).fill(-1);
   }
 
   get size(): number {
@@ -40,13 +39,7 @@ export class Grid {
 
   setTile(i: number, tile: Tile): void {
     this.tiles[i] = tile;
-    if (tile !== Tile.Claimed) this.rooms[i] = Room.None;
     if (!this.isDiggable(i)) this.marked[i] = 0;
-    this.version++;
-  }
-
-  setRoom(i: number, room: Room): void {
-    this.rooms[i] = room;
     this.version++;
   }
 
@@ -55,13 +48,23 @@ export class Grid {
     this.version++;
   }
 
+  setOccupant(i: number, id: number): void {
+    this.occupant[i] = id;
+    this.version++;
+  }
+
+  isOpen(i: number): boolean {
+    const t = this.tiles[i];
+    return t === Tile.Floor || t === Tile.Claimed;
+  }
+
   isWalkable(i: number): boolean {
-    return WALKABLE.has(this.tiles[i]);
+    return this.isOpen(i) && this.occupant[i] < 0;
   }
 
   isDiggable(i: number): boolean {
     const t = this.tiles[i];
-    return t === Tile.Rock || t === Tile.Gold;
+    return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron;
   }
 
   neighbors4(i: number): number[] {

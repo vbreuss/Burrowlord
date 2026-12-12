@@ -6,6 +6,8 @@ export interface Textures {
   rock: THREE.Texture;
   gold: THREE.Texture;
   goldGlow: THREE.Texture;
+  iron: THREE.Texture;
+  ironGlow: THREE.Texture;
   floor: THREE.Texture;
 }
 
@@ -61,22 +63,18 @@ function paintRock(ctx: CanvasRenderingContext2D, base: string): void {
   cracks(ctx, 14, 'rgba(30,25,20,0.7)');
 }
 
-/** Textures are grayscale where the per-instance colour should tint them (rock, floor) and coloured where it should not (gold). */
-export function createTextures(): Textures {
-  const [rockCanvas, rockCtx] = canvas();
-  paintRock(rockCtx, '#bdbdbd');
-
-  const [goldCanvas, goldCtx] = canvas();
+function paintVeins(base: string, vein: string, glow: string, veins: number, maxR: number): [HTMLCanvasElement, HTMLCanvasElement] {
+  const [oreCanvas, oreCtx] = canvas();
   const [glowCanvas, glowCtx] = canvas();
-  paintRock(goldCtx, '#7a6450');
+  paintRock(oreCtx, base);
   glowCtx.fillStyle = '#000';
   glowCtx.fillRect(0, 0, SIZE, SIZE);
-  for (let k = 0; k < 7; k++) {
+  for (let k = 0; k < veins; k++) {
     let x = Math.random() * SIZE;
     let y = Math.random() * SIZE;
     for (let s = 0; s < 22; s++) {
-      const r = 1.5 + Math.random() * 4;
-      for (const [ctx, color] of [[goldCtx, '#ffd24a'], [glowCtx, '#ffb800']] as const) {
+      const r = 1.5 + Math.random() * maxR;
+      for (const [ctx, color] of [[oreCtx, vein], [glowCtx, glow]] as const) {
         ctx.fillStyle = color;
         ctx.beginPath();
         ctx.arc(x, y, r, 0, Math.PI * 2);
@@ -86,6 +84,16 @@ export function createTextures(): Textures {
       y += (Math.random() - 0.5) * 16;
     }
   }
+  return [oreCanvas, glowCanvas];
+}
+
+/** Textures are grayscale where the per-instance colour should tint them (rock, floor) and coloured where it should not (ores). */
+export function createTextures(): Textures {
+  const [rockCanvas, rockCtx] = canvas();
+  paintRock(rockCtx, '#bdbdbd');
+
+  const [goldCanvas, glowCanvas] = paintVeins('#7a6450', '#ffd24a', '#ffb800', 7, 4);
+  const [ironCanvas, ironGlowCanvas] = paintVeins('#4e4a52', '#c9d4e0', '#5a8cc8', 10, 2.5);
 
   const [floorCanvas, floorCtx] = canvas();
   const half = SIZE / 2;
@@ -108,5 +116,12 @@ export function createTextures(): Textures {
   floorCtx.lineTo(SIZE, half);
   floorCtx.stroke();
 
-  return { rock: texture(rockCanvas), gold: texture(goldCanvas), goldGlow: texture(glowCanvas), floor: texture(floorCanvas) };
+  return {
+    rock: texture(rockCanvas),
+    gold: texture(goldCanvas),
+    goldGlow: texture(glowCanvas),
+    iron: texture(ironCanvas),
+    ironGlow: texture(ironGlowCanvas),
+    floor: texture(floorCanvas),
+  };
 }

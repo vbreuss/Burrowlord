@@ -1,7 +1,8 @@
+import type { GameRenderer, Pick } from '../render/renderer';
+import { MARK_HEX } from '../render/renderer';
 import type { Game } from '../sim/game';
-import { MARK_HEX, ROOM_COLORS, type GameRenderer, type Pick } from '../render/renderer';
-import type { Stance } from '../sim/types';
-import { applyTool, commandAt, edgeScroll, selectInRect, TOOL_ROOM, TOOLS, type Rect, type Tool } from './tools';
+import type { Building, BuildingKind, Stance } from '../sim/types';
+import { applyTool, commandAt, edgeScroll, placementRect, selectInRect, TOOLS, tryPlace, type Rect, type Tool } from './tools';
 
 const PAN_SPEED = 12;
 const EDGE_MARGIN = 8;
@@ -17,9 +18,15 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, command: 0x66ff88, banner: 0xff4433, demolish: 0xff4444 };
+
 export class Input {
   tool: Tool = 'dig';
-  hover: Pick = { tile: -1, unit: null, point: null };
+  /** Building waiting to be placed with the next click. */
+  placing: BuildingKind | null = null;
+  placementProblem: string | null = null;
+  selectedBuildingId = -1;
+  hover: Pick = { tile: -1, unit: null, building: null, point: null };
   readonly selection = new Set<number>();
   private dragStart = -1;
   private readonly keys = new Set<string>();
@@ -50,6 +57,20 @@ export class Input {
     });
   }
 
+  get selectedBuilding(): Building | null {
+    return this.getGame().building(this.selectedBuildingId) ?? null;
+  }
+
+  setTool(tool: Tool): void {
+    this.tool = tool;
+    this.placing = null;
+  }
+
+  startPlacing(kind: BuildingKind): void {
+    this.placing = kind;
+    this.selectedBuildingId = -1;
+  }
+
   setStance(stance: Stance): void {
     this.getGame().setStance([...this.selection], stance);
   }
@@ -59,9 +80,16 @@ export class Input {
     this.getGame().setRetreat([...this.selection], units.some((u) => !u.retreat));
   }
 
+  reset(): void {
+    this.selection.clear();
+    this.selectedBuildingId = -1;
+    this.setTool('dig');
+  }
+
   update(dt: number): void {
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
+    if (this.selectedBuildingId >= 0 && !this.selectedBuilding) this.selectedBuildingId = -1;
     let [dx, dz] = this.pointerInside ? edgeScroll(this.pointer.x, this.pointer.y, window.innerWidth, window.innerHeight, EDGE_MARGIN) : [0, 0];
     for (const code of this.keys) {
       const dir = PAN_KEYS[code];
@@ -72,7 +100,15 @@ export class Input {
     }
     if (dx || dz) this.renderer.pan(Math.sign(dx) * PAN_SPEED * dt, Math.sign(dz) * PAN_SPEED * dt);
     this.hover = this.renderer.pick(this.pointer.x, this.pointer.y);
-    this.renderer.showSelection(this.dragStart >= 0 ? this.dragRect() : null, this.toolColor());
+
+    this.placementProblem = null;
+    if (this.placing && this.hover.tile >= 0) {
+      const r = placementRect(game, this.placing, this.hover.tile);
+      this.placementProblem = game.placementProblem(this.placing, r.x0, r.y0);
+      this.renderer.showSelection(r, this.placementProblem ? 0xff4444 : 0x66ff88);
+    } else {
+      this.renderer.showSelection(this.dragStart >= 0 ? this.dragRect() : null, TOOL_COLORS[this.tool]);
+    }
   }
 
   private onMove(e: PointerEvent): void {
@@ -88,22 +124,30 @@ export class Input {
     const game = this.getGame();
     this.pointer = { x: e.clientX, y: e.clientY };
     this.hover = this.renderer.pick(e.clientX, e.clientY);
-    const { tile, unit } = this.hover;
+    const { tile, unit, building } = this.hover;
     if (e.button === 1) {
       this.middleDrag = { x: e.clientX, y: e.clientY };
       e.preventDefault();
     } else if (e.button === 0) {
-      if (this.tool === 'command' && unit && game.commandable([unit.id]).length > 0) {
+      if (this.placing) {
+        if (tile >= 0 && tryPlace(game, this.placing, tile)) this.setTool('dig');
+      } else if (this.tool === 'command' && unit && game.commandable([unit.id]).length > 0) {
         if (!e.shiftKey) this.selection.clear();
         this.selection.add(unit.id);
+        this.selectedBuildingId = -1;
       } else if (this.tool !== 'command' && unit && unit.faction === 'keeper') {
         game.pickUp(unit.id);
       } else if (tile >= 0) {
         this.dragStart = tile;
       }
     } else if (e.button === 2) {
-      if (this.tool === 'command' && this.selection.size > 0) {
-        commandAt(game, [...this.selection], tile, unit);
+      const selected = this.selectedBuilding;
+      if (this.placing) {
+        this.placing = null;
+      } else if (selected && selected.faction === 'keeper' && this.selection.size === 0) {
+        if (tile >= 0 && !game.setRally(selected.id, tile)) game.log('Rally points must be on open ground.');
+      } else if (this.tool === 'command' && this.selection.size > 0) {
+        commandAt(game, [...this.selection], tile, unit ?? building);
       } else if (game.hand.length > 0) {
         if (tile >= 0 && !game.drop(tile)) game.log('You can only drop units on claimed ground.');
       } else if (unit && unit.faction === 'keeper') {
@@ -117,12 +161,20 @@ export class Input {
     if (e.button !== 0 || this.dragStart < 0) return;
     const rect = this.dragRect();
     this.dragStart = -1;
-    if (this.tool === 'command') {
-      if (!e.shiftKey) this.selection.clear();
-      for (const id of selectInRect(this.getGame(), rect)) this.selection.add(id);
+    const game = this.getGame();
+    const clicked = rect.x0 === rect.x1 && rect.y0 === rect.y1 ? game.buildingAt(game.grid.idx(rect.x0, rect.y0)) : undefined;
+    if (clicked && (this.tool === 'dig' || this.tool === 'command') && game.revealed[game.grid.idx(rect.x0, rect.y0)]) {
+      this.selectedBuildingId = clicked.id;
+      this.selection.clear();
       return;
     }
-    this.tool = applyTool(this.getGame(), this.tool, rect);
+    if (this.tool === 'command') {
+      if (!e.shiftKey) this.selection.clear();
+      for (const id of selectInRect(game, rect)) this.selection.add(id);
+      if (this.selection.size > 0) this.selectedBuildingId = -1;
+      return;
+    }
+    applyTool(game, this.tool, rect);
   }
 
   private onKey(e: KeyboardEvent): void {
@@ -131,7 +183,7 @@ export class Input {
       e.preventDefault();
     }
     const n = Number(e.key);
-    if (n >= 1 && n <= TOOLS.length) this.tool = TOOLS[n - 1];
+    if (n >= 1 && n <= TOOLS.length) this.setTool(TOOLS[n - 1]);
     if (e.code === 'Space') {
       e.preventDefault();
       this.onTogglePause();
@@ -139,22 +191,12 @@ export class Input {
     if (e.code === 'KeyF') this.setStance('aggressive');
     if (e.code === 'KeyG') this.setStance('guard');
     if (e.code === 'KeyR') this.toggleRetreat();
-    if (e.code === 'Escape') {
-      this.selection.clear();
-      this.tool = 'dig';
-    }
+    if (e.code === 'Escape') this.reset();
   }
 
   private dragRect(): Rect {
     const g = this.getGame().grid;
     const end = this.hover.tile >= 0 ? this.hover.tile : this.dragStart;
     return { x0: g.x(this.dragStart), y0: g.y(this.dragStart), x1: g.x(end), y1: g.y(end) };
-  }
-
-  private toolColor(): number {
-    const room = TOOL_ROOM[this.tool];
-    if (room !== undefined) return ROOM_COLORS[room];
-    if (this.tool === 'command') return 0x66ff88;
-    return this.tool === 'sell' ? 0xff4444 : MARK_HEX;
   }
 }

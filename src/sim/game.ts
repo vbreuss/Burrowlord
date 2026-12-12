@@ -1,10 +1,26 @@
-import { updateCreature, updateDigling, updateHero } from './ai';
-import { CONFIG, ROOM_COST, UNIT_STATS, unitName, type WaveDef } from './config';
+import { updateDigling, updateFighter, updateTower, walkCost } from './ai';
+import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from './config';
 import type { Grid } from './grid';
-import { generateMap } from './map';
+import { HeroCommander } from './heroai';
+import { generateMap, type MapData } from './map';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
-import { Room, Tile, type Stance, type Unit, type UnitKind } from './types';
+import {
+  isBuilding,
+  RESOURCES,
+  Tile,
+  type Building,
+  type BuildingKind,
+  type Cost,
+  type Entity,
+  type Faction,
+  type Resource,
+  type Shot,
+  type Stance,
+  type TechId,
+  type Unit,
+  type UnitKind,
+} from './types';
 
 export type Status = 'playing' | 'won' | 'lost';
 
@@ -15,57 +31,58 @@ export interface Message {
 
 export interface GameOptions {
   seed?: number;
-  gold?: number;
+  resources?: Partial<Record<Resource, number>>;
   diglings?: number;
-  waves?: WaveDef[];
+  heroAI?: boolean;
+}
+
+interface Point {
+  x: number;
+  y: number;
 }
 
 export class Game {
   readonly rng: Rng;
+  readonly grid: Grid;
   readonly units: Unit[] = [];
+  readonly buildings: Building[] = [];
   readonly hand: Unit[] = [];
   readonly messages: Message[] = [];
-  readonly waves: WaveDef[];
-  readonly heartIdx: number;
-  readonly portalIdx: number;
-  readonly gateIdx: number;
+  readonly shots: Shot[] = [];
+  readonly techs = new Set<TechId>();
   readonly revealed: Uint8Array;
-  /** Bumped whenever new tiles are revealed. */
-  visionVersion = 0;
-  gold: number;
-  heartHp: number = CONFIG.heartHp;
+  readonly towerSlots: Point[];
+  readonly heart: Building;
+  readonly keep: Building | null;
+  readonly commander: HeroCommander | null;
+  resources: Record<Resource, number>;
   time = 0;
   status: Status = 'playing';
-  waveIndex = 0;
   /** Tile of the War Banner, or -1. */
   banner = -1;
-  spawnTimer: number = CONFIG.firstSpawnDelay;
-  paydayTimer: number = CONFIG.paydayInterval;
+  /** Bumped whenever new tiles are revealed. */
+  visionVersion = 0;
   private nextId = 1;
-  private portalWasActive = false;
-  private lastFullWarning = -Infinity;
-  private roomCounts: number[] = [];
-  private roomCountsVersion = -1;
   private visionGridVersion = -1;
   private bannerDebt = 0;
+  private popWarned = false;
 
-  constructor(
-    readonly grid: Grid,
-    options: GameOptions = {},
-  ) {
+  constructor(map: MapData, options: GameOptions = {}) {
+    this.grid = map.grid;
     this.rng = createRng(options.seed ?? 1);
-    this.gold = options.gold ?? CONFIG.startGold;
-    this.waves = options.waves ?? CONFIG.waves;
-    this.heartIdx = grid.tiles.indexOf(Tile.Heart);
-    if (this.heartIdx < 0) throw new Error('Map has no Dungeon Heart');
-    this.portalIdx = grid.tiles.indexOf(Tile.Portal);
-    this.gateIdx = grid.tiles.indexOf(Tile.HeroGate);
-    this.revealed = new Uint8Array(grid.size);
-    if (this.portalIdx >= 0) this.revealAround(this.portalIdx, 1);
-    this.updateVision();
-    const spots = this.heartSpots();
+    this.resources = { ...CONFIG.startResources, ...options.resources };
+    this.revealed = new Uint8Array(this.grid.size);
+    this.towerSlots = map.towerSlots;
+    for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
+    const heart = this.buildings.find((b) => b.kind === 'heart');
+    if (!heart) throw new Error('Map has no Dungeon Heart');
+    this.heart = heart;
+    this.keep = this.buildings.find((b) => b.kind === 'keep') ?? null;
+    this.commander = this.keep && options.heroAI !== false ? new HeroCommander() : null;
+    const spots = this.tilesAround(heart);
     const count = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < count && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
+    this.updateVision();
   }
 
   static create(seed: number): Game {
@@ -74,28 +91,86 @@ export class Game {
 
   // ---- queries ----
 
-  tileOf(u: Unit): number {
+  tileOf(u: Point): number {
     return this.grid.idx(Math.round(u.x), Math.round(u.y));
   }
 
-  countRoom(room: Room): number {
-    if (this.roomCountsVersion !== this.grid.version) {
-      this.roomCounts = [0, 0, 0, 0, 0];
-      for (let i = 0; i < this.grid.size; i++) this.roomCounts[this.grid.rooms[i]]++;
-      this.roomCountsVersion = this.grid.version;
-    }
-    return this.roomCounts[room];
+  entity(id: number): Entity | undefined {
+    return this.units.find((u) => u.id === id) ?? this.buildings.find((b) => b.id === id);
   }
 
-  roomTiles(room: Room): number[] {
+  building(id: number): Building | undefined {
+    return this.buildings.find((b) => b.id === id);
+  }
+
+  buildingAt(tile: number): Building | undefined {
+    const id = this.grid.occupant[tile];
+    return id >= 0 ? this.building(id) : undefined;
+  }
+
+  footprint(b: { x: number; y: number; size: number }): number[] {
+    return this.grid.tilesInRect(b.x, b.y, b.x + b.size - 1, b.y + b.size - 1);
+  }
+
+  /** Walkable tiles touching the building's footprint. */
+  tilesAround(b: Building): number[] {
     const out: number[] = [];
-    for (let i = 0; i < this.grid.size; i++) if (this.grid.rooms[i] === room) out.push(i);
+    for (const i of this.grid.tilesInRect(b.x - 1, b.y - 1, b.x + b.size, b.y + b.size)) {
+      if (this.grid.isWalkable(i) && this.grid.neighbors4(i).some((n) => this.grid.occupant[n] === b.id)) out.push(i);
+    }
     return out;
   }
 
-  creatures(includeHand = false): Unit[] {
-    const pool = includeHand ? [...this.units, ...this.hand] : this.units;
-    return pool.filter((u) => !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
+  center(e: Entity): Point {
+    return isBuilding(e) ? { x: e.x + (e.size - 1) / 2, y: e.y + (e.size - 1) / 2 } : { x: e.x, y: e.y };
+  }
+
+  /** Distance from a point to a unit, or to the nearest tile of a building. */
+  distanceTo(p: Point, e: Entity): number {
+    if (!isBuilding(e)) return Math.hypot(e.x - p.x, e.y - p.y);
+    const dx = Math.max(e.x - p.x, 0, p.x - (e.x + e.size - 1));
+    const dy = Math.max(e.y - p.y, 0, p.y - (e.y + e.size - 1));
+    return Math.hypot(dx, dy);
+  }
+
+  nearestPoint(p: Point, e: Entity): Point {
+    if (!isBuilding(e)) return { x: e.x, y: e.y };
+    return {
+      x: Math.min(e.x + e.size - 1, Math.max(e.x, Math.round(p.x))),
+      y: Math.min(e.y + e.size - 1, Math.max(e.y, Math.round(p.y))),
+    };
+  }
+
+  /** True when no rock lies on the straight line between two points. */
+  hasLineOfSight(a: Point, b: Point): boolean {
+    const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4);
+    for (let s = 1; s < steps; s++) {
+      const t = s / steps;
+      if (!this.grid.isOpen(this.tileOf({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }))) return false;
+    }
+    return true;
+  }
+
+  isDropOff(tile: number): boolean {
+    return (
+      this.grid.isWalkable(tile) &&
+      this.grid.neighbors4(tile).some((n) => {
+        const b = this.buildingAt(n);
+        return !!b && b.built && b.faction === 'keeper' && !!BUILDINGS[b.kind].storage;
+      })
+    );
+  }
+
+  isNearHealer(p: Point): boolean {
+    return this.buildings.some((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.distanceTo(p, b) <= CONFIG.regenRadius);
+  }
+
+  hostiles(faction: Faction): Entity[] {
+    return [...this.units.filter((u) => !u.dead && u.faction !== faction), ...this.buildings.filter((b) => !b.dead && b.faction !== faction)];
+  }
+
+  creatures(): Unit[] {
+    return this.units.filter((u) => !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
   }
 
   heroes(): Unit[] {
@@ -106,33 +181,92 @@ export class Game {
     return [...this.units, ...this.hand].filter((u) => !u.dead && u.kind === 'digling').length;
   }
 
-  diglingCost(): number {
-    return CONFIG.diglingBaseCost + CONFIG.diglingCostStep * this.diglingCount();
+  era(): number {
+    return 1 + (['era2', 'era3', 'era4'] as TechId[]).filter((t) => this.techs.has(t)).length;
   }
 
-  storageCapacity(): number {
-    return CONFIG.heartStorage + CONFIG.treasuryTileStorage * this.countRoom(Room.Treasury);
+  popUsed(): number {
+    return [...this.units, ...this.hand].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
   }
 
-  isPortalActive(): boolean {
-    return this.portalIdx >= 0 && this.grid.neighbors4(this.portalIdx).some((n) => this.grid.tiles[n] === Tile.Claimed);
+  popCap(): number {
+    const pop = this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper').reduce((s, b) => s + (BUILDINGS[b.kind].pop ?? 0), 0);
+    return Math.min(CONFIG.maxPop, pop);
   }
 
-  isClaimable(i: number): boolean {
-    const g = this.grid;
-    return g.tiles[i] === Tile.Floor && g.neighbors4(i).some((n) => g.tiles[n] === Tile.Claimed || g.tiles[n] === Tile.Heart);
+  workMul(): number {
+    return this.techs.has('tireless') ? 1.25 : 1;
   }
 
-  isStorage(i: number): boolean {
-    return this.grid.isWalkable(i) && (this.grid.rooms[i] === Room.Treasury || this.grid.neighbors4(i).includes(this.heartIdx));
+  carryCap(r: Resource): number {
+    return CONFIG.carry[r] * (this.techs.has('bigPacks') ? 1.5 : 1);
   }
 
-  nextWaveIn(): number | null {
-    const wave = this.waves[this.waveIndex];
-    return wave ? Math.max(0, wave.at - this.time) : null;
+  farmYield(): number {
+    return CONFIG.farmYield * (this.techs.has('fungalBloom') ? 1.5 : 1);
   }
 
-  // ---- player commands ----
+  visionRadius(): number {
+    return CONFIG.visionRadius + (this.techs.has('deepSight') ? 1 : 0);
+  }
+
+  damageOf(u: Unit): number {
+    const base = UNIT_STATS[u.kind].damage;
+    if (base <= 0) return 0;
+    if (u.faction === 'hero') return base + Math.floor(this.time * CONFIG.heroDamageGrowth);
+    return base + (this.techs.has('claws1') ? 3 : 0) + (this.techs.has('claws2') ? 3 : 0);
+  }
+
+  armorOf(u: Unit): number {
+    const base = UNIT_STATS[u.kind].armor;
+    if (u.faction === 'hero' || u.kind === 'digling') return base;
+    return base + (this.techs.has('hide1') ? 1 : 0) + (this.techs.has('hide2') ? 2 : 0);
+  }
+
+  canAfford(cost: Cost): boolean {
+    return RESOURCES.every((r) => this.resources[r] >= (cost[r] ?? 0));
+  }
+
+  canResearch(tech: TechId): boolean {
+    const def = TECHS[tech];
+    const queued = this.buildings.some((b) => b.queue.some((q) => q.type === 'tech' && q.tech === tech));
+    return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires));
+  }
+
+  canTrain(kind: UnitKind): boolean {
+    return this.era() >= (UNIT_ERA[kind] ?? 1);
+  }
+
+  /** Why the building cannot go there, or null if it can. */
+  placementProblem(kind: BuildingKind, x: number, y: number): string | null {
+    const def = BUILDINGS[kind];
+    if (def.faction !== 'keeper' || kind === 'heart') return 'You cannot build that.';
+    if (def.era > this.era()) return `Requires the ${ERA_NAMES[def.era]}.`;
+    for (let dy = 0; dy < def.size; dy++) {
+      for (let dx = 0; dx < def.size; dx++) {
+        if (!this.grid.inBounds(x + dx, y + dy)) return 'Needs free claimed ground.';
+        const i = this.grid.idx(x + dx, y + dy);
+        if (!this.revealed[i] || this.grid.tiles[i] !== Tile.Claimed || this.grid.occupant[i] >= 0) return 'Needs free claimed ground.';
+      }
+    }
+    if (!this.canAfford(def.cost)) return 'Not enough resources.';
+    return null;
+  }
+
+  // ---- economy commands ----
+
+  pay(cost: Cost): boolean {
+    if (!this.canAfford(cost)) {
+      this.log('Not enough resources.');
+      return false;
+    }
+    for (const r of RESOURCES) this.resources[r] -= cost[r] ?? 0;
+    return true;
+  }
+
+  refund(cost: Cost, fraction = 1): void {
+    for (const r of RESOURCES) this.resources[r] += Math.floor((cost[r] ?? 0) * fraction);
+  }
 
   /**
    * Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead.
@@ -146,90 +280,70 @@ export class Game {
     for (const i of tiles) this.grid.setMarked(i, on);
   }
 
-  buildRoomRect(x0: number, y0: number, x1: number, y1: number, room: Room): number {
-    const cost = ROOM_COST[room];
-    let built = 0;
-    for (const i of this.grid.tilesInRect(x0, y0, x1, y1)) {
-      if (this.grid.tiles[i] !== Tile.Claimed || this.grid.rooms[i] !== Room.None) continue;
-      if (this.gold < cost) {
-        this.log('Not enough gold.');
-        break;
-      }
-      this.gold -= cost;
-      this.grid.setRoom(i, room);
-      built++;
+  placeBuilding(kind: BuildingKind, x: number, y: number): Building | null {
+    const problem = this.placementProblem(kind, x, y);
+    if (problem) {
+      this.log(problem);
+      return null;
     }
-    return built;
+    this.pay(BUILDINGS[kind].cost);
+    return this.addBuilding(kind, x, y, false);
   }
 
-  sellRoomRect(x0: number, y0: number, x1: number, y1: number): number {
-    let refund = 0;
-    for (const i of this.grid.tilesInRect(x0, y0, x1, y1)) {
-      const room = this.grid.rooms[i] as Room;
-      if (room === Room.None) continue;
-      refund += Math.floor(ROOM_COST[room] * CONFIG.sellRefund);
-      this.grid.setRoom(i, Room.None);
-    }
-    this.gold += refund;
-    return refund;
-  }
-
-  summonDigling(): boolean {
-    if (this.diglingCount() >= CONFIG.maxDiglings) {
-      this.log('You cannot control any more diglings.');
-      return false;
-    }
-    const cost = this.diglingCost();
-    if (this.gold < cost) {
-      this.log('Not enough gold.');
-      return false;
-    }
-    const spots = this.heartSpots();
-    if (spots.length === 0) return false;
-    this.gold -= cost;
-    this.spawnUnit('digling', spots[Math.floor(this.rng() * spots.length)]);
+  demolish(id: number): boolean {
+    const b = this.building(id);
+    if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
+    this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
+    for (const q of b.queue) this.refund(q.type === 'unit' ? UNIT_STATS[q.unit].cost : TECHS[q.tech].cost);
+    this.removeBuilding(b);
     return true;
   }
 
-  pickUp(id: number): boolean {
-    const k = this.units.findIndex((u) => u.id === id);
-    const u = this.units[k];
-    if (!u || u.dead || u.faction !== 'keeper' || u.activity === 'leave' || this.hand.length >= CONFIG.handCapacity) return false;
-    this.units.splice(k, 1);
-    u.path = [];
-    u.activity = 'idle';
-    u.target = -1;
-    u.thinkTimer = 0;
-    this.hand.push(u);
+  queueUnit(buildingId: number, kind: UnitKind): boolean {
+    const b = this.building(buildingId);
+    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].trains?.includes(kind)) return false;
+    if (!this.canTrain(kind) || b.queue.length >= CONFIG.queueLimit || !this.pay(UNIT_STATS[kind].cost)) return false;
+    b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
     return true;
   }
 
-  drop(tile: number): boolean {
-    if (this.hand.length === 0 || this.grid.tiles[tile] !== Tile.Claimed) return false;
-    const u = this.hand.pop()!;
-    u.x = this.grid.x(tile);
-    u.y = this.grid.y(tile);
-    this.units.push(u);
+  /** Queues a unit without paying; the hero commander has its own purse. */
+  enqueueFree(b: Building, kind: UnitKind): void {
+    b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
+  }
+
+  queueTech(buildingId: number, tech: TechId): boolean {
+    const b = this.building(buildingId);
+    if (!b || !b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].researches?.includes(tech)) return false;
+    if (!this.canResearch(tech) || b.queue.length >= CONFIG.queueLimit || !this.pay(TECHS[tech].cost)) return false;
+    b.queue.push({ type: 'tech', tech, remaining: TECHS[tech].time });
     return true;
   }
 
-  slap(id: number): boolean {
-    const u = this.units.find((o) => o.id === id);
-    if (!u || u.dead || u.faction !== 'keeper') return false;
-    u.hp = Math.max(1, u.hp - u.maxHp * CONFIG.slapDamageFrac);
-    u.slapTimer = CONFIG.slapDuration;
-    if (u.kind !== 'digling') u.happiness = Math.max(0, u.happiness - CONFIG.slapHappinessLoss);
+  cancelQueued(buildingId: number, index: number): boolean {
+    const b = this.building(buildingId);
+    const item = b?.queue[index];
+    if (!b || !item || b.faction !== 'keeper') return false;
+    b.queue.splice(index, 1);
+    this.refund(item.type === 'unit' ? UNIT_STATS[item.unit].cost : TECHS[item.tech].cost);
+    return true;
+  }
+
+  setRally(buildingId: number, tile: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || b.faction !== 'keeper' || !this.grid.isWalkable(tile)) return false;
+    b.rally = tile;
     return true;
   }
 
   // ---- combat commands ----
 
-  /** Own creatures among the given ids that can take orders (diglings only dig). */
+  /** Own fighters among the given ids that can take orders (diglings only work). */
   commandable(ids: number[]): Unit[] {
-    return this.units.filter((u) => ids.includes(u.id) && !u.dead && u.faction === 'keeper' && u.kind !== 'digling' && u.activity !== 'leave');
+    return this.units.filter((u) => ids.includes(u.id) && !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
   }
 
-  /** Sends creatures to a tile, where they stay on guard. */
+  /** Sends fighters to a tile, where they stay on guard. */
   orderMove(ids: number[], tile: number): number {
     if (!this.grid.isWalkable(tile)) return 0;
     const units = this.commandable(ids);
@@ -238,13 +352,13 @@ export class Game {
       u.anchor = tile;
       u.attackTarget = -1;
       u.activity = 'guard';
-      u.path = findPath(this.grid, this.tileOf(u), (i) => i === tile, (i) => (this.grid.isWalkable(i) ? 1 : Infinity)) ?? [];
+      u.path = findPath(this.grid, this.tileOf(u), (i) => i === tile, walkCost(this)) ?? [];
     }
     return units.length;
   }
 
   orderAttack(ids: number[], targetId: number): number {
-    const target = this.units.find((u) => u.id === targetId);
+    const target = this.entity(targetId);
     if (!target || target.dead || target.faction !== 'hero') return 0;
     const units = this.commandable(ids);
     for (const u of units) {
@@ -274,15 +388,11 @@ export class Game {
     return units.length;
   }
 
-  /** Plants the War Banner (or moves it, for free) on an explored floor tile. */
+  /** Plants the War Banner (or moves it, for free) on an explored walkable tile. */
   placeBanner(tile: number): boolean {
     if (!this.revealed[tile] || !this.grid.isWalkable(tile)) return false;
     if (this.banner < 0) {
-      if (this.gold < CONFIG.bannerCost) {
-        this.log('Not enough gold.');
-        return false;
-      }
-      this.gold -= CONFIG.bannerCost;
+      if (!this.pay(CONFIG.bannerCost)) return false;
       this.log('Your creatures rally to the War Banner!');
     }
     this.banner = tile;
@@ -294,34 +404,61 @@ export class Game {
     this.bannerDebt = 0;
   }
 
+  pickUp(id: number): boolean {
+    const k = this.units.findIndex((u) => u.id === id);
+    const u = this.units[k];
+    if (!u || u.dead || u.faction !== 'keeper' || this.hand.length >= CONFIG.handCapacity) return false;
+    this.units.splice(k, 1);
+    u.path = [];
+    u.activity = 'idle';
+    u.target = -1;
+    u.thinkTimer = 0;
+    this.hand.push(u);
+    return true;
+  }
+
+  drop(tile: number): boolean {
+    if (this.hand.length === 0 || this.grid.tiles[tile] !== Tile.Claimed || !this.grid.isWalkable(tile)) return false;
+    const u = this.hand.pop()!;
+    u.x = this.grid.x(tile);
+    u.y = this.grid.y(tile);
+    this.units.push(u);
+    return true;
+  }
+
+  slap(id: number): boolean {
+    const u = this.units.find((o) => o.id === id);
+    if (!u || u.dead || u.faction !== 'keeper') return false;
+    u.hp = Math.max(1, u.hp - u.maxHp * CONFIG.slapDamageFrac);
+    u.slapTimer = CONFIG.slapDuration;
+    return true;
+  }
+
   // ---- simulation ----
 
   step(dt: number): void {
     if (this.status !== 'playing') return;
     this.time += dt;
-    this.checkPortal();
-    this.updateSpawning(dt);
-    this.updatePayday(dt);
+    this.commander?.update(this, dt);
     this.updateBanner(dt);
-    this.updateWaves();
-    this.assignBeds();
+    this.updateBuildings(dt);
     for (const u of this.units) {
       if (u.dead) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slapTimer = Math.max(0, u.slapTimer - dt);
-      if (u.faction === 'hero') updateHero(this, u, dt);
-      else if (u.kind === 'digling') updateDigling(this, u, dt);
-      else updateCreature(this, u, dt);
+      if (u.kind === 'digling') updateDigling(this, u, dt);
+      else updateFighter(this, u, dt);
     }
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
+    while (this.shots.length > 0 && this.time - this.shots[0].time > CONFIG.shotLifetime) this.shots.shift();
     this.updateVision();
 
-    if (this.heartHp <= 0) {
+    if (this.heart.dead) {
       this.status = 'lost';
       this.log('Your Dungeon Heart has been destroyed!');
-    } else if (this.waves.length > 0 && this.waveIndex >= this.waves.length && this.heroes().length === 0) {
+    } else if (this.keep?.dead) {
       this.status = 'won';
-      this.log('All hero waves have been crushed. The realm is yours!');
+      this.log('The Hero Keep has fallen. The underworld is yours!');
     }
   }
 
@@ -335,24 +472,17 @@ export class Game {
       y: this.grid.y(tile),
       hp: s.hp,
       maxHp: s.hp,
-      damage: s.damage,
       cooldown: 0,
       path: [],
       activity: 'idle',
       target: -1,
       timer: 0,
       thinkTimer: 0,
-      carrying: 0,
-      hunger: 0,
-      energy: 100,
-      happiness: CONFIG.startHappiness,
-      bed: -1,
-      xp: 0,
-      level: 1,
+      cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 },
       slapTimer: 0,
       digProgress: 0,
-      stance: 'aggressive',
-      anchor: -1,
+      stance: s.faction === 'hero' ? 'guard' : 'aggressive',
+      anchor: s.faction === 'hero' ? tile : -1,
       retreat: false,
       attackTarget: -1,
       dead: false,
@@ -361,38 +491,87 @@ export class Game {
     return u;
   }
 
-  digOut(i: number): void {
-    this.grid.setTile(i, Tile.Floor);
+  addBuilding(kind: BuildingKind, x: number, y: number, built: boolean): Building {
+    const def = BUILDINGS[kind];
+    const b: Building = {
+      id: this.nextId++,
+      kind,
+      faction: def.faction,
+      x,
+      y,
+      size: def.size,
+      hp: built ? def.hp : Math.max(1, Math.round(def.hp * 0.1)),
+      maxHp: def.hp,
+      progress: built ? def.buildTime : 0,
+      built,
+      queue: [],
+      rally: -1,
+      cooldown: 0,
+      dead: false,
+    };
+    this.buildings.push(b);
+    const tiles = this.footprint(b);
+    for (const i of tiles) this.grid.setOccupant(i, b.id);
+    for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
+    return b;
   }
 
-  /** Adds gold up to storage capacity and returns how much was actually stored. */
-  addGold(amount: number): number {
-    const accepted = Math.max(0, Math.min(amount, this.storageCapacity() - this.gold));
-    this.gold += accepted;
-    return accepted;
-  }
-
-  deposit(u: Unit): void {
-    if (u.carrying <= 0) return;
-    const accepted = this.addGold(u.carrying);
-    if (accepted < u.carrying && this.time - this.lastFullWarning > 10) {
-      this.log('Your treasury is full! Build more Treasury tiles.');
-      this.lastFullWarning = this.time;
+  advanceConstruction(b: Building, seconds: number): void {
+    if (b.built) return;
+    const def = BUILDINGS[b.kind];
+    b.progress += seconds;
+    b.hp = Math.min(b.maxHp, b.hp + (b.maxHp * 0.9 * seconds) / def.buildTime);
+    if (b.progress >= def.buildTime) {
+      b.built = true;
+      if (b.faction === 'keeper') this.log(`${def.name} completed.`);
     }
-    u.carrying = 0;
   }
 
-  damageUnit(target: Unit, amount: number): void {
+  /** Digging out a tile turns it into floor and returns what the digger gets for it. */
+  digOut(i: number): { resource: Resource; amount: number } {
+    const t = this.grid.tiles[i];
+    this.grid.setTile(i, Tile.Floor);
+    if (t === Tile.Gold) return { resource: 'gold', amount: CONFIG.digYield.gold };
+    if (t === Tile.Iron) return { resource: 'iron', amount: CONFIG.digYield.iron };
+    return { resource: 'stone', amount: CONFIG.digYield.rock };
+  }
+
+  deliver(u: Unit): void {
+    for (const r of RESOURCES) {
+      this.resources[r] += u.cargo[r];
+      u.cargo[r] = 0;
+    }
+  }
+
+  /** Resolves one attack: damage minus armor (at least 1), with a visible projectile for ranged attackers. */
+  hit(attacker: Unit | Building, target: Entity): void {
+    const raw = isBuilding(attacker) ? (BUILDINGS[attacker.kind].attack?.damage ?? 0) : this.damageOf(attacker);
+    if (raw <= 0) return;
+    const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
+    if (ranged) {
+      const from = this.center(attacker);
+      const to = this.center(target);
+      this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow' });
+    }
+    this.damage(target, Math.max(1, raw - (isBuilding(target) ? 0 : this.armorOf(target))));
+  }
+
+  damage(target: Entity, amount: number): void {
     if (target.dead) return;
     target.hp -= amount;
-    if (target.hp <= 0) {
-      target.dead = true;
-      this.log(target.faction === 'hero' ? `A ${unitName(target)} has been slain.` : `Your ${unitName(target)} was killed!`);
+    if (target.hp > 0) return;
+    target.dead = true;
+    if (isBuilding(target)) {
+      const def = BUILDINGS[target.kind];
+      this.resources.souls += def.souls ?? 0;
+      this.log(target.faction === 'hero' ? `The heroes' ${def.name} has been destroyed!` : `Your ${def.name} was destroyed!`);
+      this.removeBuilding(target);
+    } else if (target.faction === 'hero') {
+      this.resources.souls += UNIT_STATS[target.kind].souls;
+      this.log(`A ${unitName(target)} has been slain.`);
+    } else {
+      this.log(`Your ${unitName(target)} was killed!`);
     }
-  }
-
-  damageHeart(amount: number): void {
-    this.heartHp = Math.max(0, this.heartHp - amount);
   }
 
   log(text: string): void {
@@ -400,31 +579,34 @@ export class Game {
     if (this.messages.length > 50) this.messages.shift();
   }
 
-  /** Reveals everything within vision range of floor connected to the heart; revealed tiles stay revealed. */
+  /** Reveals everything within vision range of open ground connected to the heart and around every own unit. */
   updateVision(): void {
-    if (this.visionGridVersion === this.grid.version) return;
-    this.visionGridVersion = this.grid.version;
-    const g = this.grid;
-    const seen = new Uint8Array(g.size);
-    const queue = [this.heartIdx];
-    seen[this.heartIdx] = 1;
     let changed = false;
-    for (let k = 0; k < queue.length; k++) {
-      const i = queue[k];
-      changed = this.revealAround(i, CONFIG.visionRadius) || changed;
-      for (const n of g.neighbors4(i)) {
-        if (!seen[n] && g.isWalkable(n)) {
-          seen[n] = 1;
-          queue.push(n);
+    if (this.visionGridVersion !== this.grid.version) {
+      this.visionGridVersion = this.grid.version;
+      const seen = new Uint8Array(this.grid.size);
+      const queue = this.footprint(this.heart);
+      for (const i of queue) seen[i] = 1;
+      for (let k = 0; k < queue.length; k++) {
+        const i = queue[k];
+        changed = this.revealAround(i, this.visionRadius()) || changed;
+        for (const n of this.grid.neighbors4(i)) {
+          if (!seen[n] && this.grid.isOpen(n)) {
+            seen[n] = 1;
+            queue.push(n);
+          }
         }
       }
     }
+    for (const u of this.units) if (u.faction === 'keeper' && !u.dead) changed = this.revealAround(this.tileOf(u), CONFIG.unitSight) || changed;
     if (changed) this.visionVersion++;
   }
 
   private revealAround(i: number, r: number): boolean {
     let changed = false;
-    for (const t of this.grid.tilesInRect(this.grid.x(i) - r, this.grid.y(i) - r, this.grid.x(i) + r, this.grid.y(i) + r)) {
+    const x = this.grid.x(i);
+    const y = this.grid.y(i);
+    for (const t of this.grid.tilesInRect(x - r, y - r, x + r, y + r)) {
       if (!this.revealed[t]) {
         this.revealed[t] = 1;
         if (this.grid.marked[t] && !this.grid.isDiggable(t)) this.grid.setMarked(t, false);
@@ -434,51 +616,58 @@ export class Game {
     return changed;
   }
 
-  private heartSpots(): number[] {
-    const hx = this.grid.x(this.heartIdx);
-    const hy = this.grid.y(this.heartIdx);
-    return this.grid.tilesInRect(hx - 1, hy - 1, hx + 1, hy + 1).filter((i) => this.grid.isWalkable(i));
+  private evict(u: Unit): void {
+    const open = (i: number) => (this.grid.isOpen(i) ? 1 : Infinity);
+    const path = findPath(this.grid, this.tileOf(u), (i) => this.grid.isWalkable(i), open);
+    const tile = path ? path[path.length - 1] : this.tileOf(u);
+    u.x = this.grid.x(tile);
+    u.y = this.grid.y(tile);
+    u.path = [];
   }
 
-  private checkPortal(): void {
-    const active = this.isPortalActive();
-    if (active && !this.portalWasActive) this.log('You have claimed a Portal. Creatures will come if you have a Lair and a Hatchery.');
-    this.portalWasActive = active;
+  private removeBuilding(b: Building): void {
+    b.dead = true;
+    for (const i of this.footprint(b)) if (this.grid.occupant[i] === b.id) this.grid.setOccupant(i, -1);
+    this.buildings.splice(this.buildings.indexOf(b), 1);
   }
 
-  private updateSpawning(dt: number): void {
-    const count = this.creatures(true).length;
-    const canSpawn =
-      this.isPortalActive() &&
-      this.countRoom(Room.Hatchery) > 0 &&
-      count < this.countRoom(Room.Lair) &&
-      count < CONFIG.maxCreatures;
-    if (!canSpawn) return;
-    this.spawnTimer -= dt;
-    if (this.spawnTimer > 0) return;
-    this.spawnTimer = CONFIG.portalSpawnInterval;
-    const kind: UnitKind = this.countRoom(Room.Training) > 0 && this.rng() < CONFIG.shadeChance ? 'shade' : 'gnasher';
-    this.spawnUnit(kind, this.portalIdx);
-    this.log(`A ${UNIT_STATS[kind].name} has arrived through the Portal.`);
-  }
-
-  private updatePayday(dt: number): void {
-    this.paydayTimer -= dt;
-    if (this.paydayTimer > 0) return;
-    this.paydayTimer = CONFIG.paydayInterval;
-    let paid = 0;
-    let unpaid = 0;
-    for (const c of this.creatures(true)) {
-      const wage = UNIT_STATS[c.kind].wage * c.level;
-      if (this.gold >= wage) {
-        this.gold -= wage;
-        paid += wage;
-      } else {
-        c.happiness = Math.max(0, c.happiness - CONFIG.unpaidPenalty);
-        unpaid++;
+  private updateBuildings(dt: number): void {
+    for (const b of [...this.buildings]) {
+      if (b.dead) continue;
+      if (!b.built) {
+        if (b.faction === 'hero') this.advanceConstruction(b, dt);
+        continue;
       }
+      if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
+      const head = b.queue[0];
+      if (!head) continue;
+      if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
+        if (!this.popWarned) this.log('Population limit reached. Build more Burrows.');
+        this.popWarned = true;
+        continue;
+      }
+      head.remaining -= dt;
+      if (head.remaining > 0) continue;
+      if (head.type === 'unit') {
+        if (!this.completeUnit(b, head.unit)) continue;
+        this.popWarned = false;
+      } else {
+        this.techs.add(head.tech);
+        this.log(head.tech.startsWith('era') ? `You have entered the ${ERA_NAMES[this.era()]}!` : `${TECHS[head.tech].name} researched.`);
+      }
+      b.queue.shift();
     }
-    if (paid > 0 || unpaid > 0) this.log(`Payday: ${paid} gold paid${unpaid ? `, ${unpaid} creatures unpaid and angry!` : '.'}`);
+  }
+
+  private completeUnit(b: Building, kind: UnitKind): boolean {
+    const spots = this.tilesAround(b);
+    if (spots.length === 0) return false;
+    const rally = b.rally;
+    const dist = (i: number) => (rally >= 0 ? Math.hypot(this.grid.x(i) - this.grid.x(rally), this.grid.y(i) - this.grid.y(rally)) : 0);
+    const tile = spots.reduce((best, i) => (dist(i) < dist(best) ? i : best), spots[0]);
+    const u = this.spawnUnit(kind, tile);
+    if (b.faction === 'keeper' && rally >= 0 && kind !== 'digling') this.orderMove([u.id], rally);
+    return true;
   }
 
   private updateBanner(dt: number): void {
@@ -486,39 +675,12 @@ export class Game {
     this.bannerDebt += CONFIG.bannerUpkeep * dt;
     const due = Math.floor(this.bannerDebt);
     if (due === 0) return;
-    if (this.gold < due) {
+    if (this.resources.gold < due) {
       this.removeBanner();
       this.log('You can no longer pay for the War Banner.');
       return;
     }
-    this.gold -= due;
+    this.resources.gold -= due;
     this.bannerDebt -= due;
-  }
-
-  private updateWaves(): void {
-    while (this.waveIndex < this.waves.length && this.time >= this.waves[this.waveIndex].at) {
-      const wave = this.waves[this.waveIndex++];
-      if (this.gateIdx < 0) continue;
-      for (let k = 0; k < wave.squire; k++) this.spawnUnit('squire', this.gateIdx);
-      for (let k = 0; k < wave.paladin; k++) this.spawnUnit('paladin', this.gateIdx);
-      this.log(`Wave ${this.waveIndex}/${this.waves.length}: heroes are invading!`);
-    }
-  }
-
-  private assignBeds(): void {
-    const creatures = this.creatures(true);
-    const taken = new Set<number>();
-    for (const c of creatures) {
-      if (c.bed >= 0 && this.grid.rooms[c.bed] !== Room.Lair) c.bed = -1;
-      if (c.bed >= 0) taken.add(c.bed);
-    }
-    const homeless = creatures.filter((c) => c.bed < 0);
-    if (homeless.length === 0) return;
-    const free = this.roomTiles(Room.Lair).filter((i) => !taken.has(i));
-    for (const c of homeless) {
-      const bed = free.shift();
-      if (bed === undefined) break;
-      c.bed = bed;
-    }
   }
 }

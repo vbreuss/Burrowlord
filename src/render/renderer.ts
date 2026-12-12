@@ -3,10 +3,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { CONFIG } from '../sim/config';
+import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
-import { Room, Tile, type Unit } from '../sim/types';
-import { buildUnitModel } from './models';
+import { RESOURCES, Tile, type Building, type Resource, type Shot, type Unit } from '../sim/types';
+import { buildBuildingModel, buildUnitModel, type BuildingModel } from './models';
 import { createTextures, type Textures } from './textures';
 
 const WALL_HEIGHT = 1.4;
@@ -20,20 +20,13 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Bedrock]: 0x1c1a24,
   [Tile.Rock]: 0x7a5d46,
   [Tile.Gold]: 0xffffff,
+  [Tile.Iron]: 0xffffff,
   [Tile.Floor]: 0x4a4038,
   [Tile.Claimed]: 0x6a3030,
-  [Tile.Heart]: 0x6a3030,
-  [Tile.Portal]: 0x4c2d66,
-  [Tile.HeroGate]: 0x35597a,
 };
 
-export const ROOM_COLORS: Record<Room, number> = {
-  [Room.None]: 0x6a3030,
-  [Room.Treasury]: 0x9a7818,
-  [Room.Lair]: 0x5e3c7a,
-  [Room.Hatchery]: 0x4f7028,
-  [Room.Training]: 0x2c5878,
-};
+const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff };
+const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
@@ -41,25 +34,41 @@ const BAR_KEEPER = new THREE.MeshBasicMaterial({ color: 0x55dd55, depthTest: fal
 const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false });
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
-const CARRIED_GOLD = new THREE.Mesh(
-  new THREE.SphereGeometry(0.12, 10, 8),
-  new THREE.MeshStandardMaterial({ color: 0xffcc33, emissive: 0xaa7700, metalness: 0.6, roughness: 0.3 }),
-);
+const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
+const CARGO_MATERIALS = Object.fromEntries(
+  RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
+) as Record<Resource, THREE.MeshStandardMaterial>;
+const SHOT_GEOMETRY = new THREE.SphereGeometry(0.08, 8, 6);
+const SHOT_MATERIALS = Object.fromEntries(
+  (Object.keys(SHOT_COLORS) as Shot['kind'][]).map((k) => [k, new THREE.MeshBasicMaterial({ color: SHOT_COLORS[k] })]),
+) as Record<Shot['kind'], THREE.MeshBasicMaterial>;
+
+interface HpBar {
+  group: THREE.Group;
+  fill: THREE.Mesh;
+  width: number;
+}
 
 interface UnitView {
   group: THREE.Group;
   body: THREE.Group;
-  bar: THREE.Group;
-  fill: THREE.Mesh;
-  gold: THREE.Mesh;
+  bar: HpBar;
+  cargo: THREE.Mesh;
   ring: THREE.Mesh;
   lastX: number;
   lastY: number;
 }
 
+interface BuildingView {
+  group: THREE.Group;
+  model: BuildingModel;
+  bar: HpBar;
+}
+
 export interface Pick {
   tile: number;
   unit: Unit | null;
+  building: Building | null;
   point: THREE.Vector3 | null;
 }
 
@@ -67,6 +76,27 @@ function hash(i: number): number {
   let h = Math.imul(i + 1, 374761393);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function createBar(width: number, hero: boolean, y: number): HpBar {
+  const group = new THREE.Group();
+  group.position.y = y;
+  const bg = new THREE.Mesh(BAR_GEOMETRY, BAR_BG);
+  const fill = new THREE.Mesh(BAR_GEOMETRY, hero ? BAR_HERO : BAR_KEEPER);
+  bg.scale.x = fill.scale.x = width / 0.6;
+  fill.position.z = 0.001;
+  bg.renderOrder = 10;
+  fill.renderOrder = 11;
+  group.add(bg, fill);
+  return { group, fill, width };
+}
+
+function updateBar(bar: HpBar, ratio: number, parent: THREE.Object3D, camera: THREE.Camera): void {
+  const r = Math.max(0, Math.min(1, ratio));
+  bar.group.visible = r < 1;
+  bar.fill.scale.x = Math.max(0.001, r) * (bar.width / 0.6);
+  bar.fill.position.x = -(1 - r) * bar.width * 0.5;
+  bar.group.quaternion.copy(parent.quaternion).invert().multiply(camera.quaternion);
 }
 
 export class GameRenderer {
@@ -84,21 +114,20 @@ export class GameRenderer {
   private world = new THREE.Group();
   private walls!: THREE.InstancedMesh;
   private goldWalls!: THREE.InstancedMesh;
+  private ironWalls!: THREE.InstancedMesh;
   private floors!: THREE.InstancedMesh;
   private marks!: THREE.InstancedMesh;
   private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
-  private props = new Map<Room, THREE.InstancedMesh>();
   private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
-  private heart!: THREE.Mesh;
-  private heartRings: THREE.Mesh[] = [];
-  private heartLight!: THREE.PointLight;
-  private portal: THREE.Mesh | null = null;
-  private portalLight: THREE.PointLight | null = null;
-  private gate: THREE.Group | null = null;
+  private readonly buildingGroup = new THREE.Group();
+  private readonly buildingViews = new Map<number, BuildingView>();
+  private readonly shotMeshes: THREE.Mesh[] = [];
   private bannerModel!: THREE.Group;
   private bannerFlag!: THREE.Mesh;
+  private readonly rallyMarker: THREE.Group;
+  private readonly outline: THREE.LineSegments;
   private readonly torch = new THREE.PointLight(0xffa860, 22, 10, 1.6);
   private readonly cursor: THREE.LineSegments;
   private readonly selection: THREE.Mesh;
@@ -123,19 +152,31 @@ export class GameRenderer {
     this.torch.shadow.bias = -0.003;
     this.torch.shadow.camera.near = 0.2;
     this.torch.shadow.camera.far = 12;
-    this.scene.add(moon, this.torch, this.unitGroup);
+    this.scene.add(moon, this.torch, this.unitGroup, this.buildingGroup);
 
     this.cursor = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1, 1.02)),
       new THREE.LineBasicMaterial({ color: 0xffe9a8 }),
     );
+    this.outline = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
+      new THREE.LineBasicMaterial({ color: 0x66ff88 }),
+    );
+    this.outline.visible = false;
     this.selection = new THREE.Mesh(
       new THREE.BoxGeometry(1, 1, 1),
       new THREE.MeshBasicMaterial({ color: MARK_HEX, transparent: true, opacity: 0.25, depthWrite: false }),
     );
     this.selection.visible = false;
+    this.rallyMarker = new THREE.Group();
+    const rallyPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0x66ff88 }));
+    rallyPole.position.y = 0.45;
+    const rallyFlag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2).translate(0.15, 0, 0), new THREE.MeshBasicMaterial({ color: 0x66ff88, side: THREE.DoubleSide }));
+    rallyFlag.position.y = 0.8;
+    this.rallyMarker.add(rallyPole, rallyFlag);
+    this.rallyMarker.visible = false;
     this.dust = this.createDust();
-    this.scene.add(this.cursor, this.selection, this.dust);
+    this.scene.add(this.cursor, this.outline, this.selection, this.rallyMarker, this.dust);
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -158,10 +199,13 @@ export class GameRenderer {
     this.scene.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
     this.unitViews.clear();
+    for (const view of this.buildingViews.values()) this.buildingGroup.remove(view.group);
+    this.buildingViews.clear();
     this.buildTileMeshes();
-    this.buildLandmarks();
+    this.buildBanner();
     this.tilesKey = '';
-    this.target.set(game.grid.x(game.heartIdx), 0, game.grid.y(game.heartIdx));
+    const c = game.center(game.heart);
+    this.target.set(c.x, 0, c.y);
   }
 
   pan(dx: number, dz: number): void {
@@ -182,15 +226,31 @@ export class GameRenderer {
     for (const hit of this.raycaster.intersectObjects(this.unitGroup.children, true)) {
       let o: THREE.Object3D | null = hit.object;
       while (o && o.userData.unitId === undefined) o = o.parent;
-      const found = o && this.game.units.find((u) => u.id === o!.userData.unitId && this.isVisible(u));
+      const found = o && o.visible && this.game.units.find((u) => u.id === o!.userData.unitId);
       if (found) {
         unit = found;
         break;
       }
     }
-    const hit = this.raycaster.intersectObjects([this.walls, this.goldWalls, this.floors], false)[0];
-    const tile = hit?.instanceId !== undefined ? this.instanceTiles.get(hit.object)![hit.instanceId] : -1;
-    return { tile, unit, point: hit?.point ?? null };
+    const tileHit = this.raycaster.intersectObjects([this.walls, this.goldWalls, this.ironWalls, this.floors], false)[0];
+    let tile = tileHit?.instanceId !== undefined ? this.instanceTiles.get(tileHit.object)![tileHit.instanceId] : -1;
+    let building: Building | null = null;
+    for (const hit of this.raycaster.intersectObjects(this.buildingGroup.children, true)) {
+      if (tileHit && hit.distance > tileHit.distance) break;
+      let o: THREE.Object3D | null = hit.object;
+      while (o && o.userData.buildingId === undefined) o = o.parent;
+      const found = o && o.visible ? this.game.building(o.userData.buildingId) : undefined;
+      if (found) {
+        building = found;
+        const g = this.game.grid;
+        const x = Math.min(found.x + found.size - 1, Math.max(found.x, Math.round(hit.point.x)));
+        const y = Math.min(found.y + found.size - 1, Math.max(found.y, Math.round(hit.point.z)));
+        tile = g.idx(x, y);
+        break;
+      }
+    }
+    if (!building && tile >= 0 && this.game.revealed[tile]) building = this.game.buildingAt(tile) ?? null;
+    return { tile, unit, building, point: tileHit?.point ?? null };
   }
 
   showSelection(rect: { x0: number; y0: number; x1: number; y1: number } | null, color: number): void {
@@ -203,7 +263,7 @@ export class GameRenderer {
     (this.selection.material as THREE.MeshBasicMaterial).color.setHex(color);
   }
 
-  render(dt: number, hover: Pick, selection: ReadonlySet<number>): void {
+  render(dt: number, hover: Pick, selection: ReadonlySet<number>, selectedBuilding: Building | null): void {
     this.elapsed += dt;
     const key = `${this.game.grid.version}/${this.game.visionVersion}`;
     if (this.tilesKey !== key) {
@@ -212,9 +272,13 @@ export class GameRenderer {
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
     this.updateUnits(selection);
-    this.updateLandmarks();
+    this.updateBuildings();
+    this.updateShots();
+    this.updateBanner();
+    this.updateSelectedBuilding(selectedBuilding);
     this.updateCursor(hover);
     this.updateDust(dt);
+    this.torch.intensity = 22 + Math.sin(this.elapsed * 13) * 1.5 + Math.sin(this.elapsed * 7.3) * 1.2;
 
     const offset = new THREE.Vector3(0, 15, 10).multiplyScalar(this.zoom);
     this.camera.position.copy(this.target).add(offset);
@@ -236,25 +300,19 @@ export class GameRenderer {
     const n = this.game.grid.size;
     const t = this.textures;
     const box = new THREE.BoxGeometry(1, 1, 1);
+    const ore = (map: THREE.Texture, glowMap: THREE.Texture, metalness: number) =>
+      new THREE.InstancedMesh(
+        box,
+        new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, emissive: 0xffffff, emissiveMap: glowMap, emissiveIntensity: 0.9, metalness, roughness: 0.55 }),
+        n,
+      );
     this.walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: t.rock, bumpMap: t.rock, bumpScale: 2, roughness: 0.95 }), n);
-    this.goldWalls = new THREE.InstancedMesh(
-      box,
-      new THREE.MeshStandardMaterial({
-        map: t.gold,
-        bumpMap: t.gold,
-        bumpScale: 2,
-        emissive: 0xffffff,
-        emissiveMap: t.goldGlow,
-        emissiveIntensity: 0.9,
-        metalness: 0.35,
-        roughness: 0.55,
-      }),
-      n,
-    );
+    this.goldWalls = ore(t.gold, t.goldGlow, 0.35);
+    this.ironWalls = ore(t.iron, t.ironGlow, 0.6);
     const floorGeometry = new THREE.BoxGeometry(1, 0.1, 1).translate(0, -0.05, 0);
     this.floors = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.floor, bumpMap: t.floor, bumpScale: 1.5, roughness: 0.85 }), n);
     const white = new THREE.Color(0xffffff);
-    for (const mesh of [this.walls, this.goldWalls, this.floors]) {
+    for (const mesh of [this.walls, this.goldWalls, this.ironWalls, this.floors]) {
       for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
       mesh.receiveShadow = true;
       mesh.castShadow = mesh !== this.floors;
@@ -266,30 +324,14 @@ export class GameRenderer {
       n,
     );
     this.marks.count = 0;
-    this.world.add(this.walls, this.goldWalls, this.floors, this.marks);
-
-    const propSpecs: [Room, THREE.BufferGeometry, THREE.MeshStandardMaterialParameters][] = [
-      [Room.Treasury, new THREE.ConeGeometry(0.25, 0.3, 7).translate(0, 0.15, 0), { color: 0xffc533, emissive: 0x996600, emissiveIntensity: 0.8, metalness: 0.6, roughness: 0.3 }],
-      [Room.Lair, new THREE.BoxGeometry(0.55, 0.12, 0.75).translate(0, 0.06, 0), { color: 0x8a6aaa }],
-      [Room.Hatchery, new THREE.SphereGeometry(0.12, 10, 8).translate(0.15, 0.12, 0.1), { color: 0xece0b8 }],
-      [Room.Training, new THREE.CylinderGeometry(0.07, 0.07, 0.7, 8).translate(0, 0.35, 0), { color: 0x9a7a55 }],
-    ];
-    this.props.clear();
-    for (const [room, geometry, params] of propSpecs) {
-      const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: 0.6, ...params }), n);
-      mesh.count = 0;
-      mesh.castShadow = true;
-      this.props.set(room, mesh);
-      this.world.add(mesh);
-    }
+    this.world.add(this.walls, this.goldWalls, this.ironWalls, this.floors, this.marks);
   }
 
   private updateTiles(): void {
     const g = this.game.grid;
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
-    const propCounts = new Map<Room, number>();
-    const counts = new Map<THREE.InstancedMesh, number>([[this.walls, 0], [this.goldWalls, 0], [this.floors, 0]]);
+    const counts = new Map<THREE.InstancedMesh, number>([[this.walls, 0], [this.goldWalls, 0], [this.ironWalls, 0], [this.floors, 0]]);
     const place = (mesh: THREE.InstancedMesh, i: number) => {
       const k = counts.get(mesh)!;
       mesh.setMatrixAt(k, m);
@@ -304,7 +346,7 @@ export class GameRenderer {
       const y = g.y(i);
       const jitter = hash(i);
       const explored = this.game.revealed[i] === 1;
-      if (!explored || t === Tile.Rock || t === Tile.Gold || t === Tile.Bedrock) {
+      if (!explored || !g.isOpen(i)) {
         const h = WALL_HEIGHT + (explored && t === Tile.Bedrock ? 0.3 : 0) + jitter * 0.15;
         if (g.marked[i]) {
           m.makeScale(1, h + 0.06, 1).setPosition(x, (h + 0.06) / 2, y);
@@ -313,19 +355,11 @@ export class GameRenderer {
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).scale(new THREE.Vector3(1, h, 1)).setPosition(x, h / 2, y);
         c.setHex(explored ? TILE_COLORS[t] : UNEXPLORED_COLOR).multiplyScalar(0.85 + jitter * 0.3);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
-        place(explored && t === Tile.Gold ? this.goldWalls : this.walls, i);
+        place(explored && t === Tile.Gold ? this.goldWalls : explored && t === Tile.Iron ? this.ironWalls : this.walls, i);
       } else {
-        const room = g.rooms[i] as Room;
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, 0, y);
-        c.setHex(room !== Room.None ? ROOM_COLORS[room] : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        c.setHex(TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
         place(this.floors, i);
-        const props = this.props.get(room);
-        if (props) {
-          const k = propCounts.get(room) ?? 0;
-          m.makeRotationY(jitter * Math.PI * 2).setPosition(x, 0, y);
-          props.setMatrixAt(k, m);
-          propCounts.set(room, k + 1);
-        }
       }
     }
     for (const [mesh, count] of counts) {
@@ -336,37 +370,9 @@ export class GameRenderer {
     }
     this.marks.count = marks;
     this.marks.instanceMatrix.needsUpdate = true;
-    for (const [room, mesh] of this.props) {
-      mesh.count = propCounts.get(room) ?? 0;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
   }
 
-  private buildLandmarks(): void {
-    const g = this.game.grid;
-    const hx = g.x(this.game.heartIdx);
-    const hz = g.y(this.game.heartIdx);
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.42, 0.55, 0.35, 16),
-      new THREE.MeshStandardMaterial({ map: this.textures.rock, color: 0x3a3038, roughness: 0.9 }),
-    );
-    pedestal.position.set(hx, 0.175, hz);
-    pedestal.castShadow = pedestal.receiveShadow = true;
-    this.heart = new THREE.Mesh(
-      new THREE.SphereGeometry(0.4, 32, 24),
-      new THREE.MeshStandardMaterial({ color: 0x991122, emissive: 0xff2233, emissiveIntensity: 1.2, roughness: 0.3 }),
-    );
-    this.heart.position.set(hx, 0.88, hz);
-    const ringMaterial = new THREE.MeshStandardMaterial({ color: 0x552222, emissive: 0xff4422, emissiveIntensity: 0.6, metalness: 0.8, roughness: 0.3 });
-    this.heartRings = [0.58, 0.68].map((r) => {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(r, 0.025, 8, 48), ringMaterial);
-      ring.position.copy(this.heart.position);
-      return ring;
-    });
-    this.heartLight = new THREE.PointLight(0xff3344, 6, 7, 1.6);
-    this.heartLight.position.set(hx, 1.5, hz);
-    this.world.add(pedestal, this.heart, this.heartLight, ...this.heartRings);
-
+  private buildBanner(): void {
     this.bannerModel = new THREE.Group();
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.8 }));
     pole.position.y = 0.85;
@@ -382,67 +388,90 @@ export class GameRenderer {
     this.bannerModel.add(pole, this.bannerFlag, bannerLight);
     this.bannerModel.visible = false;
     this.world.add(this.bannerModel);
-
-    this.portal = null;
-    this.portalLight = null;
-    this.gate = null;
-    if (this.game.portalIdx >= 0) {
-      this.portal = new THREE.Mesh(
-        new THREE.TorusGeometry(0.38, 0.08, 12, 40),
-        new THREE.MeshStandardMaterial({ color: 0x8a4fd8, emissive: 0x9a5cff, emissiveIntensity: 0.2 }),
-      );
-      this.portal.position.set(g.x(this.game.portalIdx), 0.6, g.y(this.game.portalIdx));
-      this.portalLight = new THREE.PointLight(0xa070ff, 0, 6, 1.6);
-      this.portalLight.position.set(this.portal.position.x, 1.2, this.portal.position.z);
-      this.world.add(this.portal, this.portalLight);
-    }
-    if (this.game.gateIdx >= 0) {
-      const ring = new THREE.Mesh(
-        new THREE.TorusGeometry(0.42, 0.07, 12, 40),
-        new THREE.MeshStandardMaterial({ color: 0x9fd8ff, emissive: 0x66bbff, emissiveIntensity: 1.2 }),
-      );
-      ring.position.y = 0.6;
-      const light = new THREE.PointLight(0x88ccff, 4, 6, 1.6);
-      light.position.y = 1.2;
-      this.gate = new THREE.Group();
-      this.gate.position.set(g.x(this.game.gateIdx), 0, g.y(this.game.gateIdx));
-      this.gate.add(ring, light);
-      this.world.add(this.gate);
-    }
   }
 
   private isVisible(u: Unit): boolean {
     return this.game.revealed[this.game.tileOf(u)] === 1;
   }
 
-  private updateLandmarks(): void {
-    const danger = 1 - this.game.heartHp / CONFIG.heartHp;
-    const pulse = 1 + Math.sin(this.elapsed * (2.5 + danger * 8)) * 0.07;
-    this.heart.scale.setScalar(pulse);
-    this.heartLight.intensity = 5 + pulse * 2;
-    this.heartRings[0].rotation.set(this.elapsed * 0.7, this.elapsed * 0.4, 0);
-    this.heartRings[1].rotation.set(-this.elapsed * 0.5, 0, this.elapsed * 0.6);
-    this.torch.intensity = 22 + Math.sin(this.elapsed * 13) * 1.5 + Math.sin(this.elapsed * 7.3) * 1.2;
+  private isBuildingVisible(b: Building): boolean {
+    return b.faction === 'keeper' || this.game.footprint(b).some((i) => this.game.revealed[i] === 1);
+  }
+
+  private updateBanner(): void {
     const banner = this.game.banner;
     this.bannerModel.visible = banner >= 0;
     if (banner >= 0) {
       this.bannerModel.position.set(this.game.grid.x(banner), 0, this.game.grid.y(banner));
       this.bannerFlag.rotation.y = Math.sin(this.elapsed * 3) * 0.35;
     }
-    if (this.gate) this.gate.visible = this.game.revealed[this.game.gateIdx] === 1;
-    if (this.portal && this.portalLight) {
-      const active = this.game.isPortalActive();
-      this.portal.rotation.y += active ? 0.03 : 0.004;
-      (this.portal.material as THREE.MeshStandardMaterial).emissiveIntensity = active ? 1.6 : 0.25;
-      this.portalLight.intensity = active ? 6 : 0;
+  }
+
+  private updateSelectedBuilding(b: Building | null): void {
+    const show = !!b && !b.dead;
+    this.outline.visible = show;
+    this.rallyMarker.visible = show && b!.rally >= 0;
+    if (!show) return;
+    const h = (this.buildingViews.get(b!.id)?.model.height ?? 1) + 0.1;
+    const c = this.game.center(b!);
+    this.outline.scale.set(b!.size + 0.1, h, b!.size + 0.1);
+    this.outline.position.set(c.x, h / 2, c.y);
+    if (b!.rally >= 0) this.rallyMarker.position.set(this.game.grid.x(b!.rally), 0, this.game.grid.y(b!.rally));
+  }
+
+  private updateBuildings(): void {
+    const seen = new Set<number>();
+    for (const b of this.game.buildings) {
+      seen.add(b.id);
+      let view = this.buildingViews.get(b.id);
+      if (!view) {
+        const model = buildBuildingModel(b.kind);
+        const group = new THREE.Group();
+        group.userData.buildingId = b.id;
+        const c = this.game.center(b);
+        group.position.set(c.x, 0, c.y);
+        const bar = createBar(b.size * 0.6, b.faction === 'hero', model.height + 0.35);
+        group.add(model.root, bar.group);
+        view = { group, model, bar };
+        this.buildingViews.set(b.id, view);
+        this.buildingGroup.add(group);
+      }
+      view.group.visible = this.isBuildingVisible(b);
+      view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
+      view.model.update?.(this.elapsed, b.hp / b.maxHp);
+      updateBar(view.bar, b.built ? b.hp / b.maxHp : b.progress / BUILDINGS[b.kind].buildTime, view.group, this.camera);
     }
+    for (const [id, view] of this.buildingViews) {
+      if (seen.has(id)) continue;
+      this.buildingGroup.remove(view.group);
+      this.buildingViews.delete(id);
+    }
+  }
+
+  private updateShots(): void {
+    const shots = this.game.shots;
+    while (this.shotMeshes.length < shots.length) {
+      const mesh = new THREE.Mesh(SHOT_GEOMETRY, SHOT_MATERIALS.bolt);
+      this.shotMeshes.push(mesh);
+      this.scene.add(mesh);
+    }
+    const g = this.game.grid;
+    this.shotMeshes.forEach((mesh, k) => {
+      const s = shots[k];
+      const seen = s && (this.game.revealed[g.idx(Math.round(s.fromX), Math.round(s.fromY))] || this.game.revealed[g.idx(Math.round(s.toX), Math.round(s.toY))]);
+      mesh.visible = !!seen;
+      if (!seen) return;
+      const t = Math.min(1, (this.game.time - s.time) / CONFIG.shotLifetime);
+      mesh.material = SHOT_MATERIALS[s.kind];
+      mesh.position.set(s.fromX + (s.toX - s.fromX) * t, 0.7 + Math.sin(t * Math.PI) * 0.4, s.fromY + (s.toY - s.fromY) * t);
+    });
   }
 
   private updateCursor(hover: Pick): void {
     const g = this.game.grid;
-    this.cursor.visible = hover.tile >= 0 && !hover.unit;
+    this.cursor.visible = hover.tile >= 0 && !hover.unit && !hover.building;
     if (hover.tile >= 0) {
-      const solid = !this.game.revealed[hover.tile] || (!g.isWalkable(hover.tile) && g.tiles[hover.tile] !== Tile.Heart);
+      const solid = !this.game.revealed[hover.tile] || !g.isOpen(hover.tile);
       const h = solid ? WALL_HEIGHT + 0.2 : 0.05;
       this.cursor.scale.set(1, h, 1);
       this.cursor.position.set(g.x(hover.tile), h / 2, g.y(hover.tile));
@@ -500,23 +529,17 @@ export class GameRenderer {
       const ox = (((u.id * 37) % 7) - 3) * 0.05;
       const oz = (((u.id * 53) % 7) - 3) * 0.05;
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
-      const hover = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
-      view.group.position.set(u.x + ox, bob + hover, u.y + oz);
+      const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
+      view.group.position.set(u.x + ox, bob + float, u.y + oz);
 
-      const asleep = u.activity === 'sleep';
-      view.body.rotation.x = asleep ? Math.PI / 2 : 0;
-      view.body.position.y = asleep ? 0.22 : 0;
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
       view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
-      view.gold.visible = u.carrying > 0;
+      const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
+      view.cargo.visible = carried !== null;
+      if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
-
-      const ratio = Math.max(0, u.hp / u.maxHp);
-      view.bar.visible = ratio < 1;
-      view.fill.scale.x = Math.max(0.001, ratio);
-      view.fill.position.x = -(1 - ratio) * 0.3;
-      view.bar.quaternion.copy(view.group.quaternion).invert().multiply(this.camera.quaternion);
+      updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
       if (seen.has(id)) continue;
@@ -531,20 +554,13 @@ export class GameRenderer {
     group.userData.unitId = u.id;
     const body = new THREE.Group();
     body.add(model.root);
-    const bar = new THREE.Group();
-    bar.position.y = model.height + 0.25;
-    const bg = new THREE.Mesh(BAR_GEOMETRY, BAR_BG);
-    const fill = new THREE.Mesh(BAR_GEOMETRY, u.faction === 'hero' ? BAR_HERO : BAR_KEEPER);
-    fill.position.z = 0.001;
-    bg.renderOrder = 10;
-    fill.renderOrder = 11;
-    bar.add(bg, fill);
-    const gold = CARRIED_GOLD.clone();
-    gold.position.y = model.height + 0.08;
+    const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);
+    const cargo = new THREE.Mesh(CARGO_GEOMETRY, CARGO_MATERIALS.gold);
+    cargo.position.y = model.height + 0.08;
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
     ring.raycast = () => {};
-    group.add(body, bar, gold, ring);
-    return { group, body, bar, fill, gold, ring, lastX: u.x, lastY: u.y };
+    group.add(body, bar.group, cargo, ring);
+    return { group, body, bar, cargo, ring, lastX: u.x, lastY: u.y };
   }
 }

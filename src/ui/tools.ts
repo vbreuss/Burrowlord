@@ -1,16 +1,10 @@
+import { BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { Room, type Unit } from '../sim/types';
+import type { BuildingKind, Entity } from '../sim/types';
 
-export type Tool = 'dig' | 'treasury' | 'lair' | 'hatchery' | 'training' | 'sell' | 'command' | 'banner';
+export type Tool = 'dig' | 'command' | 'banner' | 'demolish';
 
-export const TOOLS: Tool[] = ['dig', 'treasury', 'lair', 'hatchery', 'training', 'sell', 'command', 'banner'];
-
-export const TOOL_ROOM: Partial<Record<Tool, Room>> = {
-  treasury: Room.Treasury,
-  lair: Room.Lair,
-  hatchery: Room.Hatchery,
-  training: Room.Training,
-};
+export const TOOLS: Tool[] = ['dig', 'command', 'banner', 'demolish'];
 
 export interface Rect {
   x0: number;
@@ -19,18 +13,35 @@ export interface Rect {
   y1: number;
 }
 
-/** Applies a tool to a rectangle and returns the tool to keep using: after building a room the player is back to digging. */
-export function applyTool(game: Game, tool: Tool, { x0, y0, x1, y1 }: Rect): Tool {
-  const room = TOOL_ROOM[tool];
-  if (room !== undefined) return game.buildRoomRect(x0, y0, x1, y1, room) > 0 ? 'dig' : tool;
-  if (tool === 'sell') game.sellRoomRect(x0, y0, x1, y1);
-  else if (tool === 'dig') game.markDigRect(x0, y0, x1, y1);
+/** Top-left tile of a building so that it is centred on the hovered tile. */
+export function placementOrigin(x: number, y: number, size: number): { x: number; y: number } {
+  const half = Math.floor((size - 1) / 2);
+  return { x: x - half, y: y - half };
+}
+
+/** Footprint rectangle of a building centred on the hovered tile. */
+export function placementRect(game: Game, kind: BuildingKind, tile: number): Rect {
+  const size = BUILDINGS[kind].size;
+  const o = placementOrigin(game.grid.x(tile), game.grid.y(tile), size);
+  return { x0: o.x, y0: o.y, x1: o.x + size - 1, y1: o.y + size - 1 };
+}
+
+export function tryPlace(game: Game, kind: BuildingKind, tile: number): boolean {
+  const r = placementRect(game, kind, tile);
+  return game.placeBuilding(kind, r.x0, r.y0) !== null;
+}
+
+/** Applies a dragged or clicked tool to a rectangle. */
+export function applyTool(game: Game, tool: Tool, { x0, y0, x1, y1 }: Rect): void {
+  const tile = game.grid.idx(x1, y1);
+  if (tool === 'dig') game.markDigRect(x0, y0, x1, y1);
   else if (tool === 'banner') {
-    const tile = game.grid.idx(x1, y1);
     if (game.banner === tile) game.removeBanner();
     else game.placeBanner(tile);
+  } else if (tool === 'demolish') {
+    const b = game.buildingAt(tile);
+    if (b) game.demolish(b.id);
   }
-  return tool;
 }
 
 /** Ids of own creatures standing inside the tile rectangle. */
@@ -43,9 +54,9 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .map((u) => u.id);
 }
 
-/** Right-click order for the selection: attack the clicked hero, otherwise move to and guard the clicked tile. */
-export function commandAt(game: Game, ids: number[], tile: number, unit: Unit | null): number {
-  if (unit && unit.faction === 'hero') return game.orderAttack(ids, unit.id);
+/** Right-click order for the selection: attack the clicked hero or hero building, otherwise move to and guard the clicked tile. */
+export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
+  if (target && target.faction === 'hero') return game.orderAttack(ids, target.id);
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
 }
 

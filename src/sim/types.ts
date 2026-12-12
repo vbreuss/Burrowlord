@@ -2,37 +2,71 @@ export enum Tile {
   Bedrock,
   Rock,
   Gold,
+  Iron,
   Floor,
   Claimed,
-  Heart,
-  Portal,
-  HeroGate,
 }
 
-export enum Room {
-  None,
-  Treasury,
-  Lair,
-  Hatchery,
-  Training,
-}
+export const RESOURCES = ['gold', 'stone', 'iron', 'fungus', 'souls'] as const;
+export type Resource = (typeof RESOURCES)[number];
+export type Cost = Partial<Record<Resource, number>>;
 
-export type UnitKind = 'digling' | 'gnasher' | 'shade' | 'squire' | 'paladin';
+export type UnitKind =
+  | 'digling'
+  | 'gnasher'
+  | 'shade'
+  | 'warlock'
+  | 'horror'
+  | 'fiend'
+  | 'squire'
+  | 'archer'
+  | 'priest'
+  | 'dwarf'
+  | 'paladin';
+
+export type BuildingKind =
+  | 'heart'
+  | 'burrow'
+  | 'storage'
+  | 'farm'
+  | 'warpit'
+  | 'archive'
+  | 'forge'
+  | 'spire'
+  | 'den'
+  | 'keep'
+  | 'barracks'
+  | 'chapel'
+  | 'tower';
+
+export type TechId =
+  | 'era2'
+  | 'era3'
+  | 'era4'
+  | 'tireless'
+  | 'deepSight'
+  | 'bigPacks'
+  | 'fungalBloom'
+  | 'claws1'
+  | 'claws2'
+  | 'hide1'
+  | 'hide2';
+
 export type Faction = 'keeper' | 'hero';
+
 export type Activity =
   | 'idle'
-  | 'wander'
-  | 'eat'
-  | 'sleep'
-  | 'train'
-  | 'fight'
-  | 'leave'
   | 'dig'
   | 'claim'
+  | 'build'
+  | 'farm'
   | 'deliver'
+  | 'fight'
   | 'guard'
   | 'retreat'
-  | 'rally';
+  | 'recover'
+  | 'rally'
+  | 'raid';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -44,30 +78,59 @@ export interface Unit {
   y: number;
   hp: number;
   maxHp: number;
-  damage: number;
   cooldown: number;
   /** Tile indices to walk through; the first entry is the tile the unit is heading to next. */
   path: number[];
   activity: Activity;
-  /** Tile the current activity is about (dig/claim target, tile a hero is tunnelling into), or -1. */
+  /** What the current activity is about: a tile (dig/claim/tunnel) or a building id (build/farm), or -1. */
   target: number;
   timer: number;
   thinkTimer: number;
-  carrying: number;
-  hunger: number;
-  energy: number;
-  happiness: number;
-  bed: number;
-  xp: number;
-  level: number;
+  cargo: Record<Resource, number>;
   slapTimer: number;
   digProgress: number;
   stance: Stance;
-  /** Tile a guarding creature holds, or -1. */
+  /** Tile a guarding unit holds, or -1. */
   anchor: number;
-  /** Whether the creature runs to its bed to heal when badly hurt. */
+  /** Whether the unit falls back to heal when badly hurt. */
   retreat: boolean;
-  /** Id of the enemy the player ordered this unit to attack, or -1. */
+  /** Id of the unit or building the player ordered this unit to attack, or -1. */
   attackTarget: number;
   dead: boolean;
+}
+
+export type QueueItem = { type: 'unit'; unit: UnitKind; remaining: number } | { type: 'tech'; tech: TechId; remaining: number };
+
+export interface Building {
+  id: number;
+  kind: BuildingKind;
+  faction: Faction;
+  /** Top-left tile of the square footprint. */
+  x: number;
+  y: number;
+  size: number;
+  hp: number;
+  maxHp: number;
+  /** Seconds of construction done; the building works once it reaches the build time. */
+  progress: number;
+  built: boolean;
+  queue: QueueItem[];
+  rally: number;
+  cooldown: number;
+  dead: boolean;
+}
+
+export type Entity = Unit | Building;
+
+export function isBuilding(e: Entity): e is Building {
+  return 'size' in e;
+}
+
+export interface Shot {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  time: number;
+  kind: 'bolt' | 'arrow' | 'heal';
 }

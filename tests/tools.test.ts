@@ -1,72 +1,103 @@
 import { describe, expect, it } from 'vitest';
-import { Room } from '../src/sim/types';
-import { applyTool, commandAt, edgeScroll, selectInRect } from '../src/ui/tools';
-import { makeGame } from './helpers';
+import { BUILDINGS, CONFIG } from '../src/sim/config';
+import { applyTool, commandAt, edgeScroll, placementOrigin, placementRect, selectInRect, tryPlace } from '../src/ui/tools';
+import { makeGame, RICH } from './helpers';
 
 const MAP = [
-  '#######',
-  '#cccLcr#',
-  '#cHcccr#',
-  '#######',
+  '##############',
+  '#Hcccccc.K...#',
+  '#ccccccc.....#',
+  '#ccccccc.....#',
+  '#ccccccccrrgi#',
+  '##############',
 ];
 
-describe('applyTool', () => {
-  it('switches back to digging after a room was built', () => {
-    const game = makeGame(MAP, { gold: 1000 });
-    expect(applyTool(game, 'hatchery', { x0: 3, y0: 1, x1: 3, y1: 2 })).toBe('dig');
-    expect(game.countRoom(Room.Hatchery)).toBe(2);
+const game = (resources = RICH) => makeGame(MAP, { resources, heroAI: false });
+
+describe('building placement', () => {
+  it('centres the footprint on the hovered tile', () => {
+    expect(placementOrigin(5, 5, 1)).toEqual({ x: 5, y: 5 });
+    expect(placementOrigin(5, 5, 2)).toEqual({ x: 5, y: 5 });
+    expect(placementOrigin(5, 5, 3)).toEqual({ x: 4, y: 4 });
+    const g = game();
+    expect(placementRect(g, 'warpit', g.grid.idx(6, 2))).toEqual({ x0: 5, y0: 1, x1: 7, y1: 3 });
   });
 
-  it('keeps the room tool when nothing could be built', () => {
-    const game = makeGame(MAP, { gold: 0 });
-    expect(applyTool(game, 'lair', { x0: 3, y0: 1, x1: 3, y1: 2 })).toBe('lair');
-    expect(applyTool(makeGame(MAP), 'lair', { x0: 6, y0: 1, x1: 6, y1: 1 })).toBe('lair');
+  it('places a paid building on free claimed ground', () => {
+    const g = game();
+    expect(tryPlace(g, 'warpit', g.grid.idx(6, 2))).toBe(true);
+    const pit = g.buildings.find((b) => b.kind === 'warpit')!;
+    expect({ x: pit.x, y: pit.y, built: pit.built }).toEqual({ x: 5, y: 1, built: false });
+    expect(g.resources.stone).toBe(RICH.stone - BUILDINGS.warpit.cost.stone!);
   });
 
-  it('dig marks and sell sells, both staying selected', () => {
-    const game = makeGame(MAP);
-    expect(applyTool(game, 'dig', { x0: 6, y0: 1, x1: 6, y1: 2 })).toBe('dig');
-    expect(game.grid.marked[game.grid.idx(6, 1)]).toBe(1);
-    expect(applyTool(game, 'sell', { x0: 4, y0: 1, x1: 4, y1: 1 })).toBe('sell');
-    expect(game.countRoom(Room.Lair)).toBe(0);
+  it('refuses rock, overlaps and empty purses, and says why', () => {
+    const g = game();
+    expect(tryPlace(g, 'burrow', g.grid.idx(9, 4))).toBe(false);
+    expect(tryPlace(g, 'burrow', g.grid.idx(2, 2))).toBe(false);
+    expect(g.messages.at(-1)?.text).toBe('Needs free claimed ground.');
+    const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0 });
+    expect(tryPlace(poor, 'burrow', poor.grid.idx(5, 2))).toBe(false);
+    expect(poor.messages.at(-1)?.text).toBe('Not enough resources.');
   });
 });
 
-describe('banner tool', () => {
-  it('plants the banner, and clicking it again takes it down', () => {
-    const game = makeGame(MAP, { gold: 1000 });
-    expect(applyTool(game, 'banner', { x0: 5, y0: 2, x1: 5, y1: 2 })).toBe('banner');
-    expect(game.banner).toBe(game.grid.idx(5, 2));
-    applyTool(game, 'banner', { x0: 5, y0: 2, x1: 5, y1: 2 });
-    expect(game.banner).toBe(-1);
+describe('applyTool', () => {
+  it('dig marks rock', () => {
+    const g = game();
+    applyTool(g, 'dig', { x0: 9, y0: 4, x1: 10, y1: 4 });
+    expect(g.grid.marked[g.grid.idx(9, 4)]).toBe(1);
+    expect(g.grid.marked[g.grid.idx(10, 4)]).toBe(1);
   });
 
-  it('command tool drags do not dig', () => {
-    const game = makeGame(MAP);
-    applyTool(game, 'command', { x0: 6, y0: 1, x1: 6, y1: 2 });
-    expect(game.grid.marked[game.grid.idx(6, 1)]).toBe(0);
+  it('banner plants, and clicking it again takes it down', () => {
+    const g = game();
+    applyTool(g, 'banner', { x0: 5, y0: 4, x1: 5, y1: 4 });
+    expect(g.banner).toBe(g.grid.idx(5, 4));
+    applyTool(g, 'banner', { x0: 5, y0: 4, x1: 5, y1: 4 });
+    expect(g.banner).toBe(-1);
+  });
+
+  it('demolish tears down the clicked own building for a partial refund, but never the heart', () => {
+    const g = game();
+    tryPlace(g, 'burrow', g.grid.idx(5, 2));
+    const stone = g.resources.stone;
+    applyTool(g, 'demolish', { x0: 6, y0: 3, x1: 6, y1: 3 });
+    expect(g.buildings.some((b) => b.kind === 'burrow')).toBe(false);
+    expect(g.resources.stone).toBe(stone + Math.floor(BUILDINGS.burrow.cost.stone! * CONFIG.demolishRefund));
+    applyTool(g, 'demolish', { x0: 2, y0: 2, x1: 2, y1: 2 });
+    expect(g.heart.dead).toBe(false);
+  });
+
+  it('command drags do not dig', () => {
+    const g = game();
+    applyTool(g, 'command', { x0: 9, y0: 4, x1: 10, y1: 4 });
+    expect(g.grid.marked[g.grid.idx(9, 4)]).toBe(0);
   });
 });
 
 describe('selection and orders', () => {
   it('selects only own creatures inside the rectangle', () => {
-    const game = makeGame(MAP);
-    const inside = game.spawnUnit('gnasher', game.grid.idx(4, 2));
-    game.spawnUnit('gnasher', game.grid.idx(1, 1));
-    game.spawnUnit('digling', game.grid.idx(4, 1));
-    game.spawnUnit('squire', game.grid.idx(5, 2));
-    expect(selectInRect(game, { x0: 3, y0: 1, x1: 5, y1: 2 })).toEqual([inside.id]);
+    const g = game();
+    const inside = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    g.spawnUnit('gnasher', g.grid.idx(1, 4));
+    g.spawnUnit('digling', g.grid.idx(5, 3));
+    g.spawnUnit('squire', g.grid.idx(6, 2));
+    expect(selectInRect(g, { x0: 4, y0: 2, x1: 6, y1: 3 })).toEqual([inside.id]);
   });
 
-  it('right-click attacks a clicked hero, otherwise moves', () => {
-    const game = makeGame(MAP);
-    const c = game.spawnUnit('gnasher', game.grid.idx(4, 2));
-    const hero = game.spawnUnit('squire', game.grid.idx(5, 2));
-    expect(commandAt(game, [c.id], game.grid.idx(5, 2), hero)).toBe(1);
+  it('right-click attacks a clicked hero or hero building, otherwise moves', () => {
+    const g = game();
+    const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    const hero = g.spawnUnit('squire', g.grid.idx(8, 2));
+    expect(commandAt(g, [c.id], g.grid.idx(8, 2), hero)).toBe(1);
     expect(c.attackTarget).toBe(hero.id);
-    expect(commandAt(game, [c.id], game.grid.idx(1, 1), null)).toBe(1);
-    expect(c.anchor).toBe(game.grid.idx(1, 1));
-    expect(commandAt(game, [c.id], -1, null)).toBe(0);
+    expect(commandAt(g, [c.id], g.grid.idx(10, 2), g.keep)).toBe(1);
+    expect(c.attackTarget).toBe(g.keep!.id);
+    expect(commandAt(g, [c.id], g.grid.idx(2, 2), g.heart)).toBe(0);
+    expect(commandAt(g, [c.id], g.grid.idx(5, 4), null)).toBe(1);
+    expect(c.anchor).toBe(g.grid.idx(5, 4));
+    expect(commandAt(g, [c.id], -1, null)).toBe(0);
   });
 });
 
