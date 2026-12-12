@@ -47,7 +47,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
   heart: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
   burrow: 'Houses 5 more creatures and earns a steady trickle of gold. Fighters nearby slowly heal. Can be deepened to house more.',
-  relay: 'Carries power from the Ember Core. Powers buildings close by and links to every relay or the Core in reach; extra links keep the grid alive when heroes cut a line.',
+  relay: 'Carries power from the Ember Core. Powers buildings close by and links to every brazier or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   storage: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.`,
   farm: 'A Digling tends it and brings the fungus home.',
   quarry: 'A Digling hews stone from it and brings it home, without ever running dry.',
