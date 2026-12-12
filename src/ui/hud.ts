@@ -291,7 +291,7 @@ export class Hud {
     if (game.status !== 'playing') {
       this.el.overlayTitle.textContent = game.status === 'won' ? 'Victory!' : 'Defeat';
       this.el.overlayText.textContent =
-        game.status === 'won' ? `You razed the Hero Keep in ${formatTime(game.time)}.` : 'The heroes destroyed your Dungeon Heart.';
+        game.status === 'won' ? `You razed the Hero Keep in ${formatTime(game.time)}.` : 'The heroes destroyed your Ember Core.';
     }
   }
 
@@ -475,12 +475,12 @@ export class Hud {
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
-        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Heart.</span>`;
+        return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core.</span>`;
       }
       if (id === 'idle') return '<b>Idle Diglings</b><br>They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.';
       if (id === 'pop') return '<b>Population</b><br>Every creature takes room. Build or upgrade Burrows to house more.';
       if (id === 'power')
-        return '<b>Power</b><br>The Heart powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
+        return '<b>Power</b><br>The Ember Core powers everything near it; its reach grows with each era. Power Relays carry it further and link to every relay in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.';
       const r = id as Resource;
       return `<b>${RESOURCE_NAMES[r]}</b><br>${RESOURCE_TEXT[r]}<br><span class="dim">Number after the amount: income per minute.</span>`;
     }

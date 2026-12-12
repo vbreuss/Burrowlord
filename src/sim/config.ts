@@ -119,7 +119,7 @@ export interface BuildingDef {
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  heart: { name: 'Dungeon Heart', faction: 'keeper', size: 3, hp: 3000, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
+  heart: { name: 'Ember Core', faction: 'keeper', size: 3, hp: 3000, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
   burrow: { name: 'Burrow', faction: 'keeper', size: 2, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
     upgrade: { name: 'Deep Burrow', cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 1, healMul: 1.25 } },
   storage: { name: 'Storage Pit', faction: 'keeper', size: 2, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },

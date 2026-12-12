@@ -52,7 +52,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }
 
-const NO_POWER = 'Needs power: build near the Heart or a Power Relay.';
+const NO_POWER = 'Needs power: build near the Ember Core or a Power Relay.';
 
 export class Game {
   readonly rng: Rng;
@@ -103,7 +103,7 @@ export class Game {
     this.towerSlots = map.towerSlots;
     for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
     const heart = this.buildings.find((b) => b.kind === 'heart');
-    if (!heart) throw new Error('Map has no Dungeon Heart');
+    if (!heart) throw new Error('Map has no Ember Core');
     this.heart = heart;
     this.keep = this.buildings.find((b) => b.kind === 'keep') ?? null;
     this.commander = this.keep && options.heroAI !== false ? new HeroCommander() : null;
@@ -866,7 +866,7 @@ export class Game {
 
     if (this.heart.dead) {
       this.status = 'lost';
-      this.log('Your Dungeon Heart has been destroyed!');
+      this.log('Your Ember Core has been destroyed!');
     } else if (this.keep?.dead) {
       this.status = 'won';
       this.log('The Hero Keep has fallen. The underworld is yours!');
