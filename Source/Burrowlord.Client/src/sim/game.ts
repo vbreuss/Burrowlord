@@ -86,10 +86,7 @@ export class Game {
   endless = false;
   /** Set when the player quits: the run ends with the score reached so far. */
   abandoned = false;
-  /** Tile of the War Banner, or -1. */
-  banner = -1;
   private nextId = 1;
-  private bannerDebt = 0;
   private upkeepDebt = 0;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
@@ -824,22 +821,6 @@ export class Game {
     return units.length;
   }
 
-  /** Plants the War Banner (or moves it, for free) on a walkable tile. */
-  placeBanner(tile: number): boolean {
-    if (!this.grid.isWalkable(tile)) return false;
-    if (this.banner < 0) {
-      if (!this.pay(CONFIG.bannerCost)) return false;
-      this.log('Your creatures rally to the War Banner!');
-    }
-    this.banner = tile;
-    return true;
-  }
-
-  removeBanner(): void {
-    this.banner = -1;
-    this.bannerDebt = 0;
-  }
-
   pickUp(id: number): boolean {
     const k = this.units.findIndex((u) => u.id === id);
     const u = this.units[k];
@@ -879,7 +860,6 @@ export class Game {
     if (this.status !== 'playing') return;
     this.time += dt;
     this.waves?.update(this, dt);
-    this.updateBanner(dt);
     this.updateUpkeep(dt);
     this.refillDiglings(dt);
     this.refreshPower();
@@ -1221,19 +1201,5 @@ export class Game {
     this.hungry = hungry;
     this.resources.fungus = Math.max(0, this.resources.fungus - due);
     this.upkeepDebt -= due;
-  }
-
-  private updateBanner(dt: number): void {
-    if (this.banner < 0) return;
-    this.bannerDebt += CONFIG.bannerUpkeep * dt;
-    const due = Math.floor(this.bannerDebt);
-    if (due === 0) return;
-    if (this.resources.gold < due) {
-      this.removeBanner();
-      this.log('You can no longer pay for the War Banner.');
-      return;
-    }
-    this.resources.gold -= due;
-    this.bannerDebt -= due;
   }
 }

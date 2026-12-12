@@ -197,7 +197,7 @@ function startRetreat(g: Game, u: Unit): void {
 
 /**
  * Everything that interrupts a fighter, in priority order: recovering and retreating when hurt,
- * the player's attack order, enemies (near the guard post for guards), and the War Banner.
+ * the player's attack order, and enemies (near the guard post for guards).
  */
 function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   const stats = UNIT_STATS[u.kind];
@@ -234,24 +234,6 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   } else if (engage(g, u, dt, u.faction === 'hero' ? CONFIG.heroAggroRange : CONFIG.aggroRange, cost)) {
     return true;
   }
-  if (u.faction === 'keeper' && g.banner >= 0 && u.stance === 'aggressive') {
-    const far = Math.hypot(g.grid.x(g.banner) - u.x, g.grid.y(g.banner) - u.y) > CONFIG.bannerGatherRadius;
-    if (u.activity !== 'rally') {
-      u.activity = 'rally';
-      u.path = [];
-      u.thinkTimer = 0;
-    }
-    u.thinkTimer -= dt;
-    if (far && u.path.length === 0 && u.thinkTimer <= 0) {
-      u.thinkTimer = CONFIG.repathInterval;
-      const banner = g.banner;
-      u.path = findPath(g.grid, g.tileOf(u), (i) => i === banner, cost) ?? [];
-    }
-    if (!far) u.path = [];
-    moveAlongPath(g, u, dt);
-    return true;
-  }
-  if (u.activity === 'rally') setIdle(u);
   return false;
 }
 

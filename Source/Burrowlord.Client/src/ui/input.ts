@@ -41,7 +41,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, banner: 0xff4433, wall: 0xffa040 };
+const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
@@ -109,7 +109,7 @@ export class Input {
     this.placing = null;
   }
 
-  /** Picks the wall or banner order from the build menu. */
+  /** Picks the wall order from the build menu. */
   chooseTool(tool: Tool): void {
     this.setTool(tool);
     this.trayOpen = false;
@@ -277,7 +277,6 @@ export class Input {
         break;
       case 'apply':
         applyTool(game, this.tool, rect);
-        if (this.tool === 'banner') this.setTool('dig');
         break;
     }
   }
@@ -314,7 +313,7 @@ export class Input {
     const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     if (slot >= 0 && this.trayOpen) {
       const item = TRAY[slot];
-      if (item === 'wall' || item === 'banner') this.chooseTool(item);
+      if (item === 'wall') this.chooseTool(item);
       else if (item) this.startPlacing(item);
       return;
     }

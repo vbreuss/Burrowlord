@@ -186,10 +186,6 @@ export class GameRenderer {
   private readonly linkMeshes: THREE.Mesh[] = [];
   private readonly powerMeshes: THREE.Mesh[] = [];
   private readonly rangeRings: THREE.Group[] = [];
-  private bannerModel!: THREE.Group;
-  private bannerFlag!: THREE.Mesh;
-  /** Outside the banner model and dimmed rather than hidden: a change in light count recompiles every lit material. */
-  private bannerLight!: THREE.PointLight;
   private readonly rallyMarker: THREE.Group;
   private readonly outline: THREE.LineSegments;
   private readonly torch = new THREE.PointLight(0xffa860, 22, 10, 1.6);
@@ -273,13 +269,12 @@ export class GameRenderer {
     this.effects.clear();
     this.shaken.clear();
     this.buildTileMeshes();
-    this.buildBanner();
     this.tilesKey = '';
     const c = game.center(game.heart);
     this.target.set(c.x, 0, c.y);
   }
 
-  /** Unit and building models share their resources, but the tile meshes and banner belong to one map. */
+  /** Unit and building models share their resources, but the tile meshes belong to one map. */
   private disposeWorld(): void {
     this.world.traverse((o) => {
       if (o instanceof THREE.InstancedMesh || o instanceof THREE.Light) o.dispose();
@@ -406,7 +401,6 @@ export class GameRenderer {
     this.effects.update(dt);
     this.updateBuildings();
     this.updateShots();
-    this.updateBanner();
     this.updateSelectedBuilding(selectedBuilding);
     this.updateCursor(hover);
     this.updateDust(dt);
@@ -636,34 +630,6 @@ export class GameRenderer {
       case 'breach':
         this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
         return;
-    }
-  }
-
-  private buildBanner(): void {
-    this.bannerModel = new THREE.Group();
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 1.7, 8), new THREE.MeshStandardMaterial({ color: 0x2a1a12, roughness: 0.8 }));
-    pole.position.y = 0.85;
-    pole.castShadow = true;
-    this.bannerFlag = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.6, 0.42).translate(0.3, 0, 0),
-      new THREE.MeshStandardMaterial({ color: 0x8a0a12, emissive: 0x550008, emissiveIntensity: 0.8, side: THREE.DoubleSide }),
-    );
-    this.bannerFlag.position.set(0.03, 1.45, 0);
-    this.bannerFlag.castShadow = true;
-    this.bannerModel.add(pole, this.bannerFlag);
-    this.bannerModel.visible = false;
-    this.bannerLight = new THREE.PointLight(0xff3322, 0, 5, 1.6);
-    this.world.add(this.bannerModel, this.bannerLight);
-  }
-
-  private updateBanner(): void {
-    const banner = this.game.banner;
-    this.bannerModel.visible = banner >= 0;
-    this.bannerLight.intensity = banner >= 0 ? 4 : 0;
-    if (banner >= 0) {
-      this.bannerModel.position.set(this.game.grid.x(banner), 0, this.game.grid.y(banner));
-      this.bannerLight.position.set(this.game.grid.x(banner), 1.6, this.game.grid.y(banner));
-      this.bannerFlag.rotation.y = Math.sin(this.elapsed * 3) * 0.35;
     }
   }
 

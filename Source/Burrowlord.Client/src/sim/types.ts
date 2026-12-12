@@ -91,7 +91,6 @@ export type Activity =
   | 'guard'
   | 'retreat'
   | 'recover'
-  | 'rally'
   | 'raid'
   | 'enter'
   | 'repair'

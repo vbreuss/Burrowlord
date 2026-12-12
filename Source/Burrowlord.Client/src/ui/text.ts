@@ -110,4 +110,4 @@ export const TECH_ICON: Record<TechId, string> = {
   runecraft: '💠',
 };
 
-export const TOOL_ICON = { banner: '🚩', wall: '🧱' } as const;
+export const WALL_ICON = '🧱';

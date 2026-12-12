@@ -367,9 +367,6 @@ export const CONFIG = {
   regenRadius: 3,
   retreatThreshold: 0.3,
 
-  bannerCost: { gold: 100 } as Cost,
-  bannerUpkeep: 2,
-  bannerGatherRadius: 2,
 
   towerLinkRange: 4,
   towerLinkBonus: 0.2,

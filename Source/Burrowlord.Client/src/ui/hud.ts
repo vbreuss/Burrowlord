@@ -5,15 +5,10 @@ import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type Queu
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON } from './text';
-import { buildingActions, runAction, trainsFighters, TRAY, type BuildingAction, type Tool } from './tools';
+import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
+import { buildingActions, runAction, trainsFighters, TRAY, TRAY_SECTIONS, type BuildingAction } from './tools';
 
-type Order = Exclude<Tool, 'dig'>;
-const TOOL_LABEL: Record<Order, string> = { banner: 'War Banner', wall: 'Walls' };
-const TOOL_TEXT: Record<Order, string> = {
-  banner: 'Click open floor to plant a banner your idle creatures gather at. Costs gold over time; click it again to take it down.',
-  wall: 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.',
-};
+const WALL_TEXT = 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.';
 const RESOURCE_TEXT: Record<Resource, string> = {
   gold: 'Dig gold seams (the glowing yellow walls).',
   stone: 'Dig plain earth.',
@@ -165,7 +160,7 @@ export class Hud {
         Drag over earth: mark it for digging · Diglings dig and haul<br>
         Click a creature or drag over floor: select · right-click: move / attack / man a tower<br>
         Drag a creature: carry it in your hand · release on red floor to drop · right-click a creature: slap<br>
-        <b>B</b>: build menu, also walls and the War Banner<br>
+        <b>B</b>: build menu: buildings and walls, towers, traps<br>
         Click a building: train, research, upgrade, move or demolish (<b>Del</b>)<br>
         <b>Q E T Y U I O P …</b>: slots in the build menu or building card<br>
         Right-click ground with a War Pit or Spire selected: rally point<br>
@@ -174,7 +169,7 @@ export class Hud {
         Space: pause · Esc: menu · M: music · H: this help
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
-      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
+      <div id="menu" data-el="menu"><div class="parchment"><button class="close" data-el="menuClose" title="Resume">×</button><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="menuHelp">How to rule <kbd>H</kbd></button><button data-el="menuMusic"></button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -184,24 +179,27 @@ export class Hud {
       this.input.trayOpen = !this.input.trayOpen;
       this.input.placing = null;
     });
-    this.round('🎵', 'M', 'tool:music').addEventListener('click', () => this.actions.toggleMusic());
-    this.round('❔', 'H', 'tool:help').addEventListener('click', () => (this.input.helpOpen = !this.input.helpOpen));
 
-    TRAY.forEach((item, k) => {
-      const card = document.createElement('div');
-      card.className = 'bcard';
-      if (item === 'wall' || item === 'banner') {
-        card.dataset.tip = `tool:${item}`;
-        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${TOOL_ICON[item]}</div><div class="nm">${TOOL_LABEL[item]}</div><div class="ct">${item === 'banner' ? formatCost(CONFIG.bannerCost) : ''}</div>`;
-        card.addEventListener('click', () => this.input.chooseTool(item));
-      } else {
-        card.dataset.tip = `b:${item}`;
-        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${BUILDINGS[item].name}</div><div class="ct"></div>`;
-        card.addEventListener('click', () => this.input.startPlacing(item));
-        this.trayCards.set(item, card);
+    for (const section of TRAY_SECTIONS) {
+      this.el.tray.insertAdjacentHTML('beforeend', `<h5>${section.title}</h5><div class="trow"></div>`);
+      const row = this.el.tray.lastElementChild as HTMLElement;
+      for (const item of section.items) {
+        const k = TRAY.indexOf(item);
+        const card = document.createElement('div');
+        card.className = 'bcard';
+        if (item === 'wall') {
+          card.dataset.tip = 'tool:wall';
+          card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${WALL_ICON}</div><div class="nm">Walls</div><div class="ct">${formatCost(CONFIG.fortifyCost)}</div>`;
+          card.addEventListener('click', () => this.input.chooseTool(item));
+        } else {
+          card.dataset.tip = `b:${item}`;
+          card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${BUILDINGS[item].name}</div><div class="ct"></div>`;
+          card.addEventListener('click', () => this.input.startPlacing(item));
+          this.trayCards.set(item, card);
+        }
+        row.appendChild(card);
       }
-      this.el.tray.appendChild(card);
-    });
+    }
 
     for (const panel of [this.el.res, this.el.status, this.el.dock, this.el.tray, this.el.card]) {
       panel.addEventListener('pointerover', (e) => (this.tip = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]')?.dataset.tip ?? null));
@@ -213,6 +211,11 @@ export class Hud {
     this.el.newMap.addEventListener('click', () => this.actions.newGame());
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
+    this.el.menuHelp.addEventListener('click', () => {
+      this.input.menuOpen = false;
+      this.input.helpOpen = true;
+    });
     this.el.helpClose.addEventListener('click', () => (this.input.helpOpen = false));
     this.el.trayClose.addEventListener('click', () => (this.input.trayOpen = false));
     this.el.restartMap.addEventListener('click', () => this.actions.newGame(getGame().seed));
@@ -285,7 +288,7 @@ export class Hud {
     this.el.clock.textContent = formatTime(game.time);
 
     this.el.dock.querySelector('[data-tip="tool:build"]')!.classList.toggle('on', this.input.trayOpen || !!this.input.placing || this.input.tool !== 'dig');
-    this.el.dock.querySelector('[data-tip="tool:music"]')!.classList.toggle('off', !musicOn);
+    this.el.menuMusic.innerHTML = `Music: ${musicOn ? 'on' : 'off'} <kbd>M</kbd>`;
     this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
 
     this.el.tray.style.display = this.input.trayOpen ? 'flex' : 'none';
@@ -499,7 +502,6 @@ export class Hud {
     if (kind === 't') return TECHS[id as TechId].cost;
     if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
     if (kind === 'br') return this.selectedBranch(Number(id))?.cost ?? null;
-    if (this.tip === 'tool:banner') return CONFIG.bannerCost;
     return null;
   }
 
@@ -537,10 +539,7 @@ export class Hud {
     }
     if (kind === 'tool') {
       if (id === 'build') return '<b>Build</b> <kbd>B</kbd><br>Open the build menu. Buildings go on the red floor, which is as far as your power reaches; Diglings build them.';
-      if (id === 'music') return '<b>Music</b> <kbd>M</kbd>';
-      if (id === 'help') return '<b>Help</b> <kbd>H</kbd>';
-      const tool = id as Order;
-      return `<b>${TOOL_LABEL[tool]}</b><br>${TOOL_TEXT[tool]}${tool === 'banner' ? `<div class="cost">${formatCost(CONFIG.bannerCost, have)}</div>` : ''}`;
+      return `<b>Walls</b><br>${WALL_TEXT}<div class="cost">Fortify ${formatCost(CONFIG.fortifyCost, have)} · fill ${formatCost(CONFIG.fillCost, have)} per tile</div>`;
     }
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];

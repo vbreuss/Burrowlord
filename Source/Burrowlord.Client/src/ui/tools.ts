@@ -2,11 +2,20 @@ import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
-/** What a left click or drag does: dig and select by default, or the wall or banner order picked in the build menu. */
-export type Tool = 'dig' | 'wall' | 'banner';
+/** What a left click or drag does: dig and select by default, or the wall order picked in the build menu. */
+export type Tool = 'dig' | 'wall';
 
-/** The build menu: the wall and banner orders, then every building, in hotkey order. */
-export const TRAY: (Exclude<Tool, 'dig'> | BuildingKind)[] = ['wall', 'banner', ...KEEPER_BUILDINGS];
+export type TrayItem = 'wall' | BuildingKind;
+
+/** The build menu, grouped so the player finds a building by what it is for. */
+export const TRAY_SECTIONS: { title: string; items: TrayItem[] }[] = [
+  { title: 'Buildings', items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
+  { title: 'Towers', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
+  { title: 'Traps', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
+];
+
+/** Every build menu entry in hotkey order. */
+export const TRAY: TrayItem[] = TRAY_SECTIONS.flatMap((s) => s.items);
 
 export interface Rect {
   x0: number;
@@ -40,12 +49,8 @@ export function tryMove(game: Game, b: Building, tile: number): boolean {
 
 /** Applies a dragged or clicked tool to a rectangle. */
 export function applyTool(game: Game, tool: Tool, { x0, y0, x1, y1 }: Rect): void {
-  const tile = game.grid.idx(x1, y1);
   if (tool === 'dig') game.markDigRect(x0, y0, x1, y1);
-  else if (tool === 'wall') game.markWallRect(x0, y0, x1, y1);
-  else if (game.banner === tile) game.removeBanner();
-  else if (!game.grid.isWalkable(tile)) game.log('The War Banner must stand on open floor.');
-  else game.placeBanner(tile);
+  else game.markWallRect(x0, y0, x1, y1);
 }
 
 export type LeftRelease = 'selectBuilding' | 'selectUnits' | 'apply';
@@ -57,7 +62,7 @@ export type LeftRelease = 'selectBuilding' | 'selectUnits' | 'apply';
 export function leftReleaseAction(game: Game, tool: Tool, rect: Rect): LeftRelease {
   const start = game.grid.idx(rect.x0, rect.y0);
   const click = rect.x0 === rect.x1 && rect.y0 === rect.y1;
-  if (click && tool !== 'banner' && game.buildingAt(start)) return 'selectBuilding';
+  if (click && game.buildingAt(start)) return 'selectBuilding';
   return tool === 'dig' && game.grid.isOpen(start) ? 'selectUnits' : 'apply';
 }
 

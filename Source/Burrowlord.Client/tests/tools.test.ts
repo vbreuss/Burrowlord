@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
 import { HOTKEYS } from '../src/ui/text';
-import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY, tryPlace } from '../src/ui/tools';
+import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
 const MAP = [
@@ -50,21 +50,6 @@ describe('applyTool', () => {
     expect(g.grid.marked[g.grid.idx(9, 4)]).toBe(1);
     expect(g.grid.marked[g.grid.idx(10, 4)]).toBe(1);
   });
-
-  it('banner plants, and clicking it again takes it down', () => {
-    const g = game();
-    applyTool(g, 'banner', { x0: 5, y0: 4, x1: 5, y1: 4 });
-    expect(g.banner).toBe(g.grid.idx(5, 4));
-    applyTool(g, 'banner', { x0: 5, y0: 4, x1: 5, y1: 4 });
-    expect(g.banner).toBe(-1);
-  });
-
-  it('says why a banner cannot stand on a wall', () => {
-    const g = game();
-    applyTool(g, 'banner', { x0: 9, y0: 4, x1: 9, y1: 4 });
-    expect(g.banner).toBe(-1);
-    expect(g.messages.at(-1)?.text).toMatch(/open floor/);
-  });
 });
 
 describe('left click and drag without a toolbar', () => {
@@ -80,12 +65,15 @@ describe('left click and drag without a toolbar', () => {
   it('applies the wall order picked from the build menu even over open floor', () => {
     const g = game();
     expect(leftReleaseAction(g, 'wall', rect(5, 2, 7, 3))).toBe('apply');
-    expect(leftReleaseAction(g, 'banner', rect(5, 2))).toBe('apply');
   });
 
-  it('offers walls, the banner and every building in the build menu, each with its own hotkey', () => {
-    expect(TRAY.slice(0, 2)).toEqual(['wall', 'banner']);
-    expect(TRAY.slice(2)).toEqual(KEEPER_BUILDINGS);
+  it('groups the build menu into buildings with walls, towers and traps, each entry with its own hotkey', () => {
+    const [buildings, towers, traps] = TRAY_SECTIONS;
+    expect(TRAY_SECTIONS.map((s) => s.title)).toEqual(['Buildings', 'Towers', 'Traps']);
+    expect(buildings.items[0]).toBe('wall');
+    expect(towers.items.every((k) => k !== 'wall' && !!BUILDINGS[k].attack)).toBe(true);
+    expect(traps.items.every((k) => k !== 'wall' && !!BUILDINGS[k].trap)).toBe(true);
+    expect([...TRAY].filter((k) => k !== 'wall').sort()).toEqual([...KEEPER_BUILDINGS].sort());
     expect(HOTKEYS.length).toBeGreaterThanOrEqual(TRAY.length);
     expect(HOTKEYS, 'R toggles Retreat').not.toContain('R');
   });

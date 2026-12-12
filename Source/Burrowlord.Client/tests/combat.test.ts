@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import type { Unit } from '../src/sim/types';
-import { makeGame, RICH, run, runUntil } from './helpers';
+import { makeGame, run, runUntil } from './helpers';
 
 const HALL = [
   '####################',
@@ -173,21 +173,5 @@ describe('retreat and healing', () => {
     game.demolish(burrow.id);
     run(game, 1);
     expect(c.activity).not.toBe('recover');
-  });
-});
-
-describe('war banner', () => {
-  it('costs gold, gathers aggressive fighters and costs upkeep until it falls', () => {
-    const game = makeGame(HALL, { resources: { ...RICH, gold: 110 } });
-    const c = game.spawnUnit('gnasher', game.grid.idx(5, 2));
-    expect(game.placeBanner(game.grid.idx(0, 0))).toBe(false);
-    expect(game.placeBanner(game.grid.idx(12, 2))).toBe(true);
-    expect(game.resources.gold).toBe(10);
-    run(game, 3);
-    expect(c.activity).toBe('rally');
-    expect(game.resources.gold).toBeLessThan(10);
-    run(game, 10);
-    expect(game.banner).toBe(-1);
-    expect(game.messages.some((m) => m.text.includes('War Banner'))).toBe(true);
   });
 });
