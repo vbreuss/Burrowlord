@@ -5,10 +5,11 @@ import { BEATS_PER_BAR, composeBar, midiToFreq, type Bar } from './composer';
 const BEAT = 0.75;
 const BAR_SECONDS = BEAT * BEATS_PER_BAR;
 const VOLUME = 0.55;
+const MUTED_KEY = 'burrowlord.musicMuted';
 
 /** Procedural ambient soundtrack; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
-  muted = false;
+  muted = localStorage.getItem(MUTED_KEY) === '1';
   private tension = false;
   private ctx: AudioContext | null = null;
   private master!: GainNode;
@@ -40,6 +41,7 @@ export class Music {
 
   toggleMute(): void {
     this.muted = !this.muted;
+    localStorage.setItem(MUTED_KEY, this.muted ? '1' : '0');
     if (this.ctx) this.master.gain.setTargetAtTime(this.muted ? 0 : VOLUME, this.ctx.currentTime, 0.3);
   }
 
