@@ -340,7 +340,7 @@ export class Input {
       this.toggleSpell(SPELL_KINDS[spell]);
       return;
     }
-    const menu = e.code === 'KeyB' ? 0 : ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+    const menu = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
     if (menu >= 0) {
       this.toggleTray(menu);
       return;
