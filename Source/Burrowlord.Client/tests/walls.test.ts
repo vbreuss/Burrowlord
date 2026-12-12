@@ -50,6 +50,7 @@ describe('walling up and fortifying', () => {
     expect(runUntil(g, () => g.grid.tiles[i] === Tile.Rock, 20)).not.toBeNull();
     expect(g.grid.walled[i]).toBe(0);
     expect(g.resources.stone).toBe(RICH.stone - CONFIG.fillCost.stone!);
+    expect(CONFIG.fillCost.stone, 'filling and digging out again must never earn stone').toBeGreaterThanOrEqual(CONFIG.digYield.rock);
   });
 
   it('cancels the order when the same tile is dragged again', () => {

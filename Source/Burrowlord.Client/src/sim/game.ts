@@ -177,14 +177,21 @@ export class Game {
     };
   }
 
-  /** True when no rock lies on the straight line between two points. */
+  /** True when no rock lies on the straight line between two points; the tile at the far end never blocks. */
   hasLineOfSight(a: Point, b: Point): boolean {
+    const end = this.tileOf(b);
     const steps = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) * 4);
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
-      if (!this.grid.isOpen(this.tileOf({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }))) return false;
+      const tile = this.tileOf({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+      if (tile !== end && !this.grid.isOpen(tile)) return false;
     }
     return true;
+  }
+
+  /** Flyers soar above the rock, so they can always be seen. */
+  canSee(from: Point, target: Entity): boolean {
+    return this.isFlying(target) || this.hasLineOfSight(from, this.nearestPoint(from, target));
   }
 
   isDropOff(tile: number): boolean {
@@ -251,7 +258,7 @@ export class Game {
     if (b.faction !== 'keeper' || !BUILDINGS[b.kind].links) return [];
     const c = this.center(b);
     return this.buildings
-      .filter((o) => o !== b && o.kind === b.kind && o.built && !o.dead && o.faction === 'keeper')
+      .filter((o) => o !== b && o.kind === b.kind && o.built && !o.dead && o.faction === 'keeper' && this.isPowered(o))
       .filter((o) => {
         const oc = this.center(o);
         return Math.hypot(oc.x - c.x, oc.y - c.y) <= CONFIG.towerLinkRange;
@@ -259,13 +266,13 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces the stats it names. */
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces only the stats it names, keeping the rest of level 2. */
   towerAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
-    if (b.branch >= 0 && def.branches) return { ...def.attack, ...def.branches[b.branch].attack };
     if (b.level < 2) return def.attack;
-    return { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
+    const upgraded = { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
+    return b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded;
   }
 
   towerDamage(b: Building): number {
@@ -918,6 +925,7 @@ export class Game {
     if (this.status !== 'won') return;
     this.status = 'playing';
     this.endless = true;
+    if (this.waves) this.waves.nextAt = Math.max(this.waves.nextAt, this.time + CONFIG.waveInterval);
     this.log('The portal keeps spewing heroes. How long can you hold?');
   }
 

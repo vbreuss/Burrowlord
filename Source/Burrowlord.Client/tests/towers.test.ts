@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import type { Building, BuildingKind } from '../src/sim/types';
+import { Tile, type Building, type BuildingKind } from '../src/sim/types';
 import { HOTKEYS } from '../src/ui/text';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, runUntil } from './helpers';
@@ -58,6 +58,17 @@ describe('tower roster', () => {
     expect(gryphon.hp).toBe(gryphon.maxHp);
     fire(g, bone);
     expect(gryphon.hp).toBeLessThan(gryphon.maxHp);
+  });
+
+  it('sees flyers over rock, but not heroes walking behind it', () => {
+    const g = game();
+    const bone = g.addBuilding('bonetower', 3, 3, true);
+    for (let y = 1; y <= 6; y++) g.grid.setTile(g.grid.idx(6, y), Tile.Rock);
+    const gryphon = g.spawnUnit('gryphon', g.grid.idx(7, 3));
+    const squire = g.spawnUnit('squire', g.grid.idx(7, 4));
+    fire(g, bone);
+    expect(gryphon.hp).toBeLessThan(gryphon.maxHp);
+    expect(squire.hp).toBe(squire.maxHp);
   });
 
   it('bursts mortar shells over a group but cannot fire point-blank', () => {
@@ -149,6 +160,19 @@ describe('specialisation', () => {
     const base = BUILDINGS.hextower.attack!;
     tower.level = 2;
     expect(g.towerAttack(tower)).toMatchObject({ damage: base.damage * CONFIG.upgradeDamageMul, range: base.range + CONFIG.upgradeRange });
+  });
+
+  it('keeps the level-2 bonus on every stat a specialisation does not name', () => {
+    const g = game();
+    const mortar = g.addBuilding('mortar', 6, 3, true);
+    const base = BUILDINGS.mortar.attack!;
+    mortar.level = 3;
+    mortar.branch = 0;
+    expect(g.towerAttack(mortar)).toMatchObject({
+      damage: base.damage * CONFIG.upgradeDamageMul,
+      range: base.range + CONFIG.upgradeRange,
+      ...BUILDINGS.mortar.branches![0].attack,
+    });
   });
 });
 

@@ -54,6 +54,24 @@ describe('wave director', () => {
     expect(start).toBeDefined();
   });
 
+  it('counts a wave as cleared only once every one of its heroes is gone, and keeps each hero at its own wave strength', () => {
+    const g = world();
+    const w = g.waves!;
+    w.nextAt = 0;
+    g.step(0.05);
+    w.nextAt = g.time;
+    g.step(0.05);
+    expect(w.sent).toBe(2);
+    run(g, CONFIG.waveSpawnInterval * 40);
+    const first = g.heroes().sort((a, b) => a.id - b.id)[0];
+    expect(first.maxHp).toBe(Math.round(UNIT_STATS[first.kind].hp * waveFor(1).hpMul));
+    expect(w.cleared(g), 'both waves still march').toBe(0);
+    for (const h of g.heroes()) if (h !== first) h.dead = true;
+    expect(w.cleared(g), 'wave 2 is beaten while a hero of wave 1 lives').toBe(1);
+    first.dead = true;
+    expect(w.cleared(g)).toBe(2);
+  });
+
   it('marches the wave to the Heart', () => {
     const g = world();
     g.waves!.nextAt = 1;
@@ -79,6 +97,7 @@ describe('victory and endless mode', () => {
 
     g.continueEndless();
     expect(g.status).toBe('playing');
+    expect(waves.nextAt, 'the player gets a breather before the first endless wave').toBeGreaterThanOrEqual(g.time + CONFIG.waveInterval);
     waves.nextAt = g.time;
     g.step(0.05);
     expect(waves.sent).toBe(CONFIG.waveCount + 1);

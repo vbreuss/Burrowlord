@@ -100,7 +100,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
 
 function inReach(g: Game, from: { x: number; y: number }, target: Entity, range: number): boolean {
   if (g.distanceTo(from, target) > range) return false;
-  return range <= 2 || g.hasLineOfSight(from, g.nearestPoint(from, target));
+  return range <= 2 || g.canSee(from, target);
 }
 
 function nearestEnemy(g: Game, u: Unit, range: number, accept: (e: Entity) => boolean): Entity | null {
@@ -203,7 +203,7 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   const stats = UNIT_STATS[u.kind];
   const fights = stats.damage > 0;
   if (u.activity === 'recover') {
-    if (u.hp < u.maxHp) {
+    if (u.hp < u.maxHp && g.healPower(u) > 0) {
       const cornered = fights && engage(g, u, dt, stats.range, cost);
       if (!cornered) u.activity = 'recover';
       return true;
@@ -212,9 +212,14 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   }
   if (u.retreat && u.hp < u.maxHp * CONFIG.retreatThreshold) {
     if (u.activity !== 'retreat') startRetreat(g, u);
-    if (u.path.length > 0) moveAlongPath(g, u, dt);
-    else u.activity = 'recover';
-    return true;
+    if (u.path.length > 0) {
+      moveAlongPath(g, u, dt);
+      return true;
+    }
+    if (g.healPower(u) > 0) {
+      u.activity = 'recover';
+      return true;
+    }
   }
   if (!fights) return false;
   if (u.attackTarget >= 0) {
@@ -297,7 +302,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     .filter((u) => {
       if (!enemy(u)) return false;
       const d = g.distanceTo(u, b);
-      return d <= range && d >= (attack.minRange ?? 0) && g.hasLineOfSight(from, u);
+      return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
     })
     .sort((p, q) => g.distanceTo(p, b) - g.distanceTo(q, b));
   if (targets.length === 0) return;

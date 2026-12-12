@@ -162,6 +162,18 @@ describe('retreat and healing', () => {
     expect(game.isNearHealer(c)).toBe(true);
     expect(runUntil(game, () => c.hp >= c.maxHp, 120)).not.toBeNull();
   });
+
+  it('stops recovering and fights on when the healer it sheltered by is gone', () => {
+    const game = makeGame(HALL);
+    const burrow = game.addBuilding('burrow', 9, 3, true);
+    const c = game.spawnUnit('gnasher', game.grid.idx(11, 2));
+    game.setRetreat([c.id], true);
+    c.hp = c.maxHp * (CONFIG.retreatThreshold - 0.1);
+    expect(runUntil(game, () => c.activity === 'recover', 5)).not.toBeNull();
+    game.demolish(burrow.id);
+    run(game, 1);
+    expect(c.activity).not.toBe('recover');
+  });
 });
 
 describe('war banner', () => {

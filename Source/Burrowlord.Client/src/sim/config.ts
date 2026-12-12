@@ -360,7 +360,8 @@ export const CONFIG = {
   lavaDps: 8,
   lavaPathPenalty: 3,
   fillWork: 4,
-  fillCost: { stone: 10 } as Cost,
+  /** At least what digging the tile out yields again, so filling and re-digging is never a stone mine. */
+  fillCost: { stone: 15 } as Cost,
   fortifyWork: 6,
   fortifyCost: { stone: 20 } as Cost,
   /** Diglings run home when a hero comes this close. */

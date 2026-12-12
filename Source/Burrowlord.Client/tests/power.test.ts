@@ -114,6 +114,16 @@ describe('power grid', () => {
     g.spawnUnit('digling', g.tilesAround(relay)[0]);
     expect(runUntil(g, () => l.hp >= l.maxHp, CONFIG.linkRepairTime + 5)).not.toBeNull();
   });
+
+  it('does not let towers without power reinforce their neighbours', () => {
+    const g = hall();
+    const near = g.addBuilding('bonetower', 9, 3, true);
+    const far = g.addBuilding('bonetower', 12, 3, true);
+    run(g, 0.1);
+    expect(g.isPowered(near)).toBe(true);
+    expect(g.isPowered(far)).toBe(false);
+    expect(g.towerLinks(near)).toHaveLength(0);
+  });
 });
 
 describe('moving buildings', () => {

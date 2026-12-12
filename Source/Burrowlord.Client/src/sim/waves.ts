@@ -53,18 +53,22 @@ export function waveFor(n: number): Wave {
 export class WaveDirector {
   sent = 0;
   nextAt = CONFIG.waveFirst;
-  private queue: UnitKind[] = [];
+  private queue: { kind: UnitKind; wave: number; hpMul: number }[] = [];
   private spawnTimer = 0;
-  private hpMul = 1;
+  private waveOf = new Map<number, number>();
 
   get next(): Wave {
     return waveFor(this.sent + 1);
   }
 
-  /** Waves sent whose heroes are all gone. */
+  /** Waves sent none of whose heroes are still alive or waiting to come through the portal. */
   cleared(g: Game): number {
-    const marching = this.queue.length > 0 || g.heroes().some((h) => h.stance === 'aggressive');
-    return marching ? Math.max(0, this.sent - 1) : this.sent;
+    const open = new Set(this.queue.map((q) => q.wave));
+    for (const h of g.heroes()) {
+      const wave = this.waveOf.get(h.id);
+      if (wave !== undefined) open.add(wave);
+    }
+    return this.sent - open.size;
   }
 
   /** True once the final regular wave has been sent and beaten. */
@@ -85,17 +89,17 @@ export class WaveDirector {
     const wave = this.next;
     this.sent++;
     this.nextAt = g.time + CONFIG.waveInterval;
-    this.hpMul = wave.hpMul;
-    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push(group.kind);
+    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul });
     this.spawnTimer = 0;
     g.log(`Wave ${wave.number} is marching on your dungeon!`);
   }
 
-  private spawn(g: Game, kind: UnitKind): void {
+  private spawn(g: Game, { kind, wave, hpMul }: { kind: UnitKind; wave: number; hpMul: number }): void {
     const start = g.raidRoute()[0];
     if (start === undefined) return;
     const u = g.spawnUnit(kind, start);
-    u.maxHp = Math.round(u.maxHp * this.hpMul);
+    this.waveOf.set(u.id, wave);
+    u.maxHp = Math.round(u.maxHp * hpMul);
     u.hp = u.maxHp;
     u.stance = 'aggressive';
     u.anchor = -1;
