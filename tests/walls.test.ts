@@ -10,7 +10,7 @@ const MAP = [
   '####################',
   '#Hcccccr...........#',
   '#ccccccr...........#',
-  '#ccccccr.....R.....#',
+  '#ccccccr.....G.....#',
   '#ccccccr...........#',
   '#cccccc............#',
   '####################',
@@ -127,11 +127,10 @@ describe('fleeing Diglings', () => {
 });
 
 describe('predicted raid route', () => {
-  it('runs from the hero base to the Heart from the start', () => {
+  it('runs from the portal to the Heart from the start', () => {
     const g = game();
     const route = g.raidRoute();
-    const barracks = g.buildings.find((b) => b.kind === 'barracks')!;
-    expect(route[0]).toBe(g.tilesAround(barracks)[0]);
+    expect(route[0]).toBe(g.tilesAround(g.portal!)[0]);
     const end = route[route.length - 1];
     expect(g.distanceTo({ x: g.grid.x(end), y: g.grid.y(end) }, g.heart)).toBeLessThanOrEqual(1.5);
     expect(route).toContain(g.grid.idx(7, 5));

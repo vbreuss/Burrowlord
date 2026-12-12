@@ -8,9 +8,9 @@ import { run, runUntil } from './helpers';
 const WORLD = [
   '########################',
   '#Hccccrrrrrrrrr........#',
-  '#cccccrrrrrrrrr.R......#',
+  '#cccccrrrrrrrrr.G......#',
   '#cccccrrrrrrrrr........#',
-  '#cccccrrrrrrrrr....K...#',
+  '#cccccrrrrrrrrr........#',
   '#cccccrrrrrrrrr........#',
   '#cccccrrrrrrrrr........#',
   '#cccccrrrrrrrrr........#',

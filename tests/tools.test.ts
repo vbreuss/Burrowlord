@@ -5,7 +5,7 @@ import { makeGame, RICH } from './helpers';
 
 const MAP = [
   '##############',
-  '#Hcccccc.K...#',
+  '#Hcccccc.G...#',
   '#ccccccc.....#',
   '#ccccccc.....#',
   '#ccccccccrrgi#',
@@ -86,14 +86,14 @@ describe('selection and orders', () => {
     expect(selectInRect(g, { x0: 4, y0: 2, x1: 6, y1: 3 })).toEqual([inside.id]);
   });
 
-  it('right-click attacks a clicked hero or hero building, otherwise moves', () => {
+  it('right-click attacks a clicked hero, otherwise moves (also onto the portal)', () => {
     const g = game();
     const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
     const hero = g.spawnUnit('squire', g.grid.idx(8, 2));
     expect(commandAt(g, [c.id], g.grid.idx(8, 2), hero)).toBe(1);
     expect(c.attackTarget).toBe(hero.id);
-    expect(commandAt(g, [c.id], g.grid.idx(10, 2), g.keep)).toBe(1);
-    expect(c.attackTarget).toBe(g.keep!.id);
+    expect(commandAt(g, [c.id], g.grid.idx(12, 2), g.portal)).toBe(1);
+    expect(c.attackTarget).toBe(-1);
     expect(commandAt(g, [c.id], g.grid.idx(2, 2), g.heart)).toBe(0);
     expect(commandAt(g, [c.id], g.grid.idx(5, 4), null)).toBe(1);
     expect(c.anchor).toBe(g.grid.idx(5, 4));
@@ -120,7 +120,7 @@ describe('rightClickAction', () => {
     const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
     expect(rightClickAction(g, { ...idle, tool: 'command', selected: 1 }, null)).toBe('command');
     expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('rally');
-    expect(rightClickAction(g, { ...idle, building: g.keep }, c)).toBe('slap');
+    expect(rightClickAction(g, { ...idle, building: g.portal }, c)).toBe('slap');
     expect(rightClickAction(g, idle, null)).toBe('none');
   });
 });

@@ -132,10 +132,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   forge: { name: 'Forge', faction: 'keeper', size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
   spire: { name: 'Shadow Spire', faction: 'keeper', size: 3, hp: 700, cost: { stone: 150, gold: 150, iron: 50 }, buildTime: 30, era: 2, trains: ['shade', 'warlock'] },
   den: { name: 'Beast Den', faction: 'keeper', size: 3, hp: 1000, cost: { stone: 200, iron: 100 }, buildTime: 35, era: 3, trains: ['horror', 'fiend'] },
-  keep: { name: 'Hero Keep', faction: 'hero', size: 3, hp: 4000, cost: {}, buildTime: 0, era: 1, souls: 100 },
-  barracks: { name: 'Barracks', faction: 'hero', size: 3, hp: 1200, cost: {}, buildTime: 0, era: 1, trains: ['squire', 'archer', 'dwarf', 'paladin'], souls: 20 },
-  chapel: { name: 'Chapel', faction: 'hero', size: 2, hp: 800, cost: {}, buildTime: 0, era: 1, trains: ['priest'], souls: 20 },
-  tower: { name: 'Watchtower', faction: 'hero', size: 2, hp: 900, cost: {}, buildTime: 20, era: 1, attack: { damage: 12, range: 5, cooldown: 1.5 }, souls: 15 },
+  portal: { name: 'Hero Portal', faction: 'hero', size: 3, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
     name: 'Bone Tower',
     faction: 'keeper',
@@ -393,10 +390,8 @@ export const CONFIG = {
   repathInterval: 0.5,
   shotLifetime: 0.35,
 
-  heroIncome: 1.5,
-  heroIncomeGrowth: 1 / 180,
-  heroBasePop: 6,
-  heroPopGrowth: 1 / 30,
+  /** Survive this many waves to win. */
+  waveCount: 25,
   waveFirst: 240,
   waveInterval: 100,
   waveBudget: 4,
@@ -404,9 +399,5 @@ export const CONFIG = {
   waveHpGrowth: 0.08,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
-  heroTowerInterval: 150,
-  heroTowerCost: 200,
   heroDamageGrowth: 1 / 300,
-  heroUnitCost: { squire: 50, archer: 60, priest: 80, dwarf: 70, paladin: 150 } as Partial<Record<UnitKind, number>>,
-  heroUnlock: { squire: 0, archer: 0, priest: 240, dwarf: 360, paladin: 540 } as Partial<Record<UnitKind, number>>,
 };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import type { Unit } from '../src/sim/types';
 import { makeGame, RICH, run, runUntil } from './helpers';
@@ -35,14 +35,15 @@ describe('orders', () => {
     expect(game.orderMove([c.id], game.grid.idx(2, 2))).toBe(0);
   });
 
-  it('attack orders chase the chosen target, including buildings', () => {
-    const game = makeGame(['####################', '#Hcccccccccccc.R...#', '#cccccccccccccc....#', '#cccccccccccccc....#', '####################']);
+  it('attack orders chase the chosen hero, but the portal cannot be attacked', () => {
+    const game = makeGame(['####################', '#Hcccccccccccc.G...#', '#cccccccccccccc....#', '#cccccccccccccc....#', '####################']);
     const c = game.spawnUnit('gnasher', game.grid.idx(6, 2));
-    const barracks = game.buildings.find((b) => b.kind === 'barracks')!;
-    barracks.hp = 30;
-    expect(game.orderAttack([c.id], barracks.id)).toBe(1);
-    expect(runUntil(game, () => barracks.dead, 20)).not.toBeNull();
-    expect(game.resources.souls).toBe(BUILDINGS.barracks.souls);
+    const hero = game.spawnUnit('squire', game.grid.idx(12, 3));
+    hero.hp = 30;
+    expect(game.orderAttack([c.id], game.portal!.id)).toBe(0);
+    expect(game.canHit(c, game.portal!)).toBe(false);
+    expect(game.orderAttack([c.id], hero.id)).toBe(1);
+    expect(runUntil(game, () => hero.dead, 20)).not.toBeNull();
   });
 
   it('cannot target own units', () => {
@@ -132,14 +133,6 @@ describe('hero support', () => {
     expect(game.shots.some((sh) => sh.kind === 'heal') || s.hp > 50).toBe(true);
   });
 
-  it('watchtowers shoot keeper units in range', () => {
-    const game = makeGame(['############', '#Hcccc.T...#', '#cccccc....#', '#cccccc....#', '############']);
-    const c = game.spawnUnit('gnasher', game.grid.idx(5, 2));
-    c.stance = 'guard';
-    c.anchor = game.tileOf(c);
-    run(game, 0.1);
-    expect(c.hp).toBeLessThan(c.maxHp);
-  });
 });
 
 describe('retreat and healing', () => {

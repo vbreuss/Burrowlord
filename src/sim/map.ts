@@ -11,8 +11,6 @@ export interface Placement {
 export interface MapData {
   grid: Grid;
   buildings: Placement[];
-  /** Where the hero commander may raise watchtowers. */
-  towerSlots: { x: number; y: number }[];
 }
 
 const TILE_LEGEND: Record<string, Tile> = {
@@ -42,10 +40,7 @@ const BUILDING_LEGEND: Record<string, BuildingKind> = {
   O: 'forge',
   P: 'spire',
   D: 'den',
-  K: 'keep',
-  R: 'barracks',
-  C: 'chapel',
-  T: 'tower',
+  G: 'portal',
 };
 
 /** Builds a map from a text drawing; used by tests and handy for hand-made levels. */
@@ -63,12 +58,12 @@ export function parseAscii(rows: string[]): MapData {
       if (kind) buildings.push({ kind, x, y });
     }
   });
-  return { grid, buildings, towerSlots: [] };
+  return { grid, buildings };
 }
 
 export const MAP_SIZE = 48;
 export const HEART_POS = { x: 6, y: 38 };
-export const HERO_CAVE = { x0: 31, y0: 2, x1: 45, y1: 16 };
+export const PORTAL_POS = { x: 38, y: 7 };
 
 export function generateMap(seed: number): MapData {
   const rng = createRng(seed);
@@ -83,8 +78,8 @@ export function generateMap(seed: number): MapData {
 
   const heartCenter = { x: HEART_POS.x + 1, y: HEART_POS.y + 1 };
   const nearPlayer = (x: number, y: number, r: number) => Math.abs(x - heartCenter.x) <= r && Math.abs(y - heartCenter.y) <= r;
-  const nearHeroes = (x: number, y: number, r: number) =>
-    x >= HERO_CAVE.x0 - r && x <= HERO_CAVE.x1 + r && y >= HERO_CAVE.y0 - r && y <= HERO_CAVE.y1 + r;
+  const portalCenter = { x: PORTAL_POS.x + 1, y: PORTAL_POS.y + 1 };
+  const nearHeroes = (x: number, y: number, r: number) => Math.abs(x - portalCenter.x) <= r + 4 && Math.abs(y - portalCenter.y) <= r + 4;
   const randomSpot = () => ({ x: 3 + Math.floor(rng() * (MAP_SIZE - 6)), y: 3 + Math.floor(rng() * (MAP_SIZE - 6)) });
 
   for (let k = 0; k < 10; k++) {
@@ -128,7 +123,7 @@ export function generateMap(seed: number): MapData {
     const shore = grid.tiles[i] !== Tile.Water && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Water);
     if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 8)) grid.tiles[i] = Tile.Mud;
   }
-  carveLane(rng,{ x: HERO_CAVE.x0 + 1 + Math.floor(rng() * 5), y: HERO_CAVE.y1 }, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, set);
+  carveLane(rng, portalCenter, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, set);
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y + 7, Tile.Crystal);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 8, Tile.Iron);
@@ -138,47 +133,43 @@ export function generateMap(seed: number): MapData {
       if (Math.abs(dx) + Math.abs(dy) <= 8) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
     }
   }
-  for (const i of grid.tilesInRect(HERO_CAVE.x0, HERO_CAVE.y0, HERO_CAVE.x1, HERO_CAVE.y1)) set(grid.x(i), grid.y(i), Tile.Floor);
+  carveDisc(portalCenter.x, portalCenter.y, 3.5, set);
 
   return {
     grid,
     buildings: [
       { kind: 'heart', ...HEART_POS },
-      { kind: 'keep', x: 38, y: 7 },
-      { kind: 'barracks', x: 33, y: 4 },
-      { kind: 'chapel', x: 42, y: 3 },
-      { kind: 'tower', x: 33, y: 13 },
-    ],
-    towerSlots: [
-      { x: 38, y: 13 },
-      { x: 32, y: 9 },
-      { x: 43, y: 12 },
-      { x: 42, y: 8 },
+      { kind: 'portal', ...PORTAL_POS },
     ],
   };
 }
 
+function carveDisc(x: number, y: number, r: number, set: (x: number, y: number, t: Tile) => void): void {
+  const n = Math.ceil(r);
+  for (let dy = -n; dy <= n; dy++) {
+    for (let dx = -n; dx <= n; dx++) if (dx * dx + dy * dy <= r * r) set(x + dx, y + dy, Tile.Floor);
+  }
+}
+
 /**
- * Digs the heroes' road to the Core. Every bend heads towards the goal, so the lane is as short as any tunnel
- * and heroes stay on it instead of digging shortcuts.
+ * Digs the heroes' winding road to the Core, swelling and narrowing as it goes. Its centre only ever steps towards
+ * the goal, so the road is as short as any tunnel and heroes stay on it instead of digging shortcuts.
  */
 function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: number; y: number }, set: (x: number, y: number, t: Tile) => void): void {
-  const fractions = () => [...Array.from({ length: 4 }, () => rng()).sort(), 1];
-  const xs = fractions();
-  const ys = fractions();
+  const freq = 0.07 + rng() * 0.08;
+  const phase = rng() * Math.PI * 2;
+  let radius = 1.5;
   let { x, y } = from;
-  for (let k = 0; k < xs.length; k++) {
-    const tx = Math.round(from.x + (to.x - from.x) * xs[k]);
-    const ty = Math.round(from.y + (to.y - from.y) * ys[k]);
-    for (const axis of rng() < 0.5 ? ['x', 'y'] : ['y', 'x']) {
-      while (axis === 'x' ? x !== tx : y !== ty) {
-        set(x, y, Tile.Floor);
-        if (axis === 'x') x += Math.sign(tx - x);
-        else y += Math.sign(ty - y);
-      }
-    }
+  for (let step = 0; x !== to.x || y !== to.y; step++) {
+    radius = Math.min(2.6, Math.max(1, radius + (rng() - 0.5) * 0.5));
+    carveDisc(x, y, rng() < 0.03 ? radius + 1.5 : radius, set);
+    const rx = Math.abs(to.x - x);
+    const ry = Math.abs(to.y - y);
+    const pX = Math.min(0.95, Math.max(0.05, rx / (rx + ry) + 0.45 * Math.sin(phase + step * freq)));
+    if (ry === 0 || (rx > 0 && rng() < pX)) x += Math.sign(to.x - x);
+    else y += Math.sign(to.y - y);
   }
-  set(x, y, Tile.Floor);
+  carveDisc(x, y, radius, set);
 }
 
 /** Like a random walk, but also spreads over open floor: lakes, lava flows and chasms cut through caves too. */

@@ -1,7 +1,6 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, TERRAIN_NAMES, UNIT_ERA, UNIT_STATS, unitName, type TowerAttack } from './config';
 import type { Grid } from './grid';
-import { HeroCommander } from './heroai';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
 import { findPath } from './path';
@@ -67,10 +66,9 @@ export class Game {
   readonly effects: GameEffect[] = [];
   readonly techs = new Set<TechId>();
   readonly revealed: Uint8Array;
-  readonly towerSlots: Point[];
   readonly heart: Building;
-  readonly keep: Building | null;
-  readonly commander: HeroCommander | null;
+  /** Where every wave comes through; it cannot be harmed. */
+  readonly portal: Building | null;
   readonly waves: WaveDirector | null;
   /** Bumped whenever the powered area changes, so the renderer can recolour your territory. */
   powerVersion = 0;
@@ -100,14 +98,12 @@ export class Game {
     this.rng = createRng(options.seed ?? 1);
     this.resources = { ...CONFIG.startResources, ...options.resources };
     this.revealed = new Uint8Array(this.grid.size);
-    this.towerSlots = map.towerSlots;
     for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
     const heart = this.buildings.find((b) => b.kind === 'heart');
     if (!heart) throw new Error('Map has no Ember Core');
     this.heart = heart;
-    this.keep = this.buildings.find((b) => b.kind === 'keep') ?? null;
-    this.commander = this.keep && options.heroAI !== false ? new HeroCommander() : null;
-    this.waves = this.keep && options.heroAI !== false ? new WaveDirector() : null;
+    this.portal = this.buildings.find((b) => b.kind === 'portal') ?? null;
+    this.waves = this.portal && options.heroAI !== false ? new WaveDirector() : null;
     this.refreshPower();
     const spots = this.tilesAround(heart);
     const count = options.diglings ?? CONFIG.startDiglings;
@@ -293,14 +289,13 @@ export class Game {
   }
 
   /**
-   * The tiles raiders will walk and tunnel through from their Barracks to the Heart, recomputed whenever the map changes.
+   * The tiles raiders will walk and tunnel through from the portal to the Core, recomputed whenever the map changes.
    * Raids follow this route (fights and power lines aside), so the player can plan defences along it.
    */
   raidRoute(): number[] {
     if (this.routeVersion !== this.grid.version) {
       this.routeVersion = this.grid.version;
-      const base = this.buildings.find((b) => b.kind === 'barracks' && !b.dead) ?? this.keep;
-      const start = base && !base.dead ? this.tilesAround(base)[0] : undefined;
+      const start = this.portal ? this.tilesAround(this.portal)[0] : undefined;
       const reach = UNIT_STATS.squire.range;
       this.route =
         start === undefined || this.heart.dead
@@ -701,11 +696,6 @@ export class Game {
     return true;
   }
 
-  /** Queues a unit without paying; the hero commander has its own purse. */
-  enqueueFree(b: Building, kind: UnitKind): void {
-    b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
-  }
-
   queueTech(buildingId: number, tech: TechId): boolean {
     const b = this.building(buildingId);
     if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !BUILDINGS[b.kind].researches?.includes(tech)) return false;
@@ -760,7 +750,7 @@ export class Game {
 
   orderAttack(ids: number[], targetId: number): number {
     const target = this.entity(targetId);
-    if (!target || target.dead || target.faction !== 'hero') return 0;
+    if (!target || target.dead || target.faction !== 'hero' || target === this.portal) return 0;
     const units = this.commandable(ids);
     for (const u of units) {
       u.attackTarget = targetId;
@@ -843,7 +833,6 @@ export class Game {
   step(dt: number): void {
     if (this.status !== 'playing') return;
     this.time += dt;
-    this.commander?.update(this, dt);
     this.waves?.update(this, dt);
     this.updateBanner(dt);
     this.refreshPower();
@@ -867,9 +856,9 @@ export class Game {
     if (this.heart.dead) {
       this.status = 'lost';
       this.log('Your Ember Core has been destroyed!');
-    } else if (this.keep?.dead) {
+    } else if (this.waves?.survived(this)) {
       this.status = 'won';
-      this.log('The Hero Keep has fallen. The underworld is yours!');
+      this.log('The last wave is broken. The underworld is yours!');
     }
   }
 
@@ -1009,7 +998,7 @@ export class Game {
 
   /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
   canHit(attacker: Unit | Building, target: Entity): boolean {
-    if (target === this.heart && attacker.faction === 'hero') return false;
+    if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 2;

@@ -17,10 +17,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   forge: '⚒️',
   spire: '🗼',
   den: '🦴',
-  keep: '🏰',
-  barracks: '🛡️',
-  chapel: '⛪',
-  tower: '🗼',
+  portal: '🌀',
   bonetower: '💀',
   hextower: '🔮',
   mortar: '💣',
@@ -36,7 +33,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
 };
 
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
-  heart: 'The core of your dungeon. Trains Diglings and advances your era. Lose it and you lose.',
+  heart: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it takes a bite out of it, and it never heals.',
   burrow: 'Houses 5 more creatures. Fighters nearby slowly heal. Can be deepened to house more.',
   relay: 'Carries power from the Ember Core. Powers buildings close by and links to every relay or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   storage: 'Diglings drop their loot here: build it near your digging for shorter trips.',
@@ -46,10 +43,7 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   forge: 'Forges claws and hides for your fighters.',
   spire: 'Trains fast Shades and ranged Warlocks.',
   den: 'Trains the mighty Horror and, in the Abyss, the Fiend.',
-  keep: 'The heart of the heroes. Raze it to win.',
-  barracks: 'Trains squires, archers, dwarves and paladins.',
-  chapel: 'Trains priests who heal other heroes.',
-  tower: 'Shoots any creature that comes close.',
+  portal: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.',
   bonetower:
     'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each tower within 4 tiles adds +20% damage (max +60%).',
   hextower: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers.',

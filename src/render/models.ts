@@ -346,15 +346,6 @@ function base(root: THREE.Group, size: number, color: number): void {
   root.add(slab);
 }
 
-/** A triangular roof lying along the x axis. */
-function roof(length: number, width: number, height: number, color: number, y: number): THREE.Mesh {
-  const shape = new THREE.Shape([new THREE.Vector2(-width / 2, 0), new THREE.Vector2(width / 2, 0), new THREE.Vector2(0, height)]);
-  const geometry = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false }).translate(0, 0, -length / 2);
-  const mesh = part(geometry, mat(color), 0, y, 0);
-  mesh.rotation.y = Math.PI / 2;
-  return mesh;
-}
-
 function heart(root: THREE.Group): BuildingModel {
   base(root, 3, 0x3a1a1a);
   root.add(part(new THREE.CylinderGeometry(0.7, 0.9, 0.5, 20), stone(0x3a3038), 0, 0.25, 0));
@@ -510,58 +501,17 @@ function den(root: THREE.Group): BuildingModel {
   return { root, height: 1.2 };
 }
 
-function keep(root: THREE.Group): BuildingModel {
-  base(root, 3, 0x4a4a52);
-  const wall = stone(0x9a9aa4);
-  root.add(part(new THREE.BoxGeometry(1.3, 2.2, 1.3), wall, 0, 1.18, 0));
-  for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) root.add(part(new THREE.BoxGeometry(0.25, 0.25, 0.25), wall, x, 2.4, z));
-  for (const [x, z] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) {
-    root.add(part(new THREE.CylinderGeometry(0.3, 0.34, 1.6, 12), wall, x, 0.88, z));
-    root.add(part(new THREE.ConeGeometry(0.4, 0.55, 12), mat(0x2a5aa8), x, 1.95, z));
-  }
-  root.add(part(new THREE.BoxGeometry(0.4, 0.6, 0.05), mat(0x2a1a10), 0, 0.38, 0.66));
-  for (const y of [1.2, 1.8]) root.add(part(new THREE.BoxGeometry(0.14, 0.22, 0.02), glow(0xffe0a0, 1.2), 0, y, 0.66));
-  const flag = part(new THREE.PlaneGeometry(0.5, 0.3).translate(0.25, 0, 0), mat(0x2a5aa8, { side: THREE.DoubleSide }), 0.02, 2.95, 0);
-  root.add(part(new THREE.CylinderGeometry(0.02, 0.02, 0.8, 6), mat(0x3a2a1a), 0, 2.7, 0), flag);
-  return { root, height: 3.1, update: (t) => (flag.rotation.y = Math.sin(t * 2.5) * 0.4) };
+function portal(root: THREE.Group): BuildingModel {
+  base(root, 3, 0x3a3a44);
+  const rock = stone(0x8a8a96);
+  for (const x of [-1, 1]) root.add(part(new THREE.BoxGeometry(0.4, 2, 0.5), rock, x, 1.05, 0));
+  const arch = part(new THREE.TorusGeometry(1, 0.22, 8, 20, Math.PI), rock, 0, 2.05, 0);
+  root.add(arch);
+  const swirl = part(new THREE.CircleGeometry(0.95, 32), mat(0x6aa8ff, { emissive: 0x6aa8ff, emissiveIntensity: 2.2, side: THREE.DoubleSide, transparent: true, opacity: 0.85 }), 0, 1.45, 0);
+  swirl.scale.y = 1.3;
+  root.add(swirl);
+  return { root, height: 3.3, update: (t) => (swirl.rotation.z = t * 1.5) };
 }
-
-function barracks(root: THREE.Group): BuildingModel {
-  base(root, 3, 0x4a4a52);
-  root.add(part(new THREE.BoxGeometry(2.4, 0.9, 1.6), stone(0xb0a890), 0, 0.53, 0));
-  root.add(roof(2.6, 1.9, 0.8, 0x2a4a8a, 0.98));
-  root.add(part(new THREE.BoxGeometry(0.45, 0.6, 0.05), mat(0x3a2a1a), 0, 0.38, 0.81));
-  for (const x of [-0.8, 0.8]) root.add(part(new THREE.BoxGeometry(0.3, 0.45, 0.02), mat(0x2a5aa8), x, 0.6, 0.81));
-  return { root, height: 1.8 };
-}
-
-function chapel(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x5a5a62);
-  root.add(part(new THREE.BoxGeometry(1.1, 0.9, 1.4), stone(0xe8e4d8), 0, 0.53, -0.1));
-  const r = roof(1.5, 1.3, 0.6, 0x3a5a9a, 0.98);
-  r.rotation.y = 0;
-  r.position.z = -0.1;
-  root.add(r);
-  root.add(part(new THREE.BoxGeometry(0.4, 1.5, 0.4), stone(0xe8e4d8), 0, 0.83, 0.5));
-  root.add(part(new THREE.ConeGeometry(0.3, 0.6, 4), mat(0x3a5a9a), 0, 1.88, 0.5));
-  root.children.at(-1)!.rotation.y = Math.PI / 4;
-  root.add(part(new THREE.CircleGeometry(0.12, 16), glow(0xffd860, 2), 0, 1.15, 0.71));
-  return { root, height: 2.2 };
-}
-
-function tower(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x4a4a52);
-  root.add(part(new THREE.CylinderGeometry(0.5, 0.62, 2.1, 14), stone(0x9a9aa4), 0, 1.13, 0));
-  root.add(part(new THREE.CylinderGeometry(0.72, 0.6, 0.18, 14), stone(0x8a8a94), 0, 2.27, 0));
-  root.add(part(new THREE.ConeGeometry(0.7, 0.7, 14), mat(0x2a5aa8), 0, 2.71, 0));
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2;
-    root.add(part(new THREE.BoxGeometry(0.1, 0.22, 0.02), glow(0xffe0a0, 1.2), Math.sin(a) * 0.52, 1.6, Math.cos(a) * 0.52));
-    root.children.at(-1)!.rotation.y = a;
-  }
-  return { root, height: 3.1 };
-}
-
 function bonetower(root: THREE.Group): BuildingModel {
   base(root, 1, 0x2a2028);
   const bone = mat(0xe0d4b4);
@@ -801,10 +751,7 @@ const BUILDING_MODELS: Record<BuildingKind, (root: THREE.Group) => BuildingModel
   forge,
   spire,
   den,
-  keep,
-  barracks,
-  chapel,
-  tower,
+  portal,
 };
 
 /** A model centred on the building's footprint, standing on y = 0. */

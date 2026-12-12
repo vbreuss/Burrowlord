@@ -294,7 +294,7 @@ export class Hud {
     if (game.status !== 'playing') {
       this.el.overlayTitle.textContent = game.status === 'won' ? 'Victory!' : 'Defeat';
       this.el.overlayText.textContent =
-        game.status === 'won' ? `You razed the Hero Keep in ${formatTime(game.time)}.` : 'The heroes destroyed your Ember Core.';
+        game.status === 'won' ? `You survived all ${CONFIG.waveCount} waves in ${formatTime(game.time)}.` : 'The heroes destroyed your Ember Core.';
     }
   }
 

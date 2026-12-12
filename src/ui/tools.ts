@@ -60,9 +60,9 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .map((u) => u.id);
 }
 
-/** Right-click order for the selection: attack a hero or hero building, garrison an own tower, otherwise move to and guard the tile. */
+/** Right-click order for the selection: attack a hero, garrison an own tower, otherwise move to and guard the tile. */
 export function commandAt(game: Game, ids: number[], tile: number, target: Entity | null): number {
-  if (target && target.faction === 'hero') return game.orderAttack(ids, target.id);
+  if (target && target.faction === 'hero' && target !== game.portal) return game.orderAttack(ids, target.id);
   if (target && isBuilding(target) && BUILDINGS[target.kind].garrison) return game.orderGarrison(ids, target.id);
   return tile >= 0 ? game.orderMove(ids, tile) : 0;
 }

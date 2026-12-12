@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { generateMap, HEART_POS, HERO_CAVE, MAP_SIZE, parseAscii } from '../src/sim/map';
+import { generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { Tile } from '../src/sim/types';
 
 describe('parseAscii', () => {
   it('maps tile characters and records building corners', () => {
-    const map = parseAscii(['#rgi.c', 'Hcc.K.']);
+    const map = parseAscii(['#rgi.c', 'Hcc.G.']);
     expect(Array.from(map.grid.tiles.slice(0, 6))).toEqual([Tile.Bedrock, Tile.Rock, Tile.Gold, Tile.Iron, Tile.Floor, Tile.Floor]);
     expect(map.buildings).toEqual([
       { kind: 'heart', x: 0, y: 1 },
-      { kind: 'keep', x: 4, y: 1 },
+      { kind: 'portal', x: 4, y: 1 },
     ]);
     expect(map.grid.tiles[map.grid.idx(0, 1)]).toBe(Tile.Floor);
     expect(map.grid.tiles[map.grid.idx(4, 1)]).toBe(Tile.Floor);
@@ -26,22 +26,22 @@ describe('parseAscii', () => {
 describe('generateMap', () => {
   const count = (tiles: Uint8Array, t: Tile) => tiles.filter((v) => v === t).length;
 
-  it('is a bedrock-bordered map with a heart, a hero base, gold and iron', () => {
+  it('is a bedrock-bordered map with a heart, a hero portal, gold and iron', () => {
     const { grid, buildings } = generateMap(42);
     expect(grid.width).toBe(MAP_SIZE);
     for (let k = 0; k < MAP_SIZE; k++) {
       expect(grid.tiles[grid.idx(k, 0)]).toBe(Tile.Bedrock);
       expect(grid.tiles[grid.idx(0, k)]).toBe(Tile.Bedrock);
     }
-    expect(buildings.map((b) => b.kind).sort()).toEqual(['barracks', 'chapel', 'heart', 'keep', 'tower']);
+    expect(buildings.map((b) => b.kind).sort()).toEqual(['heart', 'portal']);
     expect(count(grid.tiles, Tile.Gold)).toBeGreaterThan(5);
     expect(count(grid.tiles, Tile.Iron)).toBeGreaterThan(3);
   });
 
   it('puts every building on open floor', () => {
     for (let seed = 1; seed <= 10; seed++) {
-      const { grid, buildings, towerSlots } = generateMap(seed);
-      for (const b of [...buildings, ...towerSlots.map((s) => ({ ...s, kind: 'tower' as const }))]) {
+      const { grid, buildings } = generateMap(seed);
+      for (const b of buildings) {
         const size = BUILDINGS[b.kind].size;
         for (const i of grid.tilesInRect(b.x, b.y, b.x + size - 1, b.y + size - 1)) expect(grid.tiles[i], `${b.kind} seed ${seed}`).toBe(Tile.Floor);
       }
@@ -58,15 +58,15 @@ describe('generateMap', () => {
     }
   });
 
-  it('scatters open caverns across the rock, away from both bases', () => {
+  it('scatters open caverns across the rock, away from the Core and the portal', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { grid } = generateMap(seed);
       const caverns = grid.tiles.filter((t, i) => {
         const x = grid.x(i);
         const y = grid.y(i);
         const farFromHeart = Math.max(Math.abs(x - HEART_POS.x - 1), Math.abs(y - HEART_POS.y - 1)) > 6;
-        const outsideHeroCave = x < HERO_CAVE.x0 || x > HERO_CAVE.x1 || y < HERO_CAVE.y0 || y > HERO_CAVE.y1;
-        return t === Tile.Floor && farFromHeart && outsideHeroCave;
+        const farFromPortal = Math.max(Math.abs(x - PORTAL_POS.x - 1), Math.abs(y - PORTAL_POS.y - 1)) > 4;
+        return t === Tile.Floor && farFromHeart && farFromPortal;
       }).length;
       expect(caverns, `seed ${seed}`).toBeGreaterThan(40);
     }
@@ -80,8 +80,7 @@ describe('generateMap', () => {
   it('always lets heroes tunnel from their base to the heart', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const game = Game.create(seed);
-      const barracks = game.buildings.find((b) => b.kind === 'barracks')!;
-      const start = game.tilesAround(barracks)[0];
+      const start = game.tilesAround(game.portal!)[0];
       const hero = game.spawnUnit('squire', start);
       const path = findPath(game.grid, start, (i) => game.grid.neighbors4(i).some((n) => game.grid.occupant[n] === game.heart.id), heroCost(game, hero));
       expect(path, `seed ${seed}`).not.toBeNull();
