@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { iconUrl, type IconName } from '../ui/icons';
 
 const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
@@ -112,10 +113,11 @@ export class Effects {
     for (let k = this.ringsUsed; k < this.rings.length; k++) this.rings[k].root.visible = false;
   }
 
-  showBubble(icon: string | null, x = 0, y = 0, z = 0): void {
+  showBubble(icon: IconName | null, x = 0, y = 0, z = 0): void {
     this.bubble.visible = icon !== null;
     if (!icon) return;
-    (this.bubble.material as THREE.SpriteMaterial).map = this.texture(`b:${icon}`, () => drawBubble(icon));
+    const key = `b:${icon}`;
+    (this.bubble.material as THREE.SpriteMaterial).map = this.texture(key, () => drawBubble(icon, () => (this.textures.get(key)!.needsUpdate = true)));
     this.bubble.position.set(x, y, z);
   }
 
@@ -195,7 +197,8 @@ function drawText(text: string, color: string): HTMLCanvasElement {
   return c;
 }
 
-function drawBubble(icon: string): HTMLCanvasElement {
+/** The icon is an SVG image that loads after the bubble is drawn, so `loaded` must refresh the texture. */
+function drawBubble(icon: IconName, loaded: () => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 96;
   const ctx = c.getContext('2d')!;
@@ -210,9 +213,11 @@ function drawBubble(icon: string): HTMLCanvasElement {
   ctx.arc(30, 84, 6, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
-  ctx.font = '40px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(icon, 48, 44);
+  const image = new Image();
+  image.onload = () => {
+    ctx.drawImage(image, 26, 20, 44, 44);
+    loaded();
+  };
+  image.src = iconUrl(icon, '#5a3a1a');
   return c;
 }

@@ -5,6 +5,7 @@ import { OBJECTIVES } from '../sim/objectives';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
+import { icon } from './icons';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, COUNTER_HINT, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
@@ -47,13 +48,13 @@ function formatTime(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
-function dot(r: Resource): string {
-  return `<i class="dot" style="background:${RESOURCE_COLORS[r]};color:${RESOURCE_COLORS[r]}"></i>`;
+function resIcon(r: Resource): string {
+  return `<i class="ri" style="color:${RESOURCE_COLORS[r]}">${icon(r)}</i>`;
 }
 
 function formatCost(cost: Cost, have?: Record<Resource, number>): string {
   return RESOURCES.filter((r) => cost[r])
-    .map((r) => `<span class="${have && have[r] < cost[r]! ? 'short' : ''}">${dot(r)}${cost[r]}</span>`)
+    .map((r) => `<span class="${have && have[r] < cost[r]! ? 'short' : ''}">${resIcon(r)}${cost[r]}</span>`)
     .join(' ');
 }
 
@@ -70,7 +71,7 @@ function actionKey(a: BuildingAction): string {
 }
 
 /** Matches the ring colour the tower model shows for each specialisation. */
-const BRANCH_ICON = ['🔴', '🔵'];
+const BRANCH_ICON = ['#ff5a4a', '#5aa0ff'].map((c) => `<i style="color:${c}">${icon('orb')}</i>`);
 
 function iconOf(a: BuildingAction | QueueItem): string {
   if (a.type === 'unit') return UNIT_ICON[a.unit];
@@ -145,16 +146,16 @@ export class Hud {
     root.insertAdjacentHTML(
       'beforeend',
       `<div id="res" class="leather" data-el="res">
-        ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${dot(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${resIcon(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="sep"></span>
-        <span class="pill" data-tip="r:core">🔥 <b data-el="core"></b><small class="warn" data-el="shards"></small></span>
-        <span class="pill" data-tip="r:score">★ <b data-el="score"></b></span>
-        <span class="pill" data-tip="r:pop">☗ <b data-el="pop"></b></span>
-        <span class="pill" data-tip="r:power">⚡ <b data-el="power"></b></span>
-        <span class="pill idle" data-tip="r:idle" data-el="idle">💤 <b data-el="idleCount"></b></span>
+        <span class="pill" data-tip="r:core">${icon('core')}<b data-el="core"></b><small class="warn" data-el="shards"></small></span>
+        <span class="pill" data-tip="r:score">${icon('score')}<b data-el="score"></b></span>
+        <span class="pill" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b></span>
+        <span class="pill" data-tip="r:power">${icon('power')}<b data-el="power"></b></span>
+        <span class="pill idle" data-tip="r:idle" data-el="idle">${icon('idle')}<b data-el="idleCount"></b></span>
       </div>
       <div id="status" class="leather" data-el="status">
-        <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring"></span><span data-el="raid"></span></span>
+        <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
       </div>
       <div id="goals" class="leather" data-el="goals"></div>
       <div id="scout" class="leather" data-el="scout">
@@ -318,7 +319,7 @@ export class Hud {
     this.goalsKey = key;
     const rows = OBJECTIVES.map((o, k) => {
       const state = k < game.objective ? 'done' : k === game.objective ? 'now' : '';
-      return `<div class="goal ${state}" data-goal="${k}"><span class="box">${k < game.objective ? '✓' : ''}</span><span>${o.text}</span><span class="reward">${dot(o.reward.resource)}+${o.reward.amount}</span></div>`;
+      return `<div class="goal ${state}" data-goal="${k}"><span class="box">${k < game.objective ? '✓' : ''}</span><span>${o.text}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span></div>`;
     });
     panel.innerHTML = `<button class="close" data-goal-close title="Hide goals">×</button><h4>Rise, Burrowlord</h4>${rows.join('')}${finished ? '<p class="stands">Your dungeon stands.</p>' : ''}`;
   }
@@ -344,9 +345,9 @@ export class Hud {
     }
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
     const loose = game.shardsAtLarge();
-    this.el.shards.textContent = loose.count > 0 ? `💠${loose.count} (−${loose.amount})` : '';
+    setHtml(this.el.shards, loose.count > 0 ? `${icon('shard')}${loose.count} (−${loose.amount})` : '');
     this.el.score.textContent = String(game.score());
-    this.el.seed.textContent = performance.now() - this.linkCopiedAt < 2000 ? '✓ Link copied' : `🗺 Copy link to map #${game.seed}`;
+    setHtml(this.el.seed, performance.now() - this.linkCopiedAt < 2000 ? '✓ Link copied' : `${icon('map')} Copy link to map #${game.seed}`);
     this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
@@ -394,7 +395,7 @@ export class Hud {
       const def = BUILDINGS[kind];
       const locked = !!buildLock(game, kind);
       const why = def.era > era ? ERA_NAMES[def.era] : def.requires ? TECHS[def.requires].name : '';
-      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">🔒 ${why}</span>` : formatCost(def.cost, game.resources));
+      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">${icon('lock')} ${why}</span>` : formatCost(def.cost, game.resources));
       card.classList.toggle('locked', locked);
       card.classList.toggle('poor', !locked && !game.canAfford(def.cost));
     }
@@ -409,7 +410,7 @@ export class Hud {
       this.el.selCount.textContent = `${selected.length} selected${guarding ? ` · ${guarding} guarding` : ''}`;
       this.el.selRetreatLabel.textContent = `Retreat when hurt: ${selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off'}`;
     }
-    this.el.hand.textContent = game.hand.length ? `✋ Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop · drag more creatures to pick them up` : '';
+    setHtml(this.el.hand, game.hand.length ? `${icon('hand')} Holding: ${game.hand.map(unitName).join(', ')} · right-click red floor to drop · drag more creatures to pick them up` : '');
     this.el.hand.style.display = game.hand.length ? 'block' : 'none';
 
     const tip = this.describeTip(game);
@@ -477,7 +478,7 @@ export class Hud {
     const levelUp = (a: BuildingAction) => {
       const k = actions.indexOf(a);
       const tip = a.type === 'advance' ? `t:${era ?? 'era4'}` : actionKey(a);
-      const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : '⬆';
+      const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : icon('upgrade');
       return `<button class="btn" data-slot="${k}" data-tip="${tip}">${label}</button>`;
     };
     this.el.card.innerHTML = `
@@ -524,7 +525,7 @@ export class Hud {
       const empty = own(b) && def.garrison && b.garrison.length === 0 ? `<span class="chip warn" data-tip="c:garrison">Unmanned · ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage</span>` : '';
       setHtml(
         towerLine,
-        [chip('damage', `⚔ ${Math.round(game.towerDamage(b))}`), chip('range', `◎ ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `🔗 ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
+        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
       );
     }
     const powerLine = part('power');
@@ -533,14 +534,14 @@ export class Hud {
       const reached = game.reachedUpgrades(b);
       const bonus = reached.at(-1);
       const houses = (def.pop ?? 0) + reached.reduce((s, u) => s + (u.pop ?? 0), 0);
-      if (houses) bits.push(chip('houses', `☗ ${houses}`));
-      if (def.heals) bits.push(chip('heals', `✚ ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
+      if (houses) bits.push(chip('houses', `${icon('pop')} ${houses}`));
+      if (def.heals) bits.push(chip('heals', `${icon('heal')} ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
       if (b.kind === 'heart' || def.relay) {
         const cut = game.links.filter((l) => (l.a === b.id || l.b === b.id) && l.hp <= 0).length;
-        bits.push(chip('power', `⚡ ${game.supplyRadius(b)}`));
+        bits.push(chip('power', `${icon('power')} ${game.supplyRadius(b)}`));
         if (cut) bits.push(`<span class="chip warn" data-tip="c:power">${cut} line${cut > 1 ? 's' : ''} cut</span>`);
       }
-      if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="chip warn" data-tip="c:unpowered">⚡ No power${b.built ? ' · crumbling' : ''}</span>`);
+      if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="chip warn" data-tip="c:unpowered">${icon('power')} No power${b.built ? ' · crumbling' : ''}</span>`);
       setHtml(powerLine, bits.join(''));
       powerLine.style.display = bits.length ? '' : 'none';
     }
@@ -642,7 +643,7 @@ export class Hud {
       if (id === 'wave' && game.waves) {
         if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>Last wave</b><br>No more waves are coming. Beat the heroes still on their way and the dungeon is yours.`;
         const w = game.waves.next;
-        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(🔥-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
+        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${UNIT_STATS[g.kind].name}</b> · ${UNIT_TEXT[g.kind] ?? ''} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">Heroes have +${Math.round((w.hpMul - 1) * 100)}% health.</span>` : '';
         return `<b>Wave ${w.number}</b>${rows}${tough}<br><span class="dim">They follow the red arrows to your Ember Core. Click to show or hide the wave details.</span>`;
       }
@@ -690,7 +691,7 @@ export class Hud {
         houses: '<b>Housing</b><br>Room for this many creatures.',
         heals: `<b>Healing</b><br>Fighters within ${game.healRadius(b)} tiles slowly heal.`,
         power: `<b>Power</b><br>Powers buildings within ${game.supplyRadius(b)} tiles${def.relay ? ` and links to relays within ${def.relay.link}` : ''}. ${lines.length} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
-        unpowered: `<b>No power</b><br>Out of reach of the Ember Core and every Power Relay.${b.built ? ' It does nothing and slowly crumbles.' : ''}`,
+        unpowered: `<b>No power</b><br>Out of reach of the Ember Core and every Ember Brazier.${b.built ? ' It does nothing and slowly crumbles.' : ''}`,
         garrison: `<b>Empty seat</b><br>Select creatures and right-click this tower to man it, or select a War Pit and right-click this tower to send its recruits here. Unmanned towers deal ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage.`,
       };
       return texts[id] ?? null;
@@ -706,11 +707,11 @@ export class Hud {
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];
       const lock = buildLock(game, id as BuildingKind);
-      const power = def.relay ? ` · ⚡ powers within ${def.relay.supply}, links within ${def.relay.link}` : '';
+      const power = def.relay ? ` · ${icon('power')} powers within ${def.relay.supply}, links within ${def.relay.link}` : '';
       const attack = def.attack
         ? `<br><span class="dim">Damage ${def.attack.damage} · Range ${def.attack.range} · ${attackTraits(def.attack).join(' · ')}</span>${def.branches ? `<br><span class="dim">Specialises into ${def.branches.map((br) => br.name).join(' or ')}</span>` : ''}`
         : '';
-      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}${attack}<div class="cost">${formatCost(def.cost, have)} · ⏱ ${def.buildTime}s${power}</div>${lock ? `<div class="warn">${lock}</div>` : ''}`;
+      return `<b>${def.name}</b><br>${BUILDING_TEXT[id as BuildingKind]}${attack}<div class="cost">${formatCost(def.cost, have)} · ${icon('time')} ${def.buildTime}s${power}</div>${lock ? `<div class="warn">${lock}</div>` : ''}`;
     }
     if (kind === 'br') {
       const b = this.input.selectedBuilding;
@@ -718,7 +719,7 @@ export class Hud {
       if (!b || !choice) return null;
       const after = { ...BUILDINGS[b.kind].attack!, ...choice.attack };
       const lock = choice.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[choice.era]}</div>` : b.level < 2 ? '<div class="warn">Upgrade it first</div>' : '';
-      return `<b>${BRANCH_ICON[Number(id)]} ${choice.name}</b><br>${choice.text}<br><span class="dim">Damage ${after.damage} · Range ${after.range} · ${attackTraits(after).join(' · ')}</span><div class="cost">${formatCost(choice.cost, have)} · ⏱ ${choice.time}s</div>${lock}`;
+      return `<b>${BRANCH_ICON[Number(id)]} ${choice.name}</b><br>${choice.text}<br><span class="dim">Damage ${after.damage} · Range ${after.range} · ${attackTraits(after).join(' · ')}</span><div class="cost">${formatCost(choice.cost, have)} · ${icon('time')} ${choice.time}s</div>${lock}`;
     }
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];
@@ -727,7 +728,7 @@ export class Hud {
       const unlockedBy = b && !game.trainable(b).includes(id as UnitKind) ? BUILDINGS[b.kind].upgrades?.find((u) => u.trains?.includes(id as UnitKind)) : undefined;
       const lock = unlockedBy ? `<div class="warn">Requires the ${unlockedBy.name} upgrade</div>` : era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[era]}</div>` : '';
       const stats = s.damage > 0 ? `HP ${s.hp} · Dmg ${s.damage} · Armor ${s.armor}${s.range > 2 ? ' · ranged' : ''} · Pop ${s.pop}` : `HP ${s.hp} · Pop ${s.pop}`;
-      return `<b>${s.name}</b><br>${UNIT_TEXT[id as UnitKind] ?? ''}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ⏱ ${s.trainTime}s</div>${lock}`;
+      return `<b>${s.name}</b><br>${UNIT_TEXT[id as UnitKind] ?? ''}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ${icon('time')} ${s.trainTime}s</div>${lock}`;
     }
     if (kind === 'up') {
       const up = this.selectedUpgrade();
@@ -742,14 +743,14 @@ export class Hud {
         ...(up.healMul ? [`+${Math.round((up.healMul - 1) * 100)}% healing`] : []),
         `+${Math.round((CONFIG.upgradeHpMul - 1) * 100)}% HP`,
       ];
-      return `<b>Upgrade to ${up.name}</b><br>${gains.join(', ')}. It keeps working while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ⏱ ${up.time}s</div>${lock}`;
+      return `<b>Upgrade to ${up.name}</b><br>${gains.join(', ')}. It keeps working while it upgrades.<div class="cost">${formatCost(up.cost, have)} · ${icon('time')} ${up.time}s</div>${lock}`;
     }
     if (kind === 'move') return '<b>Move</b><br>Pick a new spot on the red floor. Free, but Diglings must rebuild it there; until then it does not work.';
     if (kind === 't') {
       const t = TECHS[id as TechId];
       const lock =
         t.era > game.era() ? `<div class="warn">Requires the ${ERA_NAMES[t.era]}</div>` : t.requires && !game.techs.has(t.requires) ? `<div class="warn">Requires ${TECHS[t.requires].name}</div>` : '';
-      return `<b>${t.name}</b><br>${t.description}<div class="cost">${formatCost(t.cost, have)} · ⏱ ${t.time}s</div>${lock}`;
+      return `<b>${t.name}</b><br>${t.description}<div class="cost">${formatCost(t.cost, have)} · ${icon('time')} ${t.time}s</div>${lock}`;
     }
     return null;
   }
@@ -763,12 +764,12 @@ export class Hud {
     const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${UNIT_STATS[g.kind].name} ×${g.count}</div>`).join('');
     const champ = next.champion && CHAMPIONS[next.champion];
     const banner = champ
-      ? `<div class="champ"><small>CHAMPION</small><b>${UNIT_ICON[champ.kind]} ${champ.name}</b><span>${champ.trait}</span><span>Bounty: ${dot('souls')}<b>${CONFIG.championBounty} souls</b></span></div>`
+      ? `<div class="champ"><small>${icon('champion')} CHAMPION</small><b>${UNIT_ICON[champ.kind]} ${champ.name}</b><span>${champ.trait}</span><span>Bounty: ${resIcon('souls')}<b>${CONFIG.championBounty} souls</b></span></div>`
       : '';
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
-    const hint = notable && COUNTER_HINT[notable] ? `<div class="counter">💡 ${COUNTER_HINT[notable]}</div>` : '';
+    const hint = notable && COUNTER_HINT[notable] ? `<div class="counter">${icon('hint')} ${COUNTER_HINT[notable]}</div>` : '';
     setHtml(this.el.scoutBody, `${banner}<div class="heroes">${heroes}</div>${hint}`);
-    setHtml(this.el.callNow, `Call now · ${dot('gold')}<b>+${w.callBonus(game)}</b>`);
+    setHtml(this.el.callNow, `Call now · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 
   private describeHover(game: Game): string {
@@ -783,7 +784,7 @@ export class Hud {
       const hp = `HP ${Math.ceil(unit.hp)}/${unit.maxHp}`;
       if (unit.faction === 'hero') return `<b>${name}</b> · ${unit.champion ? `champion · ${CHAMPIONS[unit.champion].trait} · ` : 'hero · '}${hp} · ${unit.stance === 'aggressive' ? 'raiding' : 'guarding'}`;
       if (unit.kind === 'digling') {
-        const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${dot(r)}${Math.floor(unit.cargo[r])}`);
+        const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);
         return `<b>${name}</b> · ${hp} · ${unit.activity}${cargo.length ? ` · carrying ${cargo.join(' ')}` : ''}`;
       }
       return `<b>${name}</b> · ${hp} · ${unit.activity} · ${unit.stance}${unit.retreat ? ' · retreats when hurt' : ''}`;

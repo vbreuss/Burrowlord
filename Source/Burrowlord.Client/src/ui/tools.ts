@@ -1,6 +1,7 @@
 import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { icon } from './icons';
 
 /** What a left click or drag does: dig and select by default, or the wall order picked in the build menu. */
 export type Tool = 'dig' | 'wall';
@@ -9,9 +10,9 @@ export type TrayItem = 'wall' | BuildingKind;
 
 /** The build menus, one per bottom button, so the player finds a building by what it is for. */
 export const TRAY_SECTIONS: { title: string; icon: string; items: TrayItem[] }[] = [
-  { title: 'Buildings', icon: '🏠', items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
-  { title: 'Towers', icon: '🗼', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
-  { title: 'Traps', icon: '🔱', items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
+  { title: 'Buildings', icon: icon('buildings'), items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
+  { title: 'Towers', icon: icon('towers'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
+  { title: 'Traps', icon: icon('traps'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
 ];
 
 

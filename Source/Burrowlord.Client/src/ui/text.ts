@@ -1,7 +1,8 @@
 import { CONFIG, SPELLS } from '../sim/config';
+import { icon } from './icons';
 import type { BuildingKind, Resource, SpellKind, TechId, UnitKind } from '../sim/types';
 
-export const SPELL_ICON: Record<SpellKind, string> = { bolt: '⚡', cavein: '🪨', call: '📯' };
+export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), call: icon('horn') };
 
 /** What a spell does at a level (1-based). */
 export function spellText(kind: SpellKind, level: number): string {
@@ -16,32 +17,32 @@ export function spellText(kind: SpellKind, level: number): string {
 /** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */
 export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N'];
 
-export const UPGRADE_ICON = '⏫';
+export const UPGRADE_ICON = icon('upgrade');
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };
 
 export const BUILDING_ICON: Record<BuildingKind, string> = {
-  heart: '❤️',
-  burrow: '🕳️',
-  storage: '📦',
-  farm: '🍄',
-  quarry: '🪨',
-  warpit: '⚔️',
-  archive: '📜',
-  forge: '⚒️',
-  portal: '🌀',
-  bonetower: '💀',
-  hextower: '🔮',
-  mortar: '💣',
-  totem: '🗿',
-  geyser: '⛲',
-  magma: '🌋',
-  prism: '💎',
-  eye: '👁️',
-  spikes: '🔱',
-  tar: '⚫',
-  vent: '🔥',
-  relay: '⚡',
+  heart: icon('core'),
+  burrow: icon('burrow'),
+  storage: icon('storage'),
+  farm: icon('farm'),
+  quarry: icon('quarry'),
+  warpit: icon('warpit'),
+  archive: icon('archive'),
+  forge: icon('forge'),
+  portal: icon('portal'),
+  bonetower: icon('bonetower'),
+  hextower: icon('hextower'),
+  mortar: icon('mortar'),
+  totem: icon('totem'),
+  geyser: icon('geyser'),
+  magma: icon('magma'),
+  prism: icon('prism'),
+  eye: icon('eye'),
+  spikes: icon('spikes'),
+  tar: icon('tar'),
+  vent: icon('vent'),
+  relay: icon('relay'),
 };
 
 export const BUILDING_TEXT: Record<BuildingKind, string> = {
@@ -70,22 +71,22 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
 };
 
 export const UNIT_ICON: Record<UnitKind, string> = {
-  digling: '⛏️',
-  gnasher: '👹',
-  shade: '👻',
-  warlock: '🔮',
-  horror: '🐙',
-  fiend: '😈',
-  squire: '🗡️',
-  archer: '🏹',
-  priest: '✨',
-  dwarf: '⚒️',
-  paladin: '🛡️',
-  knight: '🪖',
-  scout: '🏃',
-  gryphon: '🦅',
-  ram: '🪵',
-  thief: '🥷',
+  digling: icon('digling'),
+  gnasher: icon('gnasher'),
+  shade: icon('shade'),
+  warlock: icon('warlock'),
+  horror: icon('horror'),
+  fiend: icon('fiend'),
+  squire: icon('squire'),
+  archer: icon('archer'),
+  priest: icon('priest'),
+  dwarf: icon('dwarf'),
+  paladin: icon('paladin'),
+  knight: icon('knight'),
+  scout: icon('scout'),
+  gryphon: icon('gryphon'),
+  ram: icon('ram'),
+  thief: icon('thief'),
 };
 
 /** How to beat each hero, shown on the wave scout card for the most dangerous hero of the next wave. */
@@ -125,18 +126,18 @@ export const UNIT_TEXT: Partial<Record<UnitKind, string>> = {
 };
 
 export const TECH_ICON: Record<TechId, string> = {
-  era2: '🌒',
-  era3: '🌓',
-  era4: '🌑',
-  tireless: '💪',
-  bigPacks: '🎒',
-  fungalBloom: '🌱',
-  claws1: '🗡️',
-  claws2: '⚔️',
-  hide1: '🛡️',
-  hide2: '🪨',
-  sporecraft: '🍄',
-  runecraft: '💠',
+  era2: icon('era2'),
+  era3: icon('era3'),
+  era4: icon('era4'),
+  tireless: icon('tireless'),
+  bigPacks: icon('packs'),
+  fungalBloom: icon('sprout'),
+  claws1: icon('claws'),
+  claws2: icon('claws2'),
+  hide1: icon('hide'),
+  hide2: icon('hide2'),
+  sporecraft: icon('spores'),
+  runecraft: icon('rune'),
 };
 
-export const WALL_ICON = '🧱';
+export const WALL_ICON = icon('wall');

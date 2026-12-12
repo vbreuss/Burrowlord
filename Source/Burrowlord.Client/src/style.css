@@ -55,14 +55,36 @@ kbd {
   color: #ffd890;
 }
 
-.dot {
-  display: inline-block;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  margin: 0 4px 0 2px;
-  vertical-align: middle;
-  box-shadow: 0 0 6px currentColor;
+.i {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  vertical-align: -0.22em;
+  overflow: visible;
+}
+
+.ri {
+  margin: 0 3px 0 1px;
+}
+
+.parchment .ri {
+  filter: brightness(0.62) saturate(1.5);
+}
+
+.pill .i,
+.round .i,
+.bcard .ic .i,
+#card h3 .i,
+#goals h4 .i {
+  color: #ffd890;
+}
+
+.pill[data-tip='r:core'] .i {
+  color: #ff8a3a;
+}
+
+#scout .hero .ic .i {
+  color: #a8c4e8;
 }
 
 /* ---- top ---- */
@@ -170,15 +192,14 @@ kbd {
   place-items: center;
 }
 
-.ring::after {
-  content: '⚔';
+.ring .i {
+  box-sizing: border-box;
   width: 16px;
   height: 16px;
+  padding: 2px;
   border-radius: 50%;
   background: #241210;
-  display: grid;
-  place-items: center;
-  font-size: 10px;
+  color: #ffd890;
 }
 
 #goals {
