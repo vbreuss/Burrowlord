@@ -121,8 +121,7 @@ function nearestEnemy(g: Game, u: Unit, range: number, accept: (e: Entity) => bo
  * Walks into attack reach of the target and strikes it. Returns false when it cannot be reached.
  * Raids use their own activity so that "no enemy nearby" does not cancel the march.
  */
-export function pursue(g: Game, u: Unit, dt: number, target: Entity, cost: CostFn, activity: 'fight' | 'raid' = 'fight'): boolean {
-  const range = UNIT_STATS[u.kind].range;
+export function pursue(g: Game, u: Unit, dt: number, target: Entity, cost: CostFn, activity: 'fight' | 'raid' = 'fight', range = UNIT_STATS[u.kind].range): boolean {
   if (inReach(g, u, target, range)) {
     u.activity = activity;
     u.path = [];
@@ -261,8 +260,8 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
       return;
     }
     if (g.heart.dead) return;
-    if (inReach(g, u, g.heart, stats.range)) return g.breach(u);
-    pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid');
+    if (inReach(g, u, g.heart, CONFIG.breachReach)) return g.breach(u);
+    pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid', CONFIG.breachReach);
     return;
   }
   if (u.stance === 'guard' && u.anchor >= 0) {
@@ -483,16 +482,21 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       u.thinkTimer = CONFIG.idleSearchInterval;
       if (cargoFull(g, u) && startDelivery(g, u)) return;
       if (findDiglingJob(g, u)) return;
-      if (hasCargo(u)) startDelivery(g, u);
+      if (hasCargo(u) && startDelivery(g, u)) return;
+      if (u.path.length === 0 && !g.isSheltered(u)) u.path = pathToHeart(g, u);
   }
 }
 
 /** Drops everything and runs next to the Heart; with no way there it stays put until the danger passes. */
 function startFlight(g: Game, u: Unit): void {
-  const heart = g.heart.id;
   u.activity = 'flee';
   u.target = -1;
-  u.path = findPath(g.grid, g.tileOf(u), (i) => g.grid.neighbors4(i).some((n) => g.grid.occupant[n] === heart), walkCost(g)) ?? [];
+  u.path = pathToHeart(g, u);
+}
+
+function pathToHeart(g: Game, u: Unit): number[] {
+  const heart = g.heart.id;
+  return findPath(g.grid, g.tileOf(u), (i) => g.grid.neighbors4(i).some((n) => g.grid.occupant[n] === heart), walkCost(g)) ?? [];
 }
 
 function startDelivery(g: Game, u: Unit): boolean {

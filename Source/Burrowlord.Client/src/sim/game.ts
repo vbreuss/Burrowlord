@@ -343,11 +343,10 @@ export class Game {
     if (this.routeVersion !== this.grid.version) {
       this.routeVersion = this.grid.version;
       const start = this.portal ? this.grid.idx(this.portal.x + 1, this.portal.y + 1) : undefined;
-      const reach = UNIT_STATS.squire.range;
       this.route =
         start === undefined || this.heart.dead
           ? []
-          : (findPath(this.grid, start, (i) => this.distanceTo({ x: this.grid.x(i), y: this.grid.y(i) }, this.heart) <= reach, raidCost(this)) ?? []);
+          : (findPath(this.grid, start, (i) => this.distanceTo({ x: this.grid.x(i), y: this.grid.y(i) }, this.heart) <= CONFIG.breachReach, raidCost(this)) ?? []);
     }
     return this.route;
   }
@@ -1293,9 +1292,16 @@ export class Game {
     return !isBuilding(e) && !!UNIT_STATS[e.kind].flying;
   }
 
+  /** An idle Digling waiting beside the Ember Core hides inside it, out of every hero's reach. */
+  isSheltered(u: Unit): boolean {
+    if (u.kind !== 'digling' || (u.activity !== 'idle' && u.activity !== 'flee') || u.path.length > 0) return false;
+    return this.grid.neighbors4(this.tileOf(u)).some((n) => this.grid.occupant[n] === this.heart.id);
+  }
+
   /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
+    if (!isBuilding(target) && this.isSheltered(target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 2;

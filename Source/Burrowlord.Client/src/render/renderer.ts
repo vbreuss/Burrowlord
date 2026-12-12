@@ -876,6 +876,7 @@ export class GameRenderer {
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
       view.group.position.set(u.x + ox, bob + float, u.y + oz);
+      view.group.visible = !this.game.isSheltered(u);
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
 
       const squash = u.slapTimer > CONFIG.slapDuration - 0.3;

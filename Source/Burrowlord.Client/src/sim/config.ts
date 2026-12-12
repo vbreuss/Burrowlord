@@ -466,6 +466,8 @@ export const CONFIG = {
   shardPickupRange: 0.8,
   /** Speed multiplier for a hero lugging a Core shard home. */
   shardCarrierSpeedMul: 0.7,
+  /** How close any hero, archers included, must come to the Ember Core to tear a shard out of it. */
+  breachReach: melee,
   waveFirst: 240,
   waveInterval: 45,
   waveBudget: 4,
