@@ -45,8 +45,8 @@ export const BUILDING_TEXT: Record<BuildingKind, string> = {
   den: 'Trains the mighty Horror and, in the Abyss, the Fiend.',
   portal: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.',
   bonetower:
-    'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each tower within 4 tiles adds +20% damage (max +60%).',
-  hextower: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers.',
+    'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each other Bone Tower within 4 tiles adds +20% damage (max +60%).',
+  hextower: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within 4 tiles adds +20% damage (max +60%).',
   mortar: 'Lobs spore shells that burst over groups. Cannot hit flyers or anyone right next to it.',
   totem: 'Deals no damage, but slows every hero in reach, flyers too.',
   geyser: 'Must stand next to water. Blasts groups with scalding water and slows them for a long while.',

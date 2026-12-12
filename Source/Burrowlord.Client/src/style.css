@@ -563,3 +563,30 @@ button {
   margin-left: 6px;
   letter-spacing: 1px;
 }
+
+#menu {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: #000a;
+}
+
+#menu > div {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 240px;
+  padding: 18px 26px 24px;
+  text-align: center;
+}
+
+#menu h2 {
+  margin: 0 0 6px;
+}
+
+#menu button {
+  padding: 8px 18px;
+  font-size: 16px;
+}

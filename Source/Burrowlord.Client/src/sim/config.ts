@@ -112,6 +112,8 @@ export interface BuildingDef {
   souls?: number;
   /** How many creatures fit inside. */
   garrison?: number;
+  /** Nearby towers of the same kind reinforce each other, so these are worth building in clusters. */
+  links?: boolean;
   /** Level 2: always +HP (`CONFIG.upgradeHpMul`), plus the optional extra housing, healing reach and healing speed. */
   upgrade?: { name: string; cost: Cost; time: number; era: number; pop?: number; healRadius?: number; healMul?: number };
   /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only that tile), optional slow. */
@@ -143,6 +145,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 1,
     attack: { damage: 10, range: 5, cooldown: 1.5, air: true },
     garrison: 3,
+    links: true,
     upgrade: { name: 'Bone Spire', cost: { stone: 100, iron: 60 }, time: 25, era: 2 },
     branches: [
       { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 55, range: 9, cooldown: 3 } },
@@ -159,6 +162,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 1,
     attack: { damage: 14, range: 4.5, cooldown: 1.6, magic: true },
     garrison: 2,
+    links: true,
     upgrade: { name: 'Greater Hex', cost: { gold: 120, iron: 40 }, time: 25, era: 2 },
     branches: [
       { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.', cost: { gold: 150, souls: 10 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },

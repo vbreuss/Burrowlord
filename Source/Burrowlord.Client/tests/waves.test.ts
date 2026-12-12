@@ -90,6 +90,18 @@ describe('victory and endless mode', () => {
     expect(g.status, 'endless never ends in victory').toBe('playing');
   });
 
+  it('lets the player quit, ending the run with the score reached so far', () => {
+    const g = world();
+    g.waves!.sent = 3;
+    const score = g.score();
+    g.abandon();
+    expect(g.status).toBe('lost');
+    expect(g.abandoned).toBe(true);
+    expect(g.score()).toBe(score);
+    g.step(1);
+    expect(g.time, 'a finished run stands still').toBe(0);
+  });
+
   it('stops sending waves after the last one unless the player continues', () => {
     const g = world();
     g.waves!.sent = CONFIG.waveCount;

@@ -53,7 +53,7 @@ let acc = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!paused) {
+  if (!paused && !input.menuOpen) {
     acc += dt;
     while (acc >= STEP) {
       game.step(STEP);

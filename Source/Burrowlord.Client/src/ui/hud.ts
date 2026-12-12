@@ -171,9 +171,10 @@ export class Hud {
         <b>Command (2)</b>: select creatures, right-click to move / attack<br>
         Left-click creature: pick up · right-click: drop / slap<br>
         WASD / arrows / screen edge / minimap: move · wheel: zoom<br>
-        Space: pause · M: music · H: this help
+        Space: pause · Esc: menu · M: music · H: this help
       </div>
       <div id="overlay" data-el="overlay"><div><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="row"><button data-el="endless">Continue with endless waves</button><button data-el="retry">Retry this map</button><button data-el="newMap">New map</button></div></div></div>
+      <div id="menu" data-el="menu"><div class="parchment"><h2>Paused</h2><button data-el="resume">Resume</button><button data-el="restartMap">Restart this map</button><button data-el="menuNewMap">New map</button><button class="danger" data-el="quit">Quit</button></div></div>
       <div id="paused" data-el="paused">PAUSED</div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -210,6 +211,13 @@ export class Hud {
     this.el.endless.addEventListener('click', () => getGame().continueEndless());
     this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
     this.el.newMap.addEventListener('click', () => this.actions.newGame());
+    this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.restartMap.addEventListener('click', () => this.actions.newGame(getGame().seed));
+    this.el.menuNewMap.addEventListener('click', () => this.actions.newGame());
+    this.el.quit.addEventListener('click', () => {
+      this.input.menuOpen = false;
+      getGame().abandon();
+    });
     this.el.seed.addEventListener('click', () => {
       void navigator.clipboard?.writeText(location.href);
       getGame().log('Link to this map copied. Send it to a friend and compare scores!');
@@ -301,16 +309,20 @@ export class Hud {
     setHtml(this.el.info, info);
     this.el.info.style.display = info ? 'block' : 'none';
     this.minimap.draw(performance.now() / 1000);
-    this.el.paused.style.display = paused && game.status === 'playing' ? 'block' : 'none';
+    this.el.paused.style.display = paused && !this.input.menuOpen && game.status === 'playing' ? 'block' : 'none';
+    this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
 
     this.el.overlay.style.display = game.status === 'playing' ? 'none' : 'flex';
     if (game.status !== 'playing') {
       const won = game.status === 'won';
       const result = `Score ${game.score()} on map #${game.seed}.`;
-      this.el.overlayTitle.textContent = won ? 'Victory!' : 'Defeat';
+      const waves = game.waves?.cleared(game) ?? 0;
+      this.el.overlayTitle.textContent = won ? 'Victory!' : game.abandoned ? 'Run ended' : 'Defeat';
       this.el.overlayText.textContent = won
         ? `You survived all ${CONFIG.waveCount} waves in ${formatTime(game.time)}. ${result} Keep going for a higher score?`
-        : `The heroes destroyed your Ember Core after ${game.waves?.cleared(game) ?? 0} waves. ${result}`;
+        : game.abandoned
+          ? `You left your dungeon after ${waves} waves. ${result}`
+          : `The heroes destroyed your Ember Core after ${waves} waves. ${result}`;
       this.el.endless.style.display = won ? '' : 'none';
     }
   }
@@ -381,7 +393,7 @@ export class Hud {
       const links = game.towerLinks(b).length;
       const traits = attackTraits(game.towerAttack(b)!).join(' · ');
       const empty = own(b) && def.garrison && b.garrison.length === 0 ? ` · <span class="warn">Unmanned: ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage</span>` : '';
-      setHtml(towerLine, `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}${empty}`);
+      setHtml(towerLine, `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) && def.links ? ` · Linked ${def.name}s ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}${empty}`);
     }
     const powerLine = part('power');
     if (powerLine) {

@@ -41,7 +41,7 @@ describe('Bone Tower', () => {
     expect(g.towerDamage(t), 'a creature fights harder from a tower than on foot').toBeGreaterThan(UNIT_STATS.gnasher.damage);
   });
 
-  it('gets +20% damage per nearby tower, counting at most three', () => {
+  it('gets +20% damage per nearby Bone Tower, counting at most three', () => {
     const g = game();
     const a = tower(g, 6, 1);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned);
@@ -54,6 +54,20 @@ describe('Bone Tower', () => {
     tower(g, 4, 3);
     expect(g.towerLinks(a)).toHaveLength(CONFIG.towerMaxLinks);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.6);
+  });
+
+  it('is only reinforced by towers of its own kind, and only linking kinds reinforce at all', () => {
+    const g = game();
+    g.techs.add('era2');
+    g.techs.add('sporecraft');
+    const a = tower(g, 6, 1);
+    g.addBuilding('hextower', 8, 1, true);
+    expect(g.towerLinks(a), 'a Hex Tower does not reinforce a Bone Tower').toHaveLength(0);
+    const m1 = g.addBuilding('mortar', 6, 3, true);
+    g.addBuilding('mortar', 8, 3, true);
+    expect(BUILDINGS.mortar.links).toBeFalsy();
+    expect(g.towerLinks(m1), 'mortars never link').toHaveLength(0);
+    expect(g.towerDamage(m1)).toBeCloseTo(BUILDINGS.mortar.attack!.damage * CONFIG.unmannedDamageMul);
   });
 
   it('takes creatures inside, who add their strength and stay counted as population', () => {

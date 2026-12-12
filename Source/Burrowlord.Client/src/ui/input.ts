@@ -57,6 +57,8 @@ export class Input {
   private pointer = { x: 0, y: 0 };
   private pointerInside = false;
   private overHud = false;
+  /** The pause menu: while it is open the game stands still and only Esc and its buttons work. */
+  menuOpen = false;
 
   constructor(
     private readonly renderer: GameRenderer,
@@ -117,6 +119,7 @@ export class Input {
   }
 
   reset(): void {
+    this.menuOpen = false;
     this.selection.clear();
     this.selectedBuildingId = -1;
     this.trayOpen = false;
@@ -124,6 +127,7 @@ export class Input {
   }
 
   update(dt: number): void {
+    if (this.menuOpen) return;
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
     if (this.selectedBuildingId >= 0 && !this.selectedBuilding) this.selectedBuildingId = -1;
@@ -164,6 +168,7 @@ export class Input {
   }
 
   private onDown(e: PointerEvent): void {
+    if (this.menuOpen) return;
     const game = this.getGame();
     this.pointer = { x: e.clientX, y: e.clientY };
     this.hover = this.renderer.pick(e.clientX, e.clientY);
@@ -229,6 +234,15 @@ export class Input {
   }
 
   private onKey(e: KeyboardEvent): void {
+    if (e.code === 'Escape') {
+      const busy = !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || this.helpOpen || this.tool !== 'dig';
+      if (busy && !this.menuOpen) {
+        this.reset();
+        this.helpOpen = false;
+      } else this.menuOpen = !this.menuOpen;
+      return;
+    }
+    if (this.menuOpen) return;
     if (PAN_KEYS[e.code]) {
       this.keys.add(e.code);
       e.preventDefault();
@@ -259,7 +273,6 @@ export class Input {
     if (e.code === 'KeyF') this.setStance('aggressive');
     if (e.code === 'KeyG') this.setStance('guard');
     if (e.code === 'KeyR') this.toggleRetreat();
-    if (e.code === 'Escape') this.reset();
   }
 
   private dragRect(): Rect {

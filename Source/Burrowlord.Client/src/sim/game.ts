@@ -84,6 +84,8 @@ export class Game {
   status: Status = 'playing';
   /** Set when the player keeps going after the last regular wave: waves never stop and the game only ends in defeat. */
   endless = false;
+  /** Set when the player quits: the run ends with the score reached so far. */
+  abandoned = false;
   /** Tile of the War Banner, or -1. */
   banner = -1;
   /** Bumped whenever new tiles are revealed. */
@@ -244,12 +246,12 @@ export class Game {
     return [...this.units, ...this.hand, ...sheltered].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
   }
 
-  /** Other own towers close enough to reinforce this one, capped at the maximum that counts. */
+  /** Own towers of the same kind close enough to reinforce this one, capped at the maximum that counts; only linking kinds do this. */
   towerLinks(b: Building): Building[] {
-    if (b.faction !== 'keeper' || !BUILDINGS[b.kind].attack) return [];
+    if (b.faction !== 'keeper' || !BUILDINGS[b.kind].links) return [];
     const c = this.center(b);
     return this.buildings
-      .filter((o) => o !== b && o.built && !o.dead && o.faction === 'keeper' && BUILDINGS[o.kind].attack)
+      .filter((o) => o !== b && o.kind === b.kind && o.built && !o.dead && o.faction === 'keeper')
       .filter((o) => {
         const oc = this.center(o);
         return Math.hypot(oc.x - c.x, oc.y - c.y) <= CONFIG.towerLinkRange;
@@ -883,6 +885,14 @@ export class Game {
       this.status = 'won';
       this.log('The last wave is broken. The underworld is yours!');
     }
+  }
+
+  /** Ends the run at the player's request, keeping the score reached so far. */
+  abandon(): void {
+    if (this.status !== 'playing') return;
+    this.status = 'lost';
+    this.abandoned = true;
+    this.log('You left your dungeon to the heroes.');
   }
 
   /** After victory, carries on with an endless stream of ever harder waves. */
