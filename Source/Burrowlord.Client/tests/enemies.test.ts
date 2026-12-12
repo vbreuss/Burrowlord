@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/sim/config';
 import { Tile, type Resource } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
-import { makeGame, RICH, run, runUntil } from './helpers';
+import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 
 const OPEN = [
   '################',
@@ -153,6 +153,14 @@ describe('Ember Core breach', () => {
     expect(carried / ran, 'a shard weighs its carrier down').toBeCloseTo(CONFIG.shardCarrierSpeedMul, 1);
   });
 
+  it('makes Archers walk up to the Core to breach it rather than shooting from afar', () => {
+    const g = raid();
+    const archer = g.spawnUnit('archer', g.grid.idx(12, 3));
+    archer.stance = 'aggressive';
+    expect(runUntil(g, () => archer.escaping === true, 30)).not.toBeNull();
+    expect(g.distanceTo(archer, g.heart), 'its bow range does not count for a breach').toBeLessThanOrEqual(CONFIG.breachReach);
+  });
+
   it('loses the game once enough heroes break through', () => {
     const g = game();
     for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
@@ -202,6 +210,29 @@ describe('thieves', () => {
   it('join the raids from a later wave on', () => {
     expect(waveFor(CONFIG.thievesFrom - 1).groups.some((gr) => gr.kind === 'thief')).toBe(false);
     expect(waveFor(CONFIG.thievesFrom).groups.some((gr) => gr.kind === 'thief')).toBe(true);
+  });
+});
+
+describe('sheltering diglings', () => {
+  it('sends idle Diglings into the Core, where heroes cannot attack them', () => {
+    const g = game();
+    const digling = g.spawnUnit('digling', g.grid.idx(10, 3));
+    expect(runUntil(g, () => g.isSheltered(digling), 20)).not.toBeNull();
+    const squire = g.spawnUnit('squire', g.tileOf(digling));
+    squire.stance = 'guard';
+    squire.anchor = g.tileOf(digling);
+    expect(g.canHit(squire, digling)).toBe(false);
+    run(g, 5);
+    expect(digling.hp, 'nothing can reach a digling hiding in the Core').toBe(digling.maxHp);
+  });
+
+  it('lets a sheltering Digling come out again for work, where it can be attacked', () => {
+    const g = makeGame(HOME, { resources: RICH, heroAI: false });
+    const digling = g.spawnUnit('digling', g.grid.idx(3, 3));
+    expect(runUntil(g, () => g.isSheltered(digling), 20)).not.toBeNull();
+    g.grid.setMarked(g.grid.idx(9, 1), true);
+    expect(runUntil(g, () => digling.activity === 'dig', 5)).not.toBeNull();
+    expect(g.isSheltered(digling)).toBe(false);
   });
 });
 
