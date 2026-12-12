@@ -194,7 +194,7 @@ export class Input {
           commandAt(game, [...this.selection], tile, unit ?? building);
           break;
         case 'rally':
-          if (tile >= 0 && !game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground.');
+          if (tile >= 0 && !game.setRally(selected!.id, tile)) game.log('Rally points must be on open ground or one of your towers.');
           break;
         case 'slap':
           game.slap(unit!.id);

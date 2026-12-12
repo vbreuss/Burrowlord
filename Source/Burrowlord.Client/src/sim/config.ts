@@ -158,6 +158,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 1,
     attack: { damage: 14, range: 4.5, cooldown: 1.6, magic: true },
+    garrison: 2,
     upgrade: { name: 'Greater Hex', cost: { gold: 120, iron: 40 }, time: 25, era: 2 },
     branches: [
       { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.', cost: { gold: 150, souls: 10 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
@@ -174,6 +175,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 2,
     requires: 'sporecraft',
     attack: { damage: 26, range: 7, cooldown: 3.5, splash: 1.5, minRange: 2 },
+    garrison: 2,
     upgrade: { name: 'Heavy Mortar', cost: { stone: 150, iron: 80 }, time: 30, era: 2 },
     branches: [
       { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.', cost: { fungus: 200, iron: 80 }, time: 35, era: 3, attack: { splash: 2.5, slow: 2 } },
@@ -189,6 +191,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 12,
     era: 2,
     attack: { damage: 0, range: 3.5, cooldown: 1, aura: true, slow: 1.2, air: true },
+    garrison: 2,
     upgrade: { name: 'Deep Gloom', cost: { stone: 100, souls: 20 }, time: 25, era: 2 },
     branches: [
       { name: 'Dread Totem', text: 'A far wider pall of slowing dread.', cost: { souls: 40, gold: 100 }, time: 30, era: 3, attack: { range: 6, slow: 2 } },
@@ -205,6 +208,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 2,
     near: Tile.Water,
     attack: { damage: 10, range: 4, cooldown: 3, splash: 1.5, slow: 3 },
+    garrison: 2,
     upgrade: { name: 'Great Geyser', cost: { stone: 120, iron: 60 }, time: 25, era: 2 },
     branches: [
       { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.', cost: { iron: 120, gold: 80 }, time: 30, era: 3, attack: { damage: 28, splash: 2, magic: true } },
@@ -221,6 +225,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 3,
     near: Tile.Lava,
     attack: { damage: 60, range: 6, cooldown: 4, splash: 1.5 },
+    garrison: 2,
     upgrade: { name: 'Magma Battery', cost: { iron: 150, gold: 100 }, time: 35, era: 3 },
     branches: [
       { name: 'Eruption', text: 'Huge molten blasts.', cost: { iron: 200, souls: 30 }, time: 40, era: 3, attack: { damage: 90, splash: 2.5 } },
@@ -238,6 +243,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     near: Tile.Crystal,
     requires: 'runecraft',
     attack: { damage: 22, range: 6, cooldown: 1.8, magic: true, air: true, chain: 2 },
+    garrison: 2,
     upgrade: { name: 'Focused Prism', cost: { crystal: 100, gold: 100 }, time: 30, era: 3 },
     branches: [
       { name: 'Refractor', text: 'Light splits across up to seven heroes.', cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6 } },
@@ -253,6 +259,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 35,
     era: 4,
     attack: { damage: 60, range: 11, cooldown: 3, magic: true, air: true },
+    garrison: 2,
     upgrade: { name: 'Open Eye', cost: { souls: 80, iron: 100 }, time: 35, era: 4 },
     branches: [
       { name: 'Doom Gaze', text: 'Annihilates one hero at a time.', cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 150, cooldown: 4.5 } },
@@ -360,7 +367,9 @@ export const CONFIG = {
   towerLinkBonus: 0.2,
   towerMaxLinks: 3,
   /** Share of a garrisoned creature's damage the tower adds to its shots. */
-  garrisonDamageShare: 0.5,
+  garrisonDamageShare: 1,
+  /** An empty tower only fires at this share of its damage: towers need a crew to be a real threat. */
+  unmannedDamageMul: 0.35,
   garrisonRangedRange: 0.5,
   upgradeDamageMul: 1.5,
   upgradeRange: 1,

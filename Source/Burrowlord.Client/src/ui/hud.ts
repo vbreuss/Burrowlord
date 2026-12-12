@@ -379,7 +379,8 @@ export class Hud {
     if (towerLine) {
       const links = game.towerLinks(b).length;
       const traits = attackTraits(game.towerAttack(b)!).join(' · ');
-      towerLine.textContent = `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}`;
+      const empty = own(b) && def.garrison && b.garrison.length === 0 ? ` · <span class="warn">Unmanned: ${Math.round(CONFIG.unmannedDamageMul * 100)}% damage</span>` : '';
+      setHtml(towerLine, `Damage ${Math.round(game.towerDamage(b))} · Range ${game.towerRange(b)} · ${traits}${own(b) ? ` · Linked towers ${links} (+${Math.round(links * CONFIG.towerLinkBonus * 100)}%)` : ''}${empty}`);
     }
     const powerLine = part('power');
     if (powerLine) {
@@ -402,7 +403,7 @@ export class Hud {
         garrison,
         b.garrison.length
           ? `${b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`).join('')}<button class="danger" data-release="1">Release</button>`
-          : '<span class="dim">empty · select creatures (Command) and right-click this tower</span>',
+          : '<span class="dim">empty · select creatures (Command) and right-click this tower, or select a War Pit and right-click this tower to send its recruits here</span>',
       );
     }
 

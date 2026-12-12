@@ -264,7 +264,7 @@ export class Game {
   }
 
   towerDamage(b: Building): number {
-    const base = this.towerAttack(b)?.damage ?? 0;
+    const base = (this.towerAttack(b)?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul);
     const crew = b.garrison.reduce((s, u) => s + this.damageOf(u) * CONFIG.garrisonDamageShare, 0);
     return (base + crew) * (1 + CONFIG.towerLinkBonus * this.towerLinks(b).length);
   }
@@ -725,11 +725,17 @@ export class Game {
     return BUILDINGS[b.kind].upgrade?.cost ?? {};
   }
 
+  /** Sets where new units go; a rally point on one of your towers sends them straight inside to man it. */
   setRally(buildingId: number, tile: number): boolean {
     const b = this.building(buildingId);
-    if (!b || b.faction !== 'keeper' || !this.grid.isWalkable(tile)) return false;
+    if (!b || b.faction !== 'keeper' || !(this.grid.isWalkable(tile) || this.rallyTower(tile))) return false;
     b.rally = tile;
     return true;
+  }
+
+  private rallyTower(tile: number): Building | undefined {
+    const b = this.building(this.grid.occupant[tile]);
+    return b && b.faction === 'keeper' && BUILDINGS[b.kind].garrison ? b : undefined;
   }
 
   // ---- combat commands ----
@@ -1172,7 +1178,13 @@ export class Game {
     const dist = (i: number) => (rally >= 0 ? Math.hypot(this.grid.x(i) - this.grid.x(rally), this.grid.y(i) - this.grid.y(rally)) : 0);
     const tile = spots.reduce((best, i) => (dist(i) < dist(best) ? i : best), spots[0]);
     const u = this.spawnUnit(kind, tile);
-    if (b.faction === 'keeper' && rally >= 0 && kind !== 'digling') this.orderMove([u.id], rally);
+    if (b.faction !== 'keeper' || rally < 0 || kind === 'digling') return true;
+    const tower = this.rallyTower(rally);
+    if (!tower) this.orderMove([u.id], rally);
+    else if (this.orderGarrison([u.id], tower.id) === 0) {
+      const near = this.tilesAround(tower)[0];
+      if (near !== undefined) this.orderMove([u.id], near);
+    }
     return true;
   }
 

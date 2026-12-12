@@ -16,6 +16,7 @@ const MAP = [
 const game = () => makeGame(MAP, { resources: RICH, heroAI: false });
 const tower = (g: Game, x: number, y: number) => g.addBuilding('bonetower', x, y, true);
 const base = BUILDINGS.bonetower.attack!;
+const unmanned = base.damage * CONFIG.unmannedDamageMul;
 
 describe('Bone Tower', () => {
   it('is available from the first era and shoots heroes in range', () => {
@@ -25,22 +26,34 @@ describe('Bone Tower', () => {
     const hero = g.spawnUnit('squire', g.grid.idx(10, 2));
     run(g, 2);
     expect(hero.hp).toBeLessThan(hero.maxHp);
-    expect(g.towerDamage(t)).toBe(base.damage);
+    expect(g.towerDamage(t)).toBe(unmanned);
+  });
+
+  it('is weak while empty and fights at full strength, plus its crew, once manned', () => {
+    const g = game();
+    const t = tower(g, 6, 2);
+    expect(g.towerDamage(t), 'an empty tower is only a deterrent').toBeLessThan(base.damage / 2);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
+    g.orderGarrison([gnasher.id], t.id);
+    run(g, 5);
+    expect(t.garrison).toEqual([gnasher]);
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage + UNIT_STATS.gnasher.damage);
+    expect(g.towerDamage(t), 'a creature fights harder from a tower than on foot').toBeGreaterThan(UNIT_STATS.gnasher.damage);
   });
 
   it('gets +20% damage per nearby tower, counting at most three', () => {
     const g = game();
     const a = tower(g, 6, 1);
-    expect(g.towerDamage(a)).toBeCloseTo(base.damage);
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned);
     tower(g, 8, 1);
-    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.2);
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
     g.addBuilding('bonetower', 6, 3, false);
-    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.2);
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
     tower(g, 8, 3);
     tower(g, 10, 1);
     tower(g, 4, 3);
     expect(g.towerLinks(a)).toHaveLength(CONFIG.towerMaxLinks);
-    expect(g.towerDamage(a)).toBeCloseTo(base.damage * 1.6);
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.6);
   });
 
   it('takes creatures inside, who add their strength and stay counted as population', () => {
@@ -87,7 +100,7 @@ describe('Bone Tower', () => {
     run(g, BUILDINGS.bonetower.upgrade!.time + 0.5);
     expect(t.level).toBe(2);
     expect(t.maxHp).toBe(BUILDINGS.bonetower.hp * CONFIG.upgradeHpMul);
-    expect(g.towerDamage(t)).toBeCloseTo(base.damage * CONFIG.upgradeDamageMul);
+    expect(g.towerDamage(t)).toBeCloseTo(unmanned * CONFIG.upgradeDamageMul);
     expect(g.towerRange(t)).toBe(base.range + CONFIG.upgradeRange);
     expect(g.canUpgrade(t)).toBe(false);
   });
@@ -100,6 +113,31 @@ describe('Bone Tower', () => {
     g.queueUpgrade(t.id);
     g.cancelQueued(t.id, 0);
     expect(g.resources.stone).toBe(stone);
+  });
+});
+
+describe('rallying to a tower', () => {
+  it('sends fighters fresh from the War Pit straight into the tower, and next to it once it is full', () => {
+    const g = makeGame(['##############', '#Hcccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '##############'], { resources: RICH, heroAI: false });
+    const pit = g.addBuilding('warpit', 9, 1, true);
+    const t = g.addBuilding('hextower', 5, 3, true);
+    expect(BUILDINGS.hextower.garrison, 'every tower can be manned').toBeGreaterThan(0);
+    expect(g.setRally(pit.id, g.grid.idx(5, 3))).toBe(true);
+    const room = BUILDINGS.hextower.garrison!;
+    for (let k = 0; k <= room; k++) {
+      expect(g.queueUnit(pit.id, 'gnasher')).toBe(true);
+      run(g, UNIT_STATS.gnasher.trainTime + 0.1);
+    }
+    run(g, 10);
+    expect(t.garrison).toHaveLength(room);
+    const extra = g.creatures()[0];
+    expect(g.distanceTo(extra, t)).toBeLessThan(2);
+  });
+
+  it('only accepts own towers with room for a crew, not other buildings', () => {
+    const g = game();
+    const pit = g.addBuilding('warpit', 9, 1, true);
+    expect(g.setRally(pit.id, g.grid.idx(1, 1)), 'the Ember Core takes no crew').toBe(false);
   });
 });
 
