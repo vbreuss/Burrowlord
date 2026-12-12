@@ -119,3 +119,24 @@ describe('storage pits', () => {
     expect(game.isDropOff(beside)).toBe(true);
   });
 });
+
+describe('Digling refill', () => {
+  it('starts a real game with five Diglings', () => {
+    expect(CONFIG.startDiglings).toBe(5);
+  });
+
+  it('has the Core grow lost Diglings back for free, one at a time, up to the starting number', () => {
+    const game = makeGame(BASE, { diglings: 3 });
+    const gold = game.resources.gold;
+    for (const u of game.units.slice(0, 2)) u.dead = true;
+    run(game, CONFIG.diglingRefill - 1);
+    expect(game.diglingCount(), 'regrowing takes time').toBe(1);
+    run(game, 2);
+    expect(game.diglingCount()).toBe(2);
+    run(game, CONFIG.diglingRefill);
+    expect(game.diglingCount()).toBe(3);
+    run(game, CONFIG.diglingRefill * 2);
+    expect(game.diglingCount(), 'never beyond the starting number').toBe(3);
+    expect(game.resources.gold, 'regrown Diglings cost nothing').toBe(gold);
+  });
+});

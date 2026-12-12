@@ -35,6 +35,7 @@ export interface Message {
 export interface GameOptions {
   seed?: number;
   resources?: Partial<Record<Resource, number>>;
+  /** Diglings at the start; the Core replaces lost ones up to this number. */
   diglings?: number;
   heroAI?: boolean;
 }
@@ -96,6 +97,8 @@ export class Game {
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
   private route: number[] = [];
+  private readonly diglingFloor: number;
+  private refillTimer: number = CONFIG.diglingRefill;
   private routeVersion = -1;
 
   constructor(map: MapData, options: GameOptions = {}) {
@@ -111,8 +114,8 @@ export class Game {
     this.waves = this.portal && options.heroAI !== false ? new WaveDirector() : null;
     this.refreshPower();
     const spots = this.tilesAround(heart);
-    const count = options.diglings ?? CONFIG.startDiglings;
-    for (let k = 0; k < count && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
+    this.diglingFloor = options.diglings ?? CONFIG.startDiglings;
+    for (let k = 0; k < this.diglingFloor && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
   }
 
   static create(seed: number): Game {
@@ -351,7 +354,7 @@ export class Game {
     return this.area;
   }
 
-  /** Explored open floor inside the power grid's reach: your territory, where you build and drop creatures. */
+  /** Open floor inside the power grid's reach: your territory, where you build and drop creatures. */
   isBuildable(i: number): boolean {
     return this.grid.isGround(i) && this.powerArea()[i] === 1;
   }
@@ -877,6 +880,7 @@ export class Game {
     this.waves?.update(this, dt);
     this.updateBanner(dt);
     this.updateUpkeep(dt);
+    this.refillDiglings(dt);
     this.refreshPower();
     this.updateBuildings(dt);
     for (const u of [...this.units]) {
@@ -1187,6 +1191,20 @@ export class Game {
       if (near !== undefined) this.orderMove([u.id], near);
     }
     return true;
+  }
+
+  /** Losing every worker would end the game slowly and hopelessly, so the Core always grows lost Diglings back, for free. */
+  private refillDiglings(dt: number): void {
+    if (this.diglingCount() >= this.diglingFloor) {
+      this.refillTimer = CONFIG.diglingRefill;
+      return;
+    }
+    this.refillTimer -= dt;
+    const spot = this.tilesAround(this.heart)[0];
+    if (this.refillTimer > 0 || spot === undefined) return;
+    this.refillTimer = CONFIG.diglingRefill;
+    this.spawnUnit('digling', spot);
+    this.log('The Ember Core grew a new Digling.');
   }
 
   private updateUpkeep(dt: number): void {

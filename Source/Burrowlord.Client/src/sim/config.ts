@@ -325,7 +325,9 @@ export const RESOURCE_NAMES: Record<Resource, string> = { gold: 'Gold', stone: '
 
 export const CONFIG = {
   startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0, crystal: 0 } as Record<Resource, number>,
-  startDiglings: 4,
+  startDiglings: 5,
+  /** Seconds the Core takes to grow back each lost Digling. */
+  diglingRefill: 10,
   maxPop: 100,
   queueLimit: 5,
 
