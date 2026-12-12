@@ -35,7 +35,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
-const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, command: 0x66ff88, banner: 0xff4433, demolish: 0xff4444 };
+const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, command: 0x66ff88, banner: 0xff4433, demolish: 0xff4444, wall: 0xffa040 };
 
 export class Input {
   tool: Tool = 'dig';

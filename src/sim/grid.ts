@@ -3,6 +3,8 @@ import { Tile } from './types';
 export class Grid {
   readonly tiles: Uint8Array;
   readonly marked: Uint8Array;
+  /** Wall work ordered on a tile: refill it if open, fortify it if earth. */
+  readonly walled: Uint8Array;
   /** Id of the building covering each tile, or -1. */
   readonly occupant: Int32Array;
   /** Occupied tiles units can still walk over (traps). */
@@ -16,6 +18,7 @@ export class Grid {
   ) {
     this.tiles = new Uint8Array(width * height);
     this.marked = new Uint8Array(width * height);
+    this.walled = new Uint8Array(width * height);
     this.occupant = new Int32Array(width * height).fill(-1);
     this.passable = new Uint8Array(width * height);
   }
@@ -51,6 +54,11 @@ export class Grid {
     this.version++;
   }
 
+  setWalled(i: number, on: boolean): void {
+    this.walled[i] = on ? 1 : 0;
+    this.version++;
+  }
+
   setOccupant(i: number, id: number, passable = false): void {
     this.occupant[i] = id;
     this.passable[i] = id >= 0 && passable ? 1 : 0;
@@ -68,7 +76,7 @@ export class Grid {
 
   isDiggable(i: number): boolean {
     const t = this.tiles[i];
-    return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron;
+    return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron || t === Tile.Fortified;
   }
 
   neighbors4(i: number): number[] {

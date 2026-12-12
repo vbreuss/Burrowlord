@@ -1,8 +1,8 @@
-import { BUILDINGS, CONFIG } from '../sim/config';
+﻿import { BUILDINGS, CONFIG, digWorkFor } from '../sim/config';
 import type { Game } from '../sim/game';
-import { Tile, type Activity, type Unit } from '../sim/types';
+import type { Activity, Tile, Unit } from '../sim/types';
 
-const JOBS: Activity[] = ['dig', 'claim', 'build', 'farm', 'repair'];
+const JOBS: Activity[] = ['dig', 'claim', 'build', 'farm', 'repair', 'fill', 'fortify'];
 
 export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
   dig: '⛏️',
@@ -10,6 +10,9 @@ export const ACTIVITY_ICON: Partial<Record<Activity, string>> = {
   build: '🔨',
   farm: '🍄',
   repair: '🔧',
+  fill: '🧱',
+  fortify: '🛡️',
+  flee: '😱',
   deliver: '📦',
   idle: '💤',
 };
@@ -22,7 +25,7 @@ export function isWorking(u: Unit): boolean {
 /** The point a Digling works on, to turn it that way and to place effects. */
 export function workTarget(game: Game, u: Unit): { x: number; y: number } | null {
   const grid = game.grid;
-  if (u.activity === 'dig' || u.activity === 'claim') return { x: grid.x(u.target), y: grid.y(u.target) };
+  if (u.activity === 'dig' || u.activity === 'claim' || u.activity === 'fill' || u.activity === 'fortify') return { x: grid.x(u.target), y: grid.y(u.target) };
   if (u.activity === 'build' || u.activity === 'farm') {
     const b = game.building(u.target);
     return b ? game.nearestPoint(u, b) : null;
@@ -41,10 +44,12 @@ export function workProgress(game: Game, u: Unit): number | null {
   if (!isWorking(u)) return null;
   const done = (total: number) => Math.min(1, Math.max(0, 1 - u.timer / total));
   switch (u.activity) {
-    case 'dig': {
-      const t = game.grid.tiles[u.target];
-      return done(t === Tile.Gold ? CONFIG.digWork.gold : t === Tile.Iron ? CONFIG.digWork.iron : CONFIG.digWork.rock);
-    }
+    case 'dig':
+      return done(digWorkFor(game.grid.tiles[u.target] as Tile));
+    case 'fill':
+      return done(CONFIG.fillWork);
+    case 'fortify':
+      return done(CONFIG.fortifyWork);
     case 'claim':
       return done(CONFIG.claimWork);
     case 'farm':

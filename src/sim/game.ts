@@ -1,4 +1,4 @@
-import { updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
+import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { BUILDINGS, CONFIG, ERA_NAMES, TECHS, UNIT_ERA, UNIT_STATS, unitName } from './config';
 import type { Grid } from './grid';
 import { HeroCommander } from './heroai';
@@ -83,6 +83,8 @@ export class Game {
   private popWarned = false;
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
+  private route: number[] = [];
+  private routeVersion = -1;
 
   constructor(map: MapData, options: GameOptions = {}) {
     this.grid = map.grid;
@@ -264,6 +266,24 @@ export class Game {
 
   private ownBuilt(): Building[] {
     return this.buildings.filter((b) => b.built && !b.dead && b.faction === 'keeper' && this.isPowered(b));
+  }
+
+  /**
+   * The tiles raiders will walk and tunnel through from their Barracks to the Heart, recomputed whenever the map changes.
+   * Raids follow this route (fights and power lines aside), so the player can plan defences along it.
+   */
+  raidRoute(): number[] {
+    if (this.routeVersion !== this.grid.version) {
+      this.routeVersion = this.grid.version;
+      const base = this.buildings.find((b) => b.kind === 'barracks' && !b.dead) ?? this.keep;
+      const start = base && !base.dead ? this.tilesAround(base)[0] : undefined;
+      const reach = UNIT_STATS.squire.range;
+      this.route =
+        start === undefined || this.heart.dead
+          ? []
+          : (findPath(this.grid, start, (i) => this.distanceTo({ x: this.grid.x(i), y: this.grid.y(i) }, this.heart) <= reach, raidCost(this)) ?? []);
+    }
+    return this.route;
   }
 
   // ---- power grid ----
@@ -462,7 +482,48 @@ export class Game {
     const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter(markable);
     const first = this.grid.idx(x0, y0);
     const on = !(markable(first) && this.grid.marked[first]);
-    for (const i of tiles) this.grid.setMarked(i, on);
+    for (const i of tiles) {
+      this.grid.setMarked(i, on);
+      if (on) this.grid.setWalled(i, false);
+    }
+  }
+
+  /** Open ground can be walled up again (unless a building stands there); plain earth can be fortified. */
+  isWallable(i: number): boolean {
+    const t = this.grid.tiles[i];
+    return this.revealed[i] === 1 && ((this.grid.isOpen(i) && this.grid.occupant[i] < 0) || t === Tile.Rock);
+  }
+
+  /** Orders wall work in the rectangle, or cancels it if the first tile already had an order. */
+  markWallRect(x0: number, y0: number, x1: number, y1: number): void {
+    const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter((i) => this.isWallable(i));
+    const first = this.grid.idx(x0, y0);
+    const on = !(this.isWallable(first) && this.grid.walled[first]);
+    for (const i of tiles) {
+      this.grid.setWalled(i, on);
+      if (on) this.grid.setMarked(i, false);
+    }
+  }
+
+  /** A wall order a Digling can carry out now: nobody stands on a tile to refill, and earth to fortify borders claimed floor. */
+  wallJob(i: number): 'fill' | 'fortify' | null {
+    if (!this.grid.walled[i]) return null;
+    if (this.grid.tiles[i] === Tile.Rock) {
+      return this.canAfford(CONFIG.fortifyCost) && this.grid.neighbors4(i).some((n) => this.grid.tiles[n] === Tile.Claimed) ? 'fortify' : null;
+    }
+    if (!this.grid.isOpen(i) || this.grid.occupant[i] >= 0 || !this.canAfford(CONFIG.fillCost)) return null;
+    return this.units.some((u) => !u.dead && this.tileOf(u) === i) ? null : 'fill';
+  }
+
+  /** Finishes a wall order: refills open ground with earth or fortifies earth. False if it can no longer be done. */
+  buildWall(i: number): boolean {
+    const job = this.wallJob(i);
+    if (!job) return false;
+    this.pay(job === 'fill' ? CONFIG.fillCost : CONFIG.fortifyCost);
+    this.grid.setTile(i, job === 'fill' ? Tile.Rock : Tile.Fortified);
+    this.grid.setWalled(i, false);
+    this.effect({ type: 'walled', tile: i, fortified: job === 'fortify' });
+    return true;
   }
 
   placeBuilding(kind: BuildingKind, x: number, y: number): Building | null {
@@ -815,6 +876,7 @@ export class Game {
   digOut(i: number): { resource: Resource; amount: number } {
     const t = this.grid.tiles[i];
     this.grid.setTile(i, Tile.Floor);
+    this.grid.setWalled(i, false);
     this.effect({ type: 'broke', tile: i, was: t });
     if (t === Tile.Gold) return { resource: 'gold', amount: CONFIG.digYield.gold };
     if (t === Tile.Iron) return { resource: 'iron', amount: CONFIG.digYield.iron };

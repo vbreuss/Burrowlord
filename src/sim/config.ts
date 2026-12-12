@@ -1,4 +1,4 @@
-import type { BuildingKind, Cost, Faction, Resource, TechId, Unit, UnitKind } from './types';
+import { Tile, type BuildingKind, type Cost, type Faction, type Resource, type TechId, type Unit, type UnitKind } from './types';
 
 export interface UnitStats {
   name: string;
@@ -124,6 +124,11 @@ export const TECHS: Record<TechId, TechDef> = {
   hide2: { name: 'Obsidian Hide', description: '+2 more armor for fighters', cost: { iron: 250, gold: 150 }, time: 45, era: 3, requires: 'hide1' },
 };
 
+/** Seconds a Digling needs to dig out a tile of this kind. */
+export function digWorkFor(t: Tile): number {
+  return t === Tile.Gold ? CONFIG.digWork.gold : t === Tile.Iron ? CONFIG.digWork.iron : t === Tile.Fortified ? CONFIG.digWork.fortified : CONFIG.digWork.rock;
+}
+
 export const UNIT_ERA: Partial<Record<UnitKind, number>> = { fiend: 4 };
 
 export const ERA_NAMES = ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'];
@@ -136,7 +141,7 @@ export const CONFIG = {
   maxPop: 100,
   queueLimit: 5,
 
-  digWork: { rock: 3, gold: 4, iron: 5 },
+  digWork: { rock: 3, gold: 4, iron: 5, fortified: 12 },
   digYield: { rock: 15, gold: 100, iron: 60 },
   claimWork: 1.5,
   carry: { gold: 100, stone: 30, iron: 60, fungus: 25, souls: 0 } as Record<Resource, number>,
@@ -152,6 +157,14 @@ export const CONFIG = {
   heroAggroRange: 5,
   guardRadius: 4,
   heroDigWork: 4,
+  /** How many times longer heroes take to tunnel through fortified earth. */
+  fortifiedDigMul: 4,
+  fillWork: 4,
+  fillCost: { stone: 10 } as Cost,
+  fortifyWork: 6,
+  fortifyCost: { stone: 20 } as Cost,
+  /** Diglings run home when a hero comes this close. */
+  diglingFleeRange: 5,
   regenRate: 0.02,
   regenRadius: 3,
   retreatThreshold: 0.3,

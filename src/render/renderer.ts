@@ -27,7 +27,22 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Iron]: 0xffffff,
   [Tile.Floor]: 0x4a4038,
   [Tile.Claimed]: 0x6a3030,
+  [Tile.Fortified]: 0x8a3a52,
 };
+const WALL_ORDER_HEX = 0xffa040;
+const ROUTE_HEX = 0xff3a2a;
+/** Flat chevron pointing along +z, so a Y rotation aims it along the route. */
+const ROUTE_GEOMETRY = (() => {
+  const s = new THREE.Shape();
+  s.moveTo(0, 0.28);
+  s.lineTo(0.22, -0.06);
+  s.lineTo(0.1, -0.06);
+  s.lineTo(0, 0.1);
+  s.lineTo(-0.1, -0.06);
+  s.lineTo(-0.22, -0.06);
+  s.closePath();
+  return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
+})();
 
 const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff };
 const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
@@ -83,7 +98,7 @@ interface UnitView {
   stepTimer: number;
 }
 
-const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0 };
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52 };
 const CLAIM_SPARK = 0xff5a44;
 const DUST_COLOR = 0x8a7060;
 
@@ -145,6 +160,9 @@ export class GameRenderer {
   private ironWalls!: THREE.InstancedMesh;
   private floors!: THREE.InstancedMesh;
   private marks!: THREE.InstancedMesh;
+  private wallMarks!: THREE.InstancedMesh;
+  private routeArrows!: THREE.InstancedMesh;
+  private routeShown: number[] | null = null;
   private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
   /** Which wall mesh and instance draws each tile, so single walls can shake. */
   private tileMesh: (THREE.InstancedMesh | null)[] = [];
@@ -355,6 +373,8 @@ export class GameRenderer {
       this.updateTiles();
     }
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
+    (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
+    this.updateRoute();
     this.updateUnits(dt, selection, hover);
     this.effects.update(dt);
     this.updateBuildings();
@@ -409,7 +429,49 @@ export class GameRenderer {
       n,
     );
     this.marks.count = 0;
-    this.world.add(this.walls, this.goldWalls, this.ironWalls, this.floors, this.marks);
+    this.wallMarks = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1.06, 1, 1.06),
+      new THREE.MeshBasicMaterial({ color: WALL_ORDER_HEX, transparent: true, opacity: 0.35, depthWrite: false }),
+      n,
+    );
+    this.wallMarks.count = 0;
+    this.routeArrows = new THREE.InstancedMesh(
+      ROUTE_GEOMETRY,
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide }),
+      n,
+    );
+    this.routeArrows.count = 0;
+    this.routeArrows.raycast = () => {};
+    this.wallMarks.raycast = () => {};
+    this.routeShown = null;
+    this.world.add(this.walls, this.goldWalls, this.ironWalls, this.floors, this.marks, this.wallMarks, this.routeArrows);
+  }
+
+  /** Lays one arrow per tile of the predicted raid route: on the floor where open, on the wall top where heroes must tunnel. */
+  private updateRoute(): void {
+    const route = this.game.raidRoute();
+    const g = this.game.grid;
+    if (route !== this.routeShown) {
+      this.routeShown = route;
+      const m = new THREE.Matrix4();
+      route.forEach((i, k) => {
+        const next = route[Math.min(k + 1, route.length - 1)];
+        const prev = route[Math.max(k - 1, 0)];
+        const angle = Math.atan2(g.x(next) - g.x(prev), g.y(next) - g.y(prev));
+        const h = g.isOpen(i) ? 0.06 : this.wallHeight(i) + 0.04;
+        m.makeRotationY(angle).setPosition(g.x(i), h, g.y(i));
+        this.routeArrows.setMatrixAt(k, m);
+      });
+      this.routeArrows.count = route.length;
+      this.routeArrows.instanceMatrix.needsUpdate = true;
+      this.routeArrows.computeBoundingSphere();
+    }
+    const c = new THREE.Color();
+    for (let k = 0; k < route.length; k++) {
+      const wave = 0.5 + 0.5 * Math.sin(k * 0.8 - this.elapsed * 6);
+      this.routeArrows.setColorAt(k, c.setHex(ROUTE_HEX).multiplyScalar(0.45 + wave * 0.55));
+    }
+    if (this.routeArrows.instanceColor) this.routeArrows.instanceColor.needsUpdate = true;
   }
 
   private updateTiles(): void {
@@ -430,12 +492,18 @@ export class GameRenderer {
       counts.set(mesh, k + 1);
     };
     let marks = 0;
+    let wallMarks = 0;
     for (let i = 0; i < g.size; i++) {
       const t = g.tiles[i] as Tile;
       const x = g.x(i);
       const y = g.y(i);
       const jitter = hash(i);
       const explored = this.game.revealed[i] === 1;
+      if (g.walled[i]) {
+        const h = g.isOpen(i) ? WALL_HEIGHT : this.wallHeight(i) + 0.06;
+        m.makeScale(1, h, 1).setPosition(x, h / 2, y);
+        this.wallMarks.setMatrixAt(wallMarks++, m);
+      }
       if (!explored || !g.isOpen(i)) {
         const h = this.wallHeight(i);
         if (g.marked[i]) {
@@ -460,6 +528,8 @@ export class GameRenderer {
     }
     this.marks.count = marks;
     this.marks.instanceMatrix.needsUpdate = true;
+    this.wallMarks.count = wallMarks;
+    this.wallMarks.instanceMatrix.needsUpdate = true;
   }
 
   private wallHeight(i: number): number {
@@ -509,6 +579,12 @@ export class GameRenderer {
         const x = g.x(e.tile);
         const y = g.y(e.tile);
         this.effects.burst(x, 0.05, y, CLAIM_SPARK, { count: 14, speed: 1.6, up: 1.8, size: 0.06, life: 0.6, gravity: 2 });
+        return;
+      }
+      case 'walled': {
+        const x = g.x(e.tile);
+        const y = g.y(e.tile);
+        if (at(x, y)) this.effects.burst(x, 0.4, y, e.fortified ? TILE_COLORS[Tile.Fortified] : DUST_COLOR, { count: 16, speed: 1.4, up: 1.2, size: 0.2, life: 0.8, gravity: 1 });
         return;
       }
       case 'deliver':

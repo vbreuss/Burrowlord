@@ -87,4 +87,4 @@ export const TECH_ICON: Record<TechId, string> = {
   hide2: '🪨',
 };
 
-export const TOOL_ICON = { dig: '⛏️', command: '✋', banner: '🚩', demolish: '💥' } as const;
+export const TOOL_ICON = { dig: '⛏️', command: '✋', banner: '🚩', demolish: '💥', wall: '🧱' } as const;

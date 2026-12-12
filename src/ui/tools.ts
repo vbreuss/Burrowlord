@@ -2,9 +2,9 @@ import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
 
-export type Tool = 'dig' | 'command' | 'banner' | 'demolish';
+export type Tool = 'dig' | 'command' | 'banner' | 'demolish' | 'wall';
 
-export const TOOLS: Tool[] = ['dig', 'command', 'banner', 'demolish'];
+export const TOOLS: Tool[] = ['dig', 'command', 'banner', 'demolish', 'wall'];
 
 export interface Rect {
   x0: number;
@@ -40,6 +40,7 @@ export function tryMove(game: Game, b: Building, tile: number): boolean {
 export function applyTool(game: Game, tool: Tool, { x0, y0, x1, y1 }: Rect): void {
   const tile = game.grid.idx(x1, y1);
   if (tool === 'dig') game.markDigRect(x0, y0, x1, y1);
+  else if (tool === 'wall') game.markWallRect(x0, y0, x1, y1);
   else if (tool === 'banner') {
     if (game.banner === tile) game.removeBanner();
     else game.placeBanner(tile);

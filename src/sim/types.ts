@@ -5,6 +5,8 @@
   Iron,
   Floor,
   Claimed,
+  /** Earth the keeper has reinforced: far slower for heroes to tunnel through. */
+  Fortified,
 }
 
 export const RESOURCES = ['gold', 'stone', 'iron', 'fungus', 'souls'] as const;
@@ -73,7 +75,10 @@ export type Activity =
   | 'rally'
   | 'raid'
   | 'enter'
-  | 'repair';
+  | 'repair'
+  | 'fill'
+  | 'fortify'
+  | 'flee';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -142,6 +147,7 @@ export type Entity = Unit | Building;
 export type GameEffect =
   | { type: 'broke'; tile: number; was: Tile }
   | { type: 'claimed'; tile: number }
+  | { type: 'walled'; tile: number; fortified: boolean }
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
   | { type: 'pickup' | 'drop' | 'slap'; x: number; y: number };

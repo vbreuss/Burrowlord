@@ -8,12 +8,13 @@ import { Minimap } from './minimap';
 import { BUILDING_ICON, BUILDING_TEXT, HOTKEYS, RESOURCE_COLORS, TECH_ICON, TOOL_ICON, UNIT_ICON, UNIT_TEXT, UPGRADE_ICON } from './text';
 import { buildingActions, runAction, TOOLS, type BuildingAction, type Tool } from './tools';
 
-const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'War Banner', demolish: 'Demolish' };
+const TOOL_LABEL: Record<Tool, string> = { dig: 'Dig', command: 'Command', banner: 'War Banner', demolish: 'Demolish', wall: 'Wall' };
 const TOOL_TEXT: Record<Tool, string> = {
   dig: 'Drag over walls to mark them. Diglings dig them out and haul the loot home.',
   command: 'Drag to select creatures, right-click to move or attack.',
   banner: 'Plant a banner your idle creatures gather at. Costs gold over time.',
   demolish: 'Click one of your buildings to tear it down for half its cost.',
+  wall: 'Drag over open ground to wall it up again, or over earth to fortify it so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel.',
 };
 const RESOURCE_TEXT: Record<Resource, string> = {
   gold: 'Dig gold seams (the glowing yellow walls).',
@@ -34,6 +35,7 @@ const TILE_NAME: Record<Tile, string> = {
   [Tile.Iron]: `Iron vein · ${CONFIG.digYield.iron} iron`,
   [Tile.Floor]: 'Unclaimed floor',
   [Tile.Claimed]: 'Claimed floor',
+  [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
 };
 
 function formatTime(s: number): string {
@@ -194,8 +196,9 @@ export class Hud {
     this.el.pop.parentElement!.classList.toggle('short', housed);
     const dark = game.buildings.filter((b) => b.built && !game.isPowered(b)).length;
     const cut = game.links.filter((l) => l.hp <= 0).length;
-    this.el.power.textContent = [dark ? `${dark} unpowered` : '', cut ? `${cut} cut` : ''].filter(Boolean).join(' · ') || 'ok';
-    this.el.power.parentElement!.classList.toggle('short', dark + cut > 0);
+    this.el.power.textContent = [dark ? `${dark} unpowered` : '', cut ? `${cut} cut` : ''].filter(Boolean).join(' · ');
+    this.el.power.parentElement!.classList.add('short');
+    this.el.power.parentElement!.style.display = dark + cut > 0 ? '' : 'none';
     this.idle = this.idleTracker.update(game.time, game.units, IDLE_AFTER);
     this.el.idle.style.display = this.idle.length ? '' : 'none';
     this.el.idleCount.textContent = `${this.idle.length} idle`;

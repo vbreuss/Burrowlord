@@ -1,7 +1,7 @@
-import { BUILDINGS, CONFIG, UNIT_STATS } from './config';
+import { BUILDINGS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { RESOURCES, Tile, type Building, type Entity, type Unit } from './types';
+import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
   return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? CONFIG.tarSlowMul : 1);
@@ -20,9 +20,22 @@ export function walkCost(g: Game): CostFn {
 
 /** Heroes tunnel: rock costs roughly the tiles they could have walked in the time it takes to dig it. */
 export function heroCost(g: Game, u: Unit): CostFn {
-  const stats = UNIT_STATS[u.kind];
+  return heroCostFor(g, u.kind);
+}
+
+/** Every raider routes like a Squire, so all of them take the one route the player is shown. */
+export function raidCost(g: Game): CostFn {
+  return heroCostFor(g, 'squire');
+}
+
+function heroCostFor(g: Game, kind: UnitKind): CostFn {
+  const stats = UNIT_STATS[kind];
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
-  return (i) => (g.grid.isWalkable(i) ? 1 : g.grid.isDiggable(i) ? 1 + digPenalty : Infinity);
+  return (i) => (g.grid.isWalkable(i) ? 1 : g.grid.isDiggable(i) ? 1 + digPenalty * fortifiedMul(g, i) : Infinity);
+}
+
+function fortifiedMul(g: Game, i: number): number {
+  return g.grid.tiles[i] === Tile.Fortified ? CONFIG.fortifiedDigMul : 1;
 }
 
 export function moveAlongPath(g: Game, u: Unit, dt: number): void {
@@ -37,7 +50,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
         u.digProgress = 0;
       }
       u.digProgress += dt;
-      if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1)) {
+      if (u.digProgress >= CONFIG.heroDigWork * (stats.digMul ?? 1) * fortifiedMul(g, next)) {
         g.digOut(next);
         u.digProgress = 0;
       }
@@ -238,7 +251,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!g.heart.dead) pursue(g, u, dt, g.heart, cost, 'raid');
+    if (!g.heart.dead) pursue(g, u, dt, g.heart, raidCost(g), 'raid');
     return;
   }
   if (u.stance === 'guard' && u.anchor >= 0) {
@@ -318,7 +331,24 @@ function hasCargo(u: Unit): boolean {
 export function updateDigling(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const work = dt * boost(u) * g.workMul();
+  const danger = g.heroes().some((h) => Math.hypot(h.x - u.x, h.y - u.y) <= CONFIG.diglingFleeRange);
+  if (danger && u.activity !== 'flee') startFlight(g, u);
   switch (u.activity) {
+    case 'flee':
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      if (g.isDropOff(g.tileOf(u))) g.deliver(u);
+      if (!danger) setIdle(u);
+      return;
+    case 'fill':
+    case 'fortify':
+      if (g.wallJob(u.target) !== u.activity) return setIdle(u);
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      u.timer -= work;
+      if (u.timer <= 0) {
+        g.buildWall(u.target);
+        setIdle(u);
+      }
+      return;
     case 'dig':
       if (!grid.marked[u.target] || !grid.isDiggable(u.target)) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
@@ -385,6 +415,14 @@ export function isClaimable(g: Game, i: number): boolean {
   return grid.tiles[i] === Tile.Floor && grid.occupant[i] < 0 && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Claimed);
 }
 
+/** Drops everything and runs next to the Heart; with no way there it stays put until the danger passes. */
+function startFlight(g: Game, u: Unit): void {
+  const heart = g.heart.id;
+  u.activity = 'flee';
+  u.target = -1;
+  u.path = findPath(g.grid, g.tileOf(u), (i) => g.grid.neighbors4(i).some((n) => g.grid.occupant[n] === heart), walkCost(g)) ?? [];
+}
+
 function startDelivery(g: Game, u: Unit): boolean {
   const path = findPath(g.grid, g.tileOf(u), (i) => g.isDropOff(i), walkCost(g));
   if (!path) return false;
@@ -440,7 +478,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const farmers = others.filter((o) => o.activity === 'farm').length;
   if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
 
-  const found: { activity?: 'dig' | 'claim'; target?: number } = {};
+  const found: { activity?: 'dig' | 'claim' | 'fill' | 'fortify'; target?: number } = {};
   const path = findPath(
     grid,
     start,
@@ -456,20 +494,25 @@ function findDiglingJob(g: Game, u: Unit): boolean {
           found.target = n;
           return true;
         }
+        const wall = grid.walled[n] ? g.wallJob(n) : null;
+        if (wall && count(wall, n) === 0) {
+          found.activity = wall;
+          found.target = n;
+          return true;
+        }
       }
       return false;
     },
     cost,
   );
   if (path && found.activity && found.target !== undefined) {
-    const t = grid.tiles[found.target];
-    const time = found.activity === 'claim' ? CONFIG.claimWork : t === Tile.Gold ? CONFIG.digWork.gold : t === Tile.Iron ? CONFIG.digWork.iron : CONFIG.digWork.rock;
-    return assign(u, found.activity, found.target, path, time);
+    const times = { claim: CONFIG.claimWork, fill: CONFIG.fillWork, fortify: CONFIG.fortifyWork, dig: digWorkFor(grid.tiles[found.target]) };
+    return assign(u, found.activity, found.target, path, times[found.activity]);
   }
   return tendFarm();
 }
 
-function assign(u: Unit, activity: 'build' | 'repair' | 'dig' | 'claim' | 'farm', target: number, path: number[], timer: number): boolean {
+function assign(u: Unit, activity: 'build' | 'repair' | 'dig' | 'claim' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;

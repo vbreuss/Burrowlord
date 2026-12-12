@@ -11,6 +11,7 @@ const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Iron]: [122, 144, 176],
   [Tile.Floor]: [74, 64, 56],
   [Tile.Claimed]: [106, 42, 42],
+  [Tile.Fortified]: [138, 58, 82],
 };
 
 /** Overview of everything explored; click or drag to move the camera. */
@@ -62,6 +63,18 @@ export class Minimap {
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(this.tiles, 0, 0, SIZE, SIZE);
 
+    const route = game.raidRoute();
+    if (route.length > 1) {
+      ctx.strokeStyle = '#ff3a2a';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([3, 2]);
+      ctx.lineDashOffset = -time * 8;
+      ctx.beginPath();
+      route.forEach((i, k) => (k ? ctx.lineTo((g.x(i) + 0.5) * s, (g.y(i) + 0.5) * s) : ctx.moveTo((g.x(i) + 0.5) * s, (g.y(i) + 0.5) * s)));
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.lineWidth = 1;
+    }
     for (const b of game.buildings) {
       if (b.faction === 'hero' && !game.footprint(b).some((i) => game.revealed[i])) continue;
       ctx.fillStyle = b.faction === 'keeper' ? '#ff6a4a' : '#5a9aff';
