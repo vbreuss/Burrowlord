@@ -4,6 +4,7 @@ import { findPath, type CostFn } from './path';
 import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
+  if (u.rootTimer > 0) return 0;
   return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 

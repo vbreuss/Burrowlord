@@ -61,6 +61,9 @@ const BAR_KEEPER = new THREE.MeshBasicMaterial({ color: 0x55dd55, depthTest: fal
 const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false });
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
+const SNARE_COLOR = 0x5a1a8a;
+const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
+const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
 const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
@@ -103,6 +106,7 @@ interface UnitView {
   bar: HpBar;
   cargo: THREE.Mesh;
   ring: THREE.Mesh;
+  snare: THREE.Mesh;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -689,7 +693,8 @@ export class GameRenderer {
         } else if (e.spell === 'cavein') {
           this.effects.burst(e.x, 2.6, e.y, DUST_COLOR, { count: 40, speed: 1.6, up: -2, size: 0.25, life: 1, gravity: 6 });
         } else {
-          this.effects.burst(e.x, 0.15, e.y, 0xc080ff, { count: 40, speed: 4, up: 0.4, size: 0.1, life: 0.7, gravity: 0 });
+          this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0 });
+          this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0 });
         }
         return;
     }
@@ -920,6 +925,8 @@ export class GameRenderer {
       else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
+      view.snare.visible = u.rootTimer > 0;
+      view.snare.position.y = 0.04 - view.group.position.y;
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -985,13 +992,16 @@ export class GameRenderer {
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
     ring.raycast = () => {};
-    group.add(body, bar.group, cargo, ring);
+    const snare = new THREE.Mesh(SNARE_GEOMETRY, SNARE_MATERIAL);
+    snare.visible = false;
+    snare.raycast = () => {};
+    group.add(body, bar.group, cargo, ring, snare);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
       crown.position.y = model.height * 1.3 + 0.12;
       group.add(crown);
     }
-    return { group, body, model, bar, cargo, ring, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    return { group, body, model, bar, cargo, ring, snare, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

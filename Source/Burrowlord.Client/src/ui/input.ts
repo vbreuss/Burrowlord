@@ -43,7 +43,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
-const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, call: 0xc080ff };
+const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0 };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
@@ -202,7 +202,7 @@ export class Input {
     if (this.placing && this.movingId >= 0 && !moving) this.placing = null;
     if (this.spell && this.hover.tile >= 0) {
       const g = game.grid;
-      const r = this.spell === 'cavein' ? game.spellStat('cavein', 'radius') : 0;
+      const r = game.spellStat(this.spell, 'radius');
       const x = g.x(this.hover.tile);
       const y = g.y(this.hover.tile);
       this.renderer.showSelection({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, SPELL_COLORS[this.spell]);

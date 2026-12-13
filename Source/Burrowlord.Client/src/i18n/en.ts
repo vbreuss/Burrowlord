@@ -165,7 +165,7 @@ const techs: Record<TechId, { name: string; text: string }> = {
   hide2: { name: 'Obsidian Hide', text: '+2 more armor for fighters' },
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', call: 'Call to Arms' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare' };
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -235,7 +235,8 @@ export const en = {
     bolt: (power: number): string => `Click a hero: a bolt of fire deals ${power} magic damage.`,
     cavein: (power: number, wide: boolean): string =>
       `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside, and the heroes must tunnel through the new earth.`,
-    call: 'Click a spot: every fighter in the field rushes there and guards it.',
+    snare: (seconds: number, radius: number): string =>
+      `Click open ground: every hero within ${radius} tiles, flyers too, is held in place for ${seconds}s. Snared heroes still strike whatever is in reach. Cast it ahead of them to catch them on the way.`,
   },
   activities,
   stances,
@@ -265,8 +266,7 @@ export const en = {
     noMana: (spell: string): string => `Not enough mana for ${spell}.`,
     boltTarget: 'The Ember Bolt must strike a hero.',
     caveinTarget: 'A Cave-in needs open floor with no building on it.',
-    callTarget: 'Call your fighters to open ground.',
-    noFighters: 'You have no fighters to call.',
+    snareTarget: 'The Soul Snare must be cast on open ground.',
     underConstruction: 'It is still under construction.',
     ruined: 'It lies in ruins until Diglings repair it.',
     unpowered: 'It has no power.',

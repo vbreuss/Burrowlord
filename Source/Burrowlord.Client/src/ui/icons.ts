@@ -61,7 +61,7 @@ const ICONS = {
   traps: SPIKES,
   firebolt: disc(15, 9, 4.5) + ring(15, 9, 4.5) + line('M11.5 12.5 4 20M10 9.5 5.5 12M14.5 13.5 12 18'),
   cavein: line('M3 4h18M9 5.5v1.5M15.5 5.5v4') + fill('M7 8.5l3-1 1.5 2.5-1 3H7.5L6 10.5zM13 13.5l3.5-1 2 3-1.5 3h-3l-1.5-2.5z'),
-  horn: fill('M3 10v4h3c4.5 0 9 2.5 14 6V4c-5 3.5-9.5 6-14 6z') + line('M6 14l1.5 5H10L9 14.5'),
+  snare: ring(12, 12, 8.5) + fill('M12 7.5l4 7h-8z') + line('M12 2v3M12 19v3M2 12h3M19 12h3'),
 
   // buildings
   burrow: fill('M2.5 19a9.5 9.5 0 0 1 19 0z') + solid('M8.5 19a3.5 4 0 0 1 7 0z'),

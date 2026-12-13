@@ -104,9 +104,9 @@ export class Game {
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
-  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, call: 1 };
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1 };
   /** Seconds until each spell can be cast again. */
-  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, call: 0 };
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0 };
   private popWarned = false;
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
@@ -869,7 +869,7 @@ export class Game {
     return this.grid.tilesInRect(cx - r, cy - r, cx + r, cy + r).filter((i) => Math.abs(this.grid.x(i) - cx) + Math.abs(this.grid.y(i) - cy) <= r && free(i));
   }
 
-  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. */
+  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
   spellProblem(kind: SpellKind, target: number): string | null {
     const name = t().spells[kind];
     if (this.spellCooldown[kind] > 0) return t().problems.spellNotReady(name, Math.ceil(this.spellCooldown[kind]));
@@ -879,8 +879,7 @@ export class Game {
       return u && !u.dead && u.faction === 'hero' ? null : t().problems.boltTarget;
     }
     if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : t().problems.caveinTarget;
-    if (target < 0 || !this.grid.isWalkable(target)) return t().problems.callTarget;
-    return this.fieldFighters().length > 0 ? null : t().problems.noFighters;
+    return target >= 0 && this.grid.isWalkable(target) ? null : t().problems.snareTarget;
   }
 
   /** Casts a spell for mana; logs why when it cannot. */
@@ -898,10 +897,7 @@ export class Game {
       this.effect({ type: 'spell', spell: kind, x: u.x, y: u.y });
       this.damage(u, this.mitigate(u, this.spellStat(kind, 'power'), true));
     } else if (kind === 'cavein') this.caveIn(target);
-    else {
-      this.orderMove(this.fieldFighters().map((u) => u.id), target);
-      this.effect({ type: 'spell', spell: kind, x: this.grid.x(target), y: this.grid.y(target) });
-    }
+    else this.snare(target);
     return true;
   }
 
@@ -921,8 +917,16 @@ export class Game {
     return true;
   }
 
-  private fieldFighters(): Unit[] {
-    return this.units.filter((u) => !u.dead && u.faction === 'keeper' && u.kind !== 'digling');
+  /** Roots every hero in reach, flyers too; a longer root already running is kept. */
+  private snare(center: number): void {
+    const x = this.grid.x(center);
+    const y = this.grid.y(center);
+    const r = this.spellStat('snare', 'radius');
+    const seconds = this.spellStat('snare', 'power');
+    this.effect({ type: 'spell', spell: 'snare', x, y });
+    for (const u of this.units) {
+      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) u.rootTimer = Math.max(u.rootTimer, seconds);
+    }
   }
 
   /** Brings the ceiling down: the floor turns back to earth, heroes caught under it are crushed and the survivors shoved aside. */
@@ -1043,6 +1047,7 @@ export class Game {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slowTimer = Math.max(0, u.slowTimer - dt);
+      u.rootTimer = Math.max(0, u.rootTimer - dt);
       if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
         if (u.dead) continue;
@@ -1104,6 +1109,7 @@ export class Game {
       cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 },
       slowTimer: 0,
       slowMul: 1,
+      rootTimer: 0,
       digProgress: 0,
       stance: s.faction === 'hero' ? 'guard' : 'aggressive',
       anchor: s.faction === 'hero' ? tile : -1,

@@ -3,7 +3,7 @@ import { SPELLS } from '../sim/config';
 import { icon } from './icons';
 import type { BuildingKind, Resource, SpellKind, TechId, UnitKind } from '../sim/types';
 
-export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), call: icon('horn') };
+export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare') };
 
 /** What a spell does at a level (1-based). */
 export function spellText(kind: SpellKind, level: number): string {
@@ -11,7 +11,7 @@ export function spellText(kind: SpellKind, level: number): string {
   const k = level - 1;
   if (kind === 'bolt') return t().spellText.bolt(s.power![k]);
   if (kind === 'cavein') return t().spellText.cavein(s.power![k], s.radius![k] > 1);
-  return t().spellText.call;
+  return t().spellText.snare(s.power![k], s.radius![k]);
 }
 
 /** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
