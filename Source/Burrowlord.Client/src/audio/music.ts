@@ -1,7 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { Grid } from '../sim/grid';
 import type { GameEffect } from '../sim/types';
-import { BEATS_PER_BAR, Composer, midiToFreq, type Bar, type Lead } from './composer';
+import { arpeggio, BEATS_PER_BAR, Composer, layerGains, midiToFreq, type Bar, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
 import { Sfx } from './sfx';
@@ -12,11 +12,14 @@ const VOLUME = 0.55;
 /** Up to 12 ms early or late and up to 20 % softer per note, so melody and bass don't sound quantised. */
 const JITTER = 0.012;
 const SOFTEST = 0.8;
+/** How far the intensity may move per bar, so layers swell in and ebb away over a few bars instead of switching. */
+const INTENSITY_STEP = 0.2;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
   readonly settings: AudioSettings = loadAudioSettings(localStorage);
-  private tension = false;
+  private threat = 0;
+  private intensity = 0;
   private ctx: AudioContext | null = null;
   private musicBus!: GainNode;
   private sfxBus!: GainNode;
@@ -67,8 +70,9 @@ export class Music {
     this.update({ [bus]: volume });
   }
 
-  setTension(on: boolean): void {
-    this.tension = on;
+  /** The threat from 0 (calm) to 1 (the heart under siege); the music follows it over the next few bars. */
+  setThreat(intensity: number): void {
+    this.threat = intensity;
   }
 
   /** The sound effects, or null before audio has started or while they are silent, so callers can skip building sounds nobody hears. */
@@ -96,21 +100,84 @@ export class Music {
   private schedule(): void {
     const ctx = this.ctx!;
     while (this.nextBarTime < ctx.currentTime + 1.5) {
-      this.playBar(this.composer.next(this.tension), this.nextBarTime, this.tension);
+      this.intensity += Math.max(-INTENSITY_STEP, Math.min(INTENSITY_STEP, this.threat - this.intensity));
+      this.playBar(this.composer.next(this.intensity), this.nextBarTime, this.intensity);
       this.nextBarTime += BAR_SECONDS;
     }
   }
 
-  private playBar(bar: Bar, t: number, tension: boolean): void {
+  private playBar(bar: Bar, t: number, intensity: number): void {
     for (const midi of bar.chord) this.pad(midiToFreq(midi), t, BAR_SECONDS);
     for (const n of bar.bass) {
       const length = n.length * BEAT * 0.9;
       this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
     }
     for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), n.length * BEAT, this.velocity());
-    if (tension) {
-      for (let beat = 0; beat < BEATS_PER_BAR; beat += 2) this.drum(t + beat * BEAT, beat % 4 === 0 ? 1 : 0.6);
+    const layers = layerGains(intensity);
+    if (layers.heartbeat > 0) {
+      // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.
+      for (const beat of [0, 4]) {
+        this.thump(t + beat * BEAT, 0.12 * layers.heartbeat);
+        this.thump(t + (beat + 0.35) * BEAT, 0.07 * layers.heartbeat);
+      }
     }
+    if (layers.drums > 0) {
+      for (let beat = 0; beat < BEATS_PER_BAR; beat += 2) this.drum(this.humanize(t + beat * BEAT), layers.drums * (beat % 4 === 0 ? 1 : 0.6));
+    }
+    if (layers.arpeggio > 0) {
+      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), n.length * BEAT, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * BEAT, 0.5);
+    }
+    if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, BAR_SECONDS, 0.02 * layers.tremolo);
+  }
+
+  /** A soft, very low sine knock for the heartbeat. */
+  private thump(t: number, peak: number): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.frequency.setValueAtTime(60, t);
+    osc.frequency.exponentialRampToValueAtTime(35, t + 0.15);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.01);
+    env.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+    osc.connect(env).connect(this.dry);
+    osc.start(t);
+    osc.stop(t + 0.35);
+  }
+
+  /** Bowed-string trembling: two detuned saws through a lowpass, pulsed in volume eight times a second. */
+  private tremolo(freq: number, t: number, length: number, peak: number): void {
+    const ctx = this.ctx!;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = freq * 3;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(peak, t + 0.5);
+    env.gain.setTargetAtTime(0, t + length - 0.3, 0.2);
+    const pulse = ctx.createGain();
+    pulse.gain.value = 0.5;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 8;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.5;
+    lfo.connect(depth).connect(pulse.gain);
+    filter.connect(pulse).connect(env).connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.6;
+    env.connect(send).connect(this.wet);
+    const stop = t + length + 1;
+    for (const detune of [-6, 6]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      osc.connect(filter);
+      osc.start(t);
+      osc.stop(stop);
+    }
+    lfo.start(t);
+    lfo.stop(stop);
   }
 
   private pad(freq: number, t: number, length: number): void {
