@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, leadVoices, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -66,6 +66,24 @@ describe('themes', () => {
     const [first, second] = bars(1, 2);
     expect(on(first, [0, 2, 4, 7])).toEqual([62, 69, 65, 64]);
     expect(on(second, [0, 4])).toEqual([65, 62]);
+  });
+});
+
+describe('voice leading', () => {
+  it('moves the pad to the nearest inversion, so Dm to B♭ shifts one voice by a step and holds the others', () => {
+    expect(leadVoices([50, 53, 57], [46, 50, 53])).toEqual([50, 53, 58]);
+  });
+
+  it('keeps the pad on the chord, inside its range, with every voice moving a few semitones at most', () => {
+    for (const bar of bars(3, SECTION_BARS * 10)) {
+      expect(bar.pad.map(pitchClass).sort()).toEqual(bar.chord.map(pitchClass).sort());
+      for (const m of bar.pad) {
+        expect(m).toBeGreaterThanOrEqual(43);
+        expect(m).toBeLessThanOrEqual(67);
+      }
+    }
+    const all = bars(3, SECTION_BARS * 10);
+    for (let k = 1; k < all.length; k++) all[k].pad.forEach((m, i) => expect(Math.abs(m - all[k - 1].pad[i])).toBeLessThanOrEqual(5));
   });
 });
 

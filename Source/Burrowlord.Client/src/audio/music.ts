@@ -129,7 +129,7 @@ export class Music {
     const at = (beat: number) => t + beatLength * (beat + (bar.stretch * beat * beat) / BEATS_PER_BAR);
     const barLength = at(BEATS_PER_BAR) - t;
     if (!bar.quiet) {
-      for (const midi of bar.chord) {
+      for (const midi of bar.pad) {
         if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
         else this.pad(midiToFreq(midi), t, barLength);
       }

@@ -173,6 +173,8 @@ export interface Bar {
   style: Style;
   lead: Lead;
   chord: number[];
+  /** The pad's voicing of the chord: the inversion closest to the bar before, so its voices move by small steps. */
+  pad: number[];
   bass: Note[];
   accompaniment: Note[];
   /** How much the bar slows towards its end (rubato), as a fraction of its length. */
@@ -201,6 +203,29 @@ export function note(degree: number, root = 0): number {
 }
 
 /** Root, third and fifth of the triad on `root`, voiced low (lowest note G2 to F♯3) for the pad. */
+/** The pad's lowest and highest notes (G2 to G4). */
+const PAD_LOW = 43;
+const PAD_HIGH = 67;
+
+/**
+ * The close voicing of `chord` (in any inversion and octave within the pad's range) whose voices move least from `from`,
+ * so chord changes glide instead of the whole hand jumping, as a pianist or string section would play them.
+ */
+export function leadVoices(from: number[], chord: number[]): number[] {
+  let best = chord;
+  let bestMove = Infinity;
+  for (let inversion = 0; inversion < chord.length; inversion++) {
+    const tones = [...chord.slice(inversion), ...chord.slice(0, inversion).map((m) => m + 12)];
+    for (const shift of [-24, -12, 0, 12]) {
+      const candidate = tones.map((m) => m + shift);
+      if (candidate[0] < PAD_LOW || candidate.at(-1)! > PAD_HIGH) continue;
+      const move = candidate.reduce((sum, m, i) => sum + Math.abs(m - from[i]), 0);
+      if (move < bestMove) [best, bestMove] = [candidate, move];
+    }
+  }
+  return best;
+}
+
 export function voicing(root: number): number[] {
   const chord = [0, 2, 4].map((i) => note(root + i, root) - 24);
   return chord[0] < 43 ? chord.map((m) => m + 12) : chord;
@@ -384,6 +409,7 @@ export class Composer {
   private champions: ChampionId[] = [];
   private cadence = false;
   private drone = false;
+  private pad: number[] | null = null;
   /** Sections since the last quiet interlude. */
   private sinceInterlude = 0;
   private drums: DrumStyle = 'war';
@@ -437,9 +463,10 @@ export class Composer {
     const melody = this.render(this.phrase, this.inPhrase, root, this.inSection - this.inPhrase);
     if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
+    const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
     const next = progression[(this.inSection + 1) % progression.length];
     const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -449,7 +476,8 @@ export class Composer {
     this.cadence = false;
     const root = DOMINANT;
     const chord = voicing(root);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
+    const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
     this.motif = THEMES.home;
     return bar;
