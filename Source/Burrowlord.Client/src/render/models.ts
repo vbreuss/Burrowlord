@@ -1939,6 +1939,22 @@ function sporePod(root: THREE.Group): BuildingModel {
   };
 }
 
+/** A covered hole; once a hero has fallen in, the cover is gone until a Digling digs it out again. */
+function pitfall(root: THREE.Group): BuildingModel {
+  root.add(part(geo(THREE.CircleGeometry, 0.4, 20), mat(0x050403, { roughness: 1 }), 0, 0.015, 0).rotateX(-Math.PI / 2));
+  const cover = part(geo(THREE.BoxGeometry, 0.84, 0.04, 0.84), mat(0x6a5030, { roughness: 1 }), 0, 0.03, 0);
+  root.add(cover);
+  const mark = revealMark(root);
+  return {
+    root,
+    height: 0.2,
+    update(_t, b) {
+      cover.visible = !b.sprung;
+      mark(b);
+    },
+  };
+}
+
 type MakeBuilding = (root: THREE.Group) => BuildingModel;
 
 /**
@@ -1958,6 +1974,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   tar: [tar],
   vent: [vent],
   spore: [sporePod],
+  pitfall: [pitfall],
   relay: [brazierPole, relay, ironBrazier, abyssBeacon],
   heart: [emberCradle, heart, chainedCore, abyssalHeart],
   burrow: [burrow, deepBurrow],

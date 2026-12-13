@@ -16,6 +16,11 @@ const sporeTrap = BUILDINGS.spore.trap!;
 const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
 const poisonRule = `Jede Ladung macht ${CONFIG.poisonDps} Schaden pro Sekunde an Rüstung und Magieschutz vorbei, ${CONFIG.poisonDuration} s lang und mit jeder neuen Ladung erneuert, bis zu ${poisonCap} Ladungen. Vergiftete Helden heilen nur zu ${percent(CONFIG.poisonHealMul)} %.`;
 const volley = BUILDINGS.bonetower.branches![1].attack;
+const sniper = BUILDINGS.bonetower.branches![0].attack;
+const boulder = BUILDINGS.mortar.branches![1].attack;
+const pit = BUILDINGS.pitfall.trap!.pit!;
+const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
+const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
 const prism = BUILDINGS.prism.attack!;
 const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
@@ -65,7 +70,7 @@ export const de: Strings = {
       text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen. Jeder andere Knochenturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Knochenspitze'],
       branches: [
-        { name: 'Markschütze', text: 'Langsame, wuchtige Schüsse auf große Entfernung, denen Rüstung kaum etwas anhaben kann.' },
+        { name: 'Markschütze', text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
         {
           name: 'Splittersalve',
           text: `Trifft ${volley.multi} Helden auf einmal und holt jeden getroffenen Flieger ${volley.ground} s lang vom Himmel: Am Boden gehaltene Flieger zählen als Helden zu Fuß, also erreicht sie jeder Turm, jede Falle und jede Bremse. Danach kann der Flieger ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden geholt werden.`,
@@ -90,7 +95,10 @@ export const de: Strings = {
           name: 'Seuchenmörser',
           text: `Weite Sporenwolken, die alle darin mit ${BUILDINGS.mortar.branches![0].attack.poison} Ladungen vergiften. ${poisonRule}`,
         },
-        { name: 'Felsschleuder', text: 'Vernichtende Geschosse für dichte, gepanzerte Kolonnen.' },
+        {
+          name: 'Felsschleuder',
+          text: `Vernichtende Geschosse für dichte, gepanzerte Kolonnen: Jeder getroffene Held bekommt ${boulder.acid} Säure, und Belagerungsgeräte werden ${boulder.siegeStun} s lang betäubt. ${acidRule}`,
+        },
       ],
     },
     totem: {
@@ -148,6 +156,10 @@ export const de: Strings = {
       name: 'Sporenkapsel',
       text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule}`,
     },
+    pitfall: {
+      name: 'Fallgrube',
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Nur Helden mit mindestens ${pit.minMaxHp} max. LP sind schwer genug, um hineinzufallen: Sie werden ${pit.root} s lang festgehalten und verlieren ${percent(pit.hpShare)} % ihrer max. LP, an der Rüstung vorbei. Wirkt einmal, dann muss ein Gräberling sie neu ausheben, bevor sie wieder scharf ist.`,
+    },
   },
   units: {
     digling: {
@@ -168,14 +180,14 @@ export const de: Strings = {
     knight: { name: 'Ritter', text: 'Schwer gepanzert: Körperliche Angriffe kratzen ihn kaum. Setze Magie ein.' },
     scout: { name: 'Späher', text: 'Sehr schnell und zerbrechlich: Bremse ihn, sonst schlüpft er durch.' },
     gryphon: { name: 'Greifenreiter', text: 'Folgt der roten Straße, fliegt aber über Fallen und alles, was im Weg steht. Nur Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen ihn.' },
-    ram: { name: 'Rammbock', text: 'Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude.' },
+    ram: { name: 'Rammbock', text: `Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude. Seine ${UNIT_STATS.ram.armor} Rüstung stumpft einfache Pfeile und Klauen ab.` },
     thief: {
       name: 'Dieb',
       text: 'Schnell und zerbrechlich. Meidet den Kampf, stiehlt deinen seltensten Vorrat aus dem nächsten Lager und rennt zurück zum Portal. Töte ihn, um die Beute zurückzuholen.',
     },
   },
   counterHints: {
-    ram: 'Der Rammbock ignoriert Kreaturen und rammt Gebäude. Bremse ihn mit Teergruben und konzentriere das Feuer, bevor er deine Türme erreicht.',
+    ram: `Der Rammbock ignoriert Kreaturen, rammt Gebäude, und seine ${UNIT_STATS.ram.armor} Rüstung stumpft Pfeile ab. Felsschleudern betäuben ihn mit jedem Treffer ${boulder.siegeStun} s lang und fressen ihm wie Markschützen mit Säure die Rüstung weg. Eine Fallgrube auf seiner Straße verschluckt ihn für ${pit.root} s und ${percent(pit.hpShare)} % seiner max. LP.`,
     gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, andere Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen sie.',
     priest: `Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Ein Schweigetotem hindert Priester in seiner Reichweite am Heilen, auch Mutter Elune. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Priestern, Champions oder regenerierenden Wellen.`,
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
@@ -258,6 +270,7 @@ export const de: Strings = {
     flee: 'flieht',
     mend: 'flickt',
     fetch: 'holt',
+    redig: 'hebt aus',
   },
   stances: { aggressive: 'angriffslustig', guard: 'wachsam' },
   tiles: {
@@ -503,6 +516,7 @@ export const de: Strings = {
     release: 'Freilassen',
     rearming: (s) => ` · spannt sich neu ${s} s`,
     armed: ' · scharf',
+    sprung: ' · ausgelöst: ein Gräberling muss sie neu ausheben',
     underConstruction: (pct) => `Im Bau · ${pct} %`,
     ruined: (pct) => `Ruine · ${pct} % repariert`,
     rebuildCost: (cost) => `Wiederaufbau ${cost}`,
@@ -582,6 +596,8 @@ export const de: Strings = {
       fear: (s) => `ängstigt ${s} s`,
       global: 'ganze Karte',
       reap: 'erntet',
+      acid: (n) => `Säure ×${n}`,
+      siegeStun: (s) => `betäubt Belagerung ${s} s`,
     },
 
     heroTraits: {

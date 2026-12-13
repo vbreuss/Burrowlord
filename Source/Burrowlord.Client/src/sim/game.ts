@@ -8,7 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
-import { accepts, applyStatus, hasStatus, ignite, misses, tickStatuses, withStatusViews } from './status';
+import { accepts, applyStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -651,9 +651,18 @@ export class Game {
 
   armorOf(u: Unit): number {
     const base = UNIT_STATS[u.kind].armor;
-    if (u.faction === 'hero') return base + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0);
+    if (u.faction === 'hero') return this.heroArmor(u) - this.armorLost(u);
     if (u.kind === 'digling') return base;
     return base + (this.techs.has('hide1') ? 1 : 0) + (this.techs.has('hide2') ? 2 : 0);
+  }
+
+  /** Armour Acid has eaten off the hero, never more than it had. */
+  armorLost(u: Unit): number {
+    return Math.min(statusStrength(u, 'acid'), this.heroArmor(u));
+  }
+
+  private heroArmor(u: Unit): number {
+    return UNIT_STATS[u.kind].armor + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0);
   }
 
   wardOf(u: Unit): number {
