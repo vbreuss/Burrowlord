@@ -1904,7 +1904,7 @@ button {
   pointer-events: stroke;
 }
 
-/* The panels open into the free space beside the hub: trays and menu straight up from the crest, the side panel tucked behind the goals knob (it precedes the hub layers in the DOM), its foot a little above the hub's, padded clear of the knobs and sliding out from under the frame like a drawer. */
+/* The panels open into the free space beside the hub: the menu straight up from the crest, the trays rising like drawers from behind the crest (they precede the hub layers in the DOM; the foot and bottom-right corner stay hidden under it), the side panel tucked behind the goals knob (it precedes the hub layers in the DOM), its foot a little above the hub's, padded clear of the knobs and sliding out from under the frame like a drawer. */
 #tray,
 #side,
 #menu {
@@ -1928,10 +1928,30 @@ button {
   pointer-events: none;
 }
 
-#tray,
 #menu {
   right: 26px;
   bottom: 344px;
+}
+
+#tray {
+  right: 64px;
+  bottom: 312px;
+  padding-bottom: 38px;
+  border-color: var(--soul-ring);
+  border-radius: 12px 12px 0 12px;
+  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  animation: tray-out 160ms ease-out;
+}
+
+#tray::before {
+  border-radius: 9px 9px 0 9px;
+}
+
+@keyframes tray-out {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
 }
 
 #tray h5,
@@ -2131,6 +2151,7 @@ button {
 
 #tip {
   position: absolute;
+  z-index: 1;
   display: none;
   max-width: 300px;
   padding: 8px 12px;
