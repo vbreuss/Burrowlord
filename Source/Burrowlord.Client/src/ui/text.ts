@@ -59,6 +59,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   mortar: icon('mortar'),
   totem: icon('totem'),
   geyser: icon('geyser'),
+  flue: icon('flue'),
   magma: icon('magma'),
   prism: icon('prism'),
   spear: icon('spear'),

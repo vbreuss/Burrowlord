@@ -108,6 +108,8 @@ describe('research trees', () => {
   it.each([
     ['venomBolts', 'mortar', 0],
     ['pitch', 'magma', -1],
+    ['pitch', 'flue', -1],
+    ['venomBolts', 'flue', 1],
     ['stormRods', 'hextower', 1],
     ['corrodedSpikes', 'bonetower', 0],
     ['soulHarvest', 'eye', 0],

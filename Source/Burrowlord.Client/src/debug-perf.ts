@@ -73,7 +73,7 @@ export class PerfOverlay {
   }
 }
 
-const STRESS_TOWERS: BuildingKind[] = ['bonetower', 'hextower', 'mortar', 'totem', 'geyser', 'magma', 'prism', 'eye', 'shrine'];
+const STRESS_TOWERS: BuildingKind[] = ['bonetower', 'hextower', 'mortar', 'totem', 'geyser', 'flue', 'magma', 'prism', 'eye', 'shrine'];
 const STRESS_HEROES: UnitKind[] = ['squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'shieldbearer', 'standardbearer', 'battlemage', 'salamander', 'plaguedoctor', 'golem', 'ram', 'thief'];
 /** Lattice step between tower sites, in tiles; inside the Core's power radius this leaves room for about 30. */
 const SITE_STEP = 4;

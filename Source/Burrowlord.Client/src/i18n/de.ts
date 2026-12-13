@@ -28,6 +28,9 @@ const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
 const prism = BUILDINGS.prism.attack!;
+const flue = BUILDINGS.flue.attack!;
+const infernoBreath = BUILDINGS.flue.branches![0].attack;
+const rotBreath = BUILDINGS.flue.branches![1].attack;
 const sunLance = BUILDINGS.prism.branches![1].attack;
 const railspear = BUILDINGS.spear.branches![0].attack;
 const searingBeam = BUILDINGS.spear.branches![1].attack;
@@ -170,6 +173,20 @@ export const de: Strings = {
       branches: [
         { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
         { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
+      ],
+    },
+    flue: {
+      name: 'Wyrmschlot',
+      text: `Muss neben Lava stehen. Dreht sich zu seinem Ziel und speit alle ${flue.cooldown} s Feuer über jeden Helden in einem ${flue.cone}°-Kegel bis ${flue.range} Felder weit und setzt sie in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Von einer Teergrube geteerte Helden brennen ${CONFIG.tarredFireMul}× so heiß, also baue eine auf die Straße davor. Wegen seiner kurzen Reichweite ist er ein Turm für Engpässe, der zurückgeschlagen wird. Trifft keine Flieger.`,
+      upgrades: ['Großer Schlot'],
+      trait: { name: 'Pechatem', text: `Geteerte Helden, die er entzündet, behalten ihren Teer, statt ihn wegzubrennen, und bleiben nach seinem letzten Atemstoß ${trait('flue').tar! * CONFIG.tarredTime} s statt ${CONFIG.tarredTime} s geteert, sodass jeder Atemstoß ${CONFIG.tarredFireMul}× so heiß brennt.` },
+      awakening: { name: 'Wyrmfeuer', text: `Sein Kegel weitet sich auf ${awakening('flue').cone}°.` },
+      branches: [
+        { name: 'Infernoatem', mastery: `Der bestrichene Boden brennt ${masteredAttack('flue', 0).burningGround} s lang.`, text: `Ein ${infernoBreath.cone}°-Kegel, der den bestrichenen Boden ${infernoBreath.burningGround} s lang brennen lässt und Helden entzündet, die darüber laufen. Flieger ziehen darüber hinweg.` },
+        {
+          name: 'Fäulnisatem', mastery: `Jeder Atemstoß gibt jedem Helden ${masteredAttack('flue', 1).poison} Giftladungen.`,
+          text: `Speit Fäulnis statt Feuer: Nichts brennt, aber jeder Atemstoß gibt jedem Helden im Kegel ${rotBreath.poison} Giftladung. Die Antwort auf Helden, denen Feuer nichts anhat: Salamanderritter, Zwerge und die Welle der Wächterin. ${poisonRule}`,
+        },
       ],
     },
     prism: {
@@ -394,7 +411,7 @@ export const de: Strings = {
     deeperTar: { name: 'Zäherer Teer', text: `Teergruben bremsen Helden auf ${percent(fx.deeperTar.slowMul)} % Tempo statt ${percent(tarTrap.slowMul!)} %` },
     resonance: { name: 'Resonanz', text: `Glutschreine reichen ${fx.resonance.range} Felder weiter` },
     quicksand: { name: 'Treibsand', text: `Jede Fesselung hält ${fx.quicksand.root} s länger` },
-    boneMastery: { name: 'Knochenmeisterschaft', text: 'Spezialisierte Knochentürme, Sporenmörser und Magmakanonen können gemeistert werden' },
+    boneMastery: { name: 'Knochenmeisterschaft', text: 'Spezialisierte Knochentürme, Sporenmörser, Wyrmschlote und Magmakanonen können gemeistert werden' },
     arcaneMastery: { name: 'Arkane Meisterschaft', text: 'Spezialisierte Fluchtürme, Prismentürme und Abgrundaugen können gemeistert werden' },
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
@@ -437,7 +454,7 @@ export const de: Strings = {
     [Tile.Fortified]: `Befestigte Wand · Helden brauchen ${CONFIG.fortifiedDigMul}× so lange, um sich durchzugraben`,
     [Tile.Granite]: `Granit · sehr mühsam abzugraben; Helden brauchen ${CONFIG.graniteDigMul}× so lange`,
     [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall; hinterlässt Kristallboden`,
-    [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern; die Magmakanone steht darauf',
+    [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern; die Magmakanone steht darauf, der Wyrmschlot daneben',
     [Tile.Water]: 'Wasser · bremst Läufer; nur der Geysirturm steht darauf',
     [Tile.Mud]: 'Schlamm · bremst Läufer; nicht bebaubar; stärkt einen Sporenmörser daneben',
     [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber; das Abgrundauge steht an ihrem Rand',
@@ -466,6 +483,7 @@ export const de: Strings = {
     needsFloor: 'Braucht freien, offenen Boden.',
     near: {
       [Tile.Chasm]: 'Muss am Rand einer Schlucht stehen.',
+      [Tile.Lava]: 'Muss neben Lava stehen.',
     },
     on: {
       [Tile.Water]: 'Muss auf freiem Wasser stehen.',
@@ -778,6 +796,7 @@ export const de: Strings = {
       wet: (s) => `nässt ${s} s`,
       minRange: (r) => `nicht näher als ${r}`,
       aura: 'wirkt auf alle in Reichweite',
+      cone: (degrees) => `Kegel ${degrees}°`,
       silence: 'verhindert Heilung',
       poison: (n) => `vergiftet ×${n}`,
       grounds: (s) => `holt Flieger ${s} s vom Himmel`,

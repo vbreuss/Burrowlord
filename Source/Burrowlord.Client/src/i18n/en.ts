@@ -40,6 +40,9 @@ const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
 const prism = BUILDINGS.prism.attack!;
+const flue = BUILDINGS.flue.attack!;
+const infernoBreath = BUILDINGS.flue.branches![0].attack;
+const rotBreath = BUILDINGS.flue.branches![1].attack;
 const sunLance = BUILDINGS.prism.branches![1].attack;
 const railspear = BUILDINGS.spear.branches![0].attack;
 const searingBeam = BUILDINGS.spear.branches![1].attack;
@@ -163,6 +166,20 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
       { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
+    ],
+  },
+  flue: {
+    name: 'Wyrm Flue',
+    text: `Must stand next to lava. Turns to its target and every ${flue.cooldown}s breathes fire over every hero in a ${flue.cone}° cone up to ${flue.range} tiles out, setting them alight: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Heroes tarred by a Tar Pit burn ${CONFIG.tarredFireMul}× as hot, so build one on the road in front of it. Its short reach makes it a choke-point tower that gets hit back. Cannot hit flyers.`,
+    upgrades: ['Great Flue'],
+    trait: { name: 'Pitch Breath', text: `Tarred heroes it sets alight keep their tar instead of burning it away, and stay tarred for ${trait('flue').tar! * CONFIG.tarredTime}s after its last breath instead of ${CONFIG.tarredTime}s, so every breath burns ${CONFIG.tarredFireMul}× as hot.` },
+    awakening: { name: 'Wyrmfire', text: `Its cone widens to ${awakening('flue').cone}°.` },
+    branches: [
+      { name: 'Inferno Breath', mastery: `The ground it sweeps burns for ${masteredAttack('flue', 0).burningGround}s.`, text: `A ${infernoBreath.cone}° cone that leaves the ground it sweeps burning for ${infernoBreath.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
+      {
+        name: 'Rot Breath', mastery: `Every breath puts ${masteredAttack('flue', 1).poison} poison stacks on each hero.`,
+        text: `Breathes rot instead of fire: nothing burns, but every breath puts ${rotBreath.poison} poison stack on each hero in the cone. The answer to heroes fire cannot touch: Salamander Knights, Dwarves and the Warden's wave. ${poisonRule}`,
+      },
     ],
   },
   prism: {
@@ -395,7 +412,7 @@ const techs: Record<TechId, { name: string; text: string }> = {
   deeperTar: { name: 'Deeper Tar', text: `Tar Pits slow heroes to ${percent(fx.deeperTar.slowMul)}% speed instead of ${percent(tarTrap.slowMul!)}%` },
   resonance: { name: 'Resonance', text: `Ember Shrines reach ${fx.resonance.range} tiles further` },
   quicksand: { name: 'Quicksand', text: `Every root lasts ${fx.quicksand.root}s longer` },
-  boneMastery: { name: 'Bone Mastery', text: 'Lets specialised Bone Towers, Spore Mortars and Magma Cannons be mastered' },
+  boneMastery: { name: 'Bone Mastery', text: 'Lets specialised Bone Towers, Spore Mortars, Wyrm Flues and Magma Cannons be mastered' },
   arcaneMastery: { name: 'Arcane Mastery', text: 'Lets specialised Hex Towers, Prism Towers and Abyssal Eyes be mastered' },
   earthMastery: { name: 'Earth Mastery', text: 'Lets specialised Gloom Totems, Geyser Towers and Ember Shrines be mastered' },
   bedrock: { name: 'Bedrock', text: `Heroes take ${fx.bedrock.fortifiedDigMul}× as long to dig through fortified earth instead of ${CONFIG.fortifiedDigMul}×` },
@@ -444,7 +461,7 @@ const tiles: Record<Tile, string> = {
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
   [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
   [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal; leaves crystal floor behind`,
-  [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles; the Magma Cannon stands on it',
+  [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles; the Magma Cannon stands on it, the Wyrm Flue beside it',
   [Tile.Water]: 'Water · slows walkers; only the Geyser Tower stands on it',
   [Tile.Mud]: 'Mud · slows walkers; cannot be built on; strengthens a Spore Mortar next to it',
   [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it; the Abyssal Eye stands at its edge',
@@ -512,6 +529,7 @@ export const en = {
     needsFloor: 'Needs free open floor.',
     near: {
       [Tile.Chasm]: 'Must stand at the edge of a chasm.',
+      [Tile.Lava]: 'Must stand next to lava.',
     } as Partial<Record<Tile, string>>,
     on: {
       [Tile.Water]: 'Must stand on free water.',
@@ -824,6 +842,7 @@ export const en = {
       wet: (s: number): string => `wets ${s}s`,
       minRange: (r: number): string => `not within ${r}`,
       aura: 'affects everyone in range',
+      cone: (degrees: number): string => `${degrees}° cone`,
       silence: 'stops healing',
       poison: (n: number): string => `poisons ×${n}`,
       grounds: (s: number): string => `grounds flyers ${s}s`,

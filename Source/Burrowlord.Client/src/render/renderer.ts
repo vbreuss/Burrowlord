@@ -94,6 +94,9 @@ const DAMAGE_COLORS: Record<DamageKind, number> = { physical: 0xffe0a0, magic: 0
 const RESISTED_TEXT = '#a0a8b8';
 const IMMUNE_TEXT = '#f0e6a0';
 const AWAKENING_COLOR = 0xffc850;
+/** Outer and inner colour of a cone tower's breath: flame, or Rot Breath's poison. */
+const FIRE_BREATH = [0xff5a10, 0xffd040];
+const ROT_BREATH = [0x70b030, 0xc0f060];
 /** Seconds before the same hero shows Immune again, so standing in burning ground does not flood the screen. */
 const IMMUNE_TEXT_EVERY = 1;
 
@@ -237,6 +240,7 @@ const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number
   heart: [0xff4a2a, 8, 0.55],
   relay: [0xffa040, 4.5, 0.45],
   magma: [0xff6a20, 4, 0.4],
+  flue: [0xff6a20, 3, 0.3],
   forge: [0xff8a30, 5, 0.3],
   portal: [0x4a90ff, 7, 0.5],
 };
@@ -1092,6 +1096,11 @@ export class GameRenderer {
         this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
         this.effects.floatText(`${Math.round(e.amount)}`, `#${color.toString(16)}`, e.x, 1.1, e.y);
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
+        return;
+      }
+      case 'breath': {
+        const [color, core] = e.element === 'poison' ? ROT_BREATH : FIRE_BREATH;
+        this.effects.breath(e.x, e.y, e.aim, e.cone, e.range, color, core);
         return;
       }
       case 'awakening':

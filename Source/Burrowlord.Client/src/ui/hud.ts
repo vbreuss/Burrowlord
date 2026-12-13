@@ -154,6 +154,7 @@ function attackTraits(a: TowerAttack): string[] {
     a.wet ? tr.wet(a.wet) : '',
     a.minRange ? tr.minRange(a.minRange) : '',
     a.aura ? tr.aura : '',
+    a.cone ? tr.cone(a.cone) : '',
     a.silence ? tr.silence : '',
     a.poison ? tr.poison(a.poison) : '',
     a.ground ? tr.grounds(a.ground) : '',

@@ -18,7 +18,7 @@ const MAP = [
 ];
 
 const MASTERY_TECH: Record<'boneMastery' | 'arcaneMastery' | 'earthMastery', BuildingKind[]> = {
-  boneMastery: ['bonetower', 'mortar', 'magma'],
+  boneMastery: ['bonetower', 'mortar', 'flue', 'magma'],
   arcaneMastery: ['hextower', 'prism', 'eye'],
   earthMastery: ['totem', 'geyser', 'shrine'],
 };
@@ -186,6 +186,8 @@ describe('mastery perks', () => {
     ['mortar', 1, 'splash'],
     ['geyser', 0, 'wet'],
     ['geyser', 1, 'rootEvery'],
+    ['flue', 0, 'burningGround'],
+    ['flue', 1, 'poison'],
     ['magma', 0, 'damage'],
     ['magma', 1, 'burningGround'],
     ['prism', 0, 'blind'],
