@@ -1,7 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { Grid } from '../sim/grid';
 import type { GameEffect } from '../sim/types';
-import { BEATS_PER_BAR, composeBar, midiToFreq, type Bar } from './composer';
+import { BEATS_PER_BAR, Composer, midiToFreq, type Bar } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
 import { Sfx } from './sfx';
@@ -20,9 +20,9 @@ export class Music {
   private sfx: Sfx | null = null;
   private dry!: GainNode;
   private wet!: GainNode;
-  private bar = 0;
   private nextBarTime = 0;
-  private readonly rng = createRng(7);
+  /** Seeded per session, so each game gets its own motifs. */
+  private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
 
   constructor(private readonly hear: (x: number, y: number) => Hearing) {}
 
@@ -93,7 +93,7 @@ export class Music {
   private schedule(): void {
     const ctx = this.ctx!;
     while (this.nextBarTime < ctx.currentTime + 1.5) {
-      this.playBar(composeBar(this.bar++, this.rng, this.tension), this.nextBarTime, this.tension);
+      this.playBar(this.composer.next(this.tension), this.nextBarTime, this.tension);
       this.nextBarTime += BAR_SECONDS;
     }
   }
