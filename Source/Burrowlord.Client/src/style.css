@@ -2427,6 +2427,10 @@ button {
   box-shadow: 0 0 6px var(--soul);
 }
 
+#intro .how .btn[disabled] {
+  opacity: 0.4;
+}
+
 #intro .how .row {
   display: flex;
   gap: 8px;
