@@ -1,11 +1,12 @@
 import { CONFIG, STATUSES, UNIT_STATS } from './config';
 import type { Status, StatusKind, Unit } from './types';
 
-/** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. */
+/** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. A running fear is not extended, so overlapping Totems cannot chain it. */
 export function accepts(u: Unit, kind: StatusKind): boolean {
   if (kind === 'slow' && u.modifiers?.includes('unslowable')) return false;
   if (kind === 'fire' && isWet(u)) return false;
   if (kind === 'grounded' && (!UNIT_STATS[u.kind].flying || hasStatus(u, 'grounded'))) return false;
+  if (kind === 'fear' && (u.champion || hasStatus(u, 'fear'))) return false;
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 

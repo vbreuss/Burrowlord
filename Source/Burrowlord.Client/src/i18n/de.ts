@@ -21,6 +21,10 @@ const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
+const curse = BUILDINGS.hextower.branches![0].attack;
+const totem = BUILDINGS.totem.attack!;
+const dread = BUILDINGS.totem.branches![0].attack;
+const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
 
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
@@ -72,7 +76,7 @@ export const de: Strings = {
       text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Großer Fluch'],
       branches: [
-        { name: 'Bannspitze', text: 'Seine Flüche bremsen Helden zusätzlich fast bis zum Stillstand.' },
+        { name: 'Bannspitze', text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift.` },
         { name: 'Sturmsauger', text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
@@ -90,11 +94,11 @@ export const de: Strings = {
     },
     totem: {
       name: 'Düstertotem',
-      text: 'Macht keinen Schaden, bremst aber jeden Helden in Reichweite, auch Flieger.',
+      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
       upgrades: ['Tiefe Düsternis'],
       branches: [
-        { name: 'Grauentotem', text: 'Ein viel weiterer Schleier aus lähmendem Grauen.' },
-        { name: 'Schweigetotem', text: 'Priester in Reichweite können nicht heilen.' },
+        { name: 'Grauentotem', text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
+        { name: 'Schweigetotem', text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
       ],
     },
     geyser: {
@@ -168,7 +172,7 @@ export const de: Strings = {
   counterHints: {
     ram: 'Der Rammbock ignoriert Kreaturen und rammt Gebäude. Bremse ihn mit Teergruben und konzentriere das Feuer, bevor er deine Türme erreicht.',
     gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, andere Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen sie.',
-    priest: `Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Priestern, Champions oder regenerierenden Wellen.`,
+    priest: `Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Ein Schweigetotem hindert Priester in seiner Reichweite am Heilen, auch Mutter Elune. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Priestern, Champions oder regenerierenden Wellen.`,
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
     dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, und im Stau brechen sie Engstellen auf, indem sie deren Seiten wegraben, also stoppe sie mit Türmen, nicht mit Wänden.',
@@ -569,6 +573,8 @@ export const de: Strings = {
       blind: (s) => `blendet ${s} s`,
       flyerMul: (m) => `${m}× gegen Flieger`,
       preferFlyers: 'springt zuerst zu Fliegern',
+      mark: (s) => `zeichnet ${s} s`,
+      fear: (s) => `ängstigt ${s} s`,
     },
 
     heroTraits: {

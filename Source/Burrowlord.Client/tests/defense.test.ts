@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { moveAlongPath } from '../src/sim/ai';
-import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { BUILDINGS, CONFIG, RELICS, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { hasStatus } from '../src/sim/status';
 import { commandAt, RANGE_COLORS, rangeMarks } from '../src/ui/tools';
@@ -267,9 +267,9 @@ describe('traps', () => {
     expect(walk(true)).toBeCloseTo(walk(false) * BUILDINGS.tar.trap!.slowMul!);
   });
 
-  it('applies only the strongest slow, falling back to the Gloom Totem once the tar wears off', () => {
+  it('applies only the strongest slow, falling back to a weaker one once the tar wears off', () => {
     const g = game();
-    g.addBuilding('totem', 12, 4, true);
+    g.addBuilding('bonetower', 12, 4, true).relic = 'frost';
     g.addBuilding('tar', 16, 4, true);
     const hero = g.spawnUnit('squire', g.grid.idx(16, 4));
     const walk = (slowMul: number, slowTimer: number) => {
@@ -287,7 +287,7 @@ describe('traps', () => {
     hero.y = 4;
     for (let k = 0; k < 100; k++) g.step(0.05);
     expect(g.tileOf(hero)).toBe(g.grid.idx(13, 4));
-    expect(walk(hero.slowMul, hero.slowTimer)).toBeCloseTo(free * BUILDINGS.totem.attack!.slowMul!);
+    expect(walk(hero.slowMul, hero.slowTimer)).toBeCloseTo(free * RELICS.frost.slowMul);
   });
 
   it('fire vents set every hero close to the vent on fire instead of dealing a flat blow', () => {

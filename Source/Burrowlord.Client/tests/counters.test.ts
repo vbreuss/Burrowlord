@@ -43,7 +43,8 @@ describe('tower counters', () => {
     expect(towerCounters(BUILDINGS.hextower.attack!)).toEqual({ strong: ['armored'], weak: ['warded'], cantHit: ['flying'] });
     expect(towerCounters(BUILDINGS.bonetower.attack!)).toEqual({ strong: [], weak: [], cantHit: [] });
     expect(towerCounters(BUILDINGS.mortar.attack!).strong).toEqual(['groups']);
-    expect(towerCounters({ ...BUILDINGS.totem.attack!, silence: true }).strong).toEqual(['fast', 'healer']);
+    expect(towerCounters({ ...BUILDINGS.totem.attack!, silence: true }).strong, 'fear turns a whole column and costs fast heroes the most ground').toEqual(['groups', 'fast', 'healer']);
+    expect(towerCounters({ ...BUILDINGS.hextower.attack!, ...BUILDINGS.hextower.branches![0].attack }).strong, 'the Curse Spire marks instead of slowing').toEqual(['armored']);
     expect(towerCounters({ ...BUILDINGS.prism.attack!, chain: 0 }).strong, 'a branch that drops the chain no longer counters groups').toEqual(['armored']);
   });
 
@@ -156,6 +157,8 @@ describe('wave warnings', () => {
     expect(waveWarnings(g, wave(['squire'], ['unslowable']))).toEqual([]);
     hex.level = 2;
     hex.branch = 0;
-    expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'the slowing hex specialisation counts').toEqual(['slowsWasted']);
+    expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'the Curse Spire marks instead of slowing').toEqual([]);
+    g.addBuilding('totem', 28, 20, true);
+    expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'the Gloom Totem fears instead of slowing').toEqual([]);
   });
 });

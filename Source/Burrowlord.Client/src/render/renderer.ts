@@ -180,6 +180,8 @@ interface UnitView {
   poison: THREE.Sprite;
   grounded: THREE.Sprite;
   blind: THREE.Sprite;
+  mark: THREE.Sprite;
+  fear: THREE.Sprite;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -1337,6 +1339,8 @@ export class GameRenderer {
       if (view.poison.visible) view.poison.material = this.effects.poisonMaterial(u.statuses.poison!.stacks);
       view.grounded.visible = hasStatus(u, 'grounded');
       view.blind.visible = hasStatus(u, 'blind');
+      view.mark.visible = hasStatus(u, 'mark');
+      view.fear.visible = hasStatus(u, 'fear');
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1436,7 +1440,7 @@ export class GameRenderer {
     poison.renderOrder = 12;
     poison.scale.setScalar(0.3);
     poison.raycast = () => {};
-    const [grounded, blind] = (['grounded', 'blind'] as const).map((kind) => {
+    const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map((kind) => {
       const s = new THREE.Sprite(this.effects.markMaterial(kind));
       s.visible = false;
       s.renderOrder = 12;
@@ -1444,7 +1448,7 @@ export class GameRenderer {
       s.raycast = () => {};
       return s;
     });
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, mark, fear);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1456,6 +1460,8 @@ export class GameRenderer {
     poison.position.y = hush.position.y + 0.35;
     grounded.position.set(-0.35, hush.position.y, 0);
     blind.position.set(0.35, hush.position.y, 0);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    mark.position.set(-0.35, poison.position.y, 0);
+    fear.position.set(0.35, poison.position.y, 0);
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, mark, fear, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }
