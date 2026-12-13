@@ -8,7 +8,7 @@ export enum Tile {
   Fortified,
   /** Hard earth: very slow to dig for everyone. */
   Granite,
-  /** Diggable vein that yields crystal and empowers towers next to it. */
+  /** Diggable vein that yields crystal; the Prism Tower must stand next to it. */
   Crystal,
   /** Impassable; burns anyone standing next to it. */
   Lava,
