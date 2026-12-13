@@ -157,13 +157,15 @@ describe('Doom Gaze', () => {
 });
 
 describe('Abyssal Eye reveal', () => {
-  it('reveals heroes within its range at every level, and none beyond', () => {
+  it('reveals heroes within its range at every level once Hardened, and none beyond', () => {
     for (const branch of [-1, DOOM_GAZE, 1]) {
       const g = game();
       const b = eye(g, branch, 4, 4);
       const near = hero(g, 'scout', 20, 6);
       const far = hero(g, 'scout', 74, 6);
       expect(g.distanceTo(near, b)).toBeLessThanOrEqual(g.towerRange(b));
+      expect(revealed(g, near), 'not before Hardened').toBe(false);
+      b.xp = CONFIG.towerRankXp[CONFIG.traitRank - 1];
       expect(revealed(g, near)).toBe(true);
       expect(revealed(g, far)).toBe(false);
     }
@@ -171,7 +173,8 @@ describe('Abyssal Eye reveal', () => {
 
   it('reveals nothing while unbuilt', () => {
     const g = game();
-    g.addBuilding('eye', 4, 4, false);
+    const b = g.addBuilding('eye', 4, 4, false);
+    b.xp = CONFIG.towerRankXp[CONFIG.traitRank - 1];
     expect(revealed(g, hero(g, 'scout', 10, 6))).toBe(false);
   });
 });

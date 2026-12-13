@@ -48,6 +48,7 @@ const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist ersch
 const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
 const masteredAttack = (kind: BuildingKind, branch: number) => mastered(kind, branch).attack!;
 const masteredShrine = (kind: BuildingKind, branch: number) => mastered(kind, branch).shrine!;
+const trait = (kind: BuildingKind) => BUILDINGS[kind].trait!;
 
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
@@ -91,6 +92,7 @@ export const de: Strings = {
       name: 'Knochenturm',
       text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen. Jeder andere Knochenturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Knochenspitze'],
+      trait: { name: 'Ruhige Hand', text: `+${trait('bonetower').range} Reichweite.` },
       branches: [
         { name: 'Markschütze', mastery: 'Beschießt Helden mit einer Aura, etwa Schildträger und Bannerträger, vor allen anderen.', text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
         {
@@ -103,6 +105,7 @@ export const de: Strings = {
       name: 'Fluchturm',
       text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Großer Fluch'],
+      trait: { name: 'Auftrennen', text: `Seine magischen Treffer ignorieren zusätzlich zu Entwirken ${percent(trait('hextower').ward!)} % mehr Magieschutz.` },
       branches: [
         { name: 'Bannspitze', mastery: `Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
         { name: 'Sturmsauger', mastery: `Sein Blitz springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
@@ -112,6 +115,7 @@ export const de: Strings = {
       name: 'Sporenmörser',
       text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern. Neben Schlamm breiten sich seine Sporen ${mudBoost.splash} Feld weiter aus und vergiften mit ${mudBoost.poison} Ladung mehr.`,
       upgrades: ['Schwerer Mörser'],
+      trait: { name: 'Steilwurf', text: `Trifft Helden schon ab ${trait('mortar').minRange} statt ${BUILDINGS.mortar.attack!.minRange} Feldern Entfernung.` },
       branches: [
         {
           name: 'Seuchenmörser', mastery: `Jeder Treffer gibt jedem Helden ${masteredAttack('mortar', 0).poison} Giftladungen.`,
@@ -127,6 +131,7 @@ export const de: Strings = {
       name: 'Düstertotem',
       text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
       upgrades: ['Tiefe Düsternis'],
+      trait: { name: 'Wachsende Düsternis', text: `+${trait('totem').range} Radius.` },
       branches: [
         { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
         { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
@@ -136,6 +141,7 @@ export const de: Strings = {
       name: 'Geysirturm',
       text: `Muss auf Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
       upgrades: ['Großer Geysir'],
+      trait: { name: 'Durchnässen', text: `Getroffene Helden bleiben ${trait('geyser').wet} s länger nass.` },
       branches: [
         { name: 'Dampfschlot', mastery: `Getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
         { name: 'Strudel', mastery: `Fesselt Helden alle ${masteredAttack('geyser', 1).rootEvery} s.`, text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
@@ -145,6 +151,7 @@ export const de: Strings = {
       name: 'Magmakanone',
       text: `Muss auf Lava stehen, mit offenem Boden daneben für die Gräberlinge, die sie bauen. Feuert Lavageschosse in Gruppen und setzt jeden getroffenen Helden in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Brennende Helden regenerieren nicht und entzünden Helden, die dicht an ihnen stehen, daher am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.`,
       upgrades: ['Magmabatterie'],
+      trait: { name: 'Schlacke', text: `Ein Held, der von seinem Feuer brennt, verliert für alle ${trait('magma').slag!.seconds} s Brennen ${trait('magma').slag!.acid} Rüstung, als Säure. ${acidRule}` },
       branches: [
         { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
         { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
@@ -154,6 +161,7 @@ export const de: Strings = {
       name: 'Prismenturm',
       text: `Muss auf Kristallboden stehen, den eine Kristallader hinterlässt, sobald sie abgegraben ist. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
       upgrades: ['Gebündeltes Prisma'],
+      trait: { name: 'Geteilter Strahl', text: `Sein Licht springt auf ${trait('prism').chain} Helden mehr über. Die Sonnenlanze springt nicht über und gewinnt daher nichts.` },
       branches: [
         { name: 'Lichtbrecher', mastery: `Blendet jeden getroffenen Helden ${masteredAttack('prism', 0).blind} s lang.`, text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf und springt zuerst zu Fliegern.` },
         { name: 'Sonnenlanze', mastery: `Macht ${masteredAttack('prism', 1).flyerMul}× Schaden an Fliegern.`, text: `Ein sengender Strahl, der selbst die Mächtigsten aus ${sunLance.range} Feldern Entfernung fällt und Fliegern ${sunLance.flyerMul}× Schaden macht.` },
@@ -163,6 +171,7 @@ export const de: Strings = {
       name: 'Abgrundauge',
       text: 'Muss am Rand einer Schlucht stehen. Wacht aus großer Ferne und trifft Helden mit Magie, Flieger eingeschlossen.',
       upgrades: ['Offenes Auge'],
+      trait: { name: 'Allsehend', text: 'Enthüllt getarnte Helden in seiner Reichweite, sodass jeder Turm sie angreifen kann; die Schattenkönigin ist eine davon.' },
       branches: [
         {
           name: 'Todesblick', mastery: `Schlägt alle ${masteredAttack('eye', 0).cooldown} s zu.`,
@@ -286,8 +295,8 @@ export const de: Strings = {
     },
     shadow: {
       name: 'Nyx, die Schattenkönigin',
-      trait: 'Unsichtbar: Niemand kann sie angreifen, solange kein Abgrundauge und kein Wachposten sie enthüllt.',
-      buff: `Solange sie lebt, ist jeder Held ihrer Welle, der mehr als ${CHAMPIONS.shadow.buff.strength} Felder von deinem nächsten Turm entfernt ist, getarnt: Niemand kann ihn angreifen, solange kein Abgrundauge und kein Wachposten ihn enthüllt. ${shaken}`,
+      trait: 'Unsichtbar: Niemand kann sie angreifen, solange kein gestähltes Abgrundauge und kein Wachposten sie enthüllt.',
+      buff: `Solange sie lebt, ist jeder Held ihrer Welle, der mehr als ${CHAMPIONS.shadow.buff.strength} Felder von deinem nächsten Turm entfernt ist, getarnt: Niemand kann ihn angreifen, solange kein gestähltes Abgrundauge und kein Wachposten ihn enthüllt. ${shaken}`,
       ability: 'Schleier der Nacht: Sobald sie fällt, ist ihre Welle wieder zu sehen.',
     },
   },
@@ -658,6 +667,7 @@ export const de: Strings = {
     unmanned: (pct) => `unbesetzt · ${pct} % Schaden`,
     towerXp: (xp, next) => (next === undefined ? `${xp} EP` : `${xp} / ${next} EP`),
     rankCapped: 'das nächste Zeitalter hebt die Grenze',
+    traitLocked: (rank) => `Freigeschaltet ab ${rank}`,
     linesCut: (n) => `${n} ${n > 1 ? 'Leitungen' : 'Leitung'} gekappt`,
     noPower: 'Keine Kraft',
     crumbling: ' · zerfällt',

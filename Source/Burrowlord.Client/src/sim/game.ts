@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -372,16 +372,32 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank and a socketed relic come on top. */
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait and a socketed relic come on top. */
   towerAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
     const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
     const mastered = b.level >= 4 ? branch?.mastery?.attack : undefined;
-    const researched = this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded));
+    const researched = this.hardened(b, this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded)));
     const attack = { ...researched, damage: researched.damage * (1 + CONFIG.towerRankDamage * this.towerRank(b)) };
     return b.relic ? withRelic(attack, b.relic) : attack;
+  }
+
+  /** What the tower's trait adds to its attack; Wet and chains only grow on an attack that already has them. */
+  private hardened(b: Building, attack: TowerAttack): TowerAttack {
+    const trait = this.towerTrait(b);
+    if (!trait) return attack;
+    const a = { ...attack, range: attack.range + (trait.range ?? 0) };
+    if (a.minRange && trait.minRange !== undefined) a.minRange = Math.min(a.minRange, trait.minRange);
+    if (a.wet && trait.wet) a.wet += trait.wet;
+    if (a.chain && trait.chain) a.chain += trait.chain;
+    return a;
+  }
+
+  /** The tower's trait once it has reached `CONFIG.traitRank`, otherwise none. */
+  towerTrait(b: Building): TowerTrait | undefined {
+    return this.towerRank(b) >= CONFIG.traitRank ? BUILDINGS[b.kind].trait : undefined;
   }
 
   /** What the terrain next to the tower adds to its attack. */
@@ -424,7 +440,7 @@ export class Game {
     const hero = target && !isBuilding(target) ? target : undefined;
     const ignoredArmor = (b.relic === 'piercer' ? RELICS.piercer.armor : 0) + (this.techs.has('serratedBolts') ? TECH_EFFECTS.serratedBolts.armor : 0);
     const pierce = hero && !magic ? Math.min(ignoredArmor, this.armorOf(hero)) : 0;
-    const unweave = this.techs.has('unweaving') ? TECH_EFFECTS.unweaving.ward : 0;
+    const unweave = (this.techs.has('unweaving') ? TECH_EFFECTS.unweaving.ward : 0) + (this.towerTrait(b)?.ward ?? 0);
     const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic, ward) : raw * links);
     const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
     const inferno = hero && !magic && this.techs.has('inferno') && hasStatus(hero, 'fire') ? TECH_EFFECTS.inferno.damageMul : 1;
@@ -1572,10 +1588,12 @@ export class Game {
     }
   }
 
-  /** Every whole second of `fire` burnt away since `before`: the hero sets the nearest hero beside it alight, then takes the burn through armor and ward. */
+  /** Every whole second of `fire` burnt away since `before`: the hero sets the nearest hero beside it alight, then takes the burn through armor and ward, and Slag from its tower's trait eats its armor. */
   private burn(u: Unit, fire: UnitStatus, before: number): void {
     const seconds = (time: number) => Math.ceil(time - 1e-9);
     const amount = CONFIG.burnDamage * fire.strength * weakness(u, 'fire');
+    const source = this.sourceOf(fire);
+    const slag = source && this.towerTrait(source)?.slag;
     for (let k = seconds(before) - seconds(fire.time); k > 0 && !u.dead; k--) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
       const next = this.units
@@ -1585,7 +1603,8 @@ export class Game {
         ignite(next, this.burnTime());
         this.claim(next, 'fire', fire.source);
       }
-      this.land(u, amount, amount, false, 1, undefined, this.sourceOf(fire));
+      this.land(u, amount, amount, false, 1, undefined, source);
+      if (slag && !u.dead && (fire.burnt = (fire.burnt ?? 0) + 1) % slag.seconds === 0) this.corrode(u, slag.acid);
     }
   }
 

@@ -630,9 +630,9 @@ export function silenced(g: Game, u: Unit): boolean {
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
-/** Stealthy heroes can only be targeted while within the range of a working Abyssal Eye or the reveal reach of a Watch Post. */
+/** Stealthy heroes can only be targeted while within the range of a working tower whose trait reveals, like a Hardened Abyssal Eye, or the reveal reach of a Watch Post. */
 export function revealed(g: Game, u: Unit): boolean {
-  const reach = (b: Building) => (b.kind === 'eye' ? g.towerRange(b) : (BUILDINGS[b.kind].watch?.reveal ?? -1));
+  const reach = (b: Building) => (g.towerTrait(b)?.reveal ? g.towerRange(b) : (BUILDINGS[b.kind].watch?.reveal ?? -1));
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= reach(b));
 }
 

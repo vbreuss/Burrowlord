@@ -358,6 +358,22 @@ export interface BuildingDef {
   shrine?: Shrine;
   /** Reveals stealthy heroes within `reveal`; a thief coming that close sends the idle creatures within `rally` after it. */
   watch?: { reveal: number; rally: number };
+  /** The passive the tower gains at rank `CONFIG.traitRank`, the same for both specialisations. */
+  trait?: TowerTrait;
+}
+
+/**
+ * A tower's Hardened trait: `range` tiles further, `ward` more ignored by its magic hits, its minimum range down to `minRange`, Wet `wet` seconds longer,
+ * `chain` more jumps if it chains at all, `slag.acid` Acid for every `slag.seconds` a hero burns from its fire, and stealthy heroes in its range revealed (`reveal`).
+ */
+export interface TowerTrait {
+  range?: number;
+  ward?: number;
+  minRange?: number;
+  wet?: number;
+  chain?: number;
+  slag?: { seconds: number; acid: number };
+  reveal?: boolean;
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -399,6 +415,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'boneMastery',
+    trait: { range: 2 },
     branches: [
       { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 4.5, acid: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { auraFirst: true } } },
       { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.5, ground: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { multi: 4 } } },
@@ -416,6 +433,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'arcaneMastery',
+    trait: { ward: 0.1 },
     branches: [
       { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { markSpread: 3 } } },
       { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { chain: 4, wetMul: 2 } } },
@@ -434,6 +452,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: true,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     masteredBy: 'boneMastery',
+    trait: { minRange: 2 },
     branches: [
       { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { poison: 3 } } },
       { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 6, acid: 1, siegeStun: 1 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { splash: 3 } } },
@@ -449,6 +468,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 0, range: 7, cooldown: 12, aura: true, fear: 1.5, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
+    trait: { range: 2 },
     branches: [
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { fearedDamage: 0.15 } } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.1 } } },
@@ -466,6 +486,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: true,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
+    trait: { wet: 2 },
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { wet: 6 } } },
       { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { rootEvery: 6 } } },
@@ -483,6 +504,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: true,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     masteredBy: 'boneMastery',
+    trait: { slag: { seconds: 3, acid: 1 } },
     branches: [
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 150 } } },
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 8 } } },
@@ -501,6 +523,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: true,
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     masteredBy: 'arcaneMastery',
+    trait: { chain: 1 },
     branches: [
       { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { blind: 3 } } },
       { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 4.5, range: 20, chain: 0, flyerMul: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { flyerMul: 3 } } },
@@ -518,6 +541,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: true,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     masteredBy: 'arcaneMastery',
+    trait: { reveal: true },
     branches: [
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 7.5 } } },
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
@@ -779,6 +803,8 @@ export const CONFIG = {
   /** Share of max HP each of the `towerRankHpAt` ranks adds. */
   towerRankHp: 0.1,
   towerRankHpAt: [2, 4],
+  /** Rank from which a tower has its trait: Hardened. */
+  traitRank: 3,
   /** Tower XP for every second a hero carries one of these statuses from the tower, or stands silenced in its range; several at once count once. */
   towerStatusXp: 0.05,
   towerXpStatuses: ['slow', 'root', 'blind', 'grounded', 'mark', 'fear'] as StatusKind[],
