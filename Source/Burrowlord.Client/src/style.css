@@ -361,6 +361,18 @@ kbd {
   font-size: 12px;
 }
 
+#scout .mods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-bottom: 8px;
+  padding: 6px 8px;
+  border: 1px solid #ff806066;
+  border-radius: 6px;
+  background: #5a1a1040;
+  font-size: 12px;
+}
+
 #scout .champ {
   display: flex;
   flex-direction: column;
@@ -1064,6 +1076,11 @@ button {
 
 .raid b {
   color: #ffe6b0;
+}
+
+.raid .mod {
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 .raid .timer {

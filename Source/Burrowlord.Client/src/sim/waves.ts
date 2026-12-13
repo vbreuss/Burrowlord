@@ -1,7 +1,7 @@
 import { t } from '../i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG } from './config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, WAVE_MODIFIERS } from './config';
 import type { Game } from './game';
-import type { ChampionId, UnitKind } from './types';
+import type { ChampionId, UnitKind, WaveModifier } from './types';
 
 export interface WaveGroup {
   kind: UnitKind;
@@ -17,6 +17,7 @@ export interface Wave {
   champions: ChampionId[];
   /** The last regular wave, fixed rather than rotated. */
   finale?: boolean;
+  modifiers: WaveModifier[];
 }
 
 interface Spawn {
@@ -25,6 +26,23 @@ interface Spawn {
   hpMul: number;
   champion?: ChampionId;
   speedMul?: number;
+  modifiers: WaveModifier[];
+}
+
+/** Fixes each wave's modifiers by its number alone, without drawing from the game's random stream. */
+function hash(n: number): number {
+  let h = Math.imul(n, 0x9e3779b1);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x85ebca77);
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+function waveModifiers(n: number): WaveModifier[] {
+  if (n < CONFIG.modifiersFrom) return [];
+  const count = Math.min(WAVE_MODIFIERS.length, 1 + Math.floor(Math.max(0, n - CONFIG.waveCount) / CONFIG.endlessModifierEvery));
+  const before = count === 1 ? waveModifiers(n - 1) : [];
+  const pool = WAVE_MODIFIERS.filter((m) => before.length !== 1 || m !== before[0]);
+  return Array.from({ length: count }, (_, k) => pool.splice(hash(n * WAVE_MODIFIERS.length + k) % pool.length, 1)[0]);
 }
 
 /** What each hero costs from a wave's budget, and the wave it first marches in. */
@@ -72,7 +90,7 @@ export function waveFor(n: number): Wave {
   add('squire', Math.floor(rest));
   if (n >= CONFIG.thievesFrom) add('thief', 1 + Math.floor((n - CONFIG.thievesFrom) / 5));
   const champions = n % CONFIG.championEvery === 0 ? [CHAMPION_ORDER[(n / CONFIG.championEvery - 1) % CHAMPION_ORDER.length]] : [];
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMulFor(n), champions };
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMulFor(n), champions, modifiers: waveModifiers(n) };
 }
 
 function hpMulFor(n: number): number {
@@ -90,7 +108,7 @@ function finale(n: number): Wave {
   const groups = unlocked.map((r) => ({ kind: r.kind, count: Math.max(1, Math.floor(share / r.cost)) }));
   for (const [k, g] of groups.entries()) rest -= g.count * unlocked[k].cost;
   groups.find((g) => g.kind === 'squire')!.count += Math.floor(rest);
-  return { number: n, groups, hpMul: hpMulFor(n), champions: [...CHAMPION_ORDER], finale: true };
+  return { number: n, groups, hpMul: hpMulFor(n), champions: [...CHAMPION_ORDER], finale: true, modifiers: waveModifiers(n) };
 }
 
 /**
@@ -163,21 +181,24 @@ export class WaveDirector {
     this.sent++;
     this.nextAt = g.time + CONFIG.waveMaxInterval;
     const speedMul = wave.champions.map((c) => CHAMPIONS[c].waveSpeedMul).find((m) => m !== undefined);
-    for (const c of wave.champions) this.queue.push({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, speedMul });
-    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul });
+    const modifiers = wave.modifiers;
+    for (const c of wave.champions) this.queue.push({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, speedMul, modifiers });
+    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul, modifiers });
     this.spawnTimer = 0;
     g.effect({ type: 'waveStart', number: wave.number, champions: wave.champions });
     const names = wave.champions.map((c) => t().champions[c].name);
     g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names[0]) : t().log.waveMarching(wave.number));
+    if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
   }
 
-  private spawn(g: Game, { kind, wave, hpMul, champion, speedMul }: Spawn): void {
+  private spawn(g: Game, { kind, wave, hpMul, champion, speedMul, modifiers }: Spawn): void {
     const start = g.raidRoute()[0];
     if (start === undefined) return;
     const u = g.spawnUnit(kind, start);
     u.wave = wave;
     u.champion = champion;
     u.speedMul = speedMul;
+    u.modifiers = modifiers;
     u.maxHp = Math.round(u.maxHp * hpMul);
     u.hp = u.maxHp;
     u.stance = 'aggressive';

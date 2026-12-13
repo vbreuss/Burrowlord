@@ -164,6 +164,13 @@ export const de: Strings = {
     piercer: { name: 'Durchbohrerzahn', text: `Seine Treffer ignorieren ${RELICS.piercer.armor} Rüstung.` },
     skyhook: { name: 'Himmelshaken', text: 'Kann Flieger treffen.' },
   },
+  modifiers: {
+    armored: { name: 'Gepanzert', text: `Jeder Held hat ${CONFIG.armoredArmor} mehr Rüstung.` },
+    warded: { name: 'Magiefest', text: `Jeder Held wehrt mindestens ${Math.round(CONFIG.wardedWard * 100)} % des Magieschadens ab.` },
+    unslowable: { name: 'Unaufhaltsam', text: 'Helden ignorieren jede Verlangsamung. Wurzeln halten sie trotzdem fest.' },
+    regenerating: { name: 'Regenerierend', text: `Helden heilen jede Sekunde ${Math.round(CONFIG.regeneratingRate * 100)} % ihrer Gesundheit, außer während sie eine Scherbe tragen.` },
+    hasted: { name: 'Beschleunigt', text: `Helden marschieren ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)} % schneller.` },
+  },
   techs: {
     era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede, den Schemen und den Hexer frei' },
     era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet das Scheusal und stärkere Turmausbauten frei' },
@@ -317,6 +324,7 @@ export const de: Strings = {
     waveMarching: (wave) => `Welle ${wave} marschiert auf deinen Kerker zu!`,
     championWave: (wave, champion) => `Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champion}!`,
     finaleWave: (wave, champions) => `Das Finale! Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champions.slice(0, -1).join(', ')} und ${champions.at(-1)}!`,
+    modifiedWave: (modifiers) => `Diese Welle ist ${modifiers}!`,
     linkFailed: (seed, href) => `Der Link konnte nicht kopiert werden. Teile Karte #${seed}: ${href}`,
     relicDropped: (champion, relic) => `${champion} hat ein Relikt fallen lassen: ${relic}! Ein Gräberling holt es heim, sobald kein Held in der Nähe ist.`,
     relicFetched: (relic, core) => `Ein Gräberling hat das Relikt ${relic} in deinen ${core} gebracht. Wähle einen Turm, um es einzusetzen.`,

@@ -6,11 +6,13 @@ import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit,
 function boost(u: Unit): number {
   if (u.rootTimer > 0) return 0;
   const smoke = u.smokeTimer ? CHAMPIONS[u.champion!].smoke!.speedMul : 1;
-  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * smoke * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  const hasted = u.modifiers?.includes('hasted') ? CONFIG.hastedSpeedMul : 1;
+  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
 /** Slows never stack: a stronger slow takes over, an equal one extends, and a weaker one waits until the current slow has worn off. */
 function slowDown(u: Unit, mul: number, seconds: number): void {
+  if (u.modifiers?.includes('unslowable')) return;
   if (u.slowTimer <= 0 || mul < u.slowMul) {
     u.slowMul = mul;
     u.slowTimer = seconds;
@@ -259,6 +261,8 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   const cost = u.faction === 'hero' ? heroCost(g, u) : walkCost(g);
   if (u.faction === 'keeper' && u.activity !== 'fight') {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
+  } else if (u.modifiers?.includes('regenerating') && !u.shard) {
+    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regeneratingRate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
   if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);

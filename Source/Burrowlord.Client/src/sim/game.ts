@@ -608,8 +608,14 @@ export class Game {
 
   armorOf(u: Unit): number {
     const base = UNIT_STATS[u.kind].armor;
-    if (u.faction === 'hero' || u.kind === 'digling') return base;
+    if (u.faction === 'hero') return base + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0);
+    if (u.kind === 'digling') return base;
     return base + (this.techs.has('hide1') ? 1 : 0) + (this.techs.has('hide2') ? 2 : 0);
+  }
+
+  wardOf(u: Unit): number {
+    const base = UNIT_STATS[u.kind].ward ?? 0;
+    return u.modifiers?.includes('warded') ? Math.max(base, CONFIG.wardedWard) : base;
   }
 
   canAfford(cost: Cost): boolean {
@@ -1351,7 +1357,7 @@ export class Game {
 
   mitigate(target: Entity, raw: number, magic: boolean): number {
     if (isBuilding(target)) return raw;
-    return magic ? raw * (1 - (UNIT_STATS[target.kind].ward ?? 0)) : Math.max(1, raw - this.armorOf(target));
+    return magic ? raw * (1 - this.wardOf(target)) : Math.max(1, raw - this.armorOf(target));
   }
 
 /** A hero that reaches the Ember Core tears out a shard of it and runs for the portal; the Core only loses that HP if the shard gets through. Once all of the Core is out in shards, latecomers leave empty-handed. */
