@@ -513,6 +513,49 @@ kbd {
   color: var(--text-dim);
 }
 
+#advice {
+  position: absolute;
+  top: 62px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 10px 12px 12px;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+#advice small {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #a8b8a0;
+}
+
+#advice b {
+  font-size: 15px;
+  color: #ffe0b8;
+}
+
+#advice p {
+  margin: 0;
+  color: var(--text);
+}
+
+#advice .counter {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+#advice .row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 4px;
+}
+
 #scout .groove {
   flex: none;
   margin: 12px 0;
@@ -2347,6 +2390,55 @@ button {
 
 #intro .keys > b {
   max-width: none;
+}
+
+#intro .part {
+  display: contents;
+}
+
+#intro .how {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+#intro .how small {
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #a8b8a0;
+}
+
+#intro .how .dots {
+  display: flex;
+  gap: 6px;
+}
+
+#intro .how .dots i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a6a4a;
+}
+
+#intro .how .dots i.on {
+  background: var(--soul);
+  box-shadow: 0 0 6px var(--soul);
+}
+
+#intro .how .row {
+  display: flex;
+  gap: 8px;
+}
+
+#intro .btn.link {
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  color: #a8b8a0;
+  text-decoration: underline;
 }
 
 #intro .langs {
