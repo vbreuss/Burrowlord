@@ -75,6 +75,7 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   warlock: icon('warlock'),
   horror: icon('horror'),
   fiend: icon('fiend'),
+  skeleton: icon('skeleton'),
   squire: icon('squire'),
   archer: icon('archer'),
   priest: icon('priest'),

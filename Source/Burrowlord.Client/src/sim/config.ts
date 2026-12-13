@@ -39,6 +39,8 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   warlock: { faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 9, speed: 3.4, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
   horror: { faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 3, speed: 2.8, cooldown: 1.8, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
   fiend: { faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 4.8, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
+  /** Risen by Raise Dead; its HP and damage are set from the hero it rose from. */
+  skeleton: { faction: 'keeper', hp: 1, damage: 1, armor: 0, range: melee, speed: 3.6, cooldown: 1, pop: 0, cost: {}, trainTime: 0, souls: 0 },
   squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 3.2, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
   archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 3.6, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
   priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 3.2, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
@@ -184,6 +186,10 @@ export interface TowerAttack {
   mark?: number;
   /** Seconds the hit heroes stay Feared, walking back along their road. */
   fear?: number;
+  /** Ignores range and sight: fires at the hero with the most HP left anywhere on the map. */
+  global?: boolean;
+  /** Hits harder the more HP the target is missing, and reaps extra souls from the nearly dead it kills. */
+  reap?: boolean;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -373,7 +379,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 4.5 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 6, global: true, reap: true } },
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 } },
     ],
   },
@@ -592,6 +598,15 @@ export const CONFIG = {
   poisonHealMul: 0.5,
   /** Damage multiplier on a Marked hero, for every source. */
   markDamageMul: 1.25,
+  /** Reaping damage grows by the share of HP the target is missing, up to this multiplier. */
+  reapMaxMul: 2,
+  /** A reaping kill on a hero below this share of its max HP yields `reapSoulMul` times the souls. */
+  reapSoulBelow: 0.15,
+  reapSoulMul: 1.5,
+  /** A Marked hero that dies rises as a skeleton with this share of its max HP and damage for `raiseDeadTime` seconds, unless a living Priest stands within `raiseDeadPriestRange` tiles. */
+  raiseDeadShare: 0.5,
+  raiseDeadTime: 15,
+  raiseDeadPriestRange: 7,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,

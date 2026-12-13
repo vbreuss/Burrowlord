@@ -634,6 +634,7 @@ export class Game {
   }
 
   damageOf(u: Unit): number {
+    if (u.raised) return u.raised.damage;
     const base = UNIT_STATS[u.kind].damage;
     if (base <= 0) return 0;
     if (u.faction === 'hero') return base + Math.floor(this.time * CONFIG.heroDamageGrowth);
@@ -924,7 +925,7 @@ export class Game {
   orderGarrison(ids: number[], towerId: number): number {
     const target = this.building(towerId);
     if (!target || target.faction !== 'keeper' || !BUILDINGS[target.kind].garrison) return 0;
-    const units = this.commandable(ids);
+    const units = this.commandable(ids).filter((u) => !u.raised);
     let sent = 0;
     for (const tower of this.openTowersNear(target)) {
       for (const u of units.splice(0, this.towerRoom(tower))) {
@@ -1193,7 +1194,7 @@ export class Game {
   pickUp(id: number): boolean {
     const k = this.units.findIndex((u) => u.id === id);
     const u = this.units[k];
-    if (!u || u.dead || u.faction !== 'keeper' || this.hand.length >= CONFIG.handCapacity) return false;
+    if (!u || u.dead || u.faction !== 'keeper' || u.raised || this.hand.length >= CONFIG.handCapacity) return false;
     this.units.splice(k, 1);
     u.path = [];
     u.activity = 'idle';
@@ -1231,6 +1232,11 @@ export class Game {
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
+      if (u.raised && (u.raised.time -= dt) <= 0) {
+        u.dead = true;
+        this.effect({ type: 'death', id: u.id, x: u.x, y: u.y, kind: u.kind, faction: u.faction, souls: 0 });
+        continue;
+      }
       const fire = u.statuses.fire;
       const burning = fire?.time ?? 0;
       if (hasStatus(u, 'poison')) {
@@ -1463,14 +1469,22 @@ export class Game {
     if (!isBuilding(attacker) && misses(attacker)) return;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, magic);
-    this.land(target, raw, amount, magic);
+    const reaped = isBuilding(attacker) && this.towerAttack(attacker)?.reap && !isBuilding(target) ? target : null;
+    if (!reaped) return this.land(target, raw, amount, magic);
+    const mul = this.reapMul(reaped);
+    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1);
   }
 
-  /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit. */
-  land(target: Entity, raw: number, amount: number, magic: boolean): void {
+  /** Reaping adds 1 % damage for every 1 % of HP the target is missing. */
+  reapMul(u: Unit): number {
+    return Math.min(CONFIG.reapMaxMul, 2 - u.hp / u.maxHp);
+  }
+
+  /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. */
+  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1): void {
     const { x, y } = this.center(target);
     this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
-    this.damage(target, amount);
+    this.damage(target, amount, soulMul);
   }
 
   mitigate(target: Entity, raw: number, magic: boolean): number {
@@ -1616,7 +1630,7 @@ export class Game {
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
   }
 
-  damage(target: Entity, amount: number): void {
+  damage(target: Entity, amount: number, soulMul = 1): void {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
@@ -1631,7 +1645,8 @@ export class Game {
     }
     if (isBuilding(target) && target.faction === 'keeper' && BUILDINGS[target.kind].attack) return this.ruin(target);
     target.dead = true;
-    const souls = isBuilding(target) ? (BUILDINGS[target.kind].souls ?? 0) : target.faction === 'hero' ? UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0) : 0;
+    const base = isBuilding(target) ? (BUILDINGS[target.kind].souls ?? 0) : target.faction === 'hero' ? UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0) : 0;
+    const souls = Math.round(base * soulMul);
     this.effect({ type: 'death', id: target.id, ...this.center(target), kind: target.kind, faction: target.faction, souls });
     if (isBuilding(target)) {
       this.earn('souls', souls);
@@ -1649,10 +1664,20 @@ export class Game {
         this.dropRelic(target, kind);
         this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'info', { x: target.x, y: target.y });
       }
+      if (hasStatus(target, 'mark')) this.raiseDead(target);
     } else {
       if (target.relic) this.dropRelic(target, target.relic);
       this.log(t().log.creatureKilled(unitName(target)), 'routine', { x: target.x, y: target.y });
     }
+  }
+
+  /** The slain Marked hero rises as a skeleton fighting for the keeper, unless a living Priest is close enough to lay it to rest. */
+  private raiseDead(hero: Unit): void {
+    if (this.heroes().some((p) => p.kind === 'priest' && Math.hypot(p.x - hero.x, p.y - hero.y) <= CONFIG.raiseDeadPriestRange)) return;
+    const s = this.spawnUnit('skeleton', this.tileOf(hero));
+    if (!this.grid.isWalkable(this.tileOf(s))) this.evict(s);
+    s.hp = s.maxHp = hero.maxHp * CONFIG.raiseDeadShare;
+    s.raised = { damage: this.damageOf(hero) * CONFIG.raiseDeadShare, time: CONFIG.raiseDeadTime };
   }
 
   private dropRelic(at: Point, kind: RelicKind): void {

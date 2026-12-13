@@ -22,6 +22,7 @@ const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
+const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
 const dread = BUILDINGS.totem.branches![0].attack;
 const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
@@ -76,7 +77,7 @@ export const de: Strings = {
       text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Großer Fluch'],
       branches: [
-        { name: 'Bannspitze', text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift.` },
+        { name: 'Bannspitze', text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
         { name: 'Sturmsauger', text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
@@ -133,7 +134,10 @@ export const de: Strings = {
       text: 'Wacht aus großer Ferne und trifft Helden mit Magie, Flieger eingeschlossen.',
       upgrades: ['Offenes Auge'],
       branches: [
-        { name: 'Todesblick', text: 'Vernichtet einen Helden nach dem anderen.' },
+        {
+          name: 'Todesblick',
+          text: `Sieht die ganze Karte: Alle ${doomGaze.cooldown} s trifft er den Helden mit den meisten verbliebenen LP, wo immer er ist, mit ${doomGaze.damage} magischem Schaden. Er erntet: +1 % Schaden für jedes 1 % LP, das dem Ziel fehlt, und ein Todesstoß gegen einen Helden unter ${percent(CONFIG.reapSoulBelow)} % LP bringt ${percent(CONFIG.reapSoulMul - 1)} % mehr Seelen.`,
+        },
         { name: 'Sturmauge', text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
       ],
     },
@@ -155,6 +159,7 @@ export const de: Strings = {
     warlock: { name: 'Hexer', text: 'Schleudert magische Blitze aus der Ferne: Sie ignorieren Rüstung und treffen Flieger.' },
     horror: { name: 'Scheusal', text: `Eine langsame, riesige Wand aus Fleisch. Braucht ${UNIT_STATS.horror.pop} Bevölkerungsplätze.` },
     fiend: { name: 'Unhold', text: `Ein Elitedämon. Braucht ${UNIT_STATS.fiend.pop} Bevölkerungsplätze.` },
+    skeleton: { name: 'Skelett', text: `Ein gezeichneter Held, von den Toten erweckt. Kämpft ${CONFIG.raiseDeadTime} s lang für dich und zerfällt dann. Braucht keinen Bevölkerungsplatz und frisst nichts.` },
     squire: { name: 'Knappe', text: 'Einfacher Fußsoldat: die Masse jeder Welle.' },
     archer: { name: 'Bogenschütze', text: 'Beschießt deine Kreaturen und Gebäude aus der Ferne.' },
     priest: { name: 'Priester', text: 'Heilt andere Helden.' },
@@ -575,6 +580,8 @@ export const de: Strings = {
       preferFlyers: 'springt zuerst zu Fliegern',
       mark: (s) => `zeichnet ${s} s`,
       fear: (s) => `ängstigt ${s} s`,
+      global: 'ganze Karte',
+      reap: 'erntet',
     },
 
     heroTraits: {

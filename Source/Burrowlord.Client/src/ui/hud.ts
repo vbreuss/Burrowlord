@@ -122,6 +122,8 @@ function attackTraits(a: TowerAttack): string[] {
     a.preferFlyers ? tr.preferFlyers : '',
     a.mark ? tr.mark(a.mark) : '',
     a.fear ? tr.fear(a.fear) : '',
+    a.global ? tr.global : '',
+    a.reap ? tr.reap : '',
   ].filter(Boolean);
 }
 

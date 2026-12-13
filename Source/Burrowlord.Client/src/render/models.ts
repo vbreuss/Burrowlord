@@ -343,6 +343,24 @@ function fiend(): UnitModel {
   return { root, height: 1.3 };
 }
 
+function skeleton(): UnitModel {
+  const root = new THREE.Group();
+  const bone = mat(0xe6dcc4, { roughness: 0.8 });
+  root.add(part(geo(THREE.CylinderGeometry, 0.035, 0.035, 0.5, 6), bone, 0, 0.7, 0));
+  for (let k = 0; k < 3; k++) root.add(part(geo(THREE.TorusGeometry, 0.15 - k * 0.02, 0.02, 6, 16), bone, 0, 0.85 - k * 0.1, 0).rotateX(Math.PI / 2));
+  root.add(part(geo(THREE.SphereGeometry, 0.15, 12, 10), bone, 0, 1.08, 0.02));
+  for (const side of [-1, 1]) {
+    const leg = part(geo(THREE.CylinderGeometry, 0.03, 0.03, 0.48, 6), bone, side * 0.09, 0.24, 0);
+    leg.rotation.z = side * 0.08;
+    root.add(leg);
+    const arm = part(geo(THREE.CylinderGeometry, 0.025, 0.025, 0.45, 6), bone, side * 0.2, 0.7, 0.03);
+    arm.rotation.z = side * 0.25;
+    root.add(arm);
+  }
+  eyes(root, 1.1, 0.13, 0.055, 0.035, 0x66ffcc);
+  return { root, height: 1.25 };
+}
+
 function priest(): UnitModel {
   const root = robed(0xe8e4d8, 0xe0b090, 0x66ccff);
   root.add(part(geo(THREE.TorusGeometry, 0.13, 0.015, 6, 24), mat(0xffd860, { emissive: 0xffc030, emissiveIntensity: 1.5 }), 0, 1.0, 0));
@@ -365,6 +383,8 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
       return horror();
     case 'fiend':
       return fiend();
+    case 'skeleton':
+      return skeleton();
     case 'squire':
       return squire();
     case 'archer':
