@@ -297,6 +297,11 @@ export class Game {
     return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
   }
 
+  /** Seconds a Digling works the farm for one harvest. */
+  farmWork(b: Building): number {
+    return CONFIG.farmWork / (this.levelBonus(b)?.harvestMul ?? 1);
+  }
+
   /** The upgrade steps the building has completed, in order. */
   reachedUpgrades(b: Building): UpgradeDef[] {
     return BUILDINGS[b.kind].upgrades?.slice(0, b.level - 1) ?? [];
@@ -757,7 +762,7 @@ export class Game {
   }
 
   carryCap(r: Resource): number {
-    return CONFIG.carry[r] * (this.techs.has('bigPacks') ? 1.5 : 1);
+    return CONFIG.carry[r] * (this.techs.has('ladenPacks') ? 2 : this.techs.has('bigPacks') ? 1.5 : 1);
   }
 
   farmYield(r: Resource): number {
@@ -1086,6 +1091,13 @@ export class Game {
     const b = this.building(buildingId);
     if (!b || b.dead || !this.hasTargetMode(b)) return false;
     b.target = TARGET_MODES[(TARGET_MODES.indexOf(b.target) + 1) % TARGET_MODES.length];
+    return true;
+  }
+
+  togglePriority(buildingId: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm) return false;
+    b.priority = !b.priority;
     return true;
   }
 

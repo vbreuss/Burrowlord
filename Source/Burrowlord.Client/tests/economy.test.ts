@@ -87,7 +87,7 @@ describe('resource tiers', () => {
     items.push({ name: text.name, era: def.era, cost: def.cost });
     for (const u of def.trains ?? []) unitEra.set(u, def.era);
     (def.upgrades ?? []).forEach((up, k) => {
-      items.push({ name: text.upgrades![k], era: up.era, cost: up.cost });
+      if (!def.farm) items.push({ name: text.upgrades![k], era: up.era, cost: up.cost });
       for (const u of up.trains ?? []) unitEra.set(u, up.era);
     });
     (def.branches ?? []).forEach((branch, k) => items.push({ name: text.branches![k].name, era: branch.era, cost: branch.cost }));
@@ -98,5 +98,12 @@ describe('resource tiers', () => {
   it.each(items)('$name costs its era’s advanced resource and none from other eras', ({ era, cost }) => {
     const rare = RESOURCES.filter((r) => RESOURCE_ERA[r] > 1 && (cost[r] ?? 0) > 0).map((r) => RESOURCE_ERA[r]);
     expect(rare, 'era 1 is built from stone, fungus and gold alone; each later era needs exactly its own rare resource').toEqual(era === 1 ? [] : [era]);
+  });
+
+  it.each(KEEPER_BUILDINGS.filter((kind) => BUILDINGS[kind].farm))('%s upgrades cost basic resources, and souls from Era 3 on', (kind) => {
+    for (const up of BUILDINGS[kind].upgrades!) {
+      const rare = RESOURCES.filter((r) => RESOURCE_ERA[r] > 1 && (up.cost[r] ?? 0) > 0);
+      expect(rare, `the Era ${up.era} upgrade`).toEqual(up.era >= 3 ? ['souls'] : []);
+    }
   });
 });

@@ -2116,7 +2116,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
  */
 export function buildingStage(kind: BuildingKind, level: number, branch: number, era: number): number {
   const def = BUILDINGS[kind];
-  const stage = def.branches ? (level >= 3 ? 2 + Math.max(0, branch) : level - 1) : def.upgrades ? level - 1 : era - def.era;
+  const stage = def.branches ? (level >= 3 ? 2 + Math.max(0, branch) : level - 1) : def.upgrades && !def.farm ? level - 1 : era - def.era;
   return Math.max(0, Math.min(STAGES[kind].length - 1, stage));
 }
 
