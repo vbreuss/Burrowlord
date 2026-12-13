@@ -95,8 +95,29 @@ describe('the save slot', () => {
     const storage = memoryStorage();
     const game = playedGame();
     expect(writeSave(storage, game, 'b1')).toBe(true);
-    expect(peekSave(storage, 'b1')).toEqual({ seed: 4242, wave: game.waves!.sent });
+    expect(peekSave(storage, 'b1')).toEqual({ seed: 4242, wave: game.waves!.sent, difficulty: 'medium' });
     expect(snapshot(loadSave(storage, 'b1')!)).toBe(snapshot(game));
+  });
+
+  it('keeps the difficulty of a run, and reads a save from before there were difficulties as medium', () => {
+    const storage = memoryStorage();
+    const hard = Game.create(77, { difficulty: 'hard' });
+    writeSave(storage, hard, 'b1');
+    expect(peekSave(storage, 'b1')!.difficulty).toBe('hard');
+    const restored = loadSave(storage, 'b1')!;
+    expect(restored.level()).toBe('hard');
+    expect(restored.waves!.next).toEqual(hard.waves!.next);
+
+    const stored = JSON.parse(storage.getItem(SAVE_KEY)!);
+    delete stored.difficulty;
+    delete stored.data.root.$o.difficulty;
+    const waves = Object.values(stored.data.root.$o).find((v) => (v as { $c?: string }).$c === 'WaveDirector') as { $o: Record<string, unknown> };
+    delete waves.$o.difficulty;
+    storage.setItem(SAVE_KEY, JSON.stringify(stored));
+    expect(peekSave(storage, 'b1')!.difficulty).toBe('medium');
+    const old = loadSave(storage, 'b1')!;
+    expect(old.level()).toBe('medium');
+    expect(old.waves!.next).toEqual(Game.create(77).waves!.next);
   });
 
   it('rejects and removes a save from another build, whose game code may no longer fit it', () => {

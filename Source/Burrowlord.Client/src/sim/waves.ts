@@ -1,8 +1,8 @@
 import { t } from '../i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from './config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, DIFFICULTY, UNIT_STATS, WAVE_MODIFIERS } from './config';
 import { warningText, waveWarnings } from './counters';
 import type { Game } from './game';
-import type { ChampionId, UnitKind, WaveModifier } from './types';
+import type { ChampionId, Difficulty, UnitKind, WaveModifier } from './types';
 
 export interface WaveGroup {
   kind: UnitKind;
@@ -66,9 +66,9 @@ export function waveBudget(n: number): number {
   return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
 }
 
-/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`). */
-export function waveTarget(n: number): number {
-  return CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
+/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`), scaled by the difficulty. */
+export function waveTarget(n: number, difficulty: Difficulty = 'medium'): number {
+  return DIFFICULTY[difficulty].waves * CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
 }
 
 /**
@@ -76,14 +76,14 @@ export function waveTarget(n: number): number {
  * afterwards a rotation through everything unlocked but the Squire) takes half the budget, archers a third of what is left of it, though neither more than
  * that share of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its theme, champions or modifiers.
  */
-export function waveFor(n: number): Wave {
+export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const hpMul = hpMulFor(n);
   const champions = championsFor(n);
   const modifiers = waveModifiers(n);
   const armor = (modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + champions.reduce((s, c) => s + (CHAMPIONS[c].buff.status === 'bulwark' ? CHAMPIONS[c].buff.strength : 0), 0);
   const absorb = modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0;
   const strength = (kind: UnitKind, mul = 1) => (UNIT_STATS[kind].hp * hpMul * mul * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + absorb;
-  let rest = waveTarget(n) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
+  let rest = waveTarget(n, difficulty) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
   const thieves = n >= CONFIG.thievesFrom ? 1 + Math.floor((n - CONFIG.thievesFrom) / 5) : 0;
   rest -= thieves * strength('thief');
   const groups = new Map<UnitKind, number>();
@@ -117,10 +117,10 @@ function championsFor(n: number): ChampionId[] {
 }
 
 /** Heroes the first `waves` waves send, champions included. */
-export function heroesSent(waves: number): number {
+export function heroesSent(waves: number, difficulty: Difficulty = 'medium'): number {
   let n = 0;
   for (let k = 1; k <= waves; k++) {
-    const wave = waveFor(k);
+    const wave = waveFor(k, difficulty);
     n += wave.champions.length + wave.groups.reduce((s, g) => s + g.count, 0);
   }
   return n;
@@ -147,8 +147,11 @@ export class WaveDirector {
   /** How many cleared waves have been announced as effects. */
   private reported = 0;
 
+  /** Missing from saves made before there were difficulties; `waveFor` then plays medium. */
+  constructor(readonly difficulty: Difficulty = 'medium') {}
+
   get next(): Wave {
-    return waveFor(this.sent + 1);
+    return waveFor(this.sent + 1, this.difficulty);
   }
 
   /** Waves sent none of whose heroes are still alive, swallowed ones included, or waiting to come through the portal. */

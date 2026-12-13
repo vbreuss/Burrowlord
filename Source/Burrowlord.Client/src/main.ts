@@ -7,6 +7,7 @@ import { fixedSteps, nextSpeed, STEP } from './loop';
 import { GameRenderer } from './render/renderer';
 import { clearSave, loadSave, peekSave, writeSave } from './save-slot';
 import { Game } from './sim/game';
+import { DIFFICULTIES, type Difficulty } from './sim/types';
 import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
 import { initialScale, nextScale, UI_SCALE_KEY } from './ui/scale';
@@ -20,6 +21,9 @@ const stress = debug && new URLSearchParams(location.search).has('stress');
 const STRESS_SEED = 424242;
 const DEBUG_RESOURCES = { gold: 99999, stone: 99999, iron: 99999, fungus: 99999, souls: 99999, crystal: 99999 };
 const LANGUAGE_KEY = 'burrowlord.language';
+/** The difficulty last picked for a new run; Easy until the player picks one. */
+const DIFFICULTY_KEY = 'burrowlord.difficulty';
+const isDifficulty = (v: unknown): v is Difficulty => DIFFICULTIES.includes(v as Difficulty);
 
 function applyLanguage(lang: Language): void {
   setLanguage(lang);
@@ -35,20 +39,25 @@ applyUiScale();
 // A long-press on a touch screen raises the context menu anywhere in the game, not only on the map.
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
-/** Puts the seed into the address bar, so the URL is always a link to the map being played. */
-function showSeed(seed: number): void {
+/** Puts the seed and difficulty into the address bar, so the URL is always a link to the run being played. */
+function showRun(game: Game): void {
   const url = new URL(location.href);
-  url.searchParams.set('seed', String(seed));
+  url.searchParams.set('seed', String(game.seed));
+  url.searchParams.set('difficulty', game.level());
   history.replaceState(null, '', url);
 }
 
-function createGame(seed: number): Game {
-  showSeed(seed);
-  return Game.create(seed, { objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1', resources: debug ? DEBUG_RESOURCES : undefined });
+function createGame(seed: number, difficulty: Difficulty): Game {
+  const game = Game.create(seed, { difficulty, objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1', resources: debug ? DEBUG_RESOURCES : undefined });
+  showRun(game);
+  return game;
 }
 
-const linked = Number(new URLSearchParams(location.search).get('seed'));
-let game = createGame(stress ? STRESS_SEED : Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
+const params = new URLSearchParams(location.search);
+const linked = Number(params.get('seed'));
+const storedDifficulty = localStorage.getItem(DIFFICULTY_KEY);
+let difficulty: Difficulty = isDifficulty(params.get('difficulty')) ? (params.get('difficulty') as Difficulty) : isDifficulty(storedDifficulty) ? storedDifficulty : 'easy';
+let game = createGame(stress ? STRESS_SEED : Number.isInteger(linked) && linked > 0 ? linked : randomSeed(), difficulty);
 if (stress) stressScenario(game);
 let paused = false;
 /** Seconds of game time between autosaves, on top of the one at every wave launch. */
@@ -92,15 +101,23 @@ const input = new Input(renderer, () => game, togglePause, () => setSpeed(nextSp
 if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
 if (stress) input.introOpen = false;
 const hudActions = {
-  newGame: (seed = randomSeed()) => {
+  newGame: (seed = randomSeed(), level = difficulty) => {
     clearSave(localStorage);
     savedRun = null;
     lastSave = { time: 0, wave: 0 };
-    game = createGame(seed);
+    game = createGame(seed, level);
     renderer.setGame(game);
     input.newGame();
     input.introOpen = true;
     paused = false;
+  },
+  /** Picks the difficulty of new runs; the run waiting behind the start screen, untouched and never saved, is made afresh on the same map. */
+  setDifficulty: (level: Difficulty) => {
+    difficulty = level;
+    localStorage.setItem(DIFFICULTY_KEY, level);
+    if (!input.introOpen || game.time > 0) return;
+    game = createGame(game.seed, level);
+    renderer.setGame(game);
   },
   togglePause,
   setSpeed,
@@ -130,7 +147,7 @@ const hudActions = {
     savedRun = null;
     if (!restored) return;
     game = restored;
-    showSeed(game.seed);
+    showRun(game);
     renderer.setGame(game);
     input.newGame();
     input.introOpen = false;

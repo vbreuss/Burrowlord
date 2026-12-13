@@ -64,6 +64,17 @@ describe('best score store', () => {
     expect(bestScore(s, 7)).toBe(900);
   });
 
+  it('keeps a best of its own for every difficulty, the older bests counting as medium', () => {
+    const s = memory();
+    s.setItem(BEST_KEY, JSON.stringify({ 7: [400, 1] }));
+    expect(bestScore(s, 7, 'medium'), 'a best from before there were difficulties').toBe(400);
+    expect(bestScore(s, 7, 'hard')).toBeNull();
+    expect(recordBest(s, 7, 300, 'hard')).toEqual({ best: 300, previous: null });
+    expect(recordBest(s, 7, 900, 'easy')).toEqual({ best: 900, previous: null });
+    expect(bestScore(s, 7, 'medium'), 'other levels leave it alone').toBe(400);
+    expect(bestScore(s, 7, 'hard')).toBe(300);
+  });
+
   it('forgets the least recently played seeds beyond its cap', () => {
     const s = memory();
     for (let seed = 1; seed <= 60; seed++) recordBest(s, seed, seed);

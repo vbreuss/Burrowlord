@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
 import type { NudgeId } from '../sim/tips';
 import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
@@ -721,7 +721,6 @@ export const en = {
     language: 'Language',
     showGoals: 'Show goals',
     seedTitle: 'The same number always makes the same map and waves.',
-    copyLink: (seed: number): string => `Copy link to map #${seed}`,
     linkCopied: '✓ Link copied',
     restart: 'Restart this map',
     quit: 'End run',
@@ -732,7 +731,6 @@ export const en = {
     wallText:
       `Drag over open floor to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the red road to force a detour; heroes can still tunnel through, just slowly. Heroes jammed in a narrow way dig its sides wider; fortified sides take them ${CONFIG.fortifiedDigMul}× as long, so the choke stays narrow. Diglings do the work; drag again to cancel. Right-click when done.`,
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
-    goalsTitle: 'Rise, Burrowlord',
     goalsDone: 'Your dungeon stands.',
     goalsRule: 'Heroes who reach the Core tear out a shard of it, Thieves raid your stores: catch them before they reach their portal.',
     goalsTab: 'Goals',
@@ -741,14 +739,14 @@ export const en = {
     pause: 'Pause',
     speedTitle: 'Game speed',
     speedText: 'Runs the game up to three times as fast. Pausing keeps the speed.',
-    introGoal: 'Protect your Core from the heroes for as long as you can. The waves never stop, and each is harder than the last.',
-    introKeys: [
-      ['Drag over earth', 'dig'],
-      ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'build'],
-      ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'cast spells'],
-      ['<kbd>Space</kbd> · <kbd>H</kbd>', 'pause · goals and help'],
-    ],
+    introGoal: 'Dig deep. Hold out.',
     begin: 'Begin',
+    difficulty: 'Difficulty',
+    difficulties: {
+      easy: { name: 'Easy', text: `Waves ${percent(1 - DIFFICULTY.easy.waves)}% weaker, heroes slower to hit harder, ${percent(DIFFICULTY.easy.resources - 1)}% more to start with. For learning the game.` },
+      medium: { name: 'Medium', text: 'The waves and the start as the game is balanced.' },
+      hard: { name: 'Hard', text: `Waves ${percent(DIFFICULTY.hard.waves - 1)}% stronger, heroes quicker to hit harder, ${percent(1 - DIFFICULTY.hard.resources)}% less to start with.` },
+    },
     howTitle: 'How it works',
     how: [
       ['Your Ember Core', 'Heroes come out of their portal in waves and march on your Core. Each one that reaches it tears out a shard and runs back: catch it on the way, or the Core loses HP. When the Core falls, the run is over.'],
@@ -763,10 +761,12 @@ export const en = {
     howDone: 'To the dungeon',
     controlsTitle: 'Controls',
     tips: 'Tips',
-    tipsOn: 'On',
-    tipsOff: 'Off',
+    on: 'On',
+    off: 'Off',
     advice: { newDefence: 'You can build this now', tip: 'Tip', showMe: 'Show me', gotIt: 'Got it' },
-    continueRun: (seed: number, wave: number): string => `Continue run · map #${seed} · wave ${wave}`,
+    continueRun: 'Continue',
+    savedRun: (seed: number, wave: number, difficulty: string): string => `Map #${seed}, wave ${wave}, ${difficulty}`,
+    orNewRun: 'Or start a new run',
     newRun: 'New run',
     unpowered: (n: number): string => `${n} unpowered`,
     cut: (n: number): string => `${n} cut`,
@@ -780,12 +780,12 @@ export const en = {
     defeat: 'Defeat',
     abandonedText: (waves: number): string => `You left your dungeon to the heroes after ${waves} ${waves === 1 ? 'wave' : 'waves'}.`,
     lostText: (core: string, waves: number): string => `The heroes destroyed your ${core}. You survived ${waves} ${waves === 1 ? 'wave' : 'waves'}.`,
-    stats: { score: 'Score', waves: 'Waves', time: 'Time', map: 'Map' },
+    stats: { score: 'Score', waves: 'Waves', time: 'Time', map: 'Map', difficulty: 'Difficulty' },
     report: {
       copyResult: 'Copy result',
       copied: '✓ Copied!',
       copyManually: 'Copy this text:',
-      share: (seed: number, score: number, wave: number, url: string): string => `Burrowlord · map #${seed} · ${score} points (wave ${wave}) · ${url}`,
+      share: (seed: number, difficulty: string, score: number, wave: number, url: string): string => `Burrowlord · map #${seed} · ${difficulty} · ${score} points (wave ${wave}) · ${url}`,
       best: (score: number): string => `Best on this map: ${score}`,
       newBest: 'New best!',
       worstWave: (wave: number, hp: number): string => `worst: wave ${wave} (−${hp})`,

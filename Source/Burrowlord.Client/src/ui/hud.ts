@@ -10,7 +10,7 @@ import { OBJECTIVES } from '../sim/objectives';
 import { nextTip, type NudgeId, type Tip } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
+import { DIFFICULTIES, RESOURCES, Tile, type Building, type Difficulty, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { bestScore, recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import { TwoStep } from './confirm';
@@ -262,8 +262,12 @@ export class Hud {
   private adviceKey = '';
   /** The whole second of play the tips were last looked through: finding a spot on terrain is too costly for every frame. */
   private adviceCheckedAt = -1;
-  /** The "How it works" page the intro card shows, or null for the intro itself; the pages open by themselves until read once. */
-  private howPage: number | null = localStorage.getItem(HOW_SEEN_KEY) === '1' ? null : 0;
+  /** The "How it works" page on show over the start screen, or null; Begin opens the pages until they have been read once. */
+  private howPage: number | null = null;
+  /** Whether the run starts once the pages are done: true when Begin opened them, false when the start screen's link did. */
+  private howThenPlay = false;
+  /** Whether the camera is framed for the start screen, with the Core to the right of its column. */
+  private framedForStart = false;
   private howKey = '';
   private goalsDoneAt = -1;
   /** Set once finished goals have lingered and closed the side panel, so it is closed only once. */
@@ -316,7 +320,8 @@ export class Hud {
     private readonly renderer: GameRenderer,
     getGame: () => Game,
     private readonly actions: {
-      newGame: (seed?: number) => void;
+      newGame: (seed?: number, difficulty?: Difficulty) => void;
+      setDifficulty: (difficulty: Difficulty) => void;
       togglePause: () => void;
       setSpeed: (speed: number) => void;
       toggleMusic: () => void;
@@ -325,7 +330,7 @@ export class Hud {
       setLanguage: (lang: Language) => void;
       cycleUiScale: () => void;
       /** The saved run the intro card can offer to continue, if any. */
-      savedRun: () => { seed: number; wave: number } | null;
+      savedRun: () => { seed: number; wave: number; difficulty: Difficulty } | null;
       continueRun: () => void;
     },
   ) {
@@ -349,7 +354,7 @@ export class Hud {
         <button class="ctl" data-el="pause" data-tip="ctl:pause"></button>
         ${SPEEDS.map((s) => `<button class="ctl" data-speed="${s}" data-tip="ctl:speed">${s}×</button>`).join('')}
         <span class="bar-sep"></span>
-        <span class="score" data-tip="r:score" data-el="scoreBox">${icon('score')}<b data-el="score"></b></span>
+        <span class="level" data-el="level"></span><span class="score" data-tip="r:score" data-el="scoreBox">${icon('score')}<b data-el="score"></b></span>
         <span class="raid"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
       </div>
       <div id="scout" class="stone" data-el="scout">
@@ -401,7 +406,19 @@ export class Hud {
       <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span>${tx.tips}</span><button class="btn" data-el="menuTips"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
       <div id="overlay" data-el="overlay"><div class="stone card lost"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
-      <div id="intro" data-el="intro"><div class="stone card"><div class="how" data-el="how"></div><div class="part" data-el="introMain"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button><button class="btn link" data-el="howOpen">${tx.howTitle}</button></div></div></div>
+      <div id="intro" data-el="intro">
+        <div class="start" data-el="start">
+          <h1>Burrowlord</h1>
+          <p class="lead">${tx.introGoal}</p>
+          <div class="saved" data-el="savedRun"><button class="btn primary big" data-el="continueRun">${tx.continueRun} <kbd>Enter</kbd></button><span class="meta" data-el="savedMeta"></span></div>
+          <p class="or" data-el="orNew">${tx.orNewRun}</p>
+          <div class="gates">${DIFFICULTIES.map((d) => `<button class="gate ${d}" data-level="${d}">${tx.difficulties[d].name}</button>`).join('')}</div>
+          <p class="level-text" data-el="levelText"></p>
+          <div><button class="btn" data-el="begin"></button></div>
+        </div>
+        <div class="start-foot" data-el="startFoot"><button class="music" data-el="introMusic"></button><span class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</span><button data-el="howOpen">${tx.howTitle}</button></div>
+        <div class="stone card how" data-el="how"></div>
+      </div>
       <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -510,13 +527,13 @@ export class Hud {
       true,
     );
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
-    this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
+    this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed, getGame().level()));
     this.el.newMap.addEventListener('click', () => this.actions.newGame());
     this.el.copyResult.addEventListener('click', () => {
       const game = getGame();
       const url = new URL(location.href);
       url.searchParams.set('seed', String(game.seed));
-      const text = t().hud.report.share(game.seed, game.score(), game.waves?.cleared(game) ?? 0, url.href);
+      const text = t().hud.report.share(game.seed, t().hud.difficulties[game.level()].name, game.score(), game.waves?.cleared(game) ?? 0, url.href);
       const copied = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
       copied.then(
         () => (this.resultCopiedAt = performance.now()),
@@ -532,7 +549,9 @@ export class Hud {
     this.el.menuBackdrop.addEventListener('click', (e) => {
       if (e.target === this.el.menuBackdrop) this.input.menuOpen = false;
     });
-    this.el.begin.addEventListener('click', () => (this.input.introOpen = false));
+    this.el.begin.addEventListener('click', () => this.begin());
+    this.el.intro.querySelectorAll<HTMLElement>('[data-level]').forEach((b) => b.addEventListener('click', () => this.actions.setDifficulty(b.dataset.level as Difficulty)));
+    this.el.introMusic.addEventListener('click', () => this.actions.toggleMusic());
     this.el.continueRun.addEventListener('click', () => this.actions.continueRun());
     this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
@@ -559,7 +578,10 @@ export class Hud {
       const step = (e.target as HTMLElement).closest<HTMLElement>('[data-how]')?.dataset.how;
       if (step) this.turnHow(step === 'skip' ? Infinity : step === 'back' ? -1 : 1);
     });
-    this.el.howOpen.addEventListener('click', () => (this.howPage = 0));
+    this.el.howOpen.addEventListener('click', () => {
+      this.howPage = 0;
+      this.howThenPlay = false;
+    });
     this.el.menuLanguage.addEventListener('click', () => {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
@@ -581,7 +603,7 @@ export class Hud {
       this.el[name].addEventListener('click', () => {
         if (this.menuArm.press(name, performance.now() / 1000)) run();
       });
-    confirmed('restartMap', () => this.actions.newGame(getGame().seed));
+    confirmed('restartMap', () => this.actions.newGame(getGame().seed, getGame().level()));
     confirmed('menuNewMap', () => this.actions.newGame());
     confirmed('quit', () => {
       this.input.menuOpen = false;
@@ -596,7 +618,6 @@ export class Hud {
       );
     };
     this.el.seed.addEventListener('click', copyLink);
-    this.el.introSeed.addEventListener('click', copyLink);
     this.el.corePill.addEventListener('click', () => {
       const game = getGame();
       const c = game.center(game.heart);
@@ -629,6 +650,58 @@ export class Hud {
     }
     this.howPage = null;
     localStorage.setItem(HOW_SEEN_KEY, '1');
+    if (this.howThenPlay) this.input.introOpen = false;
+  }
+
+  /** The start screen: a saved run to continue, the difficulty gates for a new one, music and language; or the "How it works" pages over it. */
+  private updateStart(game: Game, audio: AudioSettings): void {
+    const tx = t().hud;
+    const how = this.howPage !== null;
+    this.el.intro.classList.toggle('how-open', how);
+    this.el.how.style.display = how ? '' : 'none';
+    this.el.start.style.display = how ? 'none' : '';
+    this.el.startFoot.style.display = how ? 'none' : '';
+    if (how) {
+      this.input.introPrimary = () => this.turnHow(1);
+      this.renderHow();
+      return;
+    }
+    const saved = this.actions.savedRun();
+    this.el.savedRun.style.display = saved ? '' : 'none';
+    this.el.start.classList.toggle('has-saved', !!saved);
+    this.el.orNew.style.display = saved ? '' : 'none';
+    if (saved) setText(this.el.savedMeta, tx.savedRun(saved.seed, Math.max(1, saved.wave), tx.difficulties[saved.difficulty].name));
+    const level = game.level();
+    this.el.intro.querySelectorAll<HTMLElement>('[data-level]').forEach((b) => {
+      b.classList.toggle('on', b.dataset.level === level);
+      setAttr(b, 'aria-pressed', String(b.dataset.level === level));
+    });
+    setText(this.el.levelText, tx.difficulties[level].text);
+    this.el.begin.classList.toggle('primary', !saved);
+    setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
+    setHtml(this.el.introMusic, `${icon(audio.musicMuted ? 'mute' : 'sound')} ${tx.music}: ${audio.musicMuted ? tx.off : tx.on}`);
+    this.input.introPrimary = saved ? () => this.actions.continueRun() : () => this.begin();
+  }
+
+  /** Looks at the Core: on the start screen from a little to its left, so it glows beside the column rather than behind it, unless the screen is narrow. */
+  private frameCore(game: Game, start: boolean): void {
+    this.framedForStart = start;
+    const c = game.center(game.heart);
+    const a = this.renderer.worldToScreen(c.x, 0, c.y);
+    const b = this.renderer.worldToScreen(c.x + 1, 0, c.y);
+    const perTile = b.x - a.x;
+    const shift = start && innerWidth >= 900 && perTile > 0 ? (innerWidth * 0.16) / perTile : 0;
+    this.renderer.focus(c.x - shift, c.y);
+  }
+
+  /** Starts the new run, first through the "How it works" pages if they have never been read. */
+  private begin(): void {
+    if (localStorage.getItem(HOW_SEEN_KEY) === '1') {
+      this.input.introOpen = false;
+      return;
+    }
+    this.howPage = 0;
+    this.howThenPlay = true;
   }
 
   private renderHow(): void {
@@ -751,7 +824,7 @@ export class Hud {
     if (e.type !== 'waveStart') return;
     const banner = this.el.waveBanner;
     const champions = e.champions.map((c) => `<span class="champ">${icon('champion')}${t().champions[c].name}</span>`);
-    const heroes = waveFor(e.number).groups.map((g) => `<span>${UNIT_ICON[g.kind]}×${g.count}</span>`);
+    const heroes = waveFor(e.number, this.game?.level()).groups.map((g) => `<span>${UNIT_ICON[g.kind]}×${g.count}</span>`);
     banner.innerHTML = `<div class="t">${t().hud.wave(`<b>${e.number}</b>`)}</div><div class="rule"><i></i></div><div class="sub">${[...champions, ...heroes].join('')}</div>`;
     banner.className = e.champions.length ? 'plaque boss' : 'plaque';
     void banner.offsetWidth;
@@ -765,7 +838,8 @@ export class Hud {
       this.goalsDoneAt = -1;
       this.goalsClosed = false;
       this.refused = game.shortage;
-      this.bestBefore = bestScore(localStorage, game.seed);
+      this.bestBefore = bestScore(localStorage, game.seed, game.level());
+      this.framedForStart = false;
     }
     this.updateGoals(game);
     this.updateAdvice(game);
@@ -803,14 +877,13 @@ export class Hud {
     setText(this.el.shards, loose > 0 ? String(loose) : '');
     const score = game.score();
     setText(this.el.score, String(score));
+    setText(this.el.level, tx.difficulties[game.level()].name);
     if (this.bestBefore !== null && score > this.bestBefore) {
       this.bestBefore = null;
       replay(this.el.scoreBox, 'best');
     }
-    const link = performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLink(game.seed)}`;
     setHtml(this.el.seed, performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLinkShort}`);
     setText(this.el.menuSeed, tx.mapSeed(game.seed));
-    setHtml(this.el.introSeed, link);
     setHtml(this.el.pop, `${game.popUsed()}<small>/${game.popCap()}</small>`);
     this.el.pop.parentElement!.classList.toggle('full', game.popUsed() >= game.popCap());
     setCap(this.el.popCap, fill(game.popUsed(), game.popCap()));
@@ -882,7 +955,7 @@ export class Hud {
     setHtml(this.el.menuMusic, `${icon(audio.musicMuted || !audio.music ? 'mute' : 'sound')} ${tx.music}`);
     setHtml(this.el.menuSfx, `${icon(audio.sfxMuted || !audio.sfx ? 'mute' : 'sound')} ${tx.sounds}`);
     setHtml(this.el.menuScale, `‹ ${Math.round(100 * this.uiScale())}% ›`);
-    setText(this.el.menuTips, this.tipsOff ? tx.tipsOff : tx.tipsOn);
+    setText(this.el.menuTips, this.tipsOff ? tx.off : tx.on);
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
       const value = String(audio[`${bus}Muted`] ? 0 : Math.round(audio[bus] * 100));
@@ -910,20 +983,10 @@ export class Hud {
     this.placeTip(info);
     this.minimap.draw(performance.now() / 1000);
     const intro = this.input.introOpen && game.status === 'playing';
-    this.el.intro.style.display = intro ? 'flex' : 'none';
-    const saved = intro ? this.actions.savedRun() : null;
-    this.el.continueRun.style.display = saved ? '' : 'none';
-    if (saved) setHtml(this.el.continueRun, `${tx.continueRun(saved.seed, saved.wave)} <kbd>Enter</kbd>`);
-    this.el.begin.classList.toggle('primary', !saved);
-    setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
-    this.input.introPrimary = saved ? () => this.actions.continueRun() : () => (this.input.introOpen = false);
-    const how = intro && this.howPage !== null;
-    this.el.how.style.display = how ? '' : 'none';
-    this.el.introMain.style.display = how ? 'none' : '';
-    if (how) {
-      this.input.introPrimary = () => this.turnHow(1);
-      this.renderHow();
-    }
+    this.root.classList.toggle('starting', intro);
+    if (intro !== this.framedForStart) this.frameCore(game, intro);
+    this.el.intro.style.display = intro ? '' : 'none';
+    if (intro) this.updateStart(game, audio);
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
     this.el.pausedChip.style.display = this.scoutOpen || this.scoutHover ? 'none' : '';
     this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
@@ -946,8 +1009,9 @@ export class Hud {
         [tx.stats.waves, waves],
         [tx.stats.time, formatTime(game.time)],
         [tx.stats.map, `#${game.seed}`],
+        [tx.stats.difficulty, tx.difficulties[game.level()].name],
       ];
-      if (this.result?.game !== game) this.result = { game, ...recordBest(localStorage, game.seed, game.score()) };
+      if (this.result?.game !== game) this.result = { game, ...recordBest(localStorage, game.seed, game.score(), game.level()) };
       const newBest = this.result.previous !== null && game.score() > this.result.previous;
       setHtml(this.el.overlayStats, stats.map(([label, value], k) => `<div class="stat"><span class="round${k === 0 && newBest ? ' on' : ''}">${value}</span><small>${label}</small></div>`).join(''));
       setHtml(this.el.overlayBest, `${tx.report.best(this.result.best)}${newBest ? ` <b>${tx.report.newBest}</b>` : ''}`);
@@ -976,7 +1040,7 @@ export class Hud {
     const stolen = s.escapes.length + s.shardsRecovered;
     row(tx.shards, `${s.shardsRecovered} / ${stolen}`, groove('amber', fill(s.shardsRecovered, stolen)));
     const slain = Object.values(s.kills).reduce((a, b) => a + b, 0);
-    const sent = heroesSent(game.waves?.sent ?? 0);
+    const sent = heroesSent(game.waves?.sent ?? 0, game.level());
     row(tx.slain, `${slain} / ${sent}`, groove('ember', fill(slain, sent)));
     note(topKills(s, 3).map(([kind, n]) => `${t().units[kind].name} ${n}`).join(' · '));
     row(tx.spells, game.spellsCast);

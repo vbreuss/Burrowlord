@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
 import type { Strings } from './en';
@@ -672,7 +672,6 @@ export const de: Strings = {
     language: 'Sprache',
     showGoals: 'Ziele anzeigen',
     seedTitle: 'Dieselbe Zahl ergibt immer dieselbe Karte und dieselben Wellen.',
-    copyLink: (seed) => `Link zu Karte #${seed} kopieren`,
     linkCopied: '✓ Link kopiert',
     restart: 'Diese Karte neu starten',
     quit: 'Spiel beenden',
@@ -683,7 +682,6 @@ export const de: Strings = {
     wallText:
       `Ziehe über freien Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der roten Straße, um die Helden zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Helden, die sich in einem engen Gang stauen, graben seine Seiten breiter; an befestigten Seiten brauchen sie ${CONFIG.fortifiedDigMul}× so lange, also bleibt die Engstelle eng. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.`,
     wallCost: (fortify, fill) => `Befestigen ${fortify} · zuschütten ${fill} pro Feld`,
-    goalsTitle: 'Erhebe dich, Burrowlord',
     goalsDone: 'Dein Kerker steht.',
     goalsRule: 'Helden, die den Kern erreichen, reißen einen Splitter heraus, Diebe plündern deine Lager: Fang sie, bevor sie ihr Portal erreichen.',
     goalsTab: 'Ziele',
@@ -692,14 +690,14 @@ export const de: Strings = {
     pause: 'Pause',
     speedTitle: 'Spieltempo',
     speedText: 'Lässt das Spiel bis zu dreimal so schnell laufen. Die Pause behält das Tempo bei.',
-    introGoal: 'Beschütze deinen Kern so lange wie möglich vor den Helden. Die Wellen hören nie auf, und jede ist stärker als die davor.',
-    introKeys: [
-      ['Über Erde ziehen', 'graben'],
-      ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'bauen'],
-      ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'Zauber wirken'],
-      ['<kbd>Leertaste</kbd> · <kbd>H</kbd>', 'Pause · Ziele und Hilfe'],
-    ],
+    introGoal: 'Grab tief. Halte durch.',
     begin: 'Los geht’s',
+    difficulty: 'Schwierigkeit',
+    difficulties: {
+      easy: { name: 'Leicht', text: `Wellen ${percent(1 - DIFFICULTY.easy.waves)} % schwächer, Helden werden langsamer stärker, ${percent(DIFFICULTY.easy.resources - 1)} % mehr zum Start. Zum Kennenlernen des Spiels.` },
+      medium: { name: 'Mittel', text: 'Wellen und Start so, wie das Spiel abgestimmt ist.' },
+      hard: { name: 'Schwer', text: `Wellen ${percent(DIFFICULTY.hard.waves - 1)} % stärker, Helden werden schneller stärker, ${percent(1 - DIFFICULTY.hard.resources)} % weniger zum Start.` },
+    },
     howTitle: 'So funktioniert’s',
     how: [
       ['Dein Glutkern', 'Helden kommen in Wellen aus ihrem Portal und marschieren auf deinen Kern zu. Jeder, der ihn erreicht, reißt einen Splitter heraus und rennt zurück: Fang ihn unterwegs ab, sonst verliert der Kern LP. Fällt der Kern, ist der Lauf vorbei.'],
@@ -714,10 +712,12 @@ export const de: Strings = {
     howDone: 'In den Kerker',
     controlsTitle: 'Steuerung',
     tips: 'Tipps',
-    tipsOn: 'An',
-    tipsOff: 'Aus',
+    on: 'An',
+    off: 'Aus',
     advice: { newDefence: 'Das kannst du jetzt bauen', tip: 'Tipp', showMe: 'Zeig’s mir', gotIt: 'Verstanden' },
-    continueRun: (seed, wave) => `Lauf fortsetzen · Karte #${seed} · Welle ${wave}`,
+    continueRun: 'Fortsetzen',
+    savedRun: (seed, wave, difficulty) => `Karte #${seed}, Welle ${wave}, ${difficulty}`,
+    orNewRun: 'Oder einen neuen Lauf beginnen',
     newRun: 'Neuer Lauf',
     unpowered: (n) => `${n} ohne Kraft`,
     cut: (n) => `${n} gekappt`,
@@ -731,12 +731,12 @@ export const de: Strings = {
     defeat: 'Niederlage',
     abandonedText: (waves) => `Du hast deinen Kerker nach ${waves} ${waves === 1 ? 'Welle' : 'Wellen'} den Helden überlassen.`,
     lostText: (core, waves) => `Die Helden haben deinen ${core} zerstört. Du hast ${waves} ${waves === 1 ? 'Welle' : 'Wellen'} überstanden.`,
-    stats: { score: 'Punkte', waves: 'Wellen', time: 'Zeit', map: 'Karte' },
+    stats: { score: 'Punkte', waves: 'Wellen', time: 'Zeit', map: 'Karte', difficulty: 'Schwierigkeit' },
     report: {
       copyResult: 'Ergebnis kopieren',
       copied: '✓ Kopiert!',
       copyManually: 'Kopiere diesen Text:',
-      share: (seed, score, wave, url) => `Burrowlord · Karte #${seed} · ${score} Punkte (Welle ${wave}) · ${url}`,
+      share: (seed, difficulty, score, wave, url) => `Burrowlord · Karte #${seed} · ${difficulty} · ${score} Punkte (Welle ${wave}) · ${url}`,
       best: (score) => `Bestwert auf dieser Karte: ${score}`,
       newBest: 'Neuer Rekord!',
       worstWave: (wave, hp) => `am schlimmsten: Welle ${wave} (−${hp})`,

@@ -23,6 +23,8 @@ export enum Tile {
 }
 
 export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls'] as const;
+export const DIFFICULTIES = ['easy', 'medium', 'hard'] as const;
+export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
