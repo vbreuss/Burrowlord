@@ -1,19 +1,19 @@
 import { createRng } from '../sim/rng';
 import type { Grid } from '../sim/grid';
 import type { ChampionId, GameEffect } from '../sim/types';
-import { arpeggio, BEATS_PER_BAR, Composer, layerGains, midiToFreq, type Bar, type Lead } from './composer';
+import { arpeggio, BEATS_PER_BAR, Composer, drumBeats, layerGains, midiToFreq, type Bar, type DrumVoice, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
 import { Sfx } from './sfx';
 
-const BEAT = 0.75;
-const BAR_SECONDS = BEAT * BEATS_PER_BAR;
 const VOLUME = 0.55;
 /** Up to 12 ms early or late and up to 20 % softer per note, so melody and bass don't sound quantised. */
 const JITTER = 0.012;
 const SOFTEST = 0.8;
 /** How far the intensity may move per bar, so layers swell in and ebb away over a few bars instead of switching. */
 const INTENSITY_STEP = 0.2;
+/** Stretches the piano's overtones slightly sharp, as a stiff steel string does; perfectly harmonic partials sound like an organ. */
+const INHARMONICITY = 0.0004;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -26,6 +26,8 @@ export class Music {
   private sfx: Sfx | null = null;
   private dry!: GainNode;
   private wet!: GainNode;
+  private noise!: AudioBuffer;
+  private droneGain!: GainNode;
   private nextBarTime = 0;
   /** Seeded per session, so each game gets its own motifs. */
   private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
@@ -53,6 +55,7 @@ export class Music {
     reverb.buffer = this.impulse(3.5);
     this.wet = ctx.createGain();
     this.wet.connect(reverb).connect(this.musicBus);
+    this.noise = this.whiteNoise(0.05);
     this.startDrone();
     this.nextBarTime = ctx.currentTime + 0.2;
     window.setInterval(() => this.schedule(), 250);
@@ -107,33 +110,47 @@ export class Music {
     const ctx = this.ctx!;
     while (this.nextBarTime < ctx.currentTime + 1.5) {
       this.intensity += Math.max(-INTENSITY_STEP, Math.min(INTENSITY_STEP, this.threat - this.intensity));
-      this.playBar(this.composer.next(this.intensity), this.nextBarTime, this.intensity);
-      this.nextBarTime += BAR_SECONDS;
+      const bar = this.composer.next(this.intensity);
+      const beat = bar.style.beat * (1 - bar.style.rush * this.intensity);
+      this.droneGain.gain.setTargetAtTime(bar.drone ? bar.style.drone : 0, this.nextBarTime, 2);
+      this.playBar(bar, this.nextBarTime, this.intensity, beat);
+      this.nextBarTime += beat * BEATS_PER_BAR;
     }
   }
 
-  private playBar(bar: Bar, t: number, intensity: number): void {
-    for (const midi of bar.chord) this.pad(midiToFreq(midi), t, BAR_SECONDS);
-    for (const n of bar.bass) {
-      const length = n.length * BEAT * 0.9;
-      this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+  private playBar(bar: Bar, t: number, intensity: number, beatLength: number): void {
+    const barLength = beatLength * BEATS_PER_BAR;
+    for (const midi of bar.chord) {
+      if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
+      else this.pad(midiToFreq(midi), t, barLength);
     }
-    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), n.length * BEAT, this.velocity());
+    for (const n of bar.bass) {
+      const length = n.length * beatLength * 0.9;
+      this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+    }
+    for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.35 * this.velocity());
+    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, this.velocity());
     const layers = layerGains(intensity);
     if (layers.heartbeat > 0) {
       // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.
       for (const beat of [0, 4]) {
-        this.thump(t + beat * BEAT, 0.12 * layers.heartbeat);
-        this.thump(t + (beat + 0.35) * BEAT, 0.07 * layers.heartbeat);
+        this.thump(t + beat * beatLength, 0.12 * layers.heartbeat);
+        this.thump(t + (beat + 0.35) * beatLength, 0.07 * layers.heartbeat);
       }
     }
-    if (layers.drums > 0) {
-      for (let beat = 0; beat < BEATS_PER_BAR; beat += 2) this.drum(this.humanize(t + beat * BEAT), layers.drums * (beat % 4 === 0 ? 1 : 0.6));
+    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(t + beat * beatLength), strength, voice);
+    if (bar.style.urgency === 'piano') {
+      // The piano carries the danger too: low octaves strike each half bar, then a second hand starts running the chord.
+      if (layers.drums > 0) {
+        for (const beat of [0, 4]) for (const midi of [bar.chord[0] - 12, bar.chord[0] - 24]) this.piano(midiToFreq(midi), this.humanize(t + beat * beatLength), 4 * beatLength, 0.9 * layers.drums);
+      }
+      if (layers.arpeggio > 0) {
+        for (const n of arpeggio(bar.chord)) this.piano(midiToFreq(n.midi - 12), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.3 * layers.arpeggio * this.velocity());
+      }
+    } else if (layers.arpeggio > 0) {
+      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
     }
-    if (layers.arpeggio > 0) {
-      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), n.length * BEAT, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * BEAT, 0.5);
-    }
-    if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, BAR_SECONDS, 0.02 * layers.tremolo);
+    if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, barLength, 0.02 * layers.tremolo);
   }
 
   /** A soft, very low sine knock for the heartbeat. */
@@ -186,6 +203,31 @@ export class Music {
     lfo.stop(stop);
   }
 
+  /** A string section: detuned saws through a soft lowpass, bowed in slowly and left to swell into the reverb. */
+  private strings(freq: number, t: number, length: number): void {
+    const ctx = this.ctx!;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = freq * 3;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.018, t + 1.5);
+    env.gain.setTargetAtTime(0, t + length - 0.5, 0.6);
+    filter.connect(env).connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.8;
+    env.connect(send).connect(this.wet);
+    for (const detune of [-8, 0, 8]) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      osc.connect(filter);
+      osc.start(t);
+      osc.stop(t + length + 3);
+    }
+  }
+
   private pad(freq: number, t: number, length: number): void {
     this.tone('triangle', freq, t, length, 0.025, 1.8, 2.5, 0.6);
     this.tone('sine', freq * 1.003, t, length, 0.02, 1.8, 2.5, 0.6);
@@ -201,9 +243,9 @@ export class Music {
 
   private lead(lead: Lead, freq: number, t: number, length: number, velocity: number): void {
     switch (lead) {
-      case 'pluck':
-        this.tone('triangle', freq, t, length, 0.07 * velocity, 0.01, length, 0.9);
-        this.tone('sine', freq * 2, t, length * 0.5, 0.02 * velocity, 0.01, length * 0.5, 0.9);
+      case 'piano':
+        // Held a little past its written length, so the melody sings legato.
+        this.piano(freq, t, length + 0.4, 0.75 * velocity);
         break;
       case 'bell':
         // An inharmonic partial (×2.76) is what makes a sine sound struck rather than played.
@@ -217,6 +259,51 @@ export class Music {
         break;
       }
     }
+  }
+
+  /** Struck-string piano: stretched partials that fade faster the higher they are, so a note starts bright and mellows as it rings, over a short hammer knock. Low notes ring longer, and the damper falls after `length`. */
+  private piano(freq: number, t: number, length: number, velocity: number): void {
+    const ctx = this.ctx!;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.09 * velocity, t);
+    env.gain.setTargetAtTime(0, t + length, 0.12);
+    env.connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.5;
+    env.connect(send).connect(this.wet);
+    const stop = t + length + 1;
+    const ring = Math.min(4, Math.max(0.8, 2.2 * Math.sqrt(220 / freq)));
+    for (let n = 1; n <= 6; n++) {
+      const partial = n * freq * Math.sqrt(1 + INHARMONICITY * n * n);
+      if (partial > 8000) break;
+      const gain = ctx.createGain();
+      // Harder strikes bring out more of the upper partials.
+      const peak = velocity ** ((n - 1) * 0.4) / n ** 1.5;
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(peak, t + 0.004);
+      gain.gain.setTargetAtTime(0, t + 0.004, ring / n ** 0.8);
+      gain.connect(env);
+      // Two slightly detuned strings on the fundamental beat gently against each other, as a piano's unison strings do.
+      for (const detune of n === 1 ? [-1.5, 1.5] : [0]) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.value = partial;
+        osc.detune.value = detune;
+        osc.connect(gain);
+        osc.start(t);
+        osc.stop(stop);
+      }
+    }
+    const hammer = ctx.createBufferSource();
+    hammer.buffer = this.noise;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = Math.min(6000, freq * 4);
+    const knock = ctx.createGain();
+    knock.gain.setValueAtTime(0.25 * velocity, t);
+    knock.gain.exponentialRampToValueAtTime(0.001, t + 0.04);
+    hammer.connect(filter).connect(knock).connect(env);
+    hammer.start(t);
   }
 
   private vibrato(osc: OscillatorNode, freq: number, t: number, length: number): void {
@@ -249,17 +336,33 @@ export class Music {
     return osc;
   }
 
-  private drum(t: number, strength: number): void {
+  /** A low drum or a higher tom: a sine whose pitch drops as the skin settles. The tek is the dry click of a hand on a frame drum's rim. */
+  private drum(t: number, strength: number, voice: DrumVoice = 'low'): void {
     const ctx = this.ctx!;
+    if (voice === 'tek') {
+      const click = ctx.createBufferSource();
+      click.buffer = this.noise;
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 2500;
+      filter.Q.value = 1.5;
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.5 * strength, t);
+      env.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+      click.connect(filter).connect(env).connect(this.dry);
+      click.start(t);
+      return;
+    }
+    const [from, to, decay] = voice === 'mid' ? [200, 110, 0.3] : [110, 38, 0.5];
     const osc = ctx.createOscillator();
-    osc.frequency.setValueAtTime(110, t);
-    osc.frequency.exponentialRampToValueAtTime(38, t + 0.25);
+    osc.frequency.setValueAtTime(from, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + decay / 2);
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.35 * strength, t);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 0.5);
+    env.gain.exponentialRampToValueAtTime(0.001, t + decay);
     osc.connect(env).connect(this.dry);
     osc.start(t);
-    osc.stop(t + 0.6);
+    osc.stop(t + decay + 0.1);
   }
 
   private startDrone(): void {
@@ -273,7 +376,8 @@ export class Music {
     depth.gain.value = 140;
     lfo.connect(depth).connect(filter.frequency);
     const gain = ctx.createGain();
-    gain.gain.value = 0.05;
+    gain.gain.value = 0;
+    this.droneGain = gain;
     filter.connect(gain).connect(this.dry);
     gain.connect(this.wet);
     for (const [freq, detune] of [[36.71, 0], [73.42, 7], [73.42, -7]]) {
@@ -285,6 +389,14 @@ export class Music {
       osc.start();
     }
     lfo.start();
+  }
+
+  private whiteNoise(seconds: number): AudioBuffer {
+    const ctx = this.ctx!;
+    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
   }
 
   private impulse(seconds: number): AudioBuffer {
