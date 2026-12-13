@@ -136,6 +136,8 @@ function hpMulFor(n: number): number {
  */
 export class WaveDirector {
   sent = 0;
+  /** Waves the player has called early; missing from saves made before it was counted. */
+  called = 0;
   nextAt = CONFIG.waveFirst;
   /** When the latest wave was sent and cleared, so the HUD can split the wait into march and break. */
   launchedAt = 0;
@@ -172,6 +174,7 @@ export class WaveDirector {
     const bonus = this.callBonus(g);
     g.earn('gold', bonus);
     g.log(t().log.calledEarly(this.sent + 1, bonus));
+    this.called = (this.called ?? 0) + 1;
     this.launch(g);
     return true;
   }

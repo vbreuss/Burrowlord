@@ -1,9 +1,11 @@
 import { t } from '../i18n';
-import { BUILDINGS, KEEPER_BUILDINGS } from './config';
+import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from './config';
 import type { Game } from './game';
-import type { BuildingKind, Tile } from './types';
+import type { Building, BuildingKind, Tile } from './types';
 
-/** A hint shown once, when `when` first holds; `building` makes it the introduction of that tower or trap. */
+export type NudgeId = 'shard' | 'thief' | 'unmanned' | 'unpowered' | 'popFull' | 'champion' | 'modifier' | 'relic' | 'empower';
+
+/** A hint shown once, when `when` first holds; `building` makes it the introduction of that tower or trap, otherwise it is a nudge. */
 export interface Tip {
   id: string;
   building?: BuildingKind;
@@ -53,8 +55,48 @@ function introduction(kind: BuildingKind): Tip {
   };
 }
 
-/** Towers first, then traps, then the Watch Post, each in build menu order. */
-export const TIPS: Tip[] = (['attack', 'trap', 'watch'] as const).flatMap((what) => KEEPER_BUILDINGS.filter((k) => BUILDINGS[k][what])).map(introduction);
+const at = (p: { x: number; y: number } | undefined) => (p ? { x: p.x, y: p.y } : null);
+const marching = (g: Game) => g.heroes().some((h) => h.stance === 'aggressive');
+
+/** Something happening now that the player should know how to answer, most urgent first. */
+const NUDGES: Record<NudgeId, Pick<Tip, 'when' | 'focus'>> = {
+  shard: { when: (g) => g.heroes().some((h) => h.shard), focus: (g) => at(g.heroes().find((h) => h.shard)) },
+  thief: { when: (g) => g.heroes().some((h) => h.kind === 'thief'), focus: (g) => at(g.heroes().find((h) => h.kind === 'thief')) },
+  unmanned: {
+    when: (g) => marching(g) && g.buildings.some((b) => unmanned(g, b)),
+    focus: (g) => {
+      const b = g.buildings.find((x) => unmanned(g, x));
+      return b ? g.center(b) : null;
+    },
+  },
+  unpowered: {
+    when: (g) => g.buildings.some((b) => unpowered(g, b)),
+    focus: (g) => {
+      const b = g.buildings.find((x) => unpowered(g, x));
+      return b ? g.center(b) : null;
+    },
+  },
+  popFull: { when: (g) => g.popUsed() >= g.popCap(), focus: (g) => g.center(g.heart) },
+  champion: { when: (g) => (g.waves?.next.champions.length ?? 0) > 0, focus: () => null },
+  modifier: { when: (g) => (g.waves?.next.modifiers.length ?? 0) > 0, focus: () => null },
+  relic: { when: (g) => g.relics.length > 0, focus: (g) => g.center(g.heart) },
+  empower: { when: (g) => g.resources.souls >= CONFIG.spellEmpowerCost[0] && Object.values(g.spellLevel).every((l) => l === 1), focus: () => null },
+};
+
+/** A finished tower creatures could man that stands empty, with no one on the way. */
+function unmanned(g: Game, b: Building): boolean {
+  return b.faction === 'keeper' && b.built && !b.dead && !b.ruined && !!BUILDINGS[b.kind].garrison && b.garrison.length === 0 && g.towerRoom(b) > 0;
+}
+
+function unpowered(g: Game, b: Building): boolean {
+  return b.faction === 'keeper' && b.built && !b.dead && !g.isPowered(b);
+}
+
+/** The nudges first, then the defences: towers, traps, then the Watch Post, each in build menu order. */
+export const TIPS: Tip[] = [
+  ...(Object.keys(NUDGES) as NudgeId[]).map((id) => ({ id, ...NUDGES[id] })),
+  ...(['attack', 'trap', 'watch'] as const).flatMap((what) => KEEPER_BUILDINGS.filter((k) => BUILDINGS[k][what])).map(introduction),
+];
 
 /** The first tip not yet seen whose moment has come, if any. */
 export function nextTip(g: Game, seen: ReadonlySet<string>): Tip | undefined {

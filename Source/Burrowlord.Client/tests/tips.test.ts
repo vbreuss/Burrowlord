@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
+import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { nextTip, terrainSpot, TIPS } from '../src/sim/tips';
+import { nextTip, terrainSpot, TIPS, type NudgeId } from '../src/sim/tips';
 import { Tile } from '../src/sim/types';
-import { makeGame, RICH } from './helpers';
+import { makeGame, RICH, run } from './helpers';
 
 const row = (inner: string) => `#${inner.padEnd(22, 'c')}#`;
 /** A Core in the top-left corner and granite `at` characters to its right: close by, or far beyond its power. */
@@ -18,7 +18,7 @@ const beatFirstWave = (g: Game) => {
 describe('tower introductions', () => {
   it('introduce every tower, trap and the Watch Post', () => {
     const defences = KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].attack || BUILDINGS[k].trap || BUILDINGS[k].watch);
-    expect(TIPS.map((x) => x.building).sort()).toEqual([...defences].sort());
+    expect(TIPS.flatMap((x) => (x.building ? [x.building] : [])).sort()).toEqual([...defences].sort());
     expect(defences).toContain('drum');
     expect(defences).not.toContain('burrow');
   });
@@ -69,9 +69,75 @@ describe('tower introductions', () => {
   it('come one after another, each only once', () => {
     const g = world(10);
     beatFirstWave(g);
-    const first = nextTip(g, new Set())!;
+    const nudges = new Set(TIPS.filter((x) => !x.building).map((x) => x.id));
+    const first = nextTip(g, nudges)!;
     expect(first.building).toBe('bonetower');
-    expect(nextTip(g, new Set([first.id]))!.id).not.toBe(first.id);
+    expect(nextTip(g, new Set([...nudges, first.id]))!.id).not.toBe(first.id);
     expect(nextTip(g, new Set(TIPS.map((x) => x.id)))).toBeUndefined();
+  });
+});
+
+describe('nudges', () => {
+  const nudge = (id: NudgeId) => TIPS.find((x) => x.id === id)!;
+  const quiet = () => world(10);
+
+  it('come before any tower introduction, the most urgent first', () => {
+    const ids = TIPS.map((x) => x.id);
+    expect(ids.indexOf('shard')).toBe(0);
+    expect(ids.indexOf('empower')).toBeLessThan(ids.findIndex((id) => id.startsWith('building:')));
+  });
+
+  it('point at a hero carrying a shard of the Core home, and at a thief', () => {
+    const g = quiet();
+    expect(nudge('shard').when(g)).toBe(false);
+    const hero = g.spawnUnit('squire', g.grid.idx(30, 6));
+    hero.stance = 'aggressive';
+    hero.shard = 5;
+    expect(nudge('shard').when(g)).toBe(true);
+    expect(nudge('shard').focus(g)).toEqual({ x: hero.x, y: hero.y });
+    expect(nudge('thief').when(g)).toBe(false);
+    g.spawnUnit('thief', g.grid.idx(32, 6));
+    expect(nudge('thief').when(g)).toBe(true);
+  });
+
+  it('point at an empty tower only while heroes march, and not once a creature is on its way', () => {
+    const g = quiet();
+    const tower = g.addBuilding('bonetower', 10, 8, true);
+    expect(nudge('unmanned').when(g), 'nobody to shoot at').toBe(false);
+    g.spawnUnit('squire', g.grid.idx(30, 6)).stance = 'aggressive';
+    expect(nudge('unmanned').when(g)).toBe(true);
+    expect(nudge('unmanned').focus(g)).toEqual(g.center(tower));
+    const crew = g.spawnUnit('gnasher', g.grid.idx(8, 6));
+    g.orderGarrison([crew.id], tower.id);
+    expect(nudge('unmanned').when(g)).toBe(false);
+  });
+
+  it('point at a building cut off from power', () => {
+    const g = quiet();
+    run(g, 0.1);
+    expect(nudge('unpowered').when(g)).toBe(false);
+    const far = g.addBuilding('bonetower', 40, 12, true);
+    run(g, 0.1);
+    expect(g.isPowered(far)).toBe(false);
+    expect(nudge('unpowered').focus(g)).toEqual(g.center(far));
+  });
+
+  it('tell of champions, modifiers, relics and souls to spare when they first matter', () => {
+    const g = quiet();
+    expect(nudge('champion').when(g)).toBe(false);
+    g.waves!.sent = CONFIG.championEvery - 1;
+    expect(nudge('champion').when(g)).toBe(true);
+    expect(nudge('modifier').when(g)).toBe(false);
+    g.waves!.sent = CONFIG.modifiersFrom - 1;
+    expect(nudge('modifier').when(g)).toBe(true);
+    expect(nudge('relic').when(g)).toBe(false);
+    g.relics.push('ember');
+    expect(nudge('relic').when(g)).toBe(true);
+    g.resources.souls = CONFIG.spellEmpowerCost[0] - 1;
+    expect(nudge('empower').when(g)).toBe(false);
+    g.resources.souls = CONFIG.spellEmpowerCost[0];
+    expect(nudge('empower').when(g)).toBe(true);
+    g.spellLevel.bolt = 2;
+    expect(nudge('empower').when(g), 'the player has found out').toBe(false);
   });
 });

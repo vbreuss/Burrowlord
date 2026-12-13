@@ -7,7 +7,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TEC
 import type { Game } from '../sim/game';
 import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
-import { nextTip, type Tip } from '../sim/tips';
+import { nextTip, type NudgeId, type Tip } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
@@ -669,11 +669,16 @@ export class Hud {
 
   private adviceHtml(game: Game, tip: Tip): string {
     const tx = t().hud.advice;
-    const kind = tip.building!;
+    const show = tip.focus(game) ? `<button class="btn" data-advice="show">${tx.showMe}</button>` : '';
+    const buttons = `<div class="row">${show}<button class="btn primary" data-advice="ok">${tx.gotIt}</button></div>`;
+    const kind = tip.building;
+    if (!kind) {
+      const nudge = t().nudges[tip.id as NudgeId];
+      return `<small>${icon('hint')} ${tx.tip}</small><b>${nudge.title}</b><p>${nudge.text}</p>${buttons}`;
+    }
     const attack = BUILDINGS[kind].attack;
     const counters = attack ? counterParts(attack).map((p) => `<div class="counter">${p}</div>`).join('') : '';
-    const show = tip.focus(game) ? `<button class="btn" data-advice="show">${tx.showMe}</button>` : '';
-    return `<small>${icon('hint')} ${tx.newDefence}</small><b>${BUILDING_ICON[kind] ?? ''} ${t().buildings[kind].name}</b><p>${t().buildings[kind].text}</p>${counters}<div class="row">${show}<button class="btn primary" data-advice="ok">${tx.gotIt}</button></div>`;
+    return `<small>${icon('hint')} ${tx.newDefence}</small><b>${BUILDING_ICON[kind] ?? ''} ${t().buildings[kind].name}</b><p>${t().buildings[kind].text}</p>${counters}${buttons}`;
   }
 
   private updateGoals(game: Game): void {
