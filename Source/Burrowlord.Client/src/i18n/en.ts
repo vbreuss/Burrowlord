@@ -393,6 +393,10 @@ export const en = {
 
     heroes: 'heroes',
     upgradeTo: (name: string): string => `Upgrade to ${name}`,
+    buildX: (name: string): string => `Build ${name}`,
+    trainX: (name: string): string => `Train ${name}`,
+    researchX: (name: string): string => `Research ${name}`,
+    specialiseInto: (name: string): string => `Specialise into ${name}`,
     garrison: 'Garrison',
     train: 'Train',
     rallyHint: '· right-click ground or a tower: rally point',

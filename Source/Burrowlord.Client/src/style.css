@@ -131,6 +131,42 @@ kbd {
   color: #ff6a4a;
 }
 
+#cost {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -1px;
+  display: flex;
+  align-items: center;
+  padding: 5px 12px 5px 10px;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#cost b {
+  margin-left: 6px;
+  color: #ffd890;
+}
+
+#cost .amounts {
+  position: relative;
+  height: 20px;
+  flex: none;
+  margin-left: -10px;
+}
+
+#cost .amounts span {
+  position: absolute;
+  top: 1px;
+  transform: translateX(-50%);
+  font-weight: bold;
+  color: #ffe6b0;
+}
+
+#cost .amounts span.short {
+  color: #ff6a4a;
+}
+
 .pill.locked {
   opacity: 0.4;
 }
