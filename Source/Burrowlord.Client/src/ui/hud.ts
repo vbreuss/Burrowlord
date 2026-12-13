@@ -2,6 +2,7 @@ import { language, LANGUAGES, t, unitName, upgradeName, type Language } from '..
 import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
+import { isCrowded } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game, Status } from '../sim/game';
 import { heroTraits, towerCounters, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
@@ -1177,7 +1178,7 @@ export class Hud {
       const name = unitName(unit);
       const hp = tx.hpShort(Math.ceil(unit.hp), unit.maxHp);
       if (unit.faction === 'hero')
-        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
+        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);
@@ -1198,6 +1199,7 @@ export class Hud {
     if (tile < 0) return '';
     let text = t().tiles[game.grid.tiles[tile] as Tile];
     if (game.grid.marked[tile]) text += tx.marked;
+    if (game.chokePoints().has(tile)) text += tx.chokePoint;
     return text;
   }
 }

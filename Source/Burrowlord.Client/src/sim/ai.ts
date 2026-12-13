@@ -61,6 +61,8 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const stats = UNIT_STATS[u.kind];
   let step = stats.speed * boost(u) * (stats.flying ? 1 : grid.speedAt(g.tileOf(u))) * dt;
+  const fullStep = step;
+  let sidestepped = false;
   while (step > 0 && u.path.length > 0) {
     const next = u.path[0];
     if (grid.isDiggable(next) && u.faction === 'hero' && !stats.flying) {
@@ -90,17 +92,99 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
     const dx = grid.x(next) - u.x;
     const dy = grid.y(next) - u.y;
     const d = Math.hypot(dx, dy);
-    if (d <= step) {
-      u.x = grid.x(next);
-      u.y = grid.y(next);
+    const arrives = d <= step;
+    const to = arrives ? { x: grid.x(next), y: grid.y(next) } : { x: u.x + (dx / d) * step, y: u.y + (dy / d) * step };
+    if (crowds(g, u) && !hasRoom(g, u, g.tileOf(to))) {
+      if (sidestepped || !sidestep(g, u)) return wait(g, u, (dt * step) / fullStep);
+      sidestepped = true;
+      continue;
+    }
+    u.x = to.x;
+    u.y = to.y;
+    if (arrives) {
       u.path.shift();
       step -= d;
-    } else {
-      u.x += (dx / d) * step;
-      u.y += (dy / d) * step;
-      step = 0;
+    } else step = 0;
+  }
+}
+
+/** Heroes on foot take up room on the floor; flyers, creatures and Diglings pass through everyone. */
+function crowds(g: Game, u: Unit): boolean {
+  return u.faction === 'hero' && !g.isFlying(u);
+}
+
+/**
+ * Whether the hero may step onto the tile without overfilling it. Heroes there that are heading onto the hero's own tile
+ * don't count, so two heroes meeting head-on in a tunnel swap places instead of blocking each other for good.
+ */
+function hasRoom(g: Game, u: Unit, tile: number): boolean {
+  const from = g.tileOf(u);
+  if (tile === from) return true;
+  let load = UNIT_STATS[u.kind].crowd ?? 1;
+  for (const o of g.units) {
+    if (o !== u && !o.dead && crowds(g, o) && g.tileOf(o) === tile && o.path[0] !== from) load += UNIT_STATS[o.kind].crowd ?? 1;
+  }
+  return load <= CONFIG.crowdCapacity;
+}
+
+/** How many tiles of its path a sidestepping hero looks ahead for a place to rejoin it. */
+const REJOIN_LOOKAHEAD = 4;
+
+/** One step to a neighbouring walkable tile, diagonals only where they don't cut a wall's corner. */
+function canStep(g: Game, a: number, b: number): boolean {
+  const grid = g.grid;
+  const dx = grid.x(b) - grid.x(a);
+  const dy = grid.y(b) - grid.y(a);
+  if (Math.max(Math.abs(dx), Math.abs(dy)) !== 1 || !grid.isWalkable(b)) return false;
+  return dx === 0 || dy === 0 || (grid.isWalkable(a + dx) && grid.isWalkable(a + dy * grid.width));
+}
+
+/** The nearest legal step from `i` back onto the path ahead, and the steps left to the goal from `i`, counted relative to the path's start. */
+function rejoin(g: Game, ahead: number[], i: number): { k: number; left: number } | null {
+  let best: { k: number; left: number } | null = null;
+  ahead.forEach((p, k) => {
+    const on = p === i;
+    if (!on && !canStep(g, i, p)) return;
+    const left = (on ? 0 : 1) - k;
+    if (!best || left < best.left) best = { k: on ? k + 1 : k, left };
+  });
+  return best;
+}
+
+/** Steps a blocked hero aside onto a free neighbour no farther from its goal, the one closest to its path, and leads it back onto the path from there. */
+function sidestep(g: Game, u: Unit): boolean {
+  const grid = g.grid;
+  const from = g.tileOf(u);
+  const ahead = u.path.slice(0, REJOIN_LOOKAHEAD);
+  const fromLeft = rejoin(g, ahead, from)?.left ?? 1;
+  const offPath = (i: number) => Math.min(...ahead.map((p) => Math.hypot(grid.x(p) - grid.x(i), grid.y(p) - grid.y(i))));
+  let best: { tile: number; k: number; left: number; off: number } | null = null;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (!grid.inBounds(grid.x(from) + dx, grid.y(from) + dy)) continue;
+      const tile = from + dx + dy * grid.width;
+      if (!canStep(g, from, tile) || !hasRoom(g, u, tile)) continue;
+      const back = rejoin(g, ahead, tile);
+      if (!back || back.left > fromLeft) continue;
+      const off = offPath(tile);
+      if (!best || off < best.off || (off === best.off && back.left < best.left)) best = { tile, k: back.k, left: back.left, off };
     }
   }
+  if (!best) return false;
+  u.path = [best.tile, ...u.path.slice(best.k)];
+  return true;
+}
+
+function wait(g: Game, u: Unit, seconds: number): void {
+  const since = g.time - CONFIG.crowdedWindow;
+  u.waits = (u.waits ?? []).filter(([at]) => at > since);
+  u.waits.push([g.time, seconds]);
+}
+
+/** A hero that stood stuck behind others for long enough lately; a state of its movement, not a slow. */
+export function isCrowded(g: Game, u: Unit): boolean {
+  const since = g.time - CONFIG.crowdedWindow;
+  return (u.waits ?? []).reduce((s, [at, seconds]) => (at > since ? s + seconds : s), 0) >= CONFIG.crowdedWait;
 }
 
 // ---- combat ----

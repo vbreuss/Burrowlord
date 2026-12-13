@@ -60,7 +60,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   mortar: {
     name: 'Spore Mortar',
-    text: `Lobs spore shells that burst over groups. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it.`,
+    text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it.`,
     upgrades: ['Heavy Mortar'],
     branches: [
       { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.' },
@@ -87,7 +87,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   magma: {
     name: 'Magma Cannon',
-    text: 'Must stand next to lava. Fires devastating molten shells into groups. Cannot hit flyers.',
+    text: 'Must stand next to lava. Fires devastating molten shells into groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.',
     upgrades: ['Magma Battery'],
     branches: [
       { name: 'Eruption', text: 'Huge molten blasts.' },
@@ -664,12 +664,14 @@ export const en = {
     heroTag: 'hero',
     raiding: 'raiding',
     guarding: 'guarding',
+    crowded: 'crowded',
     carrying: (cargo: string): string => `carrying ${cargo}`,
     retreatsWhenHurt: 'retreats when hurt',
     buildingProgress: (pct: number): string => `under construction (${pct}%)`,
     ruinProgress: (pct: number): string => `ruin (${pct}% repaired)`,
     hpShort: (hp: number, max: number): string => `HP ${hp}/${max}`,
     marked: ' · marked for digging',
+    chokePoint: ' · choke point: the red road narrows and heroes jam here',
   },
 };
 

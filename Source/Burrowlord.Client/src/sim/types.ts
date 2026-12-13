@@ -185,6 +185,8 @@ export interface Unit {
   relic?: RelicKind;
   /** Game time each attacker last struck this unit, by attacker id. */
   struckBy?: Map<number, number>;
+  /** When and for how many seconds this hero lately stood stuck behind a crowd, as [time, seconds]. */
+  waits?: [number, number][];
 }
 
 export type QueueItem =
