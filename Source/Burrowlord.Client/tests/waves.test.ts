@@ -44,7 +44,7 @@ describe('wave plan', () => {
       expect(theme).not.toBe('squire');
       themes.add(theme);
     }
-    expect(themes.size).toBe(8);
+    expect(themes.size).toBe(ROSTER.length - 1);
   });
 
   it('grows faster once the endless waves begin', () => {
@@ -263,16 +263,31 @@ describe('champion waves', () => {
     expect([5, 10, 15, 20].map((n) => waveFor(n).champions)).toEqual([['aldric'], ['elune'], ['kestrel'], ['aldric']]);
   });
 
-  it('makes the last regular wave a fixed finale led by all three champions, with an escort paid from the rest of its budget', () => {
+  it('makes the last regular wave a fixed finale led by all three champions, escorted by one of every hero even past its budget', () => {
     const finale = waveFor(CONFIG.waveCount);
     expect(finale.finale).toBe(true);
     expect([...finale.champions].sort()).toEqual(['aldric', 'elune', 'kestrel']);
-    const escort = finale.groups.reduce((s, g) => s + g.count * ROSTER.find((r) => r.kind === g.kind)!.cost, 0);
-    const total = escort + finale.champions.length * CONFIG.championBudgetCost;
-    expect(total).toBeLessThanOrEqual(waveBudget(CONFIG.waveCount));
-    expect(total, 'only what no hero fits into is left over').toBeGreaterThan(waveBudget(CONFIG.waveCount) - 1);
-    expect(finale.groups.map((g) => g.kind).sort(), 'the escort is split across every hero unlocked by then').toEqual(ROSTER.map((r) => r.kind).sort());
+    const oneOfEach = ROSTER.reduce((s, r) => s + r.cost, 0) + finale.champions.length * CONFIG.championBudgetCost;
+    expect(oneOfEach, 'the roster has outgrown the finale budget').toBeGreaterThan(waveBudget(CONFIG.waveCount));
+    expect(finale.groups.map((g) => g.kind).sort(), 'every hero unlocked by then comes').toEqual(ROSTER.map((r) => r.kind).sort());
+    expect(finale.groups.every((g) => g.count === 1), 'nothing past one of each is added, and no count goes below one').toBe(true);
     expect(waveFor(CONFIG.waveCount - 1).finale).toBeFalsy();
+  });
+
+  it('splits whatever budget is left after one of each evenly across the finale escort, the change going to squires', () => {
+    const roster = ROSTER.splice(0);
+    try {
+      ROSTER.push({ kind: 'squire', cost: 1, from: 1 }, { kind: 'knight', cost: 3, from: 1 });
+      const finale = waveFor(CONFIG.waveCount);
+      const rest = waveBudget(CONFIG.waveCount) - finale.champions.length * CONFIG.championBudgetCost - 4;
+      const knights = 1 + Math.floor(rest / 2 / 3);
+      expect(finale.groups).toEqual([
+        { kind: 'knight', count: knights },
+        { kind: 'squire', count: 1 + Math.floor(rest - (knights - 1) * 3) },
+      ]);
+    } finally {
+      ROSTER.splice(0, ROSTER.length, ...roster);
+    }
   });
 
   it('keeps the plain rotation, at most one champion a wave, once the endless waves begin', () => {

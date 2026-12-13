@@ -4,11 +4,11 @@ import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
 import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
-function boost(u: Unit): number {
+function boost(g: Game, u: Unit): number {
   if (hasStatus(u, 'root')) return 0;
   const smoke = u.smokeTimer ? CHAMPIONS[u.champion!].smoke!.speedMul : 1;
   const hasted = u.modifiers?.includes('hasted') ? CONFIG.hastedSpeedMul : 1;
-  return (1 - statusStrength(u, 'slow')) * (1 + statusStrength(u, 'swift')) * (1 - statusStrength(u, 'shaken')) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  return (1 - statusStrength(u, 'slow')) * (1 + statusStrength(u, 'swift')) * (1 + g.aura(u, 'speed')) * (1 - statusStrength(u, 'shaken')) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
 function slowDown(u: Unit, mul: number, seconds: number): void {
@@ -89,7 +89,7 @@ export function heroDigTime(g: Game, u: Unit, i: number): number {
 export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const stats = UNIT_STATS[u.kind];
-  let step = stats.speed * boost(u) * (stats.flying ? 1 : grid.speedAt(g.tileOf(u))) * dt;
+  let step = stats.speed * boost(g, u) * (stats.flying ? 1 : grid.speedAt(g.tileOf(u))) * dt;
   const fullStep = step;
   let sidestepped = false;
   while (step > 0 && u.path.length > 0) {
@@ -705,7 +705,7 @@ function hasCargo(u: Unit): boolean {
 
 export function updateDigling(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
-  const work = dt * boost(u) * g.workMul();
+  const work = dt * boost(g, u) * g.workMul();
   const danger = threats(g).some((h) => Math.hypot(h.x - u.x, h.y - u.y) <= CONFIG.diglingFleeRange);
   if (danger && u.activity !== 'flee') startFlight(g, u);
   switch (u.activity) {

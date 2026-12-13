@@ -31,7 +31,7 @@ function solidBounds(root: THREE.Object3D): THREE.Box3 {
   return bounds;
 }
 
-const HEROES: UnitKind[] = ['squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'ram', 'thief'];
+const HEROES: UnitKind[] = ['squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'ram', 'thief', 'shieldbearer', 'standardbearer', 'battlemage', 'salamander', 'plaguedoctor', 'golem'];
 const UNITS: UnitKind[] = ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend', ...HEROES];
 
 describe('models', () => {

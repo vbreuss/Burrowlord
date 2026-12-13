@@ -53,8 +53,14 @@ export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'knight', cost: 3, from: 5 },
   { kind: 'dwarf', cost: 2, from: 6 },
   { kind: 'gryphon', cost: 3, from: 7 },
+  { kind: 'shieldbearer', cost: 3, from: 8 },
   { kind: 'paladin', cost: 4, from: 9 },
   { kind: 'ram', cost: 6, from: 10 },
+  { kind: 'standardbearer', cost: 2, from: 11 },
+  { kind: 'battlemage', cost: 3, from: 12 },
+  { kind: 'salamander', cost: 3, from: 13 },
+  { kind: 'plaguedoctor', cost: 2, from: 14 },
+  { kind: 'golem', cost: 6, from: 15 },
 ];
 
 /**
@@ -107,16 +113,16 @@ function hpMulFor(n: number): number {
 }
 
 /**
- * Every champion, escorted by what is left of the budget once each has taken `championBudgetCost`: an even share for every unlocked hero
- * (at least one of each, toughest first), the change going to squires.
+ * Every champion, escorted by what is left of the budget once each has taken `championBudgetCost`: one of every unlocked hero (toughest first),
+ * even if that alone overruns the budget, then an even share of whatever is left for each, the change going to squires.
  */
 function finale(n: number): Wave {
   const unlocked = ROSTER.filter((r) => r.from <= n).reverse();
-  let rest = waveBudget(n) - CHAMPION_ORDER.length * CONFIG.championBudgetCost;
-  const share = rest / unlocked.length;
-  const groups = unlocked.map((r) => ({ kind: r.kind, count: Math.max(1, Math.floor(share / r.cost)) }));
-  for (const [k, g] of groups.entries()) rest -= g.count * unlocked[k].cost;
-  groups.find((g) => g.kind === 'squire')!.count += Math.floor(rest);
+  let rest = waveBudget(n) - CHAMPION_ORDER.length * CONFIG.championBudgetCost - unlocked.reduce((s, r) => s + r.cost, 0);
+  const share = Math.max(0, rest) / unlocked.length;
+  const groups = unlocked.map((r) => ({ kind: r.kind, count: 1 + Math.floor(share / r.cost) }));
+  for (const [k, g] of groups.entries()) rest -= (g.count - 1) * unlocked[k].cost;
+  groups.find((g) => g.kind === 'squire')!.count += Math.max(0, Math.floor(rest));
   return { number: n, groups, hpMul: hpMulFor(n), champions: [...CHAMPION_ORDER], finale: true, modifiers: waveModifiers(n) };
 }
 

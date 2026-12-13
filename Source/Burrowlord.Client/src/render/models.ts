@@ -405,7 +405,80 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
       return ram();
     case 'thief':
       return thief();
+    case 'shieldbearer':
+      return shieldbearer();
+    case 'standardbearer':
+      return standardbearer();
+    case 'battlemage':
+      return battlemage();
+    case 'salamander':
+      return salamander();
+    case 'plaguedoctor':
+      return plaguedoctor();
+    case 'golem':
+      return golem();
   }
+}
+
+/** A tower shield as tall as the hero, so the aura carrier stands out in a column. */
+function shieldbearer(): UnitModel {
+  const root = hero(0x7a8494, 0x2a4a8a);
+  root.add(part(geo(THREE.BoxGeometry, 0.07, 0.82, 0.5), mat(0x3a5aa0, { metalness: 0.5, roughness: 0.4 }), -0.3, 0.45, 0.12));
+  root.add(part(geo(THREE.BoxGeometry, 0.08, 0.6, 0.08), mat(0xe8d070, { metalness: 0.8, roughness: 0.3 }), -0.32, 0.45, 0.12));
+  return scaled(root, 1.2);
+}
+
+/** A tall pole with a bright banner, above the heads of the column. */
+function standardbearer(): UnitModel {
+  const root = hero(0xb09060, 0xe0b020, false);
+  root.add(part(geo(THREE.CylinderGeometry, 0.02, 0.02, 1.6, 6), HAFT(), 0.26, 0.8, -0.05));
+  root.add(part(geo(THREE.BoxGeometry, 0.02, 0.32, 0.46), mat(0xf0c020, { emissive: 0x805000, emissiveIntensity: 0.6, side: THREE.DoubleSide }), 0.26, 1.38, -0.3));
+  return scaled(root, 0.9);
+}
+
+/** A staff crowned by a glowing rune ring. */
+function battlemage(): UnitModel {
+  const root = robed(0x1a3a7a, 0xe0b090, 0x80e0ff);
+  const rune = mat(0x80e0ff, { emissive: 0x40c0ff, emissiveIntensity: 1.8 });
+  root.add(part(geo(THREE.CylinderGeometry, 0.025, 0.025, 1.1, 6), mat(0xc0c8d8, { metalness: 0.7, roughness: 0.3 }), 0.3, 0.55, 0.05));
+  root.add(part(geo(THREE.OctahedronGeometry, 0.08), rune, 0.3, 1.16, 0.05));
+  root.add(part(geo(THREE.TorusGeometry, 0.16, 0.018, 6, 24), rune, 0.3, 1.16, 0.05));
+  return { root, height: 1.25 };
+}
+
+/** A burning crest on the helmet: the knight that walks through fire. */
+function salamander(): UnitModel {
+  const root = hero(0x8a3a20, 0x1a6a3a);
+  root.add(part(geo(THREE.ConeGeometry, 0.09, 0.38, 6), mat(0xff8020, { emissive: 0xff5000, emissiveIntensity: 2 }), 0, 1.02, -0.02));
+  const shield = part(geo(THREE.CylinderGeometry, 0.26, 0.26, 0.05, 6), mat(0x2a7a3a, { metalness: 0.4 }), -0.29, 0.4, 0.08);
+  shield.rotation.z = Math.PI / 2;
+  root.add(shield);
+  return scaled(root, 1.1);
+}
+
+/** A long beaked mask under a wide hat, with a green lantern of cures. */
+function plaguedoctor(): UnitModel {
+  const root = robed(0x1a1a1e, 0xd8d0c0, 0xc0ff80);
+  root.add(part(geo(THREE.ConeGeometry, 0.06, 0.34, 8), mat(0xd8d0c0), 0, 0.74, 0.26).rotateX(Math.PI / 2));
+  root.add(part(geo(THREE.CylinderGeometry, 0.3, 0.3, 0.03, 16), mat(0x101012), 0, 0.92, 0));
+  root.add(part(geo(THREE.CylinderGeometry, 0.13, 0.15, 0.2, 12), mat(0x101012), 0, 1.03, 0));
+  root.add(part(geo(THREE.SphereGeometry, 0.08, 10, 8), mat(0x80ff60, { emissive: 0x40ff20, emissiveIntensity: 2 }), 0.3, 0.3, 0.1));
+  return { root, height: 1.15 };
+}
+
+/** A walking block of riveted iron with glowing rune eyes and a hammer fist. */
+function golem(): UnitModel {
+  const root = new THREE.Group();
+  const iron = mat(0x5a5e66, { metalness: 0.8, roughness: 0.45 });
+  root.add(part(geo(THREE.BoxGeometry, 0.8, 0.62, 0.56), iron, 0, 0.72, 0));
+  root.add(part(geo(THREE.BoxGeometry, 0.36, 0.3, 0.34), iron, 0, 1.18, 0.04));
+  for (const side of [-1, 1]) {
+    root.add(part(geo(THREE.BoxGeometry, 0.2, 0.62, 0.22), iron, side * 0.52, 0.58, 0.04));
+    root.add(part(geo(THREE.BoxGeometry, 0.22, 0.42, 0.24), mat(0x3a3e46, { metalness: 0.8, roughness: 0.5 }), side * 0.2, 0.21, 0));
+  }
+  root.add(part(geo(THREE.BoxGeometry, 0.32, 0.26, 0.32), mat(0x2a2e36, { metalness: 0.9, roughness: 0.3 }), 0.52, 0.2, 0.08));
+  root.add(part(geo(THREE.BoxGeometry, 0.26, 0.04, 0.02), mat(0xff9030, { emissive: 0xff6000, emissiveIntensity: 2.4 }), 0, 1.2, 0.22));
+  return { root, height: 1.45 };
 }
 
 const GRYPHON_WING = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.75, 0.15), new THREE.Vector2(0.55, -0.3)]));

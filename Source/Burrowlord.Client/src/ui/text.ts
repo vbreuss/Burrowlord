@@ -89,10 +89,16 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   gryphon: icon('gryphon'),
   ram: icon('ram'),
   thief: icon('thief'),
+  shieldbearer: icon('shieldbearer'),
+  standardbearer: icon('standardbearer'),
+  battlemage: icon('battlemage'),
+  salamander: icon('salamander'),
+  plaguedoctor: icon('plaguedoctor'),
+  golem: icon('golem'),
 };
 
 /** Order in which the scout card picks the hero to give a counter hint for. */
-export const HINT_PRIORITY: UnitKind[] = ['ram', 'gryphon', 'priest', 'paladin', 'knight', 'dwarf', 'thief', 'scout', 'archer', 'squire'];
+export const HINT_PRIORITY: UnitKind[] = ['golem', 'ram', 'gryphon', 'battlemage', 'plaguedoctor', 'priest', 'shieldbearer', 'standardbearer', 'salamander', 'paladin', 'knight', 'dwarf', 'thief', 'scout', 'archer', 'squire'];
 
 export const TECH_ICON: Record<TechId, string> = {
   era2: icon('era2'),
