@@ -38,7 +38,7 @@ function grid(g: Game) {
 describe('power grid', () => {
   it('lets you build only where the Heart or a connected relay reaches; relays may go wherever they can link', () => {
     const g = hall();
-    expect(g.placementProblem('burrow', 18, 4)).toBeNull();
+    expect(g.placementProblem('burrow', 16, 4)).toBeNull();
     expect(g.placementProblem('burrow', 28, 4)).toMatch(/power/);
     expect(g.placementProblem('relay', 24, 6)).toBeNull();
     expect(g.placementProblem('relay', 28, 6)).toMatch(/power/);
@@ -49,10 +49,10 @@ describe('power grid', () => {
   it('reaches further from the Heart with every era', () => {
     const g = hall();
     expect(g.heartPowerRadius()).toBe(CONFIG.heartPowerRadius);
-    expect(g.placementProblem('burrow', 22, 4)).toMatch(/power/);
+    expect(g.placementProblem('burrow', 20, 4)).toMatch(/power/);
     g.techs.add('era2');
     expect(g.heartPowerRadius()).toBe(CONFIG.heartPowerRadius + CONFIG.heartPowerPerEra);
-    expect(g.placementProblem('burrow', 22, 4)).toBeNull();
+    expect(g.placementProblem('burrow', 20, 4)).toBeNull();
   });
 
   it('links every relay to all relays and the Heart in reach, so a single cut line does not black out a redundant area', () => {
@@ -133,11 +133,11 @@ describe('moving buildings', () => {
     burrow.level = 2;
     const before = { ...g.resources };
     const cap = g.popCap();
-    expect(tryMove(g, burrow, g.grid.idx(19, 7))).toBe(true);
+    expect(tryMove(g, burrow, g.grid.idx(16, 7))).toBe(true);
     expect(RESOURCES.every((r) => g.resources[r] === before[r])).toBe(true);
-    expect([burrow.x, burrow.y, burrow.built, burrow.level]).toEqual([18, 6, false, 2]);
+    expect([burrow.x, burrow.y, burrow.built, burrow.level]).toEqual([15, 6, false, 2]);
     expect(g.buildingAt(g.grid.idx(10, 2))).toBeUndefined();
-    expect(g.buildingAt(g.grid.idx(20, 8))).toBe(burrow);
+    expect(g.buildingAt(g.grid.idx(18, 8))).toBe(burrow);
     expect(g.popCap()).toBe(cap - BUILDINGS.burrow.pop! - BUILDINGS.burrow.upgrades![0].pop!);
 
     g.spawnUnit('digling', g.grid.idx(10, 8));
@@ -149,7 +149,7 @@ describe('moving buildings', () => {
     const g = game();
     const burrow = g.addBuilding('burrow', 10, 2, true);
     burrow.hp = burrow.maxHp / 2;
-    expect(tryMove(g, burrow, g.grid.idx(19, 7))).toBe(true);
+    expect(tryMove(g, burrow, g.grid.idx(16, 7))).toBe(true);
     g.spawnUnit('digling', g.grid.idx(10, 8));
     expect(runUntil(g, () => burrow.built, 60)).not.toBeNull();
     expect(burrow.hp).toBeCloseTo(burrow.maxHp / 2, 0);
@@ -183,11 +183,12 @@ describe('moving buildings', () => {
 
 describe('Burrow upgrade', () => {
   it('adds housing, HP, healing reach and healing speed', () => {
-    const g = game();
-    const burrow = g.addBuilding('burrow', 10, 2, true);
+    const g = hall();
+    g.addBuilding('relay', 24, 6, true);
+    const burrow = g.addBuilding('burrow', 28, 2, true);
     const up = BUILDINGS.burrow.upgrades![0];
     const cap = g.popCap();
-    const justOutside = { x: 11, y: 5 + CONFIG.regenRadius + 1 };
+    const justOutside = { x: 31 + CONFIG.regenRadius + 1, y: 3 };
     expect(g.healPower(justOutside)).toBe(0);
     expect(g.queueUpgrade(burrow.id)).toBe(true);
     run(g, up.time + 0.5);

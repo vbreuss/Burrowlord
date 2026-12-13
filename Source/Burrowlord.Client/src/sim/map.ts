@@ -1,3 +1,4 @@
+import { CONFIG } from './config';
 import { Grid } from './grid';
 import { createRng, type Rng } from './rng';
 import { Tile, type BuildingKind } from './types';
@@ -59,7 +60,10 @@ export function parseAscii(rows: string[]): MapData {
 }
 
 export const MAP_SIZE = 96;
-export const HEART_POS = { x: 12, y: 76 };
+/** Radius of the round clearing around the Core: as far as it powers at the start, so its whole building area is open. */
+export const CORE_CLEARING = CONFIG.heartPowerRadius;
+/** Placed so the Core's clearing sits as far from the left border as from the bottom one. */
+export const HEART_POS = { x: CORE_CLEARING, y: MAP_SIZE - 6 - CORE_CLEARING };
 export const PORTAL_POS = { x: 76, y: 14 };
 /** Crystal, the era-III resource, only forms this far from the Core. */
 export const CRYSTAL_MIN_DISTANCE = 36;
@@ -140,12 +144,12 @@ export function generateMap(seed: number): MapData {
     const reach = 4 + rng() * 4;
     randomWalk(grid, rng, Math.round(p.x + Math.cos(angle) * reach), Math.round(p.y + Math.sin(angle) * reach), 6 + Math.floor(rng() * 8), Tile.Crystal);
   }
-  for (let dy = -3; dy <= 2; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + 12 + dx, heartCenter.y + dy, Tile.Gold);
+  for (let dy = -3; dy <= 2; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + CORE_CLEARING + dx, heartCenter.y + dy, Tile.Gold);
   for (let dx = -3; dx <= 2; dx++) for (let dy = 0; dy <= 1; dy++) set(heartCenter.x + dx, heartCenter.y - 22 + dy, Tile.Iron);
 
-  for (let dy = -11; dy <= 10; dy++) {
-    for (let dx = -11; dx <= 10; dx++) {
-      if (Math.abs(dx + 0.5) + Math.abs(dy + 0.5) <= 17) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
+  for (let dy = -CORE_CLEARING; dy < CORE_CLEARING; dy++) {
+    for (let dx = -CORE_CLEARING; dx < CORE_CLEARING; dx++) {
+      if (Math.hypot(dx + 0.5, dy + 0.5) <= CORE_CLEARING) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
     }
   }
   carveDisc(portalCenter.x, portalCenter.y, 7, set);

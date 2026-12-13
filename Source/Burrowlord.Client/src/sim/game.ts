@@ -223,11 +223,18 @@ export class Game {
   /** Healing speed multiplier at a point: the strongest healer in reach, 0 if none. */
   healPower(p: Point): number {
     return this.buildings
-      .filter((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.isPowered(b) && this.distanceTo(p, b) <= this.healRadius(b))
+      .filter((b) => b.built && !b.dead && b.faction === 'keeper' && BUILDINGS[b.kind].heals && this.isPowered(b) && this.inHealReach(p, b))
       .reduce((best, b) => Math.max(best, this.levelBonus(b)?.healMul ?? 1), 0);
   }
 
+  /** The Heart heals across the very circle it powers, so the player has one area to keep in mind instead of two. */
+  private inHealReach(p: Point, b: Building): boolean {
+    if (b.kind === 'heart') return Math.hypot(this.center(b).x - p.x, this.center(b).y - p.y) <= this.healRadius(b);
+    return this.distanceTo(p, b) <= this.healRadius(b);
+  }
+
   healRadius(b: Building): number {
+    if (b.kind === 'heart') return this.heartPowerRadius();
     return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
   }
 

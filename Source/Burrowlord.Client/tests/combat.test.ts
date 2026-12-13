@@ -165,8 +165,8 @@ describe('retreat and healing', () => {
 
   it('stops recovering and fights on when the healer it sheltered by is gone', () => {
     const game = makeGame(HALL);
-    const burrow = game.addBuilding('burrow', 18, 6, true);
-    const c = game.spawnUnit('gnasher', game.grid.idx(22, 4));
+    const burrow = game.addBuilding('burrow', 17, 6, true);
+    const c = game.spawnUnit('gnasher', game.grid.idx(25, 4));
     game.setRetreat([c.id], true);
     c.hp = c.maxHp * (CONFIG.retreatThreshold - 0.1);
     expect(runUntil(game, () => c.activity === 'recover', 5)).not.toBeNull();
