@@ -132,7 +132,7 @@ export const de: Strings = {
     paladin: { name: 'Paladin', text: 'Heiliger Krieger: steckt die Hälfte allen magischen Schadens weg.' },
     knight: { name: 'Ritter', text: 'Schwer gepanzert: Körperliche Angriffe kratzen ihn kaum. Setze Magie ein.' },
     scout: { name: 'Späher', text: 'Sehr schnell und zerbrechlich: Bremse ihn, sonst schlüpft er durch.' },
-    gryphon: { name: 'Greifenreiter', text: 'Fliegt über Wände, Lava und Schluchten. Nur Flugabwehrtürme und Fernkämpfer treffen ihn.' },
+    gryphon: { name: 'Greifenreiter', text: 'Folgt der roten Straße, fliegt aber über Fallen und alles, was im Weg steht. Nur Flugabwehrtürme und Fernkämpfer treffen ihn.' },
     ram: { name: 'Rammbock', text: 'Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude.' },
     thief: {
       name: 'Dieb',
@@ -141,7 +141,7 @@ export const de: Strings = {
   },
   counterHints: {
     ram: 'Der Rammbock ignoriert Kreaturen und rammt Gebäude. Bremse ihn mit Teergruben und konzentriere das Feuer, bevor er deine Türme erreicht.',
-    gryphon: 'Greifen fliegen über alles hinweg. Nur Knochentürme, Fernkämpfer und andere Flugabwehrtürme treffen sie.',
+    gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, Fernkämpfer und andere Flugabwehrtürme treffen sie.',
     priest: 'Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er.',
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
