@@ -162,6 +162,19 @@ describe('Ember Core breach', () => {
     expect(g.distanceTo(archer, g.heart), 'its bow range does not count for a breach').toBeLessThanOrEqual(CONFIG.breachReach);
   });
 
+  it('never lets heroes carry off more of the Core than it has left; latecomers flee empty-handed', () => {
+    const g = raid();
+    g.shards.push({ id: 99, x: 10, y: 3, amount: 95 });
+    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    g.breach(knight);
+    expect(knight.shard, 'only 5 of the Core are still in place').toBe(5);
+    const squire = g.spawnUnit('squire', g.grid.idx(5, 2));
+    g.breach(squire);
+    expect(squire.shard, 'nothing is left to tear out').toBe(0);
+    expect(squire.escaping, 'it heads home all the same').toBe(true);
+    expect(g.shardsAtLarge().amount).toBe(100);
+  });
+
   it('loses the game once enough heroes break through', () => {
     const g = game();
     for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
