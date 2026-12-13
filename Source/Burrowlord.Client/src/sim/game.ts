@@ -1211,6 +1211,7 @@ export class Game {
   /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. */
   hit(attacker: Unit | Building, target: Entity, raw = isBuilding(attacker) ? this.towerDamage(attacker) : this.damageOf(attacker)): void {
     if (raw <= 0) return;
+    if (!isBuilding(target)) (target.struckBy ??= new Map()).set(attacker.id, this.time);
     if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 4;

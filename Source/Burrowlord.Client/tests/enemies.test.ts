@@ -87,6 +87,47 @@ describe('siege engines', () => {
   });
 });
 
+const HALL = [
+  '############################',
+  '#Hccccccccccccccccccccc.G...#',
+  '#ccccccccccccccccccccccc....#',
+  '#ccccccccccccccccccccccc....#',
+  '#cccccccccccccccccccccccc...#',
+  '#cccccccccccccccccccccccc...#',
+  '#cccccccccccccccccccccccc...#',
+  '#cccccccccccccccccccccccc...#',
+  '############################',
+];
+
+describe('raiding heroes', () => {
+  const offRoute = (g: ReturnType<typeof makeGame>, kind: 'storage' | 'bonetower') => {
+    const b = g.addBuilding(kind, 24, 11, true);
+    const gap = Math.min(...g.raidRoute().map((i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b)));
+    expect(gap, 'the building stands 6 tiles off the shown route').toBeCloseTo(6, 0);
+    const squire = g.spawnUnit('squire', g.raidRoute()[0]);
+    squire.stance = 'aggressive';
+    return { b, squire };
+  };
+
+  it('walk past a building off their route that leaves them alone', () => {
+    const g = makeGame(HALL, { resources: RICH, heroAI: false });
+    const { squire } = offRoute(g, 'storage');
+    let fought = false;
+    const breached = runUntil(g, () => {
+      fought ||= squire.activity === 'fight';
+      return squire.escaping === true;
+    }, 40);
+    expect(breached, 'it marches on to the Core').not.toBeNull();
+    expect(fought, 'a Storage Pit is no decoy').toBe(false);
+  });
+
+  it('turn on a tower off their route that shoots them', () => {
+    const g = makeGame(HALL, { resources: RICH, heroAI: false });
+    const { b: tower } = offRoute(g, 'bonetower');
+    expect(runUntil(g, () => tower.hp < tower.maxHp, 30), 'a tower that shot the Squire is worth fighting').not.toBeNull();
+  });
+});
+
 describe('Ember Core breach', () => {
   it('lets a hero tear a shard out of the Core; the Core only loses HP when it escapes through the portal', () => {
     const g = raid();
