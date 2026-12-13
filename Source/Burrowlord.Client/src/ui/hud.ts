@@ -8,7 +8,7 @@ import { groupMessages, IdleTracker, missingResources, RateTracker } from './fee
 import type { Input } from './input';
 import { icon } from './icons';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
+import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -179,6 +179,7 @@ export class Hud {
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
     TRAY_SECTIONS.forEach((section, s) => this.round(section.icon, String(s + 1), `menu:${s}`).addEventListener('click', () => this.input.toggleTray(s)));
+    this.round(WALL_ICON, WALL_HOTKEY, 'tool:wall').addEventListener('click', () => this.input.chooseTool('wall'));
     this.el.dock.insertAdjacentHTML('beforeend', '<span class="sep"></span><div class="manabar" data-tip="spell:mana"><i data-el="manaFill"></i></div>');
     SPELL_KINDS.forEach((kind, k) => {
       const b = this.round(SPELL_ICON[kind], String(k + 4), `spell:${kind}`);
@@ -199,16 +200,10 @@ export class Hud {
       section.items.forEach((item, k) => {
         const card = document.createElement('div');
         card.className = 'bcard';
-        if (item === 'wall') {
-          card.dataset.tip = 'tool:wall';
-          card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${WALL_ICON}</div><div class="nm">${tx.walls}</div><div class="ct">${formatCost(CONFIG.fortifyCost)}</div>`;
-          card.addEventListener('click', () => this.input.chooseTool(item));
-        } else {
-          card.dataset.tip = `b:${item}`;
-          card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${t().buildings[item].name}</div><div class="ct"></div>`;
-          card.addEventListener('click', () => this.input.startPlacing(item));
-          this.trayCards.set(item, card);
-        }
+        card.dataset.tip = `b:${item}`;
+        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${t().buildings[item].name}</div><div class="ct"></div>`;
+        card.addEventListener('click', () => this.input.startPlacing(item));
+        this.trayCards.set(item, card);
         row.appendChild(card);
       });
     });
@@ -360,9 +355,10 @@ export class Hud {
       this.updateScout(game, last);
     }
 
-    const placingItem = this.input.placing ?? (this.input.tool === 'wall' ? 'wall' : null);
+    const placingItem = this.input.placing;
     const placingMenu = placingItem ? TRAY_SECTIONS.findIndex((s) => s.items.includes(placingItem)) : -1;
     TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
+    this.el.dock.querySelector('[data-tip="tool:wall"]')!.classList.toggle('on', this.input.tool === 'wall');
     this.el.manaFill.style.width = `${(100 * game.mana) / CONFIG.manaMax}%`;
     for (const [kind, b] of this.spellButtons) {
       const total = game.spellStat(kind, 'cooldown');
@@ -738,7 +734,7 @@ export class Hud {
       return `<b>${t().traySections[s]}</b> <kbd>${s + 1}</kbd><br>${t().trayText[s]} ${t().trayNote}`;
     }
     if (kind === 'tool') {
-      return `<b>${tx.walls}</b><br>${tx.wallText}<div class="cost">${tx.wallCost(formatCost(CONFIG.fortifyCost, have), formatCost(CONFIG.fillCost, have))}</div>`;
+      return `<b>${tx.walls}</b> <kbd>${WALL_HOTKEY}</kbd><br>${tx.wallText}<div class="cost">${tx.wallCost(formatCost(CONFIG.fortifyCost, have), formatCost(CONFIG.fillCost, have))}</div>`;
     }
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];

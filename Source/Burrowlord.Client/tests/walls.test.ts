@@ -60,16 +60,16 @@ describe('walling up and fortifying', () => {
     expect(g.grid.walled[i]).toBe(0);
   });
 
-  it('fortifies earth that borders your territory, for stone', () => {
+  it('fortifies earth anywhere, even far from your territory, for stone', () => {
     const g = game();
-    const i = wall(g, 14, 2);
+    const i = g.grid.idx(34, 4);
+    g.grid.setTile(i, Tile.Rock);
+    wall(g, 34, 4);
+    expect(g.grid.neighbors4(i).some((n) => g.isBuildable(n)), 'the earth must lie outside the domain').toBe(false);
     expect(g.wallJob(i)).toBe('fortify');
-    g.grid.setTile(g.grid.idx(13, 2), Tile.Rock);
-    expect(g.wallJob(i)).toBeNull();
-    g.grid.setTile(g.grid.idx(13, 2), Tile.Floor);
 
     g.spawnUnit('digling', g.grid.idx(10, 4));
-    expect(runUntil(g, () => g.grid.tiles[i] === Tile.Fortified, 20)).not.toBeNull();
+    expect(runUntil(g, () => g.grid.tiles[i] === Tile.Fortified, 40)).not.toBeNull();
     expect(g.resources.stone).toBe(RICH.stone - CONFIG.fortifyCost.stone!);
   });
 

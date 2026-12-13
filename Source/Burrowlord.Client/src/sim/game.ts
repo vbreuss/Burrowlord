@@ -677,12 +677,10 @@ export class Game {
     }
   }
 
-  /** A wall order a Digling can carry out now: nobody stands on a tile to refill, and earth to fortify borders your buildable floor. */
+  /** A wall order a Digling can carry out now and you can afford: nobody may stand on a tile to refill; earth can be fortified anywhere. */
   wallJob(i: number): 'fill' | 'fortify' | null {
     if (!this.grid.walled[i]) return null;
-    if (this.grid.tiles[i] === Tile.Rock) {
-      return this.canAfford(CONFIG.fortifyCost) && this.grid.neighbors4(i).some((n) => this.isBuildable(n)) ? 'fortify' : null;
-    }
+    if (this.grid.tiles[i] === Tile.Rock) return this.canAfford(CONFIG.fortifyCost) ? 'fortify' : null;
     if (!this.grid.isGround(i) || this.grid.occupant[i] >= 0 || !this.canAfford(CONFIG.fillCost)) return null;
     return this.units.some((u) => !u.dead && this.tileOf(u) === i) ? null : 'fill';
   }
