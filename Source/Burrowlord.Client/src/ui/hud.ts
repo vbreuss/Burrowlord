@@ -15,6 +15,7 @@ import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { icon } from './icons';
 import { GestureTracker } from './gestures';
+import { hpTone } from './health';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
@@ -77,6 +78,9 @@ function actionKey(a: BuildingAction): string {
 
 /** Matches the ring colour the tower model shows for each specialisation. */
 const BRANCH_ICON = ['#ff5a4a', '#5aa0ff'].map((c) => `<i style="color:${c}">${icon('orb')}</i>`);
+
+/** Sized for `sweepPath` around (19, 19), so card wells darken the same wedge as the spell gems. */
+const SWEEP = '<svg class="sweep" viewBox="0 0 38 38"><path/></svg>';
 
 function iconOf(a: BuildingAction | QueueItem): string {
   if (a.type === 'unit') return UNIT_ICON[a.unit];
@@ -232,7 +236,7 @@ export class Hud {
       </div>
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
-      <div id="card" class="leather" data-el="card"></div>
+      <div id="card" class="plaque" data-el="card"></div>
       <div id="stack">
         <div id="hand" class="leather" data-el="hand"></div>
         <div id="selection" class="leather" data-el="selection">
@@ -756,28 +760,31 @@ export class Hud {
     const branches = actions.filter((a) => a.type === 'branch');
     const slot = (a: BuildingAction) => {
       const k = actions.indexOf(a);
-      return `<button class="round" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button>`;
+      return `<span class="slot"><button class="round small" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button><span class="cost"></span></span>`;
     };
     const levelUp = (a: BuildingAction) => {
       const k = actions.indexOf(a);
       const tip = a.type === 'advance' ? `t:${era ?? 'era4'}` : actionKey(a);
       const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : icon('upgrade');
-      return `<button class="btn" data-slot="${k}" data-tip="${tip}">${label}</button>`;
+      return `<button class="round tiny" data-slot="${k}" data-tip="${tip}">${label}</button>`;
     };
+    const queue = `<span class="sep" data-c="queueSep"></span><span class="queue" data-c="queue"></span>`;
+    const label = (text: string, right = '') => `<div class="q"><span>${text}</span>${right}</div>`;
     this.el.card.innerHTML = `
-      <button class="close" data-close="1" title="${tx.close}">×</button>
-      <h3 data-tip="c:about">${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ` <span class="dim">· ${tx.heroes}</span>`}</h3>
-      <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
-      ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
-      ${def.attack ? '<div class="chips" data-c="tower"></div><div class="chips" data-c="counters"></div>' : ''}
-      ${this.game.hasTargetMode(b) ? '<div class="row"><button class="btn" data-c="target" data-target="1" data-tip="c:target"></button></div>' : ''}
+      <div class="hd">
+        <span class="round small" data-tip="c:about">${BUILDING_ICON[b.kind]}</span>
+        <span class="name" data-tip="c:about"><span data-c="name"></span>${own(b) ? '' : ` <span class="dim">· ${tx.heroes}</span>`}</span>
+        ${own(b) && levels(this.game, b).max > 1 ? `<span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join('')}</span><button class="round tiny on" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"><span data-c="levelUpIcon"></span>${SWEEP}</button>` : ''}
+        <button class="round tiny close" data-close="1" title="${tx.close}">×</button>
+      </div>
+      <div class="groove hp" data-c="hpBar"><i data-c="hp"></i><span class="lbl" data-c="status"></span></div>
+      ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
-      ${own(b) && def.garrison ? `<div class="q">${tx.garrison} <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
-      ${units.length ? `<div class="q">${tx.train}${trainsFighters(b) ? ` <span class="dim">${tx.rallyHint}</span>` : ''}</div><div class="row">${units.map(slot).join('')}</div>` : ''}
-      ${techs.length ? `<div class="q">${tx.research}</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
-      ${actions.length ? `<div data-c="queueBox"><div class="q">${tx.queue}</div><div class="row" data-c="queue"></div></div>` : ''}
-      ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="row"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
+      ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div>` : ''}
+      ${units.length ? `${label(tx.train, `<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
+      ${techs.length ? `${label(tx.research, units.length ? '' : `<span data-c="queueCount"></span>`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
+      ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="ft"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
     this.cardFor = b.id;
     this.cardLevel = `${b.level}/${this.game.nextEra()}`;
     this.queueKey = 'unset';
@@ -792,9 +799,10 @@ export class Hud {
     const tx = t().hud;
     const names = t().buildings[b.kind];
     const ratio = b.built || b.ruined ? b.hp / b.maxHp : b.progress / def.buildTime;
-    this.el.card.querySelector<HTMLElement>('[data-c="hp"]')!.style.width = `${Math.round(100 * ratio)}%`;
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
+    setAttr(part('hpBar')!, 'class', `groove hp ${b.built || b.ruined ? hpTone(ratio) : 'soul'}`);
+    setAttr(part('hp')!, 'style', `width:${Math.round(100 * ratio)}%`);
     const reachedUpgrade = game.reachedUpgrades(b).at(-1);
     part('name')!.textContent = b.kind === 'heart' ? game.coreName() : b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
@@ -802,23 +810,22 @@ export class Hud {
     const pips = part('pips');
     if (pips) {
       const { level, max } = levels(game, b);
-      setHtml(pips, Array.from({ length: max }, (_, k) => `<i class="${k < level ? 'on' : ''}"></i>`).join(''));
+      setHtml(pips, Array.from({ length: max }, (_, k) => `<b class="${k < level ? 'on' : ''}"></b>`).join(''));
     }
     const chip = (tip: string, text: string) => `<span class="chip" data-tip="c:${tip}">${text}</span>`;
     const towerLine = part('tower');
     if (towerLine) {
       const links = game.towerLinks(b).length;
       const traits = attackTraits(game.towerAttack(b)!).map((t) => `<span class="chip tag">${t}</span>`);
-      const empty = own(b) && def.garrison && b.garrison.length === 0 ? `<span class="chip warn" data-tip="c:garrison">${tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100))}</span>` : '';
       setHtml(
         towerLine,
-        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
+        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
       );
     }
     const counters = part('counters');
     if (counters) setHtml(counters, counterParts(game.towerAttack(b)!).map((c) => `<span class="chip tag">${c}</span>`).join(''));
     const target = part('target');
-    if (target) setHtml(target, `${tx.target(tx.targetModes[b.target].name)} <kbd>B</kbd>`);
+    if (target) setHtml(target, `${tx.targetModes[b.target].name} <kbd>B</kbd>`);
     const ruinLine = part('ruin');
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
@@ -857,10 +864,17 @@ export class Hud {
     }
     const garrison = part('garrison');
     if (garrison) {
-      part('room')!.textContent = `· ${b.garrison.length} / ${def.garrison}`;
-      const seats = b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}</span>`);
-      for (let k = b.garrison.length; k < def.garrison!; k++) seats.push('<span class="round small seat" data-tip="c:garrison"></span>');
+      const unmanned = b.garrison.length === 0;
+      setText(part('room')!, `· ${b.garrison.length} / ${def.garrison}`);
+      setText(part('unmanned')!, unmanned ? tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100)) : '');
+      const seats = b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}<svg class="arc" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5" pathLength="100" transform="rotate(-90 21 21)"/></svg></span>`);
+      for (let k = b.garrison.length; k < def.garrison!; k++) seats.push(`<span class="round small seat${unmanned ? ' warn' : ''}" data-tip="c:garrison"></span>`);
       setHtml(garrison, `${seats.join('')}${b.garrison.length ? `<button class="btn danger" data-release="1">${tx.release}</button>` : ''}`);
+      garrison.querySelectorAll('.arc').forEach((arc, k) => {
+        const u = b.garrison[k];
+        setAttr(arc, 'class', `arc ${hpTone(u.hp / u.maxHp)}`);
+        setAttr(arc.firstElementChild!, 'stroke-dasharray', `${Math.round((100 * u.hp) / u.maxHp)} 100`);
+      });
     }
 
     const actions = buildingActions(b);
@@ -869,22 +883,27 @@ export class Hud {
       const a = actions[Number(button.dataset.slot)];
       if (a.type === 'unit') {
         button.disabled = !b.built || !game.isPowered(b) || full || !game.trainable(b).includes(a.unit) || !game.canTrain(a.unit) || !game.canAfford(game.unitCost(a.unit));
+        setHtml(button.nextElementSibling as HTMLElement, formatCost(game.unitCost(a.unit), game.resources));
       } else if (a.type === 'tech') {
-        button.style.display = game.techs.has(a.tech) ? 'none' : '';
+        button.parentElement!.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
-      } else if (a.type === 'advance') {
-        const era = game.nextEra();
-        button.disabled = !b.built || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
-      } else if (a.type === 'branch') {
-        button.disabled = !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
+        setHtml(button.nextElementSibling as HTMLElement, formatCost(TECHS[a.tech].cost, game.resources));
       } else {
-        const up = game.nextUpgrade(b);
-        button.disabled = !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
+        if (a.type === 'advance') {
+          const era = game.nextEra();
+          button.disabled = !b.built || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
+        } else if (a.type === 'branch') {
+          button.disabled = !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
+        } else {
+          const up = game.nextUpgrade(b);
+          button.disabled = !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
+        }
+        button.classList.toggle('on', !button.disabled);
       }
     });
     const itemTime = (q: QueueItem) =>
       q.type === 'unit' ? UNIT_STATS[q.unit].trainTime : q.type === 'tech' ? TECHS[q.tech].time : q.type === 'branch' ? def.branches![q.branch].time : (game.nextUpgrade(b)?.time ?? 1);
-    const progress = (q: QueueItem) => `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - q.remaining / itemTime(q)))}%, #ffffff12 0)`;
+    const sweep = (well: Element, q: QueueItem) => setAttr(well.querySelector('.sweep path')!, 'd', sweepPath(19, 19, q.remaining / itemTime(q)));
     const upgradeRow = part('upgrade');
     if (upgradeRow) upgradeRow.style.display = !b.levelUp && (game.nextUpgrade(b) || (actions.some((a) => a.type === 'advance') && game.nextEra())) ? '' : 'none';
     const branchRow = part('branch');
@@ -893,22 +912,34 @@ export class Hud {
     if (levelUpSlot) {
       levelUpSlot.style.display = b.levelUp ? '' : 'none';
       if (b.levelUp) {
-        setHtml(levelUpSlot, iconOf(b.levelUp));
-        levelUpSlot.style.background = progress(b.levelUp);
+        setHtml(part('levelUpIcon')!, iconOf(b.levelUp));
+        sweep(levelUpSlot, b.levelUp);
       }
     }
 
     const queue = part('queue');
     if (queue) {
-      const key = b.queue.map((q) => q.type + (q.type === 'unit' ? q.unit : q.type === 'tech' ? q.tech : '')).join(',');
+      const runs: { q: QueueItem; id: string; last: number; n: number }[] = [];
+      b.queue.forEach((q, k) => {
+        const id = q.type + (q.type === 'unit' ? q.unit : q.type === 'tech' ? q.tech : '');
+        const run = runs.at(-1);
+        if (run?.id === id) {
+          run.last = k;
+          run.n++;
+        } else runs.push({ q, id, last: k, n: 1 });
+      });
+      const key = runs.map((r) => `${r.id}×${r.n}`).join(',');
       if (key !== this.queueKey) {
         this.queueKey = key;
-        queue.innerHTML = b.queue.map((q, k) => `<button class="round small" data-cancel="${k}" title="${tx.clickToCancel}">${iconOf(q)}</button>`).join('');
+        // Cancelling the last of a run takes back what was queued last, leaving the one in progress running.
+        queue.innerHTML = runs
+          .map((r, k) => `<button class="round small${k ? '' : ' on'}" data-cancel="${r.last}" title="${tx.clickToCancel}">${iconOf(r.q)}${k ? '' : SWEEP}${r.n > 1 ? `<span class="badge">${r.n}</span>` : ''}</button>`)
+          .join('');
       }
-      part('queueBox')!.style.display = b.queue.length ? '' : 'none';
-      const head = b.queue[0];
-      const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
-      if (head && first) first.style.background = progress(head);
+      queue.style.display = part('queueSep')!.style.display = b.queue.length ? '' : 'none';
+      setText(part('queueCount')!, b.queue.length ? `${tx.queue} · ${b.queue.length}` : '');
+      const first = queue.firstElementChild;
+      if (first) sweep(first, b.queue[0]);
     }
 
     const demolish = part('demolish');
@@ -923,8 +954,13 @@ export class Hud {
     const scale = this.uiScale();
     const w = this.el.card.offsetWidth;
     const h = this.el.card.offsetHeight;
-    this.el.card.style.left = `${Math.min(this.root.clientWidth - w - 8, Math.max(8, p.x / scale + 30))}px`;
-    this.el.card.style.top = `${Math.min(this.root.clientHeight - h - 90, Math.max(64, p.y / scale - h / 2))}px`;
+    const left = Math.min(this.root.clientWidth - w - 8, Math.max(8, p.x / scale + 30));
+    const top = Math.min(this.root.clientHeight - h - 90, Math.max(64, p.y / scale - h / 2));
+    this.el.card.style.left = `${left}px`;
+    this.el.card.style.top = `${top}px`;
+    const notch = p.y / scale - top;
+    this.el.card.classList.toggle('notched', left === p.x / scale + 30 && notch > 16 && notch < h - 16);
+    this.el.card.style.setProperty('--notch', `${Math.round(notch)}px`);
   }
 
   private onCardClick(e: MouseEvent): void {
