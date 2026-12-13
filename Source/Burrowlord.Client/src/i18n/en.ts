@@ -1,6 +1,6 @@
-import { CONFIG } from '../sim/config';
+import { CONFIG, RELICS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
-import { Tile, type Activity, type BuildingKind, type ChampionId, type Resource, type SpellKind, type Stance, type TechId, type UnitKind } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind } from '../sim/types';
 
 export interface BuildingText {
   name: string;
@@ -153,6 +153,15 @@ const champions: Record<ChampionId, { name: string; trait: string; ability: stri
   kestrel: { name: 'Swift Kestrel', trait: 'Her whole wave marches 40% faster.', ability: 'Smoke: the first time she drops below half health, nothing can target her for 3 s and she runs 50% faster.' },
 };
 
+const relics: Record<RelicKind, { name: string; text: string }> = {
+  ember: { name: 'Ember Stone', text: `+${Math.round((RELICS.ember.damageMul - 1) * 100)}% damage.` },
+  hawkeye: { name: 'Hawkeye Lens', text: `+${RELICS.hawkeye.range} range.` },
+  quicksilver: { name: 'Quicksilver Vial', text: `${Math.round((1 - RELICS.quicksilver.cooldownMul) * 100)}% less time between shots.` },
+  frost: { name: 'Frost Shard', text: `Its hits slow heroes for ${RELICS.frost.slow}s.` },
+  piercer: { name: 'Piercer Fang', text: `Its hits ignore ${RELICS.piercer.armor} armor.` },
+  skyhook: { name: 'Skyhook', text: 'It can hit flyers.' },
+};
+
 const techs: Record<TechId, { name: string; text: string }> = {
   era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, the Forge, the Shade and the Warlock' },
   era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Horror and stronger tower upgrades' },
@@ -187,6 +196,7 @@ const activities: Record<Activity, string> = {
   fortify: 'fortify',
   flee: 'flee',
   mend: 'mend',
+  fetch: 'fetch',
 };
 
 const stances: Record<Stance, string> = { aggressive: 'aggressive', guard: 'guard' };
@@ -232,6 +242,7 @@ export const en = {
   units,
   counterHints,
   champions,
+  relics,
   techs,
   spells,
   spellText: {
@@ -335,6 +346,9 @@ export const en = {
     championWave: (wave: number, champion: string): string => `Wave ${wave} is marching on your dungeon, led by ${champion}!`,
     finaleWave: (wave: number, champions: string[]): string => `The finale! Wave ${wave} is marching on your dungeon, led by ${champions.slice(0, -1).join(', ')} and ${champions.at(-1)}!`,
     linkFailed: (seed: number, href: string): string => `Could not copy the link. Share map #${seed}: ${href}`,
+    relicDropped: (champion: string, relic: string): string => `${champion} dropped a relic: the ${relic}! A Digling carries it home once no hero is near.`,
+    relicFetched: (relic: string, core: string): string => `A Digling brought the relic ${relic} into your ${core}. Select a tower to socket it.`,
+    relicSocketed: (relic: string, tower: string): string => `${relic} socketed into your ${tower}.`,
   },
 
   hud: {
@@ -431,6 +445,12 @@ export const en = {
       weakest: { name: 'Weakest', text: 'Shoots the hero with the least HP left, to finish it off.' },
     },
     targetHint: 'Click or press B to switch. Ties go to the nearest hero.',
+    socketRelic: 'Socket relic',
+    relicsTitle: 'Relics',
+    relicsText: 'Champions drop a relic when they fall. Diglings carry it home once no hero is near; then select a tower and socket it for a lasting boost. One per tower.',
+    socketHint: 'Click to socket it into this tower for good.',
+    relicKept: 'Socketed for good: it stays through moves, upgrades and ruin. Demolishing the tower returns it.',
+    championRelic: 'Drops a relic when slain.',
 
     chips: {
       eraTitle: (level: string, max: string, era: string): string => `Level ${level} of ${max} · ${era}`,

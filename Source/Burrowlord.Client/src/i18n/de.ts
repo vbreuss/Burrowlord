@@ -1,4 +1,4 @@
-import { CONFIG } from '../sim/config';
+import { CONFIG, RELICS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { Tile, type Resource } from '../sim/types';
 import type { Strings } from './en';
@@ -156,6 +156,14 @@ export const de: Strings = {
     elune: { name: 'Mutter Elune', trait: 'Heilt einmalig bei halber Gesundheit alle Helden um sie herum vollständig.', ability: 'Heilendes Licht: Alle 15 s heilt sie die Helden um sie herum um ein Viertel ihrer Gesundheit.' },
     kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.', ability: 'Rauch: Fällt sie zum ersten Mal unter halbe Gesundheit, kann sie 3 s lang niemand angreifen und sie läuft 50 % schneller.' },
   },
+  relics: {
+    ember: { name: 'Glutstein', text: `+${Math.round((RELICS.ember.damageMul - 1) * 100)} % Schaden.` },
+    hawkeye: { name: 'Falkenauge', text: `+${RELICS.hawkeye.range} Reichweite.` },
+    quicksilver: { name: 'Quecksilberphiole', text: `${Math.round((1 - RELICS.quicksilver.cooldownMul) * 100)} % weniger Zeit zwischen Schüssen.` },
+    frost: { name: 'Frostsplitter', text: `Seine Treffer bremsen Helden ${RELICS.frost.slow} s lang.` },
+    piercer: { name: 'Durchbohrerzahn', text: `Seine Treffer ignorieren ${RELICS.piercer.armor} Rüstung.` },
+    skyhook: { name: 'Himmelshaken', text: 'Kann Flieger treffen.' },
+  },
   techs: {
     era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede, den Schemen und den Hexer frei' },
     era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet das Scheusal und stärkere Turmausbauten frei' },
@@ -195,6 +203,7 @@ export const de: Strings = {
     fortify: 'befestigt',
     flee: 'flieht',
     mend: 'flickt',
+    fetch: 'holt',
   },
   stances: { aggressive: 'angriffslustig', guard: 'wachsam' },
   tiles: {
@@ -309,6 +318,9 @@ export const de: Strings = {
     championWave: (wave, champion) => `Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champion}!`,
     finaleWave: (wave, champions) => `Das Finale! Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champions.slice(0, -1).join(', ')} und ${champions.at(-1)}!`,
     linkFailed: (seed, href) => `Der Link konnte nicht kopiert werden. Teile Karte #${seed}: ${href}`,
+    relicDropped: (champion, relic) => `${champion} hat ein Relikt fallen lassen: ${relic}! Ein Gräberling holt es heim, sobald kein Held in der Nähe ist.`,
+    relicFetched: (relic, core) => `Ein Gräberling hat das Relikt ${relic} in deinen ${core} gebracht. Wähle einen Turm, um es einzusetzen.`,
+    relicSocketed: (relic, tower) => `${relic} eingesetzt: ${tower}.`,
   },
 
   hud: {
@@ -405,6 +417,12 @@ export const de: Strings = {
       weakest: { name: 'Schwächster', text: 'Beschießt den Helden mit den wenigsten verbleibenden LP, um ihn zu erledigen.' },
     },
     targetHint: 'Klicken oder B drücken zum Wechseln. Bei Gleichstand der nächste Held.',
+    socketRelic: 'Relikt einsetzen',
+    relicsTitle: 'Relikte',
+    relicsText: 'Champions lassen beim Tod ein Relikt fallen. Gräberlinge holen es heim, sobald kein Held in der Nähe ist; dann wähle einen Turm und setze es für eine dauerhafte Verstärkung ein. Eines pro Turm.',
+    socketHint: 'Klicken, um es dauerhaft in diesen Turm einzusetzen.',
+    relicKept: 'Dauerhaft eingesetzt: Es bleibt beim Versetzen, Ausbauen und als Ruine. Reißt du den Turm ab, bekommst du es zurück.',
+    championRelic: 'Lässt beim Tod ein Relikt fallen.',
 
     chips: {
       eraTitle: (level, max, era) => `Stufe ${level} von ${max} · ${era}`,

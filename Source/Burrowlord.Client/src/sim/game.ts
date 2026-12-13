@@ -1,6 +1,6 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -9,6 +9,7 @@ import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import {
   isBuilding,
+  RELIC_KINDS,
   RESOURCES,
   TARGET_MODES,
   Tile,
@@ -20,6 +21,8 @@ import {
   type GameEffect,
   type PowerLink,
   type QueueItem,
+  type RelicDrop,
+  type RelicKind,
   type Resource,
   type Shard,
   type Shot,
@@ -70,6 +73,24 @@ function basicShare(costs: Cost[], share: number): Cost {
   return out;
 }
 
+/** A socketed relic's effect on the tower's attack; piercer works on the damage dealt instead, in `towerDamage`. */
+function withRelic(a: TowerAttack, relic: RelicKind): TowerAttack {
+  switch (relic) {
+    case 'ember':
+      return { ...a, damage: a.damage * RELICS.ember.damageMul };
+    case 'hawkeye':
+      return { ...a, range: a.range + RELICS.hawkeye.range };
+    case 'quicksilver':
+      return { ...a, cooldown: a.cooldown * RELICS.quicksilver.cooldownMul };
+    case 'frost':
+      return { ...a, slow: Math.max(a.slow ?? 0, RELICS.frost.slow), slowMul: Math.min(a.slowMul ?? 1, RELICS.frost.slowMul) };
+    case 'skyhook':
+      return { ...a, air: true };
+    case 'piercer':
+      return a;
+  }
+}
+
 export class Game {
   readonly rng: Rng;
   /** The map seed: the same seed gives the same map and waves, so players can compare scores. */
@@ -87,6 +108,10 @@ export class Game {
   readonly shots: Shot[] = [];
   readonly shards: Shard[] = [];
   private nextShardId = 1;
+  readonly relicDrops: RelicDrop[] = [];
+  private nextRelicId = 1;
+  /** Relics Diglings brought home, waiting to be socketed into a tower. */
+  readonly relics: RelicKind[] = [];
   readonly links: PowerLink[] = [];
   /** Recent happenings for the renderer and audio; they drain it, and it stays short if nobody does. */
   readonly effects: GameEffect[] = [];
@@ -317,13 +342,13 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces only the stats it names, keeping the rest of level 2. */
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces only the stats it names, keeping the rest of level 2; a socketed relic comes on top. */
   towerAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
-    if (b.level < 2) return def.attack;
-    const upgraded = { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
-    return b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded;
+    const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
+    const attack = b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded;
+    return b.relic ? withRelic(attack, b.relic) : attack;
   }
 
   /**
@@ -333,8 +358,9 @@ export class Game {
   towerDamage(b: Building, primary = true, target?: Entity): number {
     const attack = this.towerAttack(b);
     const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
-    const soak = (raw: number, magic?: boolean) => (target ? this.mitigate(target, raw * links, !!magic) : raw * links);
-    const base = soak((attack?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), attack?.magic);
+    const pierce = b.relic === 'piercer' && target && !isBuilding(target) && !attack?.magic ? Math.min(RELICS.piercer.armor, this.armorOf(target)) : 0;
+    const soak = (raw: number, magic?: boolean, ignored = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic) : raw * links);
+    const base = soak((attack?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), attack?.magic, pierce);
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const crew = primary ? perSecond * (attack?.cooldown ?? 0) * CONFIG.garrisonDamageShare : 0;
     return base + crew;
@@ -343,6 +369,39 @@ export class Game {
   towerRange(b: Building): number {
     const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 4).length;
     return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange;
+  }
+
+  /**
+   * Whether the relic would do anything for the tower as it stands. Auras deal no damage, so ember, quicksilver and piercer are wasted on them while hawkeye and frost still widen and deepen the pall;
+   * piercer is also wasted on magic, skyhook on towers that already hit flyers, and frost on towers that already slow at least as hard and as long.
+   */
+  relicFits(b: Building, relic: RelicKind): boolean {
+    const a = this.towerAttack(b);
+    if (!a) return false;
+    if (relic === 'skyhook') return !a.air;
+    if (relic === 'frost') return (a.slow ?? 0) < RELICS.frost.slow || (a.slowMul ?? 1) > RELICS.frost.slowMul;
+    if (relic === 'piercer') return !a.aura && !a.magic;
+    return relic === 'hawkeye' || !a.aura;
+  }
+
+  /** Sets a relic from the inventory into a built tower of yours for good; each tower takes only one. */
+  socketRelic(buildingId: number, relic: RelicKind): boolean {
+    const b = this.building(buildingId);
+    const k = this.relics.indexOf(relic);
+    if (!b || b.dead || !b.built || b.faction !== 'keeper' || b.relic || k < 0 || !this.relicFits(b, relic)) return false;
+    this.relics.splice(k, 1);
+    b.relic = relic;
+    this.log(t().log.relicSocketed(t().relics[relic].name, t().buildings[b.kind].name));
+    return true;
+  }
+
+  /** A Digling beside the Ember Core hands in the relic it carries. */
+  storeRelic(u: Unit): boolean {
+    if (!u.relic || !this.grid.neighbors4(this.tileOf(u)).some((n) => this.grid.occupant[n] === this.heart.id)) return false;
+    this.relics.push(u.relic);
+    this.log(t().log.relicFetched(t().relics[u.relic].name, this.coreName()));
+    u.relic = undefined;
+    return true;
   }
 
   canUpgrade(b: Building): boolean {
@@ -712,6 +771,7 @@ export class Game {
     if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
     this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
     for (const q of b.levelUp ? [...b.queue, b.levelUp] : b.queue) this.refund(this.itemCost(b, q));
+    if (b.relic) this.relics.push(b.relic);
     this.removeBuilding(b);
     return true;
   }
@@ -1440,9 +1500,19 @@ export class Game {
       this.recover(target);
       this.earn('souls', UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0));
       this.log(target.champion ? t().log.championFallen(unitName(target), CONFIG.championBounty) : t().log.heroSlain(unitName(target)));
+      if (target.champion) {
+        const kind = RELIC_KINDS[Math.floor(this.rng() * RELIC_KINDS.length)];
+        this.dropRelic(target, kind);
+        this.log(t().log.relicDropped(unitName(target), t().relics[kind].name));
+      }
     } else {
+      if (target.relic) this.dropRelic(target, target.relic);
       this.log(t().log.creatureKilled(unitName(target)));
     }
+  }
+
+  private dropRelic(at: Point, kind: RelicKind): void {
+    this.relicDrops.push({ id: this.nextRelicId++, x: at.x, y: at.y, kind });
   }
 
   /** A healing champion, at half health, heals every hero around her once. */
