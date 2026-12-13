@@ -2,9 +2,11 @@ import { language, LANGUAGES, t, unitName, upgradeName, type Language } from '..
 import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
-import type { Game } from '../sim/game';
+import type { Game, Status } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
+import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
+import { recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
@@ -116,6 +118,9 @@ export class Hud {
   private tip: string | null = null;
   private readonly spellButtons = new Map<SpellKind, HTMLElement>();
   private linkCopiedAt = -Infinity;
+  private resultCopiedAt = -Infinity;
+  /** The best score as it stood before this run, so an endless run that ends later is still measured against it. */
+  private result: { game: Game; status: Status; previous: number | null; best: number } | null = null;
   private scoutOpen = false;
   private readonly menuArm = new TwoStep<string>(MENU_CONFIRM);
   /** Card slot under the pointer, so its tooltip can name the hotkey. */
@@ -186,7 +191,7 @@ export class Hud {
           ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n          ')}
         </div>
       </div>
-      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button></div></div></div>
+      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="menu" data-el="menu"><div class="panel leather"><button class="close" data-el="menuClose" title="${tx.resume}">×</button><h2>${tx.paused}</h2><button class="btn primary" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTitle} <kbd>H</kbd></button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger" data-el="quit">${tx.quit}</button></div></div>
       <div id="paused" class="leather" data-el="paused">${tx.pausedBanner}<small>${tx.spaceToResume}</small></div>`,
     );
@@ -237,6 +242,22 @@ export class Hud {
     this.el.endless.addEventListener('click', () => getGame().continueEndless());
     this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
     this.el.newMap.addEventListener('click', () => this.actions.newGame());
+    this.el.copyResult.addEventListener('click', () => {
+      const game = getGame();
+      const url = new URL(location.href);
+      url.searchParams.set('seed', String(game.seed));
+      const text = t().hud.report.share(game.seed, game.score(), game.waves?.cleared(game) ?? 0, url.href);
+      const copied = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
+      copied.then(
+        () => (this.resultCopiedAt = performance.now()),
+        () => {
+          const box = this.el.shareText as HTMLInputElement;
+          box.value = text;
+          this.el.share.style.display = 'flex';
+          box.select();
+        },
+      );
+    });
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
@@ -467,9 +488,41 @@ export class Hud {
         [tx.stats.map, `#${game.seed}`],
       ];
       setHtml(this.el.overlayStats, stats.map(([label, value]) => `<div><b>${value}</b><small>${label}</small></div>`).join(''));
+      if (this.result?.game !== game || this.result.status !== game.status) {
+        const { previous, best } = recordBest(localStorage, game.seed, game.score());
+        this.result = { game, status: game.status, previous: this.result?.game === game ? this.result.previous : previous, best };
+      }
+      const newBest = this.result.previous !== null && game.score() > this.result.previous;
+      setHtml(this.el.overlayBest, `${tx.report.best(this.result.best)}${newBest ? ` <b>${tx.report.newBest}</b>` : ''}`);
+      setHtml(this.el.overlayReport, this.report(game, !won && !game.abandoned));
+      setHtml(this.el.copyResult, performance.now() - this.resultCopiedAt < 2000 ? tx.report.copied : `${icon('map')} ${tx.report.copyResult}`);
       this.el.endless.style.display = won ? '' : 'none';
       this.el.retry.classList.toggle('primary', !won);
+    } else {
+      this.el.share.style.display = 'none';
     }
+  }
+
+  private report(game: Game, defeat: boolean): string {
+    const tx = t().hud.report;
+    const s = game.stats;
+    const lines: string[] = [];
+    const deadly = deadliest(s);
+    if (defeat && deadly) lines.push(`<p class="reason">${tx.mostLost(t().units[deadly.kind].name, deadly.wave)}</p>`);
+    const lost = coreLostByWave(s, game.waves?.sent ?? 0);
+    const worst = lost.indexOf(Math.max(0, ...lost));
+    if (worst < 0 || lost[worst] === 0) lines.push(`<small>${tx.coreUntouched}</small>`);
+    else {
+      const bars = lost.map((hp, k) => `<i class="${k === worst ? 'worst' : ''}" style="height:${(hp / lost[worst]) * 100}%" title="${k + 1}: −${Math.ceil(hp)}"></i>`).join('');
+      lines.push(`<div class="bars">${bars}</div><small>${tx.coreLost} · ${tx.worstWave(worst + 1, Math.ceil(lost[worst]))}</small>`);
+    }
+    lines.push(`<p>${tx.shards(s.escapes.length, s.shardsRecovered)}</p>`);
+    const slain = Object.values(s.kills).reduce((a, b) => a + b, 0);
+    const top = topKills(s, 3).map(([kind, n]) => `${t().units[kind].name} ${n}`);
+    lines.push(`<p>${[tx.slain(slain), ...top].join(' · ')}</p>`);
+    const earned = RESOURCES.filter((r) => game.earned[r] >= 1).map((r) => `${resIcon(r)}${Math.floor(game.earned[r])}`);
+    lines.push(`<p>${earned.length ? `${tx.earned} ${earned.join(' ')} · ` : ''}${tx.spells(game.spellsCast)}</p>`);
+    return lines.join('');
   }
 
   private round(icon: string, key: string, tip: string): HTMLElement {

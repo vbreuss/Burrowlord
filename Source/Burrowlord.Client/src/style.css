@@ -1056,6 +1056,87 @@ button {
   gap: 10px;
 }
 
+#overlay .best {
+  margin-top: -6px;
+  font-size: 13px;
+  opacity: 0.85;
+}
+
+#overlay .best b {
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: #ffc04033;
+  color: #ffd870;
+  text-shadow: 0 0 10px #ffc04088;
+}
+
+#overlay .report {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 460px;
+  margin: 0 auto;
+  font-size: 13px;
+}
+
+#overlay .report small {
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+#overlay .report .reason {
+  margin-bottom: 4px;
+  color: #ff8a6a;
+  opacity: 1;
+}
+
+#overlay .report .ri {
+  margin-left: 6px;
+}
+
+#overlay .bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 36px;
+  width: 100%;
+  border-bottom: 1px solid #8a6a4066;
+}
+
+#overlay .bars i {
+  flex: 1;
+  min-height: 1px;
+  max-width: 14px;
+  background: #ff8a4a88;
+  border-radius: 2px 2px 0 0;
+}
+
+#overlay .bars i.worst {
+  background: #ff5a3a;
+  box-shadow: 0 0 8px #ff2a1a88;
+}
+
+#overlay .share {
+  display: none;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+#overlay .share input {
+  font: inherit;
+  padding: 4px 6px;
+  color: #ffe6b0;
+  background: #00000055;
+  border: 1px solid #8a6a4066;
+  border-radius: 4px;
+}
+
 
 #paused {
   position: absolute;
