@@ -104,6 +104,7 @@ export type BuildingKind =
   | 'magma'
   | 'prism'
   | 'eye'
+  | 'spear'
   | 'spikes'
   | 'tar'
   | 'vent'
@@ -318,6 +319,10 @@ export interface Building {
   /** Frenzy: shots fired in a row, and seconds since the tower last had a target. */
   frenzy?: number;
   idle?: number;
+  /** Railspear: seconds it has charged without a target since its last shot. */
+  charge?: number;
+  /** Searing Beam: the main target it holds its beam on, and since when. */
+  focus?: { target: number; since: number };
   /** Seconds a Burrow has been powered since its last gold payout. */
   payTimer?: number;
   /** Experience the tower earned fighting from its spot, apart from its crew's; it raises the tower's rank (`Game.towerRank`). */
@@ -398,4 +403,6 @@ export interface Shot {
   source?: number;
   /** Radius the hit spreads over, for the splash shown where it lands. */
   splash?: number;
+  /** A piercing line held as a steady beam rather than a single streak; the shot runs to where the line ends. */
+  beam?: boolean;
 }

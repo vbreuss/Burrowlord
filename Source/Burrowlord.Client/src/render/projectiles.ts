@@ -13,10 +13,13 @@ const HIT_HEIGHT = 0.5;
 
 type Look = 'shard' | 'orb' | 'ball' | 'blob' | 'beam' | 'spout' | 'plain';
 
-const LOOKS: Partial<Record<BuildingKind, Look>> = { bonetower: 'shard', hextower: 'orb', mortar: 'ball', magma: 'blob', prism: 'beam', eye: 'beam', geyser: 'spout' };
+const LOOKS: Partial<Record<BuildingKind, Look>> = { bonetower: 'shard', hextower: 'orb', mortar: 'ball', magma: 'blob', prism: 'beam', eye: 'beam', spear: 'beam', geyser: 'spout' };
 const PLAIN_COLORS: Record<Shot['kind'], THREE.Color> = { bolt: new THREE.Color(0xc070ff), arrow: new THREE.Color(0xfff0c0), heal: new THREE.Color(0x60ff90) };
-const BEAM_COLORS: Partial<Record<BuildingKind, THREE.Color>> = { prism: new THREE.Color(0.6, 1.6, 2.2), eye: new THREE.Color(2.4, 0.3, 0.6) };
-const BEAM_WIDTH: Partial<Record<BuildingKind, number>> = { prism: 0.035, eye: 0.075 };
+const BEAM_COLORS: Partial<Record<BuildingKind, THREE.Color>> = { prism: new THREE.Color(0.6, 1.6, 2.2), eye: new THREE.Color(2.4, 0.3, 0.6), spear: new THREE.Color(2.2, 1.6, 1) };
+const BEAM_WIDTH: Partial<Record<BuildingKind, number>> = { prism: 0.035, eye: 0.075, spear: 0.05 };
+/** A Searing Beam is held from one tick to the next, so it reads as one steady beam; past this many seconds without a tick it goes out. */
+const HOLD = 0.6;
+const SEARING = new THREE.Color(2.6, 0.7, 0.15);
 const SPLASH_COLORS: Partial<Record<BuildingKind, THREE.Color>> = { mortar: new THREE.Color(0xd09050), magma: new THREE.Color(0xff6a18), geyser: new THREE.Color(0x60b8ff) };
 const SPLASH_DEFAULT = new THREE.Color(0xffd0a0);
 const SPOUT_COLOR = new THREE.Color(0.35, 0.75, 1.3);
@@ -49,7 +52,7 @@ interface Pool {
 
 /**
  * Tower shots, each family with its own look: pale bone shards, hex orbs, mortar balls on a high arc, magma blobs with
- * ember trails, prism and eye beams, geyser spouts, plus a ring where a splash lands. Everything is drawn from a few
+ * ember trails, prism, eye and Ember Spear beams (a Searing Beam held steady between its ticks), geyser spouts, plus a ring where a splash lands. Everything is drawn from a few
  * instanced meshes that never grow, so firing allocates nothing on the GPU.
  */
 export class Projectiles {
@@ -67,6 +70,8 @@ export class Projectiles {
   private readonly spoutMarks: Mark[] = Array.from({ length: MAX }, () => ({ x: 0, y: 0, r: 0, start: -Infinity, color: SPOUT_COLOR }));
   private nextSplash = 0;
   private nextSpout = 0;
+  /** The latest tick of each tower's steady beam, by tower id. */
+  private readonly held = new Map<number, Shot>();
   /** The newest shot already seen; every shot after it in the list was fired since the last frame. */
   private newest: Shot | null = null;
   private readonly dummy = new THREE.Object3D();
@@ -83,6 +88,7 @@ export class Projectiles {
 
   clear(): void {
     this.newest = null;
+    this.held.clear();
     for (const m of this.splashMarks) m.start = -Infinity;
     for (const m of this.spoutMarks) m.start = -Infinity;
     for (const p of this.pools) p.mesh.count = 0;
@@ -96,16 +102,9 @@ export class Projectiles {
       const t = Math.min(1, (time - s.time) / CONFIG.shotLifetime);
       const look = (s.tower && LOOKS[s.tower]) || 'plain';
       const from = (s.source !== undefined && heightOf(s.source)) || BODY_HEIGHT;
-      if (look === 'spout') continue;
+      if (look === 'spout' || s.beam) continue;
       if (look === 'beam') {
-        this.dummy.position.set(s.fromX * this.tile, from, s.fromY * this.tile);
-        this.ahead.set(s.toX * this.tile, HIT_HEIGHT, s.toY * this.tile);
-        const length = this.dummy.position.distanceTo(this.ahead);
-        this.dummy.position.lerp(this.ahead, 0.5);
-        this.dummy.lookAt(this.ahead);
-        const width = BEAM_WIDTH[s.tower!]! * (1 - t * 0.5);
-        this.dummy.scale.set(width, width, length);
-        this.put(this.beams, this.color.copy(BEAM_COLORS[s.tower!]!).multiplyScalar(1 - t));
+        this.beam(s, from, BEAM_WIDTH[s.tower!]! * (1 - t * 0.5), this.color.copy(BEAM_COLORS[s.tower!]!).multiplyScalar(1 - t));
         continue;
       }
       const lift = look === 'ball' ? 0.5 + Math.hypot(s.toX - s.fromX, s.toY - s.fromY) * this.tile * 0.4 : look === 'shard' ? 0.15 : 0.4;
@@ -137,6 +136,10 @@ export class Projectiles {
           this.put(this.plain, PLAIN_COLORS[s.kind]);
       }
     }
+    for (const [source, s] of this.held) {
+      if (time - s.time > HOLD) this.held.delete(source);
+      else this.beam(s, heightOf(source) || BODY_HEIGHT, BEAM_WIDTH.spear! * (1 + Math.sin(time * 40) * 0.15), this.color.copy(SEARING));
+    }
     this.drawMarks(this.spoutMarks, this.spouts, time, SPOUT_LIFE, this.spoutShape);
     this.drawMarks(this.splashMarks, this.splashes, time, SPLASH_LIFE, this.splashShape);
     for (const p of this.pools) {
@@ -152,6 +155,7 @@ export class Projectiles {
     while (k > 0 && shots[k - 1] !== this.newest) k--;
     for (; k < shots.length; k++) {
       const s = shots[k];
+      if (s.beam && s.source !== undefined) this.held.set(s.source, s);
       const geyser = s.tower === 'geyser';
       if (geyser) {
         this.mark(this.spoutMarks[this.nextSpout++ % MAX], s, 0, s.time);
@@ -166,6 +170,17 @@ export class Projectiles {
       }
     }
     if (shots.length > 0) this.newest = shots[shots.length - 1];
+  }
+
+  /** A beam from the shot's tower, `from` high, to where it hits. */
+  private beam(s: Shot, from: number, width: number, color: THREE.Color): void {
+    this.dummy.position.set(s.fromX * this.tile, from, s.fromY * this.tile);
+    this.ahead.set(s.toX * this.tile, HIT_HEIGHT, s.toY * this.tile);
+    const length = this.dummy.position.distanceTo(this.ahead);
+    this.dummy.position.lerp(this.ahead, 0.5);
+    this.dummy.lookAt(this.ahead);
+    this.dummy.scale.set(width, width, length);
+    this.put(this.beams, color);
   }
 
   private readonly spoutShape = (_m: Mark, f: number): number => {

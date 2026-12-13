@@ -166,6 +166,7 @@ function attackTraits(a: TowerAttack): string[] {
     a.reap ? tr.reap : '',
     a.acid ? tr.acid(a.acid) : '',
     a.siegeStun ? tr.siegeStun(a.siegeStun) : '',
+    a.pierce ? tr.pierce : '',
   ].filter(Boolean);
 }
 

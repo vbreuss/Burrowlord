@@ -41,6 +41,8 @@ const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
 const prism = BUILDINGS.prism.attack!;
 const sunLance = BUILDINGS.prism.branches![1].attack;
+const railspear = BUILDINGS.spear.branches![0].attack;
+const searingBeam = BUILDINGS.spear.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -174,6 +176,23 @@ const buildings: Record<BuildingKind, BuildingText> = {
       { name: 'Sun Lance', mastery: `Deals ${masteredAttack('prism', 1).flyerMul}× damage to flyers.`, text: `A searing beam that fells the mightiest from ${sunLance.range} tiles away, dealing ${sunLance.flyerMul}× damage to flyers.` },
     ],
   },
+  spear: {
+    name: 'Ember Spear',
+    text: `Hurls its spear in a straight line towards its target and on to the end of its range, hitting every hero on that line, but no further than the first rock. Dig a long, straight corridor towards it: heroes queuing in a narrow way are its ideal prey. Hits on many heroes are not single-target hits, so a Shieldbearer's shield does not stop it. Cannot hit flyers.`,
+    upgrades: ['Long Spear'],
+    trait: { name: 'Long Throw', text: `+${trait('spear').range} range.` },
+    awakening: { name: 'Rail Breaker', text: `Its line passes through ${awakening('spear').pierceRock} tile of rock, ore or fortified earth, never bedrock, and it aims at heroes just behind it.` },
+    branches: [
+      {
+        name: 'Railspear', mastery: `Charges up to ${masteredAttack('spear', 0).charge!.max}× damage.`,
+        text: `Slow, crushing shots out to ${railspear.range} tiles. While it has no target it charges: after ${railspear.charge!.time}s its next shot deals ${railspear.charge!.max}× damage, less if it waited less.`,
+      },
+      {
+        name: 'Searing Beam', mastery: `Burns up to ${masteredAttack('spear', 1).ramp!.max}× hotter.`,
+        text: `A steady magic beam that ignores armor, burning every hero on its line every ${searingBeam.cooldown}s. The longer it holds the same target, the hotter it burns: up to ${searingBeam.ramp!.max}× damage after ${searingBeam.ramp!.time}s, back to 1× when its target changes.`,
+      },
+    ],
+  },
   eye: {
     name: 'Abyssal Eye',
     text: 'Must stand at the edge of a chasm. Watches from very far away and blasts heroes with magic, flyers included.',
@@ -263,7 +282,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   archer: `Archers shoot from ${UNIT_STATS.archer.range} tiles. Bone Towers reach ${BUILDINGS.bonetower.attack!.range} and hit them first.`,
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down. A Watch Post sends idle creatures after every thief that comes close.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
-  shieldbearer: `The Shieldbearer halves every single-target physical hit on the heroes within ${shieldAura.radius} tiles. Splash from Spore Mortars and Magma Cannons, chain lightning and magic from Hex Towers and Warlocks go straight through.`,
+  shieldbearer: `The Shieldbearer halves every single-target physical hit on the heroes within ${shieldAura.radius} tiles. Splash from Spore Mortars and Magma Cannons, the line of an Ember Spear, chain lightning and magic from Hex Towers and Warlocks go straight through.`,
   standardbearer: 'The Standard-bearer speeds up and armors the heroes around it, but is fragile itself. Long-range towers like the Marrow Sniper and the Abyssal Eye pick it off before the column reaches you.',
   battlemage: `The Battle Mage strips slows, Marks, poison and fire off the heroes around it every ${mageCleanse.every}s and cannot be feared. A Hush Totem stops its cleanse and its heals. It wears no armor: heavy physical hits from Bone Towers and Gnashers bring it down fast.`,
   salamander: `Salamander Knights cannot burn, so Magma Cannons and Fire Vents only hit them. Poison from the Plague Mortar or Spore Pods does ${CONFIG.weaknessMul}× damage to them.`,
@@ -817,6 +836,7 @@ export const en = {
       reap: 'reaps',
       acid: (n: number): string => `acid ×${n}`,
       siegeStun: (s: number): string => `stuns siege ${s}s`,
+      pierce: 'hits every hero on its line',
     },
 
     heroTraits: {
