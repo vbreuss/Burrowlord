@@ -264,18 +264,8 @@ export class Hud {
         </div>
       </div></div>
       <div id="hub" data-el="hub">
-        ${hubMarkup(
-          [
-            ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
-            { tip: 'tool:wall', icon: WALL_ICON, key: WALL_HOTKEY, attr: 'data-crest="wall"' },
-          ],
-          SPELL_KINDS.map((kind, k) => ({ tip: `spell:${kind}`, icon: SPELL_ICON[kind], key: String(k + 4), attr: `data-spell="${kind}"` })),
-          CONFIG.spellEmpowerCost.length + 1,
-          { side: 'hub:side', menu: 'hub:menu' },
-        )}
-        <div id="tray" class="stone" data-el="tray"></div>
         <div id="side" class="stone" data-el="side">
-          <div class="tabs"><button class="tab" data-tab="goals">${tx.goalsTab}</button><button class="tab" data-tab="help">${tx.helpTab}</button></div>
+          <h4 data-el="sideTitle"></h4>
           <div class="goals" data-el="goals"></div>
           <div class="keys" data-el="help">
             ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n            ')}
@@ -283,6 +273,16 @@ export class Hud {
             ${tx.touchHelp.map(([gesture, what]) => `<b class="touch">${gesture}</b><span class="touch">${what}</span>`).join('\n            ')}
           </div>
         </div>
+        ${hubMarkup(
+          [
+            ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
+            { tip: 'tool:wall', icon: WALL_ICON, key: WALL_HOTKEY, attr: 'data-crest="wall"' },
+          ],
+          SPELL_KINDS.map((kind, k) => ({ tip: `spell:${kind}`, icon: SPELL_ICON[kind], key: String(k + 4), attr: `data-spell="${kind}"` })),
+          CONFIG.spellEmpowerCost.length + 1,
+          { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
+        )}
+        <div id="tray" class="stone" data-el="tray"></div>
         <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
       <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
@@ -315,7 +315,7 @@ export class Hud {
       if (this.input.side) this.input.side = null;
       else this.input.showSide('goals');
     });
-    this.el.side.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.input.showSide(b.dataset.tab as 'goals' | 'help')));
+    this.el.sideTabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.input.showSide(b.dataset.tab as 'goals' | 'help')));
     this.el.menuKnob.addEventListener('click', () => this.input.toggleMenu());
     this.el.status.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => {
       b.addEventListener('click', () => this.actions.setSpeed(Number(b.dataset.speed)));
@@ -624,13 +624,14 @@ export class Hud {
     const openGoals = game.objective >= 0 ? Math.max(0, OBJECTIVES.length - game.objective) : 0;
     const knob = this.el.sideKnob;
     knob.classList.toggle('on', !!this.input.side);
-    knob.classList.toggle('help', this.input.side === 'help');
     knob.classList.toggle('pulse', !this.hubSeen);
     knob.classList.toggle('badged', openGoals > 0);
     setText(this.el.goalBadge, String(openGoals));
     this.el.menuKnob.classList.toggle('on', this.input.menuOpen);
     this.el.side.style.display = this.input.side ? 'block' : 'none';
-    this.el.side.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.input.side));
+    this.el.sideTabs.classList.toggle('open', !!this.input.side);
+    setText(this.el.sideTitle, this.input.side === 'help' ? tx.helpTab : tx.goalsTab);
+    this.el.sideTabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.input.side));
     this.el.goals.style.display = this.input.side === 'goals' ? '' : 'none';
     this.el.help.style.display = this.input.side === 'help' ? '' : 'none';
     this.el.pause.classList.toggle('on', paused);
@@ -1168,7 +1169,11 @@ export class Hud {
       return `<b>${relic.name}</b><br>${relic.text}<br><span class="dim">${tx.socketHint}</span>`;
     }
     if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> <kbd>.</kbd><br>${tx.speedText}`;
-    if (kind === 'hub') return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> <kbd>H</kbd>` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
+    if (kind === 'hub') {
+      if (id === 'goals') return `<b>${tx.goalsTab}</b>`;
+      if (id === 'help') return `<b>${tx.helpTab}</b>`;
+      return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> <kbd>H</kbd>` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
+    }
     if (kind === 'menu') {
       const s = Number(id);
       return `<b>${t().traySections[s]}</b> <kbd>${s + 1}</kbd><br>${t().trayText[s]} ${t().trayNote}`;
