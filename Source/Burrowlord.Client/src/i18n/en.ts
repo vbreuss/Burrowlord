@@ -639,6 +639,8 @@ export const en = {
     callText: (gold: number): string =>
       `Send the next wave at once, on top of any heroes still marching, and get ${gold} gold for every hero of the latest wave still alive on the map. Nothing during the break between waves.`,
     whenCleared: 'when cleared',
+    nextWave: (n: number): string => `Next · wave ${n}`,
+    nextIn: (time: string): string => `in ${time}`,
     nextAfterCleared: (pause: number, max: string): string => `Comes ${pause} s after this wave is cleared, at the latest in ${max}.`,
     scoreTitle: 'Score',
     scoreText: (core: string): string => `100 for every wave beaten, plus what is left of your ${core}. Same map seed, same waves: compare with friends.`,

@@ -241,8 +241,11 @@ export class Hud {
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
       </div>
       <div id="scout" class="stone" data-el="scout">
+        <div class="hd"><span data-el="scoutWave"></span><span data-el="scoutTime"></span></div>
         <div data-el="scoutBody"></div>
-        <button class="call" data-el="callNow" data-tip="r:call"></button>
+        <div class="counter" data-el="scoutWhen"></div>
+        <div class="groove thin"><i data-el="scoutFill"></i></div>
+        <button class="btn primary call" data-el="callNow" data-tip="r:call"></button>
       </div>
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
@@ -593,8 +596,9 @@ export class Hud {
       const timer = marching ? tx.whenCleared : formatTime(left);
       const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
       setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}<span class="timer">${timer}</span>`);
-      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
-      this.updateScout(game, last);
+      const elapsed = Math.round(100 * fill(interval - left, interval));
+      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${elapsed}%, #ffffff18 0)`;
+      this.updateScout(game, last, elapsed);
     }
 
     const placingItem = this.input.placing;
@@ -1231,27 +1235,39 @@ export class Hud {
     return null;
   }
 
-  private updateScout(game: Game, last: boolean): void {
+  /** `elapsed`: percent of the wait for the next wave that has passed, as the ring in the status bar shows it. */
+  private updateScout(game: Game, last: boolean, elapsed: number): void {
     const w = game.waves!;
     this.el.scout.style.display = last || !this.scoutOpen ? 'none' : '';
     this.el.status.classList.toggle('open', !last && this.scoutOpen);
     if (last) return;
     const tx = t().hud;
     const next = w.next;
-    const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${t().units[g.kind].name} ×${g.count}</div>`).join('');
+    const marching = w.sent > 0 && !w.resting(game);
+    const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
+    const leaders = next.champions.map((c) => `<div class="hero boss"><span class="round tiny">${UNIT_ICON[CHAMPIONS[c].kind]}</span>${t().champions[c].name}<span class="c">${icon('champion')}</span></div>`).join('');
+    const heroes = next.groups
+      .map((g) => {
+        const breach = g.kind === notable && UNIT_STATS[g.kind].breach ? ` · ${icon('core')}-${UNIT_STATS[g.kind].breach}` : '';
+        return `<div class="hero${g.kind === notable ? ' notable' : ''}"><span class="round tiny">${UNIT_ICON[g.kind]}</span>${t().units[g.kind].name}<span class="c">×${g.count}${breach}</span></div>`;
+      })
+      .join('');
     const banner = next.champions
       .map((c) => {
         const text = t().champions[c];
         return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b><span>${text.trait}</span><span>${text.ability}</span><span>${icon('relic')} ${tx.championRelic}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
       })
       .join('');
-    const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
-    const when = w.sent > 0 && !w.resting(game) ? `<div class="counter">${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}</div>` : '';
     const chips = [...next.modifiers.map(modifierChip), ...next.groups.filter((g) => heroTraits(g.kind).length).map((g) => heroChip(g.kind))];
     const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
     const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${tx.waveWarnings[x]}</div>`).join('');
-    setHtml(this.el.scoutBody, `${banner}${mods}${warnings}<div class="heroes">${heroes}</div>${hint}${when}`);
+    setText(this.el.scoutWave, tx.nextWave(next.number));
+    setText(this.el.scoutTime, marching ? tx.whenCleared : tx.nextIn(formatTime(w.nextAt - game.time)));
+    setHtml(this.el.scoutBody, `${mods}${warnings}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
+    setHtml(this.el.scoutWhen, marching ? `${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}` : '');
+    this.el.scoutWhen.style.display = marching ? '' : 'none';
+    setAttr(this.el.scoutFill, 'style', `width:${elapsed}%`);
     setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 

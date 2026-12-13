@@ -607,6 +607,8 @@ export const de: Strings = {
     callText: (gold) =>
       `Schicke die nächste Welle sofort los, zusätzlich zu allen Helden, die noch unterwegs sind, und erhalte ${gold} Gold für jeden lebenden Helden der letzten Welle auf der Karte. In der Pause zwischen den Wellen gibt es nichts.`,
     whenCleared: 'nach Sieg',
+    nextWave: (n) => `Nächste · Welle ${n}`,
+    nextIn: (time) => `in ${time}`,
     nextAfterCleared: (pause, max) => `Kommt ${pause} s nachdem diese Welle besiegt ist, spätestens in ${max}.`,
     scoreTitle: 'Punkte',
     scoreText: (core) => `100 für jede besiegte Welle, plus was von deinem ${core} übrig ist. Gleiche Karte, gleiche Wellen: Vergleiche dich mit Freunden.`,

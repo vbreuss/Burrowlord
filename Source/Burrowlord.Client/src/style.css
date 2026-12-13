@@ -137,10 +137,6 @@ kbd {
   color: #ff8a3a;
 }
 
-#scout .hero .ic .i {
-  color: #a8c4e8;
-}
-
 /* ---- top ---- */
 
 #res {
@@ -296,9 +292,40 @@ kbd {
   position: absolute;
   top: 62px;
   right: 10px;
-  width: 290px;
-  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 276px;
+  max-height: calc(100% - 450px);
+  padding: 10px 12px 12px;
   font-size: 13px;
+}
+
+/* Stops above the hub (372 px high, 8 px from the bottom); a champion wave scrolls its heroes instead. */
+#scout [data-el='scoutBody'] {
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-color: var(--bone-rim) transparent;
+  scrollbar-width: thin;
+}
+
+#scout .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+#scout .hd span:first-child {
+  flex: 1;
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+}
+
+#scout .hd span:last-child {
+  font-size: 12px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
 }
 
 #scout h4 {
@@ -309,30 +336,42 @@ kbd {
   font-size: 15px;
 }
 
-#scout .heroes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-
 #scout .hero {
-  width: 62px;
-  text-align: center;
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
 }
 
-#scout .hero .ic {
-  display: block;
-  font-size: 20px;
+#scout .hero .c {
+  margin-left: auto;
+  color: var(--text-dim);
+}
+
+#scout .hero.notable,
+#scout .hero.notable .round,
+#scout .hero.notable .c {
+  color: var(--amber);
+}
+
+#scout .hero.boss,
+#scout .hero.boss .round,
+#scout .hero.boss .c {
+  color: var(--ember);
 }
 
 #scout .counter {
-  padding: 6px 8px;
-  margin-bottom: 8px;
-  border-radius: 6px;
-  background: #00000040;
+  margin: 6px 0;
   font-size: 12px;
+}
+
+#scout .counter:not(.warn) {
+  color: var(--text-dim);
+}
+
+#scout .groove {
+  flex: none;
+  margin: 12px 0;
 }
 
 #scout .mods {
@@ -354,36 +393,26 @@ kbd {
   gap: 2px;
   padding: 6px;
   margin-bottom: 8px;
-  border: 1px solid #c8a060;
+  border: 1px solid var(--ember-ring);
   border-radius: 6px;
-  background: #5a1a1040;
+  background: #ff3a2a14;
   text-align: center;
 }
 
 #scout .champ small {
   letter-spacing: 2px;
-  opacity: 0.6;
+  color: var(--ember);
 }
 
 #scout .champ > b {
-  color: #ffd890;
+  color: var(--ember);
   font-size: 15px;
 }
 
 #scout .call {
   width: 100%;
   padding: 6px;
-  border: 1px solid #c8a060;
-  border-radius: 6px;
-  background: linear-gradient(#6a2a10, #3a160a);
-  color: #ffd890;
-  font-family: inherit;
   font-size: 14px;
-  cursor: pointer;
-}
-
-#scout .call:hover {
-  filter: brightness(1.2);
 }
 
 #toasts {
@@ -2004,5 +2033,9 @@ button {
 
   #hand {
     max-width: max(240px, calc(100vw / var(--ui-scale, 1) - 842px));
+  }
+
+  #scout {
+    max-height: calc(100% - 506px);
   }
 }
