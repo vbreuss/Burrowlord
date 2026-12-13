@@ -36,9 +36,14 @@ import {
 
 export type Status = 'playing' | 'won' | 'lost';
 
+/** critical alerts must never be crowded out; routine ones are too frequent to show as toasts at all. */
+export type MessageLevel = 'critical' | 'info' | 'routine';
+
 export interface Message {
   text: string;
   time: number;
+  level: MessageLevel;
+  at?: Point;
 }
 
 export interface GameOptions {
@@ -533,7 +538,8 @@ export class Game {
     if (l.hp <= 0) return;
     l.hp = Math.max(0, l.hp - amount);
     if (l.hp === 0) {
-      this.log(t().log.lineCut);
+      const ends = this.linkEnds(l);
+      this.log(t().log.lineCut, 'critical', ends ? { x: (ends[0].x + ends[1].x) / 2, y: (ends[0].y + ends[1].y) / 2 } : undefined);
       this.refreshPower();
     }
   }
@@ -572,7 +578,7 @@ export class Game {
       if (b.dead || b.faction !== 'keeper' || b.kind === 'heart') continue;
       const c = this.center(b);
       if (sources.some((n) => Math.hypot(this.center(n).x - c.x, this.center(n).y - c.y) <= this.supplyRadius(n))) this.powered.add(b.id);
-      else if (b.built && before.has(b.id)) this.log(t().log.lostPower(t().buildings[b.kind].name));
+      else if (b.built && before.has(b.id)) this.log(t().log.lostPower(t().buildings[b.kind].name), 'critical', c);
     }
   }
 
@@ -686,7 +692,7 @@ export class Game {
     if (!b.ruined || b.rebuildPaid || this.canAfford(this.rebuildCost(b))) return true;
     if (this.time - this.rebuildWarnedAt > 20) {
       this.rebuildWarnedAt = this.time;
-      this.log(t().log.cannotAffordRebuild(t().buildings[b.kind].name));
+      this.log(t().log.cannotAffordRebuild(t().buildings[b.kind].name), 'info', this.center(b));
     }
     return false;
   }
@@ -1200,7 +1206,7 @@ export class Game {
 
     if (this.heart.dead) {
       this.status = 'lost';
-      this.log(t().log.coreDestroyed(this.coreName()));
+      this.log(t().log.coreDestroyed(this.coreName()), 'critical', this.center(this.heart));
     } else if (!this.endless && this.waves?.survived(this)) {
       this.status = 'won';
       this.log(t().log.won);
@@ -1307,7 +1313,7 @@ export class Game {
       b.built = true;
       b.hpTarget = undefined;
       this.effect({ type: 'built', building: b.id, ...this.center(b) });
-      if (b.faction === 'keeper') this.log(t().log.completed(t().buildings[b.kind].name));
+      if (b.faction === 'keeper') this.log(t().log.completed(t().buildings[b.kind].name), 'info', this.center(b));
       this.refreshPower();
     }
   }
@@ -1383,7 +1389,7 @@ export class Game {
     this.flee(u);
     if (!u.shard) return;
     this.effect({ type: 'breach', x: u.x, y: u.y });
-    this.log(t().log.shardTorn(unitName(u), u.shard!, this.coreName()));
+    this.log(t().log.shardTorn(unitName(u), u.shard!, this.coreName()), 'critical', { x: u.x, y: u.y });
   }
 
   /** Shards out of the Core right now, carried or dropped, and the Core HP they are worth. */
@@ -1403,7 +1409,8 @@ export class Game {
     }
     this.flee(u);
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
-    this.log(loot.length > 0 ? t().log.thiefStole(loot) : t().log.thiefEmpty);
+    if (loot.length > 0) this.log(t().log.thiefStole(loot), 'critical', { x: u.x, y: u.y });
+    else this.log(t().log.thiefEmpty, 'info', { x: u.x, y: u.y });
   }
 
 /** Dropped shards creep back to the Core along the heroes' road, so heroes keep passing them, and are safe once they arrive; any hero not already carrying one snatches it up on the way. With no road home they drift straight back. */
@@ -1417,7 +1424,7 @@ export class Game {
         this.shards.splice(k, 1);
         thief.shard = s.amount;
         this.flee(thief);
-        this.log(t().log.shardSnatched(unitName(thief)));
+        this.log(t().log.shardSnatched(unitName(thief)), 'critical', { x: thief.x, y: thief.y });
         continue;
       }
       if (s.pathVersion !== grid.version) {
@@ -1449,7 +1456,7 @@ export class Game {
       this.shards.splice(k, 1);
       this.stats.shardsRecovered++;
       this.effect({ type: 'harvest', x: s.x, y: s.y });
-      this.log(t().log.shardHome(this.coreName()));
+      this.log(t().log.shardHome(this.coreName()), 'routine', this.center(this.heart));
     }
   }
 
@@ -1464,20 +1471,20 @@ export class Game {
   escape(u: Unit): void {
     u.dead = true;
     if (u.shard) {
-      this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()));
+      this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()), 'critical', { x: u.x, y: u.y });
       this.effect({ type: 'shardEscaped', amount: u.shard });
       this.stats.escapes.push({ wave: u.wave ?? 0, kind: u.kind, amount: u.shard });
       this.damage(this.heart, u.shard);
     }
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
-    if (loot.length > 0) this.log(t().log.thiefEscaped(loot));
+    if (loot.length > 0) this.log(t().log.thiefEscaped(loot), 'critical', { x: u.x, y: u.y });
   }
 
   /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
   private recover(u: Unit): void {
     if (u.shard) {
       this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard, path: [], pathVersion: -1 });
-      this.log(t().log.shardDropped(unitName(u)));
+      this.log(t().log.shardDropped(unitName(u)), 'info', { x: u.x, y: u.y });
     }
     for (const r of RESOURCES) {
       if (u.cargo[r] <= 0) continue;
@@ -1525,21 +1532,23 @@ export class Game {
     this.effect({ type: 'death', id: target.id, ...this.center(target), kind: target.kind, faction: target.faction, souls });
     if (isBuilding(target)) {
       this.earn('souls', souls);
-      this.log(target.faction === 'hero' ? t().log.heroBuildingDestroyed(t().buildings[target.kind].name) : t().log.buildingDestroyed(t().buildings[target.kind].name));
+      if (target.faction === 'hero') this.log(t().log.heroBuildingDestroyed(t().buildings[target.kind].name), 'info', this.center(target));
+      else this.log(t().log.buildingDestroyed(t().buildings[target.kind].name), 'critical', this.center(target));
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
       this.stats.kills[target.kind] = (this.stats.kills[target.kind] ?? 0) + 1;
       this.recover(target);
       this.earn('souls', souls);
-      this.log(target.champion ? t().log.championFallen(unitName(target), CONFIG.championBounty) : t().log.heroSlain(unitName(target)));
+      if (target.champion) this.log(t().log.championFallen(unitName(target), CONFIG.championBounty), 'info', { x: target.x, y: target.y });
+      else this.log(t().log.heroSlain(unitName(target)), 'routine', { x: target.x, y: target.y });
       if (target.champion) {
         const kind = RELIC_KINDS[Math.floor(this.rng() * RELIC_KINDS.length)];
         this.dropRelic(target, kind);
-        this.log(t().log.relicDropped(unitName(target), t().relics[kind].name));
+        this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'info', { x: target.x, y: target.y });
       }
     } else {
       if (target.relic) this.dropRelic(target, target.relic);
-      this.log(t().log.creatureKilled(unitName(target)));
+      this.log(t().log.creatureKilled(unitName(target)), 'routine', { x: target.x, y: target.y });
     }
   }
 
@@ -1557,7 +1566,7 @@ export class Game {
       h.hp = h.maxHp;
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
-    this.log(t().log.healingLight(unitName(u)));
+    this.log(t().log.healingLight(unitName(u)), 'info', { x: u.x, y: u.y });
   }
 
   /** Ticks a champion's recurring ability: Aldric's Shield Wall or Elune's Mending Light. */
@@ -1575,7 +1584,7 @@ export class Game {
         h.shieldMul = shieldWall.damageMul;
       }
       this.effect({ type: 'ability', ability: 'shieldWall', x: u.x, y: u.y });
-      this.log(t().log.shieldWall(unitName(u)));
+      this.log(t().log.shieldWall(unitName(u)), 'info', { x: u.x, y: u.y });
       return;
     }
     for (const h of near(healRadius ?? 0)) {
@@ -1583,7 +1592,7 @@ export class Game {
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
     this.effect({ type: 'ability', ability: 'mendingLight', x: u.x, y: u.y });
-    this.log(t().log.mendingLight(unitName(u)));
+    this.log(t().log.mendingLight(unitName(u)), 'info', { x: u.x, y: u.y });
   }
 
   /** Kestrel's Smoke: once, when she drops low, she slips out of every attacker's sight. */
@@ -1593,7 +1602,7 @@ export class Game {
     u.championSpent = true;
     u.smokeTimer = smoke.duration;
     this.effect({ type: 'ability', ability: 'smoke', x: u.x, y: u.y });
-    this.log(t().log.smoke(unitName(u)));
+    this.log(t().log.smoke(unitName(u)), 'info', { x: u.x, y: u.y });
   }
 
   effect(e: GameEffect): void {
@@ -1601,8 +1610,8 @@ export class Game {
     if (this.effects.length > 200) this.effects.shift();
   }
 
-  log(text: string): void {
-    this.messages.push({ text, time: this.time });
+  log(text: string, level: MessageLevel = 'info', at?: Point): void {
+    this.messages.push({ text, time: this.time, level, at });
     if (this.messages.length > 50) this.messages.shift();
   }
 
@@ -1643,7 +1652,7 @@ export class Game {
     b.cooldown = 0;
     for (const i of this.footprint(b)) this.grid.setOccupant(i, b.id, true);
     this.refreshPower();
-    this.log(t().log.towerRuined(t().buildings[b.kind].name));
+    this.log(t().log.towerRuined(t().buildings[b.kind].name), 'critical', this.center(b));
   }
 
   /** Diglings patch up a damaged tower for free; a ruin is charged its rebuild cost on the first work and rises again once it is whole. */
@@ -1658,7 +1667,7 @@ export class Game {
     b.built = true;
     this.occupy(b);
     this.refreshPower();
-    this.log(t().log.repaired(t().buildings[b.kind].name));
+    this.log(t().log.repaired(t().buildings[b.kind].name), 'info', this.center(b));
   }
 
   private removeBuilding(b: Building): void {

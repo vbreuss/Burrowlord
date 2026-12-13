@@ -187,7 +187,9 @@ export class WaveDirector {
     this.spawnTimer = 0;
     g.effect({ type: 'waveStart', number: wave.number, champions: wave.champions });
     const names = wave.champions.map((c) => t().champions[c].name);
-    g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names[0]) : t().log.waveMarching(wave.number));
+    const start = g.raidRoute()[0];
+    const portal = start === undefined ? undefined : { x: g.grid.x(start), y: g.grid.y(start) };
+    g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names[0]) : t().log.waveMarching(wave.number), names.length ? 'critical' : 'info', portal);
     if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
   }
 
