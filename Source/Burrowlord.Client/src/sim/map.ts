@@ -59,7 +59,10 @@ export function parseAscii(rows: string[]): MapData {
 }
 
 export const MAP_SIZE = 96;
-export const HEART_POS = { x: 12, y: 76 };
+/** Placed so the Core's clearing sits as far from the left border as from the bottom one. */
+export const HEART_POS = { x: 12, y: 78 };
+/** Radius of the round clearing around the Core. */
+export const CORE_CLEARING = 12;
 export const PORTAL_POS = { x: 76, y: 14 };
 /** Crystal, the era-III resource, only forms this far from the Core. */
 export const CRYSTAL_MIN_DISTANCE = 36;
@@ -143,9 +146,9 @@ export function generateMap(seed: number): MapData {
   for (let dy = -3; dy <= 2; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + 12 + dx, heartCenter.y + dy, Tile.Gold);
   for (let dx = -3; dx <= 2; dx++) for (let dy = 0; dy <= 1; dy++) set(heartCenter.x + dx, heartCenter.y - 22 + dy, Tile.Iron);
 
-  for (let dy = -11; dy <= 10; dy++) {
-    for (let dx = -11; dx <= 10; dx++) {
-      if (Math.abs(dx + 0.5) + Math.abs(dy + 0.5) <= 17) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
+  for (let dy = -CORE_CLEARING; dy < CORE_CLEARING; dy++) {
+    for (let dx = -CORE_CLEARING; dx < CORE_CLEARING; dx++) {
+      if (Math.hypot(dx + 0.5, dy + 0.5) <= CORE_CLEARING) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
     }
   }
   carveDisc(portalCenter.x, portalCenter.y, 7, set);

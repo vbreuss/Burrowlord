@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { carveLane, CRYSTAL_MIN_DISTANCE, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
+import { carveLane, CORE_CLEARING, CRYSTAL_MIN_DISTANCE, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { createRng } from '../src/sim/rng';
 import { Tile } from '../src/sim/types';
@@ -52,11 +52,19 @@ describe('generateMap', () => {
   it('opens free floor around the heart', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { grid } = generateMap(seed);
-      for (const i of grid.tilesInRect(HEART_POS.x - 8, HEART_POS.y - 8, HEART_POS.x + 13, HEART_POS.y + 13)) {
-        if (Math.abs(grid.x(i) - HEART_POS.x - 2.5) + Math.abs(grid.y(i) - HEART_POS.y - 2.5) > 16) continue;
+      for (const i of grid.tilesInRect(HEART_POS.x - 10, HEART_POS.y - 10, HEART_POS.x + 15, HEART_POS.y + 15)) {
+        if (Math.hypot(grid.x(i) - HEART_POS.x - 2.5, grid.y(i) - HEART_POS.y - 2.5) > CORE_CLEARING) continue;
         expect(grid.isOpen(i), `seed ${seed} tile ${grid.x(i)},${grid.y(i)}`).toBe(true);
       }
     }
+  });
+
+  it('keeps the heart clearing as far from the left border as from the bottom one', () => {
+    const { grid } = generateMap(1);
+    const clearing = grid.tiles.map((_, i) => i).filter((i) => Math.hypot(grid.x(i) - HEART_POS.x - 2.5, grid.y(i) - HEART_POS.y - 2.5) <= CORE_CLEARING);
+    const left = Math.min(...clearing.map((i) => grid.x(i)));
+    const bottom = MAP_SIZE - 1 - Math.max(...clearing.map((i) => grid.y(i)));
+    expect(left).toBe(bottom);
   });
 
   it('scatters open caverns across the rock, away from the Core and the portal', () => {
