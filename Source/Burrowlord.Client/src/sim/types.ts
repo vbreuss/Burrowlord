@@ -53,6 +53,7 @@ export type UnitKind =
   | 'warlock'
   | 'horror'
   | 'fiend'
+  | 'skeleton'
   | 'squire'
   | 'archer'
   | 'priest'
@@ -182,6 +183,8 @@ export interface Unit {
   escaping?: boolean;
   /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */
   shard?: number;
+  /** A skeleton risen by Raise Dead: the damage it took over from its hero and the seconds before it crumbles. */
+  raised?: { damage: number; time: number };
   /** A relic this Digling is carrying to the Core. */
   relic?: RelicKind;
   /** Game time each attacker last struck this unit, by attacker id. */

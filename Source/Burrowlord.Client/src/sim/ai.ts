@@ -484,11 +484,11 @@ function raidStores(g: Game, u: Unit, dt: number, cost: CostFn): void {
 }
 
 /** `first` ranks shard carriers by how close they are to escaping, then everyone else by how close they are to the Core. */
-function targetOrder(g: Game, b: Building): (p: Unit, q: Unit) => number {
+function targetOrder(g: Game, b: Building, mode = b.target): (p: Unit, q: Unit) => number {
   const nearest = (p: Unit, q: Unit) => g.distanceTo(p, b) - g.distanceTo(q, b);
   const fleeing = (u: Unit) => !!u.shard || !!u.escaping;
   const progress = (u: Unit) => (!fleeing(u) ? g.distanceTo(u, g.heart) : g.portal ? g.distanceTo(u, g.portal) : 0);
-  switch (b.target) {
+  switch (mode) {
     case 'first':
       return (p, q) => Number(fleeing(q)) - Number(fleeing(p)) || progress(p) - progress(q) || nearest(p, q);
     case 'strongest':
@@ -515,10 +515,11 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const targets = g.units
     .filter((u) => {
       if (!enemy(u)) return false;
+      if (attack.global) return true;
       const d = g.distanceTo(u, b);
       return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
     })
-    .sort(targetOrder(g, b));
+    .sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (targets.length === 0) return;
   b.cooldown = attack.cooldown;
   const roots = !!attack.root && !b.rootTimer;
@@ -569,6 +570,11 @@ export function updateTower(g: Game, b: Building, dt: number): void {
 /** Priests standing in a Hush Totem's range cannot heal. */
 export function silenced(g: Game, u: Unit): boolean {
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
+}
+
+/** Stealthy heroes can only be targeted while within the range of a working Abyssal Eye. */
+export function revealed(g: Game, u: Unit): boolean {
+  return g.buildings.some((b) => b.kind === 'eye' && b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
 /** Fires when a hero stands on the trap, which gives it away, then waits to re-arm. */

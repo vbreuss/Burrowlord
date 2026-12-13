@@ -29,6 +29,7 @@ const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
+const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
 const dread = BUILDINGS.totem.branches![0].attack;
 const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
@@ -70,7 +71,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Greater Hex'],
     branches: [
-      { name: 'Curse Spire', text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike.` },
+      { name: 'Curse Spire', text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
       { name: 'Storm Siphon', text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
@@ -127,7 +128,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: 'Watches from very far away and blasts heroes with magic, flyers included.',
     upgrades: ['Open Eye'],
     branches: [
-      { name: 'Doom Gaze', text: 'Annihilates one hero at a time.' },
+      {
+        name: 'Doom Gaze',
+        text: `Sees the whole map: every ${doomGaze.cooldown}s it blasts the hero with the most HP left, wherever it is, for ${doomGaze.damage} magic damage. It reaps: +1% damage for every 1% of HP the target is missing, and a kill on a hero below ${percent(CONFIG.reapSoulBelow)}% HP yields ${percent(CONFIG.reapSoulMul - 1)}% more souls.`,
+      },
       { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
     ],
   },
@@ -150,6 +154,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   warlock: { name: 'Warlock', text: 'Casts magic bolts from range: they ignore armor and can hit flyers.' },
   horror: { name: 'Horror', text: `A slow, enormous wall of flesh. Takes ${UNIT_STATS.horror.pop} population.` },
   fiend: { name: 'Fiend', text: `An elite demon. Takes ${UNIT_STATS.fiend.pop} population.` },
+  skeleton: { name: 'Skeleton', text: `A Marked hero risen from the dead. Fights for you for ${CONFIG.raiseDeadTime}s, then crumbles. Takes no population and eats nothing.` },
   squire: { name: 'Squire', text: 'Plain foot soldier: the bulk of every wave.' },
   archer: { name: 'Archer', text: 'Shoots your creatures and buildings from range.' },
   priest: { name: 'Priest', text: 'Heals other heroes.' },
@@ -607,6 +612,8 @@ export const en = {
       preferFlyers: 'leaps to flyers first',
       mark: (s: number): string => `marks ${s}s`,
       fear: (s: number): string => `fears ${s}s`,
+      global: 'whole map',
+      reap: 'reaps',
     },
 
     heroTraits: {
