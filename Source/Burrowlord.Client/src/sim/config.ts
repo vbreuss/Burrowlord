@@ -189,7 +189,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 3 } },
-      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 12, multi: 3, cooldown: 1.2 } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.2 } },
     ],
   },
   hextower: {
@@ -204,8 +204,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 18, slow: 2.5 } },
-      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 20, chain: 3 } },
+      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, slow: 2.5 } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3 } },
     ],
   },
   mortar: {
@@ -251,7 +251,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 11, slow: 5 } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, slow: 6, splash: 5 } },
     ],
   },
   magma: {
@@ -266,7 +266,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     branches: [
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 90, splash: 5 } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 } },
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 9, splash: 0, magic: true } },
     ],
   },
@@ -298,7 +298,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 150, cooldown: 4.5 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 4.5 } },
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5 } },
     ],
   },
