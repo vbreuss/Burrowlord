@@ -1,6 +1,8 @@
+import { revealReach } from './ai';
 import { BUILDINGS, CHAMPIONS, CONFIG, UNIT_STATS, type TowerAttack } from './config';
 import type { Game } from './game';
-import type { UnitKind } from './types';
+import { t } from '../i18n';
+import type { Building, Immunity, UnitKind } from './types';
 import type { Wave } from './waves';
 
 export const HERO_TRAITS = ['armored', 'warded', 'flying', 'healer', 'siege', 'fast', 'thief', 'tunneller'] as const;
@@ -15,7 +17,7 @@ export interface TowerCounters {
   cantHit: CounterTarget[];
 }
 
-export type WaveWarning = 'flyersUnguarded' | 'slowsWasted';
+export type WaveWarning = 'unhurt' | 'flyersUnguarded' | 'stealthUnrevealed' | 'slowsWasted';
 
 /** Thieves are told apart by kind alone, as the AI does. */
 export function heroTraits(kind: UnitKind): HeroTrait[] {
@@ -43,15 +45,50 @@ export function towerCounters(a: TowerAttack): TowerCounters {
   };
 }
 
-/** Defences the next wave makes useless or leaves open; only built, standing keeper buildings count. */
+/** Defences the next wave makes useless or leaves open; only built, standing keeper buildings count. `unhurt` names its heroes through `unhurtKinds`. */
 export function waveWarnings(g: Game, wave: Wave): WaveWarning[] {
-  const defences = g.buildings.filter((b) => b.faction === 'keeper' && b.built && !b.dead && !b.ruined);
-  const kinds = [...wave.groups.map((w) => w.kind), ...wave.champions.map((c) => CHAMPIONS[c].kind)];
-  const road = g.raidRoute().map((i) => ({ x: g.grid.x(i), y: g.grid.y(i) }));
+  const defences = standing(g);
+  const road = roadOf(g);
+  const kinds = waveKinds(wave);
   const coversRoad = defences.some((b) => g.towerAttack(b)?.air && road.some((p) => g.distanceTo(p, b) <= g.towerRange(b)));
   const slows = defences.some((b) => g.towerAttack(b)?.slow || BUILDINGS[b.kind].trap?.slow);
+  const stealthy = wave.champions.some((c) => CHAMPIONS[c].stealth);
+  const revealed = defences.some((b) => road.some((p) => g.distanceTo(p, b) <= revealReach(g, b)));
   return [
+    unhurtKinds(g, wave).length > 0 && ('unhurt' as const),
     kinds.some((k) => UNIT_STATS[k].flying) && !coversRoad && ('flyersUnguarded' as const),
+    stealthy && !revealed && ('stealthUnrevealed' as const),
     wave.modifiers.includes('unslowable') && slows && ('slowsWasted' as const),
   ].filter((w): w is WaveWarning => !!w);
 }
+
+/**
+ * The heroes on foot in the wave that nothing the player has can hurt: no tower reaching their road deals damage, or fire or poison they are not
+ * immune to (their champions' buffs included), no trap on the road does, and no fighting creature is about. Flyers have a warning of their own.
+ */
+export function unhurtKinds(g: Game, wave: Wave): UnitKind[] {
+  if (g.units.some((u) => u.faction === 'keeper' && !u.dead && u.kind !== 'digling' && UNIT_STATS[u.kind].damage > 0)) return [];
+  const road = roadOf(g);
+  const near = (b: Building, reach: number) => road.some((p) => g.distanceTo(p, b) <= reach);
+  const shielded = wave.champions.flatMap((c) => CHAMPIONS[c].buff.immune ?? []);
+  const hurts = (b: Building, k: UnitKind) => {
+    const immune = (s: Immunity) => [...(UNIT_STATS[k].immune ?? []), ...shielded].includes(s);
+    const attack = g.towerAttack(b);
+    if (attack && near(b, g.towerRange(b))) return attack.damage > 0 || (!!attack.ignite && !immune('fire')) || (!!attack.poison && !immune('poison')) || (!!attack.swallow && !UNIT_STATS[k].siege);
+    const trap = BUILDINGS[b.kind].trap;
+    if (trap && near(b, Math.max(1, trap.radius) + b.size / 2)) return trap.damage > 0 || !!trap.pit || (!!trap.ignite && !immune('fire')) || (!!trap.poison && !immune('poison'));
+    return false;
+  };
+  const defences = standing(g);
+  return [...new Set(waveKinds(wave))].filter((k) => !UNIT_STATS[k].flying && !defences.some((b) => hurts(b, k)));
+}
+
+/** A warning as the scout panel and the message log put it. */
+export function warningText(g: Game, wave: Wave, w: WaveWarning): string {
+  const tx = t().hud.waveWarnings;
+  return w === 'unhurt' ? tx.unhurt(unhurtKinds(g, wave).map((k) => t().units[k].name).join(', ')) : tx[w];
+}
+
+const standing = (g: Game) => g.buildings.filter((b) => b.faction === 'keeper' && b.built && !b.dead && !b.ruined);
+const roadOf = (g: Game) => g.raidRoute().map((i) => ({ x: g.grid.x(i), y: g.grid.y(i) }));
+const waveKinds = (wave: Wave) => [...wave.groups.map((w) => w.kind), ...wave.champions.map((c) => CHAMPIONS[c].kind)];

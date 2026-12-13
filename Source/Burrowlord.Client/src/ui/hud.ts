@@ -5,7 +5,7 @@ import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
-import { heroTraits, towerCounters, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
+import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
@@ -1484,7 +1484,7 @@ export class Hud {
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
     const chips = [...next.modifiers.map(modifierChip), ...next.groups.filter((g) => heroTraits(g.kind).length).map((g) => heroChip(g.kind))];
     const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
-    const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${tx.waveWarnings[x]}</div>`).join('');
+    const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${warningText(game, next, x)}</div>`).join('');
     const tough = next.hpMul > 1 ? `<div class="counter">${tx.tougher(Math.round((next.hpMul - 1) * 100))}</div>` : '';
     setHtml(this.el.scoutBody, `${mods}${warnings}${tough}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
   }

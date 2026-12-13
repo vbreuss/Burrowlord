@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
-import { heroTraits, towerCounters, waveWarnings } from '../src/sim/counters';
+import { heroTraits, towerCounters, unhurtKinds, warningText, waveWarnings } from '../src/sim/counters';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
-import type { Building, UnitKind, WaveModifier } from '../src/sim/types';
+import type { Building, ChampionId, UnitKind, WaveModifier } from '../src/sim/types';
 import type { Wave } from '../src/sim/waves';
 import { makeGame, RICH } from './helpers';
 
@@ -126,13 +126,17 @@ describe('wave warnings', () => {
     '########################',
   ];
   const world = () => new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, resources: RICH, heroAI: false });
-  const wave = (kinds: UnitKind[], modifiers: WaveModifier[] = []): Wave => ({ number: 1, groups: kinds.map((kind) => ({ kind, count: 1 })), hpMul: 1, champions: [], modifiers });
+  const wave = (kinds: UnitKind[], modifiers: WaveModifier[] = [], champions: ChampionId[] = []): Wave => ({ number: 1, groups: kinds.map((kind) => ({ kind, count: 1 })), hpMul: 1, champions, modifiers });
+  const onRoad = (g: Game, k: number) => {
+    const i = g.raidRoute()[k];
+    return { x: g.grid.x(i), y: g.grid.y(i) };
+  };
   const gap = (g: Game, b: Building) => Math.min(...g.raidRoute().map((i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b)));
 
   it('warns of flyers when no anti-air tower reaches the road', () => {
     const g = world();
     expect(waveWarnings(g, wave(['gryphon']))).toEqual(['flyersUnguarded']);
-    expect(waveWarnings(g, wave(['squire'])), 'no flyers, nothing to cover').toEqual([]);
+    expect(waveWarnings(g, wave(['squire'])), 'no flyers, nothing to cover').toEqual(['unhurt']);
     const hex = g.addBuilding('hextower', 20, 8, true);
     expect(gap(g, hex)).toBeLessThanOrEqual(g.towerRange(hex));
     expect(waveWarnings(g, wave(['gryphon'])), 'a hex on the road cannot hit flyers').toEqual(['flyersUnguarded']);
@@ -146,7 +150,6 @@ describe('wave warnings', () => {
 
   it('warns that slows are wasted on an Unslowable wave only when the player has slows', () => {
     const g = world();
-    expect(waveWarnings(g, wave(['squire'], ['unslowable']))).toEqual([]);
     g.addBuilding('bonetower', 20, 8, true);
     expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'a plain tower does not slow').toEqual([]);
     const tar = g.addBuilding('tar', 20, 20, true);
@@ -160,5 +163,61 @@ describe('wave warnings', () => {
     expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'the Curse Spire marks instead of slowing').toEqual([]);
     g.addBuilding('totem', 28, 20, true);
     expect(waveWarnings(g, wave(['squire'], ['unslowable'])), 'the Gloom Totem fears instead of slowing').toEqual([]);
+  });
+
+  it('warns when nothing the player has can hurt the heroes on foot', () => {
+    const g = world();
+    expect(unhurtKinds(g, wave(['squire', 'gryphon'])), 'flyers have their own warning').toEqual(['squire']);
+    expect(warningText(g, wave(['squire', 'archer']), 'unhurt')).toContain('Squire, Archer');
+    const far = g.addBuilding('bonetower', 20, 28, true);
+    expect(gap(g, far)).toBeGreaterThan(g.towerRange(far));
+    expect(waveWarnings(g, wave(['squire'])), 'a tower out of reach of the road does not count').toEqual(['unhurt']);
+    const totem = g.addBuilding('totem', 24, 8, true);
+    expect(gap(g, totem)).toBeLessThanOrEqual(g.towerRange(totem));
+    expect(waveWarnings(g, wave(['squire'])), 'the Gloom Totem only frightens').toEqual(['unhurt']);
+    g.addBuilding('bonetower', 20, 8, true);
+    expect(waveWarnings(g, wave(['squire']))).toEqual([]);
+  });
+
+  it('counts fighting creatures, but not diglings, as able to hurt heroes', () => {
+    const g = world();
+    g.spawnUnit('digling', g.grid.idx(4, 4));
+    expect(unhurtKinds(g, wave(['squire']))).toEqual(['squire']);
+    g.spawnUnit('gnasher', g.grid.idx(4, 4));
+    expect(unhurtKinds(g, wave(['squire']))).toEqual([]);
+  });
+
+  it('knows that fire and poison do nothing to heroes immune to them, through their champion too', () => {
+    const g = world();
+    const p = onRoad(g, 12);
+    g.addBuilding('vent', p.x, p.y, true);
+    expect(unhurtKinds(g, wave(['squire', 'dwarf'])), 'a Fire Vent burns squires, but dwarves shrug off fire').toEqual(['dwarf']);
+    expect(unhurtKinds(g, wave(['squire'], [], ['warden'])), 'the Warden makes his whole wave immune to fire').toEqual(['squire', 'paladin']);
+    const q = onRoad(g, 20);
+    g.addBuilding('spikes', q.x, q.y, true);
+    expect(unhurtKinds(g, wave(['squire', 'dwarf'], [], ['warden']))).toEqual([]);
+  });
+
+  it('warns of the Shadow Queen until a Watch Post or a revealing tower reaches her road', () => {
+    const g = world();
+    g.addBuilding('bonetower', 20, 8, true);
+    expect(waveWarnings(g, wave(['squire'], [], ['shadow']))).toEqual(['stealthUnrevealed']);
+    expect(waveWarnings(g, wave(['squire'], [], ['elune'])), 'other champions hide nothing').toEqual([]);
+    const far = g.addBuilding('watch', 20, 28, true);
+    expect(gap(g, far)).toBeGreaterThan(BUILDINGS.watch.watch!.reveal);
+    expect(waveWarnings(g, wave(['squire'], [], ['shadow']))).toEqual(['stealthUnrevealed']);
+    g.addBuilding('watch', 28, 8, true);
+    expect(waveWarnings(g, wave(['squire'], [], ['shadow']))).toEqual([]);
+  });
+
+  it('announces the warnings for the next wave in the log as soon as a wave sets off, while there is still time to act', () => {
+    const withWaves = () => new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, resources: RICH });
+    const g = withWaves();
+    g.waves!.callEarly(g);
+    expect(g.messages.some((m) => m.level === 'critical' && m.text.startsWith('Wave 2:') && m.text.includes('Nothing you have can hurt'))).toBe(true);
+    const h = withWaves();
+    h.addBuilding('bonetower', 20, 8, true);
+    h.waves!.callEarly(h);
+    expect(h.messages.some((m) => m.text.startsWith('Wave 2:')), 'nothing to warn of').toBe(false);
   });
 });
