@@ -534,6 +534,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   };
   if (awakening?.pall && !b.awakeningSpent) pall(g, b, g.units.filter(inReach), awakening.pall);
   if (b.cooldown > 0) return;
+  if (attack.swallow) return gorge(g, b, attack.swallow, g.units.filter(inReach).sort(targetOrder(g, b)));
   const targets = g.units.filter(inReach).sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (attack.auraFirst) targets.sort((p, q) => Number(!!UNIT_STATS[q.kind].aura) - Number(!!UNIT_STATS[p.kind].aura));
   if (targets.length === 0) {
@@ -660,6 +661,47 @@ function breathe(g: Game, b: Building, target: Unit, degrees: number, range: num
     const turn = Math.atan2(p.x - from.x, p.y - from.y) - aim;
     return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= half;
   };
+}
+
+/** The Bog Maw swallows the first hero in reach while it has room: never a siege engine, a flyer or, unless Glutton lets them in, a champion. */
+function gorge(g: Game, b: Building, room: number, targets: Unit[]): void {
+  if ((b.belly?.length ?? 0) >= room) return;
+  const champions = !!g.towerAwakening(b)?.champions;
+  const prey = targets.find((u) => !g.isFlying(u) && (UNIT_STATS[u.kind].crowd ?? 1) < 2 && (!u.champion || champions));
+  if (!prey) return;
+  g.swallow(b, prey);
+  if (prey.champion) g.effect({ type: 'awakening', tower: b.kind, x: prey.x, y: prey.y });
+}
+
+/**
+ * Digests what the Bog Maw holds, powered or not, so a belly never holds up a wave. A hero that dies inside is the Maw's kill; Spit lets a hero out
+ * once it has been held long enough, Glutton a champion. Every hero that leaves starts the wait for the next swallow.
+ */
+export function updateBelly(g: Game, b: Building, dt: number): void {
+  const attack = g.towerAttack(b)!;
+  const champions = g.towerAwakening(b)?.champions ?? 0;
+  for (const u of [...b.belly!]) {
+    u.swallowed = (u.swallowed ?? 0) + dt;
+    g.damage(u, u.maxHp * attack.digest! * dt, 1, undefined, b);
+    if (u.dead) {
+      b.belly!.splice(b.belly!.indexOf(u), 1);
+      g.creditKills(b, 1);
+      g.effect({ type: 'gulp', building: b.id, ...g.center(b) });
+    } else if (attack.spit && u.swallowed >= attack.spit) spit(g, b, u, attack);
+    else if (u.champion && u.swallowed >= champions) g.disgorge(b, u);
+    else continue;
+    b.cooldown = g.towerCooldown(b);
+  }
+}
+
+/** Spit: the hero comes out and is flung back along its road, eaten by Acid and Feared. */
+function spit(g: Game, b: Building, u: Unit, attack: TowerAttack): void {
+  g.disgorge(b, u);
+  washBack(g, u, attack.spitTiles!);
+  if (attack.acid) g.corrode(u, attack.acid);
+  if (!attack.fear) return;
+  frighten(g, u, attack.fear);
+  g.claim(u, 'fear', b.id);
 }
 
 /** Frenzy: every shot in a row cuts the cooldown further; the moment it reaches full speed shows. */

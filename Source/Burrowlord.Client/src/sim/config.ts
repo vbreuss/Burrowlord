@@ -271,6 +271,13 @@ export interface TowerAttack {
   charge?: { max: number; time: number };
   /** Its hits grow from 1× to `max`× as hard over `time` seconds on the same main target, back to 1× when the target changes. */
   ramp?: { max: number; time: number };
+  /** Swallows heroes on foot in range instead of shooting, holding up to this many off the map at once; `cooldown` is the wait between letting one out and the next swallow. */
+  swallow?: number;
+  /** Share of its max HP a swallowed hero loses every second, past armour and ward. */
+  digest?: number;
+  /** Seconds a swallowed hero is held before it is spat `spitTiles` back along its road, taking the attack's `acid` and `fear`. */
+  spit?: number;
+  spitTiles?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -386,6 +393,8 @@ export interface TowerTrait {
   slag?: { seconds: number; acid: number };
   reveal?: boolean;
   tar?: number;
+  /** Share faster a swallowing tower digests. */
+  digest?: number;
 }
 
 /**
@@ -394,7 +403,7 @@ export interface TowerTrait {
  * along its road (siege `push.siege`), Caldera sets the ground within `burn.radius` of it burning for `burn.seconds`, and Sunburst blinds every hero in range for `blind`
  * seconds. Frenzy cuts the cooldown by `frenzy.step` of it with every shot in a row, down to 1 / `frenzy.max` of it, until `frenzy.idle` seconds pass without a target.
  * Pall of Terror fears every hero in range for `pall.seconds`, once a wave, as soon as `pall.heroes` stand there. Reaper's Gaze kills a hero it leaves below `execute`
- * of its max HP, champions aside. Rail Breaker lets its piercing line pass through `pierceRock` tiles of diggable rock, never bedrock. Wyrmfire widens a cone attack to `cone` degrees.
+ * of its max HP, champions aside. Rail Breaker lets its piercing line pass through `pierceRock` tiles of diggable rock, never bedrock. Wyrmfire widens a cone attack to `cone` degrees. A Bog Maw's Glutton swallows champions too, but lets each go after `champions` seconds.
  */
 export interface TowerAwakening {
   every?: number;
@@ -408,6 +417,7 @@ export interface TowerAwakening {
   execute?: number;
   pierceRock?: number;
   cone?: number;
+  champions?: number;
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -626,6 +636,25 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { gold: 150, crystal: 80 }, time: 35, era: 3, attack: { damage: 8, cooldown: 0.5, magic: true, ramp: { max: 3, time: 5 } }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { ramp: { max: 4, time: 5 } } } },
     ],
   },
+  maw: {
+    faction: 'keeper',
+    size: 4,
+    hp: 1100,
+    cost: { stone: 150, fungus: 120, crystal: 40 },
+    buildTime: 30,
+    era: 3,
+    on: Tile.Mud,
+    attack: { damage: 0, range: 3, cooldown: 2, swallow: 1, digest: 0.08 },
+    garrison: true,
+    upgrades: [{ cost: { stone: 120, crystal: 60 }, time: 35, era: 3 }],
+    masteredBy: 'earthMastery',
+    trait: { digest: 0.25 },
+    awakening: { champions: 4 },
+    branches: [
+      { cost: { fungus: 150, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, digest: 0.11 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { swallow: 3 } } },
+      { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { spit: 3, spitTiles: 6, acid: 2, fear: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { spitTiles: 8 } } },
+    ],
+  },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
   tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
@@ -649,7 +678,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;

@@ -52,6 +52,9 @@ const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
+const maw = BUILDINGS.maw.attack!;
+const gorge = BUILDINGS.maw.branches![0].attack;
+const spit = BUILDINGS.maw.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
 const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
@@ -225,6 +228,20 @@ const buildings: Record<BuildingKind, BuildingText> = {
         text: `Sees the whole map: every ${doomGaze.cooldown}s it blasts the hero with the most HP left, wherever it is, for ${doomGaze.damage} magic damage. It reaps: +1% damage for every 1% of HP the target is missing, and a kill on a hero below ${percent(CONFIG.reapSoulBelow)}% HP yields ${percent(CONFIG.reapSoulMul - 1)}% more souls.`,
       },
       { name: 'Storm Eye', mastery: `Stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
+    ],
+  },
+  maw: {
+    name: 'Bog Maw',
+    text: `Must stand on mud, with open ground beside it for the Diglings who build it. Swallows a hero on foot that comes within reach whole: the hero leaves the map, drops any Core shard it carries, gives back a thief's loot, and loses ${percent(maw.digest!)}% of its max HP a second, past armor and ward. A hero that dies inside is its kill. While full it swallows nothing else, and after letting a hero out it waits ${maw.cooldown}s for the next. Cannot swallow siege engines, flyers or champions. If it falls, the heroes inside come out with the HP they have left.`,
+    upgrades: ['Deep Maw'],
+    trait: { name: 'Sharp Juices', text: `Digests ${percent(trait('maw').digest!)}% faster.` },
+    awakening: { name: 'Glutton', text: `Swallows champions too, but lets each one go after at most ${awakening('maw').champions}s.` },
+    branches: [
+      { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
+      {
+        name: 'Spit', mastery: `Spits heroes ${masteredAttack('maw', 1).spitTiles} tiles back.`,
+        text: `After ${spit.spit}s it spits the hero ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, and is empty again. ${acidRule}`,
+      },
     ],
   },
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
@@ -463,7 +480,7 @@ const tiles: Record<Tile, string> = {
   [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal; leaves crystal floor behind`,
   [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles; the Magma Cannon stands on it, the Wyrm Flue beside it',
   [Tile.Water]: 'Water · slows walkers; only the Geyser Tower stands on it',
-  [Tile.Mud]: 'Mud · slows walkers; cannot be built on; strengthens a Spore Mortar next to it',
+  [Tile.Mud]: 'Mud · slows walkers; only the Bog Maw stands on it; strengthens a Spore Mortar next to it',
   [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it; the Abyssal Eye stands at its edge',
   [Tile.CrystalFloor]: 'Crystal floor · the only ground a Prism Tower stands on',
 };
@@ -534,6 +551,7 @@ export const en = {
     on: {
       [Tile.Water]: 'Must stand on free water.',
       [Tile.Lava]: 'Must stand on free lava.',
+      [Tile.Mud]: 'Must stand on free mud.',
       [Tile.CrystalFloor]: 'Must stand on free crystal floor: dig out a crystal vein first.',
     } as Partial<Record<Tile, string>>,
     unreachable: 'Needs open ground beside it, so Diglings can reach it.',
@@ -745,6 +763,7 @@ export const en = {
     demolishAgain: (refund: string): string => `Click again to demolish (+${refund} refund)`,
     demolishText: (refund: string, pct: number): string => `Refunds ${refund}: ${pct}% of the building cost plus anything queued. Upgrades are not refunded. Click or press Del twice to confirm.`,
     release: 'Release',
+    belly: 'Swallowed',
     crewRank: (unit: string, rank: number): string => (rank ? `${unit} · rank ${rank}` : unit),
     perks: {
       hp: (pct: number): string => `+${pct}% HP`,
@@ -856,6 +875,9 @@ export const en = {
       acid: (n: number): string => `acid ×${n}`,
       siegeStun: (s: number): string => `stuns siege ${s}s`,
       pierce: 'hits every hero on its line',
+      swallow: (n: number): string => (n > 1 ? `swallows ${n} heroes` : 'swallows a hero'),
+      digest: (pct: number): string => `digests ${pct}%/s`,
+      spit: (s: number, tiles: number): string => `spits ${tiles} tiles after ${s}s`,
     },
 
     heroTraits: {

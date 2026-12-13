@@ -233,6 +233,10 @@ const TERRITORY_HEX = 0x2e3a37;
 const ROAD_HEX = 0x8a5a2c;
 const DUST_COLOR = 0x8a7060;
 const BUFF_COLOR = 0xffd060;
+/** A Bog Maw's swallow, gulp and spit. */
+const MUD_HEX = 0x5a4428;
+const BELCH_HEX = 0x6a7a40;
+const ACID_HEX = 0x9aff40;
 const BUFF_TEXT = '#ffd060';
 const CHAMPION_BUFFS = ['bulwark', 'mending', 'swift', 'stormward', 'hallowed', 'skyborne', 'shroud'] as const satisfies readonly ChampionBuff[];
 /** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
@@ -1179,6 +1183,15 @@ export class GameRenderer {
         this.effects.burst(e.x, 1, e.y, BUFF_COLOR, { count: 70, speed: 5, up: 3, size: 0.14, life: 1, gravity: 5 });
         this.effects.floatText(t().buffBroken, BUFF_TEXT, e.x, 2, e.y);
         for (const h of this.game.heroes()) if (hasStatus(h, 'shaken')) this.effects.burst(h.x, 1.2, h.y, BUFF_COLOR, { count: 8, speed: 1.2, up: 1.5, size: 0.08, life: 0.6, gravity: 4 });
+        return;
+      case 'swallow':
+        this.effects.burst(e.x, 0.3, e.y, MUD_HEX, { count: 24, speed: 2, up: 2.5, size: 0.14, life: 0.7, gravity: 8 });
+        return;
+      case 'gulp':
+        this.effects.burst(e.x, 1.4, e.y, BELCH_HEX, { count: 14, speed: 0.6, up: 1.4, size: 0.3, life: 1.1, gravity: 0 });
+        return;
+      case 'spit':
+        this.effects.burst(e.x, 0.5, e.y, ACID_HEX, { count: 22, speed: 2.4, up: 1.8, size: 0.1, life: 0.6, gravity: 6 });
         return;
     }
   }

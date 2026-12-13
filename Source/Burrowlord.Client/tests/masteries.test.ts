@@ -20,7 +20,7 @@ const MAP = [
 const MASTERY_TECH: Record<'boneMastery' | 'arcaneMastery' | 'earthMastery', BuildingKind[]> = {
   boneMastery: ['bonetower', 'mortar', 'flue', 'magma'],
   arcaneMastery: ['hextower', 'prism', 'eye'],
-  earthMastery: ['totem', 'geyser', 'shrine'],
+  earthMastery: ['totem', 'geyser', 'shrine', 'maw'],
 };
 
 function game(...techs: TechId[]): Game {
@@ -194,6 +194,8 @@ describe('mastery perks', () => {
     ['prism', 1, 'flyerMul'],
     ['eye', 0, 'cooldown'],
     ['eye', 1, 'stun'],
+    ['maw', 0, 'swallow'],
+    ['maw', 1, 'spitTiles'],
   ];
   it.each(STATS)('the mastered %s (branch %i) takes its own %s', (kind, branch, stat) => {
     const g = game();

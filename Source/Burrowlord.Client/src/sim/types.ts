@@ -14,7 +14,7 @@ export enum Tile {
   Lava,
   /** Walkable but slow; cannot be built on. */
   Water,
-  /** Walkable but slow; cannot be built on. */
+  /** Walkable but slow; only the Bog Maw stands on it. */
   Mud,
   /** Impassable pit that towers can still shoot across. */
   Chasm,
@@ -106,6 +106,7 @@ export type BuildingKind =
   | 'prism'
   | 'eye'
   | 'spear'
+  | 'maw'
   | 'spikes'
   | 'tar'
   | 'vent'
@@ -261,6 +262,8 @@ export interface Unit {
   waits?: [number, number][];
   /** Since when this hero has been crowded without a break, how many tiles it dug out meanwhile, and the side tile it digs now (-1 if none). */
   jam?: { since: number; dug: number; tile: number; progress: number };
+  /** Seconds this hero has spent in a Bog Maw's belly. */
+  swallowed?: number;
 }
 
 export type QueueItem =
@@ -295,6 +298,8 @@ export interface Building {
   branch: number;
   /** Creatures sheltering inside; they are off the map until released. */
   garrison: Unit[];
+  /** Heroes a Bog Maw has swallowed; they are off the map until they are digested or let out. */
+  belly?: Unit[];
   /** Main shots fired, so a Fiend crew knows which one hits heavy. */
   shots?: number;
   /** HP a moved building is rebuilt to: moving it never repairs it. */
@@ -361,6 +366,8 @@ export type GameEffect =
   /** The champion fell where x/y says, taking its wave buff with it. */
   | { type: 'buffBroken'; champion: ChampionId; x: number; y: number }
   | { type: 'built' | 'upgraded'; building: number; x: number; y: number }
+  /** The Bog Maw `building` swallowed a hero, finished digesting one, or let one out (spat or released). */
+  | { type: 'swallow' | 'gulp' | 'spit'; building: number; x: number; y: number }
   | { type: 'shardEscaped' | 'coreHit'; amount: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */

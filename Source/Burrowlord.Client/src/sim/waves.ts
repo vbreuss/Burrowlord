@@ -157,10 +157,10 @@ export class WaveDirector {
     return waveFor(this.sent + 1);
   }
 
-  /** Waves sent none of whose heroes are still alive or waiting to come through the portal. */
+  /** Waves sent none of whose heroes are still alive, swallowed ones included, or waiting to come through the portal. */
   cleared(g: Game): number {
     const open = new Set(this.queue.map((q) => q.wave));
-    for (const h of g.heroes()) if (h.wave !== undefined) open.add(h.wave);
+    for (const h of [...g.heroes(), ...g.swallowed()]) if (h.wave !== undefined) open.add(h.wave);
     return this.sent - open.size;
   }
 
