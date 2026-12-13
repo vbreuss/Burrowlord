@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { Tile, type Resource } from '../sim/types';
 import type { Strings } from './en';
@@ -12,6 +12,9 @@ const tarTrap = BUILDINGS.tar.trap!;
 const geyser = BUILDINGS.geyser.attack!;
 const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
 const siphon = BUILDINGS.hextower.branches![1].attack;
+const sporeTrap = BUILDINGS.spore.trap!;
+const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
+const poisonRule = `Jede Ladung macht ${CONFIG.poisonDps} Schaden pro Sekunde an Rüstung und Magieschutz vorbei, ${CONFIG.poisonDuration} s lang und mit jeder neuen Ladung erneuert, bis zu ${poisonCap} Ladungen. Vergiftete Helden heilen nur zu ${percent(CONFIG.poisonHealMul)} %.`;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -72,7 +75,10 @@ export const de: Strings = {
       text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern.`,
       upgrades: ['Schwerer Mörser'],
       branches: [
-        { name: 'Seuchenmörser', text: 'Weite Sporenwolken, die alle darin bremsen.' },
+        {
+          name: 'Seuchenmörser',
+          text: `Weite Sporenwolken, die alle darin mit ${BUILDINGS.mortar.branches![0].attack.poison} Ladungen vergiften. ${poisonRule}`,
+        },
         { name: 'Felsschleuder', text: 'Vernichtende Geschosse für dichte, gepanzerte Kolonnen.' },
       ],
     },
@@ -124,6 +130,10 @@ export const de: Strings = {
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
     tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo und bleiben nach dem Verlassen ${CONFIG.tarredTime} s lang geteert: Das nächste Feuer, das sie fangen, brennt den Teer weg und macht ${CONFIG.tarredFireMul}× Schaden.` },
     vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu.` },
+    spore: {
+      name: 'Sporenkapsel',
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule}`,
+    },
   },
   units: {
     digling: {
@@ -152,7 +162,7 @@ export const de: Strings = {
   counterHints: {
     ram: 'Der Rammbock ignoriert Kreaturen und rammt Gebäude. Bremse ihn mit Teergruben und konzentriere das Feuer, bevor er deine Türme erreicht.',
     gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, andere Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen sie.',
-    priest: 'Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er.',
+    priest: `Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Priestern, Champions oder regenerierenden Wellen.`,
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
     dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, und im Stau brechen sie Engstellen auf, indem sie deren Seiten wegraben, also stoppe sie mit Türmen, nicht mit Wänden.',
@@ -550,6 +560,7 @@ export const de: Strings = {
       minRange: (r) => `nicht näher als ${r}`,
       aura: 'wirkt auf alle in Reichweite',
       silence: 'verhindert Heilung',
+      poison: (n) => `vergiftet ×${n}`,
     },
 
     heroTraits: {

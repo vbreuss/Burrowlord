@@ -1894,6 +1894,31 @@ function vent(root: THREE.Group): BuildingModel {
   };
 }
 
+function sporePod(root: THREE.Group): BuildingModel {
+  root.add(part(geo(THREE.CircleGeometry, 0.42, 16), stone(0x2a2218), 0, 0.02, 0).rotateX(-Math.PI / 2));
+  const pod = part(geo(THREE.SphereGeometry, 0.2, 12, 8), mat(0x6a7a30, { roughness: 0.6 }), 0, 0.1, 0);
+  pod.scale.y = 0.7;
+  root.add(pod);
+  for (const [x, z] of [[-0.2, 0.15], [0.22, -0.1], [0.05, -0.25]]) root.add(part(geo(THREE.SphereGeometry, 0.04, 6, 4), glow(0x9aff40, 0.8), x, 0.12, z));
+  const cloud = new THREE.Mesh(geo(THREE.SphereGeometry, 1, 16, 10), basic({ color: 0x8acc30, transparent: true, opacity: 0.35, depthWrite: false }));
+  cloud.userData.effect = true;
+  root.add(cloud);
+  const { radius, rearm } = BUILDINGS.spore.trap!;
+  const mark = revealMark(root);
+  return {
+    root,
+    height: 0.25,
+    update(t, b) {
+      mark(b);
+      cloud.visible = justFired(b, 1.2);
+      const grow = radius * (0.5 + Math.min(1, (rearm - b.cooldown) / 1.2) * 0.5);
+      cloud.scale.set(grow, grow * 0.4, grow);
+      pod.scale.setScalar(1 + Math.sin(t * 2) * 0.05);
+      pod.scale.y *= 0.7;
+    },
+  };
+}
+
 type MakeBuilding = (root: THREE.Group) => BuildingModel;
 
 /**
@@ -1912,6 +1937,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   spikes: [spikes],
   tar: [tar],
   vent: [vent],
+  spore: [sporePod],
   relay: [brazierPole, relay, ironBrazier, abyssBeacon],
   heart: [emberCradle, heart, chainedCore, abyssalHeart],
   burrow: [burrow, deepBurrow],

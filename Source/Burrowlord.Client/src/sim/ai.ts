@@ -15,6 +15,10 @@ function slowDown(u: Unit, mul: number, seconds: number): void {
   applyStatus(u, 'slow', seconds, 1 - mul);
 }
 
+function poison(u: Unit, stacks: number): void {
+  for (let k = 0; k < stacks; k++) applyStatus(u, 'poison', CONFIG.poisonDuration);
+}
+
 function setIdle(u: Unit): void {
   u.activity = 'idle';
   u.target = -1;
@@ -311,7 +315,7 @@ function healAllies(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
     u.path = [];
     if (u.cooldown <= 0) {
       u.cooldown = stats.cooldown;
-      patient.hp = Math.min(patient.maxHp, patient.hp + (stats.heal ?? 0));
+      g.heal(patient, stats.heal ?? 0);
       g.shots.push({ fromX: u.x, fromY: u.y, toX: patient.x, toY: patient.y, time: g.time, kind: 'heal' });
     }
     return true;
@@ -390,7 +394,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   if (u.faction === 'keeper' && u.activity !== 'fight') {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   } else if (u.modifiers?.includes('regenerating') && !u.shard && regenerates(u)) {
-    u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regeneratingRate * dt);
+    g.heal(u, u.maxHp * CONFIG.regeneratingRate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
   if (u.faction === 'hero') widenJam(g, u, dt);
@@ -502,6 +506,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (roots) applyStatus(u, 'root', attack.root!);
     if (attack.stun) applyStatus(u, 'stun', attack.stun * (hasStatus(u, 'wet') ? CONFIG.wetStunMul : 1));
     if (attack.wet) applyStatus(u, 'wet', attack.wet);
+    if (attack.poison) poison(u, attack.poison);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
@@ -553,6 +558,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
     if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
     if (trap.tar) applyStatus(u, 'tarred', CONFIG.tarredTime);
     if (trap.ignite) ignite(u);
+    if (trap.poison) poison(u, trap.poison);
     if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
   }
   b.cooldown = trap.rearm;

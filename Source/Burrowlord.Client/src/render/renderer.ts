@@ -177,6 +177,7 @@ interface UnitView {
   daze: THREE.Mesh;
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
+  poison: THREE.Sprite;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -1330,6 +1331,8 @@ export class GameRenderer {
         if (progress > 0.6) shaking.set(jamTile, Math.min(1, (progress - 0.6) / 0.4));
       }
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
+      view.poison.visible = hasStatus(u, 'poison');
+      if (view.poison.visible) view.poison.material = this.effects.poisonMaterial(u.statuses.poison!.stacks);
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1424,8 +1427,12 @@ export class GameRenderer {
     hush.renderOrder = 12;
     hush.scale.setScalar(0.3);
     hush.raycast = () => {};
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, crowd, hush);
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, daze, crowd, hush);
+    const poison = new THREE.Sprite(this.effects.poisonMaterial(1));
+    poison.visible = false;
+    poison.renderOrder = 12;
+    poison.scale.setScalar(0.3);
+    poison.raycast = () => {};
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1434,6 +1441,7 @@ export class GameRenderer {
     }
     hush.position.y = model.height * body.scale.y + 0.5;
     daze.position.y = model.height * body.scale.y + 0.15;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    poison.position.y = hush.position.y + 0.35;
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

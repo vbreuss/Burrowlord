@@ -37,6 +37,7 @@ export class Effects {
   /** Dead particles kept for reuse, so steady emitters like lava embers allocate nothing. */
   private readonly spare: Particle[] = [];
   private silence: THREE.SpriteMaterial | null = null;
+  private readonly poison = new Map<number, THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -100,6 +101,16 @@ export class Effects {
       depthTest: false,
       transparent: true,
     }));
+  }
+
+  /** One material per stack count, shared by every poisoned unit's marker. */
+  poisonMaterial(stacks: number): THREE.SpriteMaterial {
+    let m = this.poison.get(stacks);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: this.texture(`poison:${stacks}`, () => drawPoison(stacks)), depthTest: false, transparent: true });
+      this.poison.set(stacks, m);
+    }
+    return m;
   }
 
   floatText(text: string, color: string, x: number, y: number, z: number): void {
@@ -214,6 +225,25 @@ function drawText(text: string, color: string): HTMLCanvasElement {
   ctx.strokeText(text, 64, 34);
   ctx.fillStyle = color;
   ctx.fillText(text, 64, 34);
+  return c;
+}
+
+function drawPoison(stacks: number): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = 'rgba(30, 60, 10, 0.9)';
+  ctx.strokeStyle = '#9aff40';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(32, 32, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.font = 'bold 36px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#d8ffb0';
+  ctx.fillText(String(stacks), 32, 35);
   return c;
 }
 
