@@ -1,6 +1,6 @@
-import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
+import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -381,7 +381,40 @@ export class Game {
 
   towerRange(b: Building): number {
     const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 4).length;
-    return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange;
+    return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange + this.shrineBonus(b).reach;
+  }
+
+  /** Seconds between the tower's shots, shortened by the best Ember Shrine haste around it. */
+  towerCooldown(b: Building): number {
+    return (this.towerAttack(b)?.cooldown ?? 0) / (1 + this.shrineBonus(b).haste);
+  }
+
+  /** The Shrine's blessing as it stands: a specialisation replaces the stats it names. */
+  shrineAura(b: Building): Shrine | null {
+    const def = BUILDINGS[b.kind];
+    if (!def.shrine) return null;
+    return b.branch >= 0 && def.branches ? { ...def.shrine, ...def.branches[b.branch].shrine } : def.shrine;
+  }
+
+  /** What every working Ember Shrine of yours whose range reaches the point lends. */
+  private shrinesReaching(p: Point): Shrine[] {
+    return this.buildings
+      .filter((s) => BUILDINGS[s.kind].shrine && s.faction === 'keeper' && s.built && !s.dead && this.isPowered(s))
+      .map((s) => ({ s, aura: this.shrineAura(s)! }))
+      .filter(({ s, aura }) => this.distanceTo(p, s) <= aura.range)
+      .map(({ aura }) => aura);
+  }
+
+  /** The best haste and reach any Shrine lends this tower of yours; several Shrines never add up. */
+  shrineBonus(b: Building): { haste: number; reach: number } {
+    if (b.faction !== 'keeper' || !BUILDINGS[b.kind].attack) return { haste: 0, reach: 0 };
+    const auras = this.shrinesReaching(this.center(b));
+    return { haste: Math.max(0, ...auras.map((a) => a.haste)), reach: Math.max(0, ...auras.map((a) => a.reach)) };
+  }
+
+  /** Gold per soul for a hero killed here: the best Shrine of Plunder reaching the spot. */
+  plunderAt(p: Point): number {
+    return Math.max(0, ...this.shrinesReaching(p).map((a) => a.plunder));
   }
 
   /**
@@ -1652,6 +1685,7 @@ export class Game {
       this.stats.kills[target.kind] = (this.stats.kills[target.kind] ?? 0) + 1;
       this.recover(target);
       this.earn('souls', souls);
+      this.earn('gold', souls * this.plunderAt(target));
       if (target.champion) this.log(t().log.championFallen(unitName(target), CONFIG.championBounty), 'info', { x: target.x, y: target.y });
       else this.log(t().log.heroSlain(unitName(target)), 'routine', { x: target.x, y: target.y });
       if (target.champion) {
@@ -1823,6 +1857,7 @@ export class Game {
       }
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
+      if (BUILDINGS[b.kind].watch) updateWatch(this, b);
       if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
       const head = b.queue[0];
       if (head && this.advanceItem(b, head, dt)) b.queue.shift();

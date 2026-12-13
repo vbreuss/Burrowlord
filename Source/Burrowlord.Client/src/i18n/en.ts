@@ -26,6 +26,10 @@ const volley = BUILDINGS.bonetower.branches![1].attack;
 const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
 const pit = BUILDINGS.pitfall.trap!.pit!;
+const shrine = BUILDINGS.shrine.shrine!;
+const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
+const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
+const watch = BUILDINGS.watch.watch!;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
 const prism = BUILDINGS.prism.attack!;
@@ -154,6 +158,19 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Pitfall',
     text: `Hidden until it goes off, then heroes attack it. Only heroes of at least ${pit.minMaxHp} max HP are heavy enough to fall in: held for ${pit.root}s and losing ${percent(pit.hpShare)}% of their max HP, past armor. Works once, then a Digling must dig it out again before it arms again.`,
   },
+  shrine: {
+    name: 'Ember Shrine',
+    text: `Does not attack and needs no crew. Powered towers within ${shrine.range} tiles fire ${percent(shrine.haste)}% faster. Several Shrines never add up on one tower: it takes only the best of what they lend. Bone and Hex Towers keep their link bonus.`,
+    upgrades: ['Greater Shrine'],
+    branches: [
+      { name: 'Shrine of Reach', text: `Instead of the speed, towers within ${shrine.range} tiles reach ${reach} tiles further.` },
+      { name: 'Shrine of Plunder', text: `Instead of the speed, every hero killed within ${shrine.range} tiles also pays ${plunder} gold for each soul it is worth.` },
+    ],
+  },
+  watch: {
+    name: 'Watch Post',
+    text: `When a thief comes within ${watch.reveal} tiles, every idle creature within ${watch.rally} tiles goes after it.`,
+  },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
@@ -191,7 +208,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, and when jammed they break a choke point open by digging its sides away, so stop them with towers, not walls.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
   archer: `Archers shoot from ${UNIT_STATS.archer.range} tiles. Bone Towers reach ${BUILDINGS.bonetower.attack!.range} and hit them first.`,
-  thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
+  thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down. A Watch Post sends idle creatures after every thief that comes close.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
 

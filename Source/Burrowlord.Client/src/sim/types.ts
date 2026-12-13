@@ -87,7 +87,9 @@ export type BuildingKind =
   | 'vent'
   | 'spore'
   | 'pitfall'
-  | 'relay';
+  | 'relay'
+  | 'shrine'
+  | 'watch';
 
 export type TechId =
   | 'era2'

@@ -19,6 +19,10 @@ const volley = BUILDINGS.bonetower.branches![1].attack;
 const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
 const pit = BUILDINGS.pitfall.trap!.pit!;
+const shrine = BUILDINGS.shrine.shrine!;
+const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
+const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
+const watch = BUILDINGS.watch.watch!;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
 const prism = BUILDINGS.prism.attack!;
@@ -160,6 +164,19 @@ export const de: Strings = {
       name: 'Fallgrube',
       text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Nur Helden mit mindestens ${pit.minMaxHp} max. LP sind schwer genug, um hineinzufallen: Sie werden ${pit.root} s lang festgehalten und verlieren ${percent(pit.hpShare)} % ihrer max. LP, an der Rüstung vorbei. Wirkt einmal, dann muss ein Gräberling sie neu ausheben, bevor sie wieder scharf ist.`,
     },
+    shrine: {
+      name: 'Glutschrein',
+      text: `Greift nicht an und braucht keine Besatzung. Türme mit Kraft im Umkreis von ${shrine.range} Feldern feuern ${percent(shrine.haste)} % schneller. Mehrere Schreine addieren sich auf einem Turm nie: Er nimmt nur das Beste, was sie ihm geben. Knochen- und Fluchtürme behalten ihren Verbundbonus.`,
+      upgrades: ['Großer Glutschrein'],
+      branches: [
+        { name: 'Schrein der Weite', text: `Statt des Tempos reichen Türme im Umkreis von ${shrine.range} Feldern ${reach} Felder weiter.` },
+        { name: 'Schrein der Plünderung', text: `Statt des Tempos zahlt jeder Held, der im Umkreis von ${shrine.range} Feldern fällt, zusätzlich ${plunder} Gold für jede Seele, die er wert ist.` },
+      ],
+    },
+    watch: {
+      name: 'Wachposten',
+      text: `Kommt ein Dieb auf ${watch.reveal} Felder heran, jagt ihm jede untätige Kreatur im Umkreis von ${watch.rally} Feldern nach.`,
+    },
   },
   units: {
     digling: {
@@ -195,7 +212,7 @@ export const de: Strings = {
     dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, und im Stau brechen sie Engstellen auf, indem sie deren Seiten wegraben, also stoppe sie mit Türmen, nicht mit Wänden.',
     scout: 'Späher sind schnell und zerbrechlich. Teergruben bremsen sie lange genug für deine Türme.',
     archer: `Bogenschützen schießen ${UNIT_STATS.archer.range} Felder weit. Knochentürme reichen ${BUILDINGS.bonetower.attack!.range} und treffen zuerst.`,
-    thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen.',
+    thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen. Ein Wachposten schickt untätige Kreaturen jedem Dieb nach, der ihm zu nahe kommt.',
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
   },
   champions: {
