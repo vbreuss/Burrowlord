@@ -59,7 +59,11 @@ export class Music {
     const reverb = ctx.createConvolver();
     reverb.buffer = this.impulse(3.5);
     this.wet = ctx.createGain();
-    this.wet.connect(reverb).connect(this.musicBus);
+    // Low notes stay dry, so bass, drone and drum keep their shape instead of washing into mud.
+    const lowCut = ctx.createBiquadFilter();
+    lowCut.type = 'highpass';
+    lowCut.frequency.value = 250;
+    this.wet.connect(lowCut).connect(reverb).connect(this.musicBus);
     this.noise = this.whiteNoise(0.05);
     this.loadPiano();
     this.startDrone();
@@ -443,13 +447,25 @@ export class Music {
     return buffer;
   }
 
+  /**
+   * A hall's response: a short pre-delay so notes keep their attack, a few early reflections that differ between the ears,
+   * then a tail that fades and grows darker as it goes, as a real room absorbs the highs first.
+   */
   private impulse(seconds: number): AudioBuffer {
     const ctx = this.ctx!;
-    const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    const rate = ctx.sampleRate;
+    const length = Math.floor(rate * seconds);
+    const preDelay = Math.floor(rate * 0.02);
+    const buffer = ctx.createBuffer(2, length, rate);
     for (let ch = 0; ch < 2; ch++) {
       const data = buffer.getChannelData(ch);
-      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+      for (let k = 0; k < 6; k++) data[preDelay + Math.floor(rate * (0.008 + Math.random() * 0.06))] += (Math.random() < 0.5 ? -1 : 1) * 0.6 * (1 - k / 6);
+      let damped = 0;
+      for (let i = preDelay; i < length; i++) {
+        const progress = (i - preDelay) / (length - preDelay);
+        damped += (0.9 - 0.75 * progress) * (Math.random() * 2 - 1 - damped);
+        data[i] += 1.3 * damped * (1 - progress) ** 3;
+      }
     }
     return buffer;
   }
