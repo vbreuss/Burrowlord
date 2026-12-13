@@ -761,6 +761,14 @@ button {
   box-shadow: 0 0 10px #ff4a3a55;
 }
 
+.btn.armed,
+.btn.armed:hover {
+  color: #fff;
+  background: linear-gradient(#b8301c, #6e1a0e);
+  border-color: #ff6a4a;
+  box-shadow: 0 0 12px #ff4a3a88;
+}
+
 .btn kbd {
   margin-left: 8px;
   vertical-align: 1px;

@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type UnitKind } from '../sim/types';
+import type { TwoStep } from './confirm';
 import { icon } from './icons';
 
 /** What a left click or drag does: dig and select by default, or the wall order picked from its dock button. */
@@ -43,6 +44,24 @@ export function tryPlace(game: Game, kind: BuildingKind, tile: number): boolean 
 export function tryMove(game: Game, b: Building, tile: number): boolean {
   const r = placementRect(game, b.kind, tile);
   return game.moveBuilding(b.id, r.x0, r.y0);
+}
+
+/** Seconds a first Delete press or Demolish click stays armed. */
+export const DEMOLISH_CONFIRM = 2;
+/** Seconds a first click on Restart, New map or Quit stays armed. */
+export const MENU_CONFIRM = 3;
+
+/** Demolishes only on the second press within the confirm window, so one stray key or click never costs a building. True once it is gone. */
+export function confirmDemolish(game: Game, arm: TwoStep<number>, b: Building, now: number): boolean {
+  return arm.press(b.id, now) && game.demolish(b.id);
+}
+
+/** Handles a key press on the selected building; false if the key is not the demolish key. */
+export function demolishKey(game: Game, arm: TwoStep<number>, code: string, b: Building, now: number): boolean {
+  if (code !== 'Delete') return false;
+  if (b.kind === 'heart') game.log(t().problems.coreDemolish(game.coreName()));
+  else confirmDemolish(game, arm, b, now);
+  return true;
 }
 
 /** Applies a dragged or clicked tool to a rectangle. */

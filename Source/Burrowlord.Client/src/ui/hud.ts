@@ -6,11 +6,12 @@ import type { Game } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
+import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { icon } from './icons';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
-import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
+import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** localStorage key set once a player has finished the first-session goals, so later games skip them. */
@@ -116,6 +117,7 @@ export class Hud {
   private readonly spellButtons = new Map<SpellKind, HTMLElement>();
   private linkCopiedAt = -Infinity;
   private scoutOpen = false;
+  private readonly menuArm = new TwoStep<string>(MENU_CONFIRM);
   /** Card slot under the pointer, so its tooltip can name the hotkey. */
   private tipSlot: string | null = null;
   /** Holds every element of the HUD, so a language change can drop it and build a new one. */
@@ -267,9 +269,13 @@ export class Hud {
     });
     this.el.helpClose.addEventListener('click', () => (this.input.helpOpen = false));
     this.el.trayClose.addEventListener('click', () => (this.input.tray = -1));
-    this.el.restartMap.addEventListener('click', () => this.actions.newGame(getGame().seed));
-    this.el.menuNewMap.addEventListener('click', () => this.actions.newGame());
-    this.el.quit.addEventListener('click', () => {
+    const confirmed = (name: string, run: () => void) =>
+      this.el[name].addEventListener('click', () => {
+        if (this.menuArm.press(name, performance.now() / 1000)) run();
+      });
+    confirmed('restartMap', () => this.actions.newGame(getGame().seed));
+    confirmed('menuNewMap', () => this.actions.newGame());
+    confirmed('quit', () => {
       this.input.menuOpen = false;
       getGame().abandon();
     });
@@ -438,6 +444,14 @@ export class Hud {
     this.minimap.draw(performance.now() / 1000);
     this.el.paused.style.display = paused && !this.input.menuOpen && game.status === 'playing' ? 'block' : 'none';
     this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
+    if (!this.input.menuOpen) this.menuArm.cancel();
+    const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
+    for (const [name, label] of Object.entries(menuLabels)) {
+      const armed = this.menuArm.armed(name, performance.now() / 1000);
+      setHtml(this.el[name], armed ? tx.clickAgain : label);
+      this.el[name].classList.toggle('danger', armed || name === 'quit');
+      this.el[name].classList.toggle('armed', armed);
+    }
 
     this.el.overlay.style.display = game.status === 'playing' ? 'none' : 'flex';
     if (game.status !== 'playing') {
@@ -508,7 +522,7 @@ export class Hud {
       ${units.length ? `<div class="q">${tx.train}${trainsFighters(b) ? ` <span class="dim">${tx.rallyHint}</span>` : ''}</div><div class="row">${units.map(slot).join('')}</div>` : ''}
       ${techs.length ? `<div class="q">${tx.research}</div><div class="row">${techs.map(slot).join('')}</div>` : ''}
       ${actions.length ? `<div data-c="queueBox"><div class="q">${tx.queue}</div><div class="row" data-c="queue"></div></div>` : ''}
-      ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="row"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-demolish="1">${tx.demolish}</button></div>` : ''}`;
+      ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="row"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
     this.cardFor = b.id;
     this.cardLevel = `${b.level}/${this.game.nextEra()}`;
     this.queueKey = 'unset';
@@ -640,6 +654,13 @@ export class Hud {
       if (head && first) first.style.background = progress(head);
     }
 
+    const demolish = part('demolish');
+    if (demolish) {
+      const armed = this.input.demolishArm.armed(b.id, performance.now() / 1000);
+      setHtml(demolish, armed ? tx.demolishAgain(formatCost(game.demolishRefund(b))) : tx.demolish);
+      demolish.classList.toggle('armed', armed);
+    }
+
     const c = game.center(b);
     const p = this.renderer.worldToScreen(c.x + b.size / 2, 1.5, c.y);
     const w = this.el.card.offsetWidth;
@@ -661,7 +682,7 @@ export class Hud {
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
     else if (cancelLevel) this.game.cancelLevelUp(b.id);
     else if (release) this.game.releaseGarrison(b.id);
-    else if (demolish && this.game.demolish(b.id)) this.input.selectedBuildingId = -1;
+    else if (demolish && confirmDemolish(this.game, this.input.demolishArm, b, performance.now() / 1000)) this.input.selectedBuildingId = -1;
   }
 
   private tipCost(): Cost | null {
@@ -843,6 +864,10 @@ export class Hud {
       const b = this.input.selectedBuilding;
       const cost = b ? `<div class="cost">${formatCost(game.moveCost(b), have)}</div>` : '';
       return `<b>${tx.move}</b><br>${tx.moveText(Math.round(CONFIG.moveCostShare * 100))}${cost}`;
+    }
+    if (kind === 'demolish') {
+      const b = this.input.selectedBuilding;
+      return b ? `<b>${tx.demolish}</b> <kbd>Del</kbd><br>${tx.demolishText(formatCost(game.demolishRefund(b)), Math.round(CONFIG.demolishRefund * 100))}` : null;
     }
     if (kind === 't') {
       const tech = TECHS[id as TechId];
