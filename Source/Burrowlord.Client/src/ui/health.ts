@@ -9,3 +9,9 @@ export function hpTone(ratio: number): 'bone' | 'soul' | 'amber' | 'ember' {
 export function fill(part: number, whole: number): number {
   return whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0;
 }
+
+/** Whole HP and max HP for display: multipliers leave both fractional, and rounding them apart could show more HP than max. */
+export function wholeHp(hp: number, maxHp: number): [number, number] {
+  const max = Math.round(maxHp);
+  return [Math.min(max, Math.max(0, Math.ceil(hp))), max];
+}

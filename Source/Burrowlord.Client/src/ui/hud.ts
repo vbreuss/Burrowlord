@@ -17,7 +17,7 @@ import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { crossedIcon, icon, immunityIcons } from './icons';
 import { GestureTracker } from './gestures';
-import { fill, hpTone } from './health';
+import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
@@ -819,7 +819,7 @@ export class Hud {
     if (defeat && deadly) lines.push(`<p class="reason">${tx.mostLost(t().units[deadly.kind].name, deadly.wave)}</p>`);
     const core = game.heart;
     const hp = fill(core.hp, core.maxHp);
-    row(tx.coreHp, hp < 1 ? `${Math.max(0, Math.ceil(core.hp))} / ${core.maxHp}` : tx.noLoss, groove(hpTone(hp), hp));
+    row(tx.coreHp, hp < 1 ? wholeHp(core.hp, core.maxHp).join(' / ') : tx.noLoss, groove(hpTone(hp), hp));
     const lost = coreLostByWave(s, game.waves?.sent ?? 0);
     const worst = lost.indexOf(Math.max(0, ...lost));
     if (worst >= 0 && lost[worst] > 0) note(tx.worstWave(worst + 1, Math.ceil(lost[worst])));
@@ -969,7 +969,7 @@ export class Hud {
     const branchName = b.branch >= 0 && names.branches ? names.branches[b.branch].name : '';
     part('name')!.textContent = b.kind === 'heart' ? game.coreName() : branchName ? (b.level >= 4 ? t().masteryName(branchName) : branchName) : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
     const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
-    part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
+    part('status')!.textContent = b.built ? `${wholeHp(b.hp, b.maxHp).join(' / ')}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {
       const { level, max } = levels(game, b);
@@ -1420,7 +1420,7 @@ export class Hud {
     const { unit, building, tile } = this.input.hover;
     if (unit) {
       const name = unitName(unit);
-      const hp = tx.hpShort(Math.ceil(unit.hp), unit.maxHp);
+      const hp = tx.hpShort(...wholeHp(unit.hp, unit.maxHp));
       const champ = unit.champion && t().champions[unit.champion];
       if (unit.faction === 'hero')
         return `<b>${name}</b> · ${champ ? `${tx.championTag} · ${[champ.trait, champ.buff, champ.ability].filter(Boolean).join(' ')} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
@@ -1435,7 +1435,7 @@ export class Hud {
     if (building) {
       const def = BUILDINGS[building.kind];
       const state = building.built
-        ? tx.hpShort(Math.ceil(building.hp), building.maxHp)
+        ? tx.hpShort(...wholeHp(building.hp, building.maxHp))
         : building.ruined
           ? tx.ruinProgress(Math.floor((100 * building.hp) / building.maxHp))
           : tx.buildingProgress(Math.floor((100 * building.progress) / def.buildTime));

@@ -61,7 +61,7 @@ export const de: Strings = {
     gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
     iron: 'Grabe Eisenadern ab (bläulich gesprenkelt).',
-    fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jede Kreatur frisst ${CONFIG.fighterUpkeep * 60} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
+    fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jede Kreatur frisst ${Math.round(CONFIG.fighterUpkeep * 60)} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
     souls: `Gewonnen von erschlagenen Helden; ein gefallener Champion bringt ${CONFIG.championBounty} mehr.`,
     crystal: 'Grabe Kristalladern ab (rosa leuchtend).',
   },
