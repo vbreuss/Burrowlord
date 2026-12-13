@@ -1179,6 +1179,7 @@ export class Hud {
       return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> <kbd>H</kbd>` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
     }
     if (kind === 'menu') {
+      if (this.input.trayOpen) return null;
       const s = Number(id);
       return `<b>${t().traySections[s]}</b> <kbd>${s + 1}</kbd><br>${t().trayText[s]} ${t().trayNote}`;
     }
