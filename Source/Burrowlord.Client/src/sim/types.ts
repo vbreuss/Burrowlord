@@ -56,6 +56,8 @@ export interface Status {
   immune: number;
   /** Id of the keeper tower that last put it on: its fire and poison damage and its hold on the hero earn that tower XP. */
   source?: number;
+  /** Whole seconds the fire has burnt from a tower with Slag, counting towards its next Acid. */
+  burnt?: number;
 }
 
 export type UnitKind =

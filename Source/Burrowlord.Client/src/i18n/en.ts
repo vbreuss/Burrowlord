@@ -9,6 +9,8 @@ export interface BuildingText {
   upgrades?: string[];
   /** Each specialisation's name and text, and what its mastery changes. */
   branches?: { name: string; text: string; mastery?: string }[];
+  /** The tower's Hardened trait. */
+  trait?: { name: string; text: string };
 }
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
@@ -54,6 +56,7 @@ const fearRule = `Feared heroes turn and walk back along their road for ${totem.
 const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
 const masteredAttack = (kind: BuildingKind, branch: number) => mastered(kind, branch).attack!;
 const masteredShrine = (kind: BuildingKind, branch: number) => mastered(kind, branch).shrine!;
+const trait = (kind: BuildingKind) => BUILDINGS[kind].trait!;
 
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
@@ -80,6 +83,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Bone Tower',
     text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength. Each other Bone Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Bone Spire'],
+    trait: { name: 'Steady Aim', text: `+${trait('bonetower').range} range.` },
     branches: [
       { name: 'Marrow Sniper', mastery: 'Shoots heroes that lend an aura, like Shieldbearers and Standard-bearers, before any other.', text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
       {
@@ -92,6 +96,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Hex Tower',
     text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Greater Hex'],
+    trait: { name: 'Unravelling', text: `Its magic hits ignore ${percent(trait('hextower').ward!)}% more ward, on top of Unweaving.` },
     branches: [
       { name: 'Curse Spire', mastery: `Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
       { name: 'Storm Siphon', mastery: `Its lightning jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
@@ -101,6 +106,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Spore Mortar',
     text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it. Next to mud its spores spread ${mudBoost.splash} tile wider and poison with ${mudBoost.poison} more stack.`,
     upgrades: ['Heavy Mortar'],
+    trait: { name: 'Close Lob', text: `Can hit heroes from ${trait('mortar').minRange} tiles away instead of ${BUILDINGS.mortar.attack!.minRange}.` },
     branches: [
       {
         name: 'Plague Mortar', mastery: `Every hit puts ${masteredAttack('mortar', 0).poison} poison stacks on each hero.`,
@@ -116,6 +122,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Gloom Totem',
     text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach, flyers too, and works on Unslowable waves. ${fearRule}`,
     upgrades: ['Deep Gloom'],
+    trait: { name: 'Spreading Gloom', text: `+${trait('totem').range} radius.` },
     branches: [
       { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
       { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
@@ -125,6 +132,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Geyser Tower',
     text: `Must stand on water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
     upgrades: ['Great Geyser'],
+    trait: { name: 'Soaking Spray', text: `Heroes it hits stay Wet ${trait('geyser').wet}s longer.` },
     branches: [
       { name: 'Steam Vent', mastery: `Heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
       { name: 'Whirlpool', mastery: `Roots heroes every ${masteredAttack('geyser', 1).rootEvery}s.`, text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
@@ -134,6 +142,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Magma Cannon',
     text: `Must stand on lava, with open ground beside it for the Diglings who build it. Fires molten shells into groups and sets every hero hit on fire: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight, so it is strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.`,
     upgrades: ['Magma Battery'],
+    trait: { name: 'Slag', text: `A hero burning from its fire loses ${trait('magma').slag!.acid} armor for every ${trait('magma').slag!.seconds}s it burns, as Acid. ${acidRule}` },
     branches: [
       { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
       { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
@@ -143,6 +152,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Prism Tower',
     text: `Must stand on crystal floor, which a crystal vein leaves behind once it is dug out. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
     upgrades: ['Focused Prism'],
+    trait: { name: 'Split Beam', text: `Its light jumps to ${trait('prism').chain} more hero. Sun Lance does not chain, so it gains nothing.` },
     branches: [
       { name: 'Refractor', mastery: `Blinds every hero it hits for ${masteredAttack('prism', 0).blind}s.`, text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes, leaping to flyers first.` },
       { name: 'Sun Lance', mastery: `Deals ${masteredAttack('prism', 1).flyerMul}× damage to flyers.`, text: `A searing beam that fells the mightiest from ${sunLance.range} tiles away, dealing ${sunLance.flyerMul}× damage to flyers.` },
@@ -152,6 +162,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Abyssal Eye',
     text: 'Must stand at the edge of a chasm. Watches from very far away and blasts heroes with magic, flyers included.',
     upgrades: ['Open Eye'],
+    trait: { name: 'All-Seeing', text: 'Reveals stealthy heroes within its range, so every tower can target them; the Shadow Queen is one.' },
     branches: [
       {
         name: 'Doom Gaze', mastery: `Blasts every ${masteredAttack('eye', 0).cooldown}s.`,
@@ -280,8 +291,8 @@ const champions: Record<ChampionId, { name: string; trait?: string; buff: string
   },
   shadow: {
     name: 'Nyx, the Shadow Queen',
-    trait: 'Invisible: nothing can target her unless an Abyssal Eye or a Watch Post reveals her.',
-    buff: `While she lives, every hero of her wave more than ${CHAMPIONS.shadow.buff.strength} tiles from your nearest tower is stealthed: nothing can target it unless an Abyssal Eye or a Watch Post reveals it. ${shaken}`,
+    trait: 'Invisible: nothing can target her unless a Hardened Abyssal Eye or a Watch Post reveals her.',
+    buff: `While she lives, every hero of her wave more than ${CHAMPIONS.shadow.buff.strength} tiles from your nearest tower is stealthed: nothing can target it unless a Hardened Abyssal Eye or a Watch Post reveals it. ${shaken}`,
     ability: 'Veil of Night: the moment she falls, her wave can be seen again.',
   },
 };
@@ -700,6 +711,7 @@ export const en = {
     unmanned: (pct: number): string => `unmanned · ${pct}% damage`,
     towerXp: (xp: number, next: number | undefined): string => (next === undefined ? `${xp} XP` : `${xp} / ${next} XP`),
     rankCapped: 'the next era raises the cap',
+    traitLocked: (rank: string): string => `Unlocks at ${rank}`,
     linesCut: (n: number): string => `${n} line${n > 1 ? 's' : ''} cut`,
     noPower: 'No power',
     crumbling: ' · crumbling',
