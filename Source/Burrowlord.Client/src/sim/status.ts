@@ -1,10 +1,29 @@
-import { STATUSES } from './config';
+import { CONFIG, STATUSES } from './config';
 import type { Status, StatusKind, Unit } from './types';
 
 /** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. */
 export function accepts(u: Unit, kind: StatusKind): boolean {
   if (kind === 'slow' && u.modifiers?.includes('unslowable')) return false;
+  if (kind === 'fire' && isWet(u)) return false;
   return (u.statuses[kind]?.immune ?? 0) <= 0;
+}
+
+/** Wet heroes cannot catch fire. There is no Wet status yet, so nobody is wet until one is added. */
+function isWet(_u: Unit): boolean {
+  return false;
+}
+
+/** Sets the unit on fire; tar on it burns away into a fire that burns hotter. */
+export function ignite(u: Unit): void {
+  if (!accepts(u, 'fire')) return;
+  const mul = hasStatus(u, 'tarred') ? CONFIG.tarredFireMul : 1;
+  clearStatus(u, 'tarred');
+  applyStatus(u, 'fire', CONFIG.burnTime, Math.max(mul, statusStrength(u, 'fire')));
+}
+
+/** Healing over time stops while burning; instant heals still land. */
+export function regenerates(u: Unit): boolean {
+  return !hasStatus(u, 'fire');
 }
 
 /** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says. */

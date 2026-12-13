@@ -8,6 +8,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
+import { hasStatus } from '../sim/status';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
@@ -98,6 +99,9 @@ const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
 const SLOW_HEX = 0x60b8ff;
 const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent: true, opacity: 0.4, depthWrite: false });
 const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
+const BURN_HEX = 0xff6a18;
+const BURN_MATERIAL = new THREE.MeshBasicMaterial({ color: BURN_HEX, transparent: true, opacity: 0.55, depthWrite: false });
+const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0 };
 const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
@@ -165,6 +169,7 @@ interface UnitView {
   snare: THREE.Mesh;
   marks: THREE.Group;
   chill: THREE.Mesh;
+  burn: THREE.Mesh;
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   lastX: number;
@@ -318,6 +323,7 @@ export class GameRenderer {
   private marks!: THREE.InstancedMesh;
   private wallMarks!: THREE.InstancedMesh;
   private routeArrows!: THREE.InstancedMesh;
+  private burningTiles!: THREE.InstancedMesh;
   private borders!: THREE.InstancedMesh;
   private routeShown: number[] | null = null;
   private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
@@ -596,6 +602,7 @@ export class GameRenderer {
     (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.2 + Math.sin(this.elapsed * 3) * 0.06;
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
     this.updateRoute();
+    this.updateBurningGround(dt);
     this.updateUnits(dt, selection, hover);
     this.updateGems(this.game.shards, this.shardMeshes, SHARD_MATERIAL);
     this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
@@ -679,6 +686,13 @@ export class GameRenderer {
     );
     this.routeArrows.count = 0;
     this.routeArrows.raycast = () => {};
+    this.burningTiles = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(0.95, 0.95).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: BURN_HEX, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending }),
+      n,
+    );
+    this.burningTiles.count = 0;
+    this.burningTiles.raycast = () => {};
     this.borders = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 0.02, 0.05),
       new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.5, depthWrite: false }),
@@ -688,7 +702,25 @@ export class GameRenderer {
     this.borders.raycast = () => {};
     this.wallMarks.raycast = () => {};
     this.routeShown = null;
-    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows, this.borders);
+    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows, this.burningTiles, this.borders);
+  }
+
+  /** Glows over every burning tile, shrinking through its last second, and sends flames up from it. */
+  private updateBurningGround(dt: number): void {
+    const g = this.game.grid;
+    const m = new THREE.Matrix4();
+    const flames = this.effects.load <= EMBER_MAX_LOAD;
+    let k = 0;
+    for (const [i, left] of this.game.burningGround) {
+      const size = Math.min(1, left);
+      this.burningTiles.setMatrixAt(k++, m.makeScale(size, 1, size).setPosition(g.x(i), 0.03, g.y(i)));
+      if (flames && Math.random() < dt * 2) this.effects.burst(g.x(i) + Math.random() - 0.5, 0.05, g.y(i) + Math.random() - 0.5, BURN_HEX, FLAME);
+    }
+    this.burningTiles.count = k;
+    if (k === 0) return;
+    this.burningTiles.instanceMatrix.needsUpdate = true;
+    this.burningTiles.computeBoundingSphere();
+    (this.burningTiles.material as THREE.MeshBasicMaterial).opacity = 0.4 + Math.sin(this.elapsed * 7) * 0.12;
   }
 
   private tileMeshes(): THREE.InstancedMesh[] {
@@ -1273,6 +1305,10 @@ export class GameRenderer {
       view.chill.visible = u.slowTimer > 0;
       view.chill.position.y = 0.035 - view.group.position.y;
       if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
+      const burning = hasStatus(u, 'fire');
+      view.burn.visible = burning;
+      view.burn.position.y = 0.038 - view.group.position.y;
+      if (burning && view.group.visible && Math.random() < dt * 12) this.effects.burst(u.x, view.model.height * 0.6, u.y, BURN_HEX, FLAME);
       view.crowd.visible = isCrowded(this.game, u);
       view.crowd.position.y = 0.045 - view.group.position.y;
       const jamTile = u.jam?.tile ?? -1;
@@ -1366,6 +1402,9 @@ export class GameRenderer {
     const chill = new THREE.Mesh(SLOW_GEOMETRY, SLOW_MATERIAL);
     chill.visible = false;
     chill.raycast = () => {};
+    const burn = new THREE.Mesh(SLOW_GEOMETRY, BURN_MATERIAL);
+    burn.visible = false;
+    burn.raycast = () => {};
     const crowd = new THREE.Mesh(CROWD_GEOMETRY, CROWD_MATERIAL);
     crowd.visible = false;
     crowd.raycast = () => {};
@@ -1374,7 +1413,7 @@ export class GameRenderer {
     hush.renderOrder = 12;
     hush.scale.setScalar(0.3);
     hush.raycast = () => {};
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, crowd, hush);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, crowd, hush);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1382,6 +1421,6 @@ export class GameRenderer {
       group.add(crown);
     }
     hush.position.y = model.height * body.scale.y + 0.5;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

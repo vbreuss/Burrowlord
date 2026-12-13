@@ -1,7 +1,7 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { applyStatus, hasStatus, statusStrength } from './status';
+import { applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
 import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
@@ -389,7 +389,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   const cost = u.faction === 'hero' ? heroCost(g, u) : walkCost(g);
   if (u.faction === 'keeper' && u.activity !== 'fight') {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
-  } else if (u.modifiers?.includes('regenerating') && !u.shard) {
+  } else if (u.modifiers?.includes('regenerating') && !u.shard && regenerates(u)) {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regeneratingRate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
@@ -493,21 +493,23 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     .sort(targetOrder(g, b));
   if (targets.length === 0) return;
   b.cooldown = attack.cooldown;
-  const slow = (u: Unit) => {
+  const afflict = (u: Unit) => {
     if (attack.slow) slowDown(u, attack.slowMul!, attack.slow);
+    if (attack.ignite) ignite(u);
   };
   if (attack.aura) {
-    targets.forEach(slow);
+    targets.forEach(afflict);
     return;
   }
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
     g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic);
-    slow(u);
+    afflict(u);
   };
   for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
     g.hit(b, target, k === 0);
-    slow(target);
+    afflict(target);
+    if (attack.burningGround) g.scorch(target, attack.splash ?? 0, attack.burningGround);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;
     const struck = new Set([target]);
@@ -540,6 +542,8 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius) : onTrap;
   for (const u of victims) {
     if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
+    if (trap.tar) applyStatus(u, 'tarred', CONFIG.tarredTime);
+    if (trap.ignite) ignite(u);
     if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
   }
   b.cooldown = trap.rearm;

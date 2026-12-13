@@ -8,7 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
-import { applyStatus, tickStatuses, withStatusViews } from './status';
+import { accepts, applyStatus, hasStatus, ignite, tickStatuses, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -30,6 +30,7 @@ import {
   type Shot,
   type SpellKind,
   type Stance,
+  type Status as UnitStatus,
   type TechId,
   type Unit,
   type UnitKind,
@@ -114,6 +115,8 @@ export class Game {
   objective = -1;
   readonly messages: Message[] = [];
   readonly shots: Shot[] = [];
+  /** Tiles a Lava Flow set burning, with the seconds each has left. */
+  readonly burningGround = new Map<number, number>();
   readonly shards: Shard[] = [];
   private nextShardId = 1;
   readonly relicDrops: RelicDrop[] = [];
@@ -1223,10 +1226,17 @@ export class Game {
     this.refillDiglings(dt);
     this.refreshPower();
     this.updateBuildings(dt);
+    this.updateBurningGround(dt);
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
+      const fire = u.statuses.fire;
+      const burning = fire?.time ?? 0;
       tickStatuses(u, dt);
+      if (fire && burning > 0) {
+        this.burn(u, fire, burning);
+        if (u.dead) continue;
+      }
       if (u.shieldTimer) u.shieldTimer = Math.max(0, u.shieldTimer - dt);
       if (u.smokeTimer) u.smokeTimer = Math.max(0, u.smokeTimer - dt);
       if (u.champion) this.championAbility(u, dt);
@@ -1248,6 +1258,43 @@ export class Game {
       this.status = 'won';
       this.log(t().log.won);
     }
+  }
+
+  /** Every whole second of `fire` burnt away since `before`: the hero sets the nearest hero beside it alight, then takes the burn through armor and ward. */
+  private burn(u: Unit, fire: UnitStatus, before: number): void {
+    const seconds = (time: number) => Math.ceil(time - 1e-9);
+    const amount = CONFIG.burnDamage * fire.strength;
+    for (let k = seconds(before) - seconds(fire.time); k > 0 && !u.dead; k--) {
+      const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
+      const next = this.units
+        .filter((o) => o !== u && !o.dead && o.faction === 'hero' && !hasStatus(o, 'fire') && accepts(o, 'fire') && near(o) <= CONFIG.burnSpread)
+        .sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
+      if (next) ignite(next);
+      this.land(u, amount, amount, false);
+    }
+  }
+
+  /** Sets the walkable tiles within `radius` of the spot burning for `seconds`. */
+  scorch(at: Point, radius: number, seconds: number): void {
+    const cx = Math.round(at.x);
+    const cy = Math.round(at.y);
+    const r = Math.floor(radius);
+    for (let y = cy - r; y <= cy + r; y++) {
+      for (let x = cx - r; x <= cx + r; x++) {
+        if (!this.grid.inBounds(x, y) || Math.hypot(x - cx, y - cy) > radius) continue;
+        const i = this.grid.idx(x, y);
+        if (this.grid.isWalkable(i)) this.burningGround.set(i, Math.max(this.burningGround.get(i) ?? 0, seconds));
+      }
+    }
+  }
+
+  private updateBurningGround(dt: number): void {
+    for (const [i, left] of this.burningGround) {
+      if (left <= dt) this.burningGround.delete(i);
+      else this.burningGround.set(i, left - dt);
+    }
+    if (this.burningGround.size === 0) return;
+    for (const u of this.units) if (!u.dead && u.faction === 'hero' && !this.isFlying(u) && this.burningGround.has(this.tileOf(u))) ignite(u);
   }
 
   /** Ends the run at the player's request, keeping the score reached so far. */

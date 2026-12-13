@@ -95,11 +95,11 @@ export const de: Strings = {
     },
     magma: {
       name: 'Magmakanone',
-      text: 'Muss neben Lava stehen. Feuert verheerende Lavageschosse in Gruppen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.',
+      text: `Muss neben Lava stehen. Feuert Lavageschosse in Gruppen und setzt jeden getroffenen Helden in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Brennende Helden regenerieren nicht und entzünden Helden, die dicht an ihnen stehen, daher am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.`,
       upgrades: ['Magmabatterie'],
       branches: [
         { name: 'Eruption', text: 'Gewaltige Lavaexplosionen.' },
-        { name: 'Flammenstrahl', text: 'Ein stetiger Feuerstrom, der sich durch Rüstung brennt.' },
+        { name: 'Lavastrom', text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       ],
     },
     prism: {
@@ -121,8 +121,8 @@ export const de: Strings = {
       ],
     },
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
-    tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo.` },
-    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und verbrennt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern. Spannt sich langsam neu.` },
+    tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo und bleiben nach dem Verlassen ${CONFIG.tarredTime} s lang geteert: Das nächste Feuer, das sie fangen, brennt den Teer weg und macht ${CONFIG.tarredFireMul}× Schaden.` },
+    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu.` },
   },
   units: {
     digling: {

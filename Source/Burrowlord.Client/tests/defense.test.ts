@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { moveAlongPath } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
+import { hasStatus } from '../src/sim/status';
 import { commandAt, RANGE_COLORS, rangeMarks } from '../src/ui/tools';
 import { makeGame, RICH, run } from './helpers';
 
@@ -289,15 +290,16 @@ describe('traps', () => {
     expect(walk(hero.slowMul, hero.slowTimer)).toBeCloseTo(free * BUILDINGS.totem.attack!.slowMul!);
   });
 
-  it('fire vents burn every hero close to the vent', () => {
+  it('fire vents set every hero close to the vent on fire instead of dealing a flat blow', () => {
     const g = game();
     g.addBuilding('vent', 16, 4, true);
     const on = g.spawnUnit('squire', g.grid.idx(16, 4));
     const next = g.spawnUnit('squire', g.grid.idx(18, 4));
     const far = g.spawnUnit('squire', g.grid.idx(22, 4));
     g.step(0.05);
-    expect(on.hp).toBeLessThan(on.maxHp);
-    expect(next.hp).toBeLessThan(next.maxHp);
-    expect(far.hp).toBe(far.maxHp);
+    expect(hasStatus(on, 'fire')).toBe(true);
+    expect(hasStatus(next, 'fire'), `within ${BUILDINGS.vent.trap!.radius} tiles`).toBe(true);
+    expect(hasStatus(far, 'fire')).toBe(false);
+    expect(on.hp, 'no flat damage, only the burn to come').toBe(on.maxHp);
   });
 });
