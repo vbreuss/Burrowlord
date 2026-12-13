@@ -1,7 +1,7 @@
 import { createRng } from '../sim/rng';
 import type { Grid } from '../sim/grid';
 import type { GameEffect } from '../sim/types';
-import { BEATS_PER_BAR, Composer, midiToFreq, type Bar } from './composer';
+import { BEATS_PER_BAR, Composer, midiToFreq, type Bar, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
 import { Sfx } from './sfx';
@@ -9,6 +9,9 @@ import { Sfx } from './sfx';
 const BEAT = 0.75;
 const BAR_SECONDS = BEAT * BEATS_PER_BAR;
 const VOLUME = 0.55;
+/** Up to 12 ms early or late and up to 20 % softer per note, so melody and bass don't sound quantised. */
+const JITTER = 0.012;
+const SOFTEST = 0.8;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -100,8 +103,11 @@ export class Music {
 
   private playBar(bar: Bar, t: number, tension: boolean): void {
     for (const midi of bar.chord) this.pad(midiToFreq(midi), t, BAR_SECONDS);
-    this.tone('sine', midiToFreq(bar.bass), t, BAR_SECONDS * 0.9, 0.09, 0.4, 1.5);
-    for (const n of bar.melody) this.pluck(midiToFreq(n.midi), t + n.beat * BEAT, n.length * BEAT);
+    for (const n of bar.bass) {
+      const length = n.length * BEAT * 0.9;
+      this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+    }
+    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * BEAT), n.length * BEAT, this.velocity());
     if (tension) {
       for (let beat = 0; beat < BEATS_PER_BAR; beat += 2) this.drum(t + beat * BEAT, beat % 4 === 0 ? 1 : 0.6);
     }
@@ -112,12 +118,46 @@ export class Music {
     this.tone('sine', freq * 1.003, t, length, 0.02, 1.8, 2.5, 0.6);
   }
 
-  private pluck(freq: number, t: number, length: number): void {
-    this.tone('triangle', freq, t, length, 0.07, 0.01, length, 0.9);
-    this.tone('sine', freq * 2, t, length * 0.5, 0.02, 0.01, length * 0.5, 0.9);
+  private humanize(t: number): number {
+    return t + (Math.random() * 2 - 1) * JITTER;
   }
 
-  private tone(type: OscillatorType, freq: number, t: number, length: number, peak: number, attack: number, release: number, wet = 0.3): void {
+  private velocity(): number {
+    return SOFTEST + Math.random() * (1 - SOFTEST);
+  }
+
+  private lead(lead: Lead, freq: number, t: number, length: number, velocity: number): void {
+    switch (lead) {
+      case 'pluck':
+        this.tone('triangle', freq, t, length, 0.07 * velocity, 0.01, length, 0.9);
+        this.tone('sine', freq * 2, t, length * 0.5, 0.02 * velocity, 0.01, length * 0.5, 0.9);
+        break;
+      case 'bell':
+        // An inharmonic partial (×2.76) is what makes a sine sound struck rather than played.
+        this.tone('sine', freq, t, length, 0.06 * velocity, 0.005, length * 1.5, 0.9);
+        this.tone('sine', freq * 2.76, t, length * 0.5, 0.012 * velocity, 0.005, length * 0.5, 0.9);
+        break;
+      case 'flute': {
+        const osc = this.tone('sine', freq, t, length, 0.055 * velocity, 0.12, 0.3, 0.7);
+        this.tone('triangle', freq * 2, t, length, 0.006 * velocity, 0.15, 0.3, 0.7);
+        this.vibrato(osc, freq, t, length);
+        break;
+      }
+    }
+  }
+
+  private vibrato(osc: OscillatorNode, freq: number, t: number, length: number): void {
+    const ctx = this.ctx!;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5;
+    const depth = ctx.createGain();
+    depth.gain.value = freq * 0.004;
+    lfo.connect(depth).connect(osc.frequency);
+    lfo.start(t);
+    lfo.stop(t + length + 1);
+  }
+
+  private tone(type: OscillatorType, freq: number, t: number, length: number, peak: number, attack: number, release: number, wet = 0.3): OscillatorNode {
     const ctx = this.ctx!;
     const osc = ctx.createOscillator();
     osc.type = type;
@@ -133,6 +173,7 @@ export class Music {
     env.connect(send).connect(this.wet);
     osc.start(t);
     osc.stop(t + length + release + 1);
+    return osc;
   }
 
   private drum(t: number, strength: number): void {

@@ -45,10 +45,19 @@ export interface Note {
   length: number;
 }
 
+/** The instrument carrying the melody; it changes with the section so the motif keeps sounding fresh. */
+export type Lead = 'pluck' | 'bell' | 'flute';
+export const LEADS: readonly Lead[] = ['pluck', 'bell', 'flute'];
+
+/** How the bass moves under a bar: one held root, root and fifth, a bouncing octave, or walking up the chord towards the next one. */
+export type BassPattern = 'held' | 'pulse' | 'octave' | 'walk';
+export const BASS_PATTERNS: readonly BassPattern[] = ['held', 'pulse', 'octave', 'walk'];
+
 export interface Bar {
   section: SectionName;
+  lead: Lead;
   chord: number[];
-  bass: number;
+  bass: Note[];
   melody: Note[];
 }
 
@@ -100,6 +109,8 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
 export class Composer {
   private bar = 0;
   private section: SectionName = 'theme';
+  private lead: Lead = 'pluck';
+  private bassPattern: BassPattern = 'held';
   private motif: MotifNote[];
   private phrase: MotifNote[] = [];
 
@@ -121,13 +132,16 @@ export class Composer {
       .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
     if (tension) this.fill(melody, root);
     const chord = voicing(root);
-    return { section: this.section, chord, bass: chord[0] - 12, melody };
+    const next = progression[(inSection + 1) % progression.length];
+    return { section: this.section, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), melody };
   }
 
   private enterSection(name: SectionName): void {
     // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
     if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
     this.section = name;
+    this.lead = pick(this.rng, LEADS.filter((l) => l !== this.lead));
+    this.bassPattern = name === 'hollow' ? 'held' : pick(this.rng, BASS_PATTERNS);
   }
 
   private nextPhrase(phrase: number, density: Section['melody']): MotifNote[] {
@@ -145,6 +159,33 @@ export class Composer {
       melody.push({ beat, midi: note(fold(root + pick(this.rng, [0, 2, 4, 7])), root), length: 1 });
     }
     melody.sort((a, b) => a.beat - b.beat);
+  }
+}
+
+/** The bass notes of a bar over `chord`, an octave below the pad; `next` is the root of the following chord, which a walking line leads into. */
+function bassLine(pattern: BassPattern, chord: number[], next: number): Note[] {
+  const [root, third, fifth] = chord.map((m) => m - 12);
+  switch (pattern) {
+    case 'held':
+      return [{ beat: 0, midi: root, length: 8 }];
+    case 'pulse':
+      return [
+        { beat: 0, midi: root, length: 4 },
+        { beat: 4, midi: fifth, length: 4 },
+      ];
+    case 'octave':
+      return [
+        { beat: 0, midi: root, length: 3 },
+        { beat: 3, midi: root + 12, length: 1 },
+        { beat: 4, midi: root, length: 4 },
+      ];
+    case 'walk':
+      return [
+        { beat: 0, midi: root, length: 2 },
+        { beat: 2, midi: third, length: 2 },
+        { beat: 4, midi: fifth, length: 2 },
+        { beat: 6, midi: voicing(next + 1)[0] - 12, length: 2 },
+      ];
   }
 }
 

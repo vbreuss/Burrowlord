@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEATS_PER_BAR, Composer, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { BASS_PATTERNS, BEATS_PER_BAR, Composer, LEADS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { createRng } from '../src/sim/rng';
 
 function bars(seed: number, count: number, tension = (_: number) => false): Bar[] {
@@ -58,7 +58,23 @@ describe('Composer', () => {
       expect(bar.section).toBe(all[k - inSection].section);
       const progression = SECTIONS[bar.section].progression;
       expect(bar.chord).toEqual(voicing(progression[inSection % progression.length]));
-      expect(bar.bass).toBe(bar.chord[0] - 12);
+      expect(bar.bass[0]).toEqual(expect.objectContaining({ beat: 0, midi: bar.chord[0] - 12 }));
+    });
+  });
+
+  it('changes the lead instrument with every section and lets the bass move in its own patterns', () => {
+    const all = bars(4, 8 * 40);
+    const leads = new Set(all.map((b) => b.lead));
+    const patterns = new Set(all.map((b) => b.bass.length));
+    expect(all[0].lead).toBe('pluck');
+    expect([...leads].sort()).toEqual([...LEADS].sort());
+    expect(patterns.size, 'held, pulse, walk and octave have different note counts').toBe(BASS_PATTERNS.length);
+    all.forEach((bar, k) => {
+      if (k % SECTION_BARS === 0 && k > 0) expect(bar.lead).not.toBe(all[k - 1].lead);
+      else if (k > 0) expect(bar.lead).toBe(all[k - 1].lead);
+      if (bar.section === 'hollow') expect(bar.bass).toHaveLength(1);
+      expect(bar.bass.reduce((end, n) => (expect(n.beat).toBe(end), n.beat + n.length), 0), 'bass notes fill the bar without overlapping').toBe(BEATS_PER_BAR);
+      for (const n of bar.bass) expect(n.midi, 'the bass stays at or below the pad').toBeLessThanOrEqual(bar.chord[0]);
     });
   });
 
