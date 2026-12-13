@@ -171,10 +171,11 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
 export const CHAMPION_ORDER: ChampionId[] = ['elune', 'stormcaller', 'kestrel', 'warden', 'aldric', 'beastmaster', 'shadow'];
 
 /** What each difficulty scales: every hero's HP (the waves bring the same heroes on every level), how fast heroes come to hit harder, and the resources a run starts with. */
-export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number; resources: number }> = {
-  easy: { heroHp: 0.75, heroDamage: 0.75, resources: 1.5 },
-  medium: { heroHp: 1, heroDamage: 1, resources: 1 },
-  hard: { heroHp: 1.35, heroDamage: 1.25, resources: 0.75 },
+/** `goldSeam`: tiles the gold seam beside the Core runs north to south; it is two tiles wide. */
+export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number; resources: number; goldSeam: number }> = {
+  easy: { heroHp: 0.75, heroDamage: 0.75, resources: 1.5, goldSeam: 12 },
+  medium: { heroHp: 1, heroDamage: 1, resources: 1, goldSeam: 9 },
+  hard: { heroHp: 1.35, heroDamage: 1.25, resources: 0.75, goldSeam: 6 },
 };
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */
@@ -882,7 +883,11 @@ export function digWorkFor(t: Tile): number {
           ? CONFIG.digWork.granite
           : t === Tile.Crystal
             ? CONFIG.digWork.crystal
-            : CONFIG.digWork.rock;
+            : t === Tile.IronLode
+              ? CONFIG.digWork.ironLode
+              : t === Tile.CrystalLode
+                ? CONFIG.digWork.crystalLode
+                : CONFIG.digWork.rock;
 }
 
 export const UNIT_ERA: Partial<Record<UnitKind, number>> = { shade: 2, warlock: 2, horror: 3, fiend: 4 };
@@ -907,8 +912,9 @@ export const CONFIG = {
   maxPop: 100,
   queueLimit: 5,
 
-  digWork: { rock: 0.75, gold: 1, iron: 1.25, fortified: 3, granite: 3.75, crystal: 1.5 },
-  digYield: { rock: 1, gold: 15, iron: 20, crystal: 10 },
+  /** The lodes by the hero portal never run out, but yield several times less for the work than a vein. */
+  digWork: { rock: 0.75, gold: 1, iron: 1.25, fortified: 3, granite: 3.75, crystal: 1.5, ironLode: 2.5, crystalLode: 3 },
+  digYield: { rock: 1, gold: 15, iron: 20, crystal: 10, ironLode: 5, crystalLode: 3 },
   carry: { gold: 60, stone: 15, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
   /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
   fighterUpkeep: 0.4,

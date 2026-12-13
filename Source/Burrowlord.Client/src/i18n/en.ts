@@ -515,6 +515,8 @@ const tiles: Record<Tile, string> = {
   [Tile.Mud]: 'Mud · slows walkers; only the Bog Maw stands on it; strengthens a Spore Mortar next to it',
   [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it; the Abyssal Eye stands at its edge',
   [Tile.CrystalFloor]: 'Crystal floor · the only ground a Prism Tower stands on',
+  [Tile.IronLode]: `Iron lode · ${CONFIG.digYield.ironLode} iron each time it is mined; slow work, but it never runs out`,
+  [Tile.CrystalLode]: `Crystal lode · ${CONFIG.digYield.crystalLode} crystal each time it is mined; slow work, but it never runs out`,
 };
 
 const objectives: Record<ObjectiveId, string> = {
@@ -780,9 +782,9 @@ export const en = {
     begin: 'Begin',
     difficulty: 'Difficulty',
     difficulties: {
-      easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more. For learning the game.` },
+      easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more, beside a longer gold seam. For learning the game.` },
       medium: { name: 'Medium', text: 'The waves and the start as the game is balanced.' },
-      hard: { name: 'Hard', text: `Heroes have ${percent(DIFFICULTY.hard.heroHp - 1)}% more HP and are quicker to hit harder, and you start with ${percent(1 - DIFFICULTY.hard.resources)}% less.` },
+      hard: { name: 'Hard', text: `Heroes have ${percent(DIFFICULTY.hard.heroHp - 1)}% more HP and are quicker to hit harder, and you start with ${percent(1 - DIFFICULTY.hard.resources)}% less, beside a shorter gold seam.` },
     },
     howTitle: 'How it works',
     how: [

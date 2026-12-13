@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { raidCost } from '../src/sim/ai';
 import { CONFIG } from '../src/sim/config';
 import { Tile } from '../src/sim/types';
 import { HOME, makeGame, run, runUntil } from './helpers';
@@ -63,6 +64,27 @@ describe('digging', () => {
     game.markDigRect(18, 4, 18, 4);
     run(game, 10);
     expect(game.grid.tiles[game.grid.idx(18, 4)]).toBe(Tile.Rock);
+  });
+});
+
+describe('lodes', () => {
+  it('a digling mines a lode again and again without using it up, and its haul is iron', () => {
+    const game = makeGame(HOME, { diglings: 1, resources: EMPTY });
+    const lode = game.grid.idx(20, 7);
+    game.grid.setTile(lode, Tile.IronLode);
+    game.markDigRect(20, 7, 20, 7);
+    expect(runUntil(game, () => game.resources.iron > 0, 120)).not.toBeNull();
+    expect(game.resources.iron).toBe(game.carryCap('iron'));
+    expect(game.grid.tiles[lode]).toBe(Tile.IronLode);
+    expect(game.grid.marked[lode]).toBe(1);
+    expect(game.tilesDug).toBe(0);
+  });
+
+  it('is as solid as bedrock to heroes', () => {
+    const game = makeGame(HOME);
+    const lode = game.grid.idx(20, 7);
+    game.grid.setTile(lode, Tile.CrystalLode);
+    expect(raidCost(game)(lode)).toBe(Infinity);
   });
 });
 

@@ -237,7 +237,7 @@ export class Game {
   }
 
   static create(seed: number, options: GameOptions = {}): Game {
-    return new Game(generateMap(seed), { seed, ...options });
+    return new Game(generateMap(seed, options.difficulty), { seed, ...options });
   }
 
   // ---- queries ----
@@ -1211,7 +1211,7 @@ export class Game {
    * Marks diggable tiles in the rectangle; if the first tile was already marked the whole rectangle is unmarked instead.
    */
   markDigRect(x0: number, y0: number, x1: number, y1: number): void {
-    const markable = (i: number) => this.grid.isDiggable(i);
+    const markable = (i: number) => this.grid.isMineable(i);
     const tiles = this.grid.tilesInRect(x0, y0, x1, y1).filter(markable);
     const first = this.grid.idx(x0, y0);
     const on = !(markable(first) && this.grid.marked[first]);
@@ -2101,9 +2101,13 @@ export class Game {
     }
   }
 
-  /** Digging out a tile turns it into floor (crystal floor for a crystal vein) and returns what the digger gets for it. */
+  /** Digging out a tile turns it into floor (crystal floor for a crystal vein) and returns what the digger gets for it; a lode stays as it is. */
   digOut(i: number): { resource: Resource; amount: number } {
     const t = this.grid.tiles[i];
+    if (t === Tile.IronLode || t === Tile.CrystalLode) {
+      this.effect({ type: 'broke', tile: i, was: t });
+      return t === Tile.IronLode ? { resource: 'iron', amount: CONFIG.digYield.ironLode } : { resource: 'crystal', amount: CONFIG.digYield.crystalLode };
+    }
     this.grid.setTile(i, t === Tile.Crystal ? Tile.CrystalFloor : Tile.Floor);
     this.grid.setWalled(i, false);
     this.effect({ type: 'broke', tile: i, was: t });

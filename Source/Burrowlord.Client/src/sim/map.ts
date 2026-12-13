@@ -1,7 +1,7 @@
-import { CONFIG } from './config';
+import { CONFIG, DIFFICULTY } from './config';
 import { Grid } from './grid';
 import { createRng, type Rng } from './rng';
-import { Tile, type BuildingKind } from './types';
+import { Tile, type BuildingKind, type Difficulty } from './types';
 
 export interface Placement {
   kind: BuildingKind;
@@ -76,7 +76,7 @@ export function upscale(map: MapData, factor: number): MapData {
   return { grid, buildings: map.buildings.map((b) => ({ kind: b.kind, x: b.x * factor, y: b.y * factor })) };
 }
 
-export function generateMap(seed: number): MapData {
+export function generateMap(seed: number, difficulty: Difficulty = 'medium'): MapData {
   const rng = createRng(seed);
   const grid = new Grid(MAP_SIZE, MAP_SIZE);
   const interior = (x: number, y: number) => x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1;
@@ -153,8 +153,10 @@ export function generateMap(seed: number): MapData {
     const reach = 4 + rng() * 4;
     randomWalk(grid, rng, Math.round(p.x + Math.cos(angle) * reach), Math.round(p.y + Math.sin(angle) * reach), 6 + Math.floor(rng() * 8), Tile.Crystal);
   }
-  for (let dy = -3; dy <= 2; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + CORE_CLEARING + dx, heartCenter.y + dy, Tile.Gold);
-  for (let dx = -3; dx <= 2; dx++) for (let dy = 0; dy <= 1; dy++) set(heartCenter.x + dx, heartCenter.y - 22 + dy, Tile.Iron);
+  // Grows southwards only: the heroes' road ends north-east of the Core and never reaches below the seam's top rows.
+  for (let dy = -3; dy < DIFFICULTY[difficulty].goldSeam - 3; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + CORE_CLEARING + dx, heartCenter.y + dy, Tile.Gold);
+  // Four rows deep, enough iron near home to carry you through era 2 without raiding far veins.
+  for (let dx = -3; dx <= 2; dx++) for (let dy = -2; dy <= 1; dy++) set(heartCenter.x + dx, heartCenter.y - 22 + dy, Tile.Iron);
 
   for (let dy = -CORE_CLEARING; dy < CORE_CLEARING; dy++) {
     for (let dx = -CORE_CLEARING; dx < CORE_CLEARING; dx++) {
@@ -162,6 +164,9 @@ export function generateMap(seed: number): MapData {
     }
   }
   carveDisc(portalCenter.x, portalCenter.y, 7, set);
+  // The road leaves the portal towards the Core, to the south-west, so lodes on its east and north rims never block it.
+  placeLode(portalCenter, 0, Tile.IronLode, set);
+  placeLode(portalCenter, -Math.PI / 2, Tile.CrystalLode, set);
 
   return {
     grid,
@@ -170,6 +175,17 @@ export function generateMap(seed: number): MapData {
       { kind: 'portal', ...PORTAL_POS },
     ],
   };
+}
+
+/** Sets the rim tiles just outside the portal clearing within a narrow arc around `angle`, so each touches its floor. */
+function placeLode(center: { x: number; y: number }, angle: number, tile: Tile, set: (x: number, y: number, t: Tile) => void): void {
+  for (let dy = -8; dy <= 8; dy++) {
+    for (let dx = -8; dx <= 8; dx++) {
+      const d = Math.hypot(dx, dy);
+      const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dy, dx) - angle), Math.cos(Math.atan2(dy, dx) - angle)));
+      if (d > 7 && d <= 8 && off <= 0.3) set(center.x + dx, center.y + dy, tile);
+    }
+  }
 }
 
 function carveDisc(x: number, y: number, r: number, set: (x: number, y: number, t: Tile) => void): void {
