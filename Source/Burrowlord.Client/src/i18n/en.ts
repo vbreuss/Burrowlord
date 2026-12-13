@@ -22,6 +22,9 @@ const siphon = BUILDINGS.hextower.branches![1].attack;
 const sporeTrap = BUILDINGS.spore.trap!;
 const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
 const poisonRule = `Each stack deals ${CONFIG.poisonDps} damage a second past armor and ward for ${CONFIG.poisonDuration}s, renewed by every new stack, up to ${poisonCap} stacks. Poisoned heroes heal only ${percent(CONFIG.poisonHealMul)}% as much.`;
+const volley = BUILDINGS.bonetower.branches![1].attack;
+const prism = BUILDINGS.prism.attack!;
+const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -52,7 +55,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
     upgrades: ['Bone Spire'],
     branches: [
       { name: 'Marrow Sniper', text: 'Slow, heavy long-range shots that armor barely dents.' },
-      { name: 'Splinter Volley', text: `Showers ${BUILDINGS.bonetower.branches![1].attack.multi} heroes at once.` },
+      {
+        name: 'Splinter Volley',
+        text: `Showers ${volley.multi} heroes at once and grounds every flyer it hits for ${volley.ground}s: grounded flyers count as heroes on foot, so every tower, trap and slow reaches them. A flyer cannot be grounded again for ${STATUSES.grounded.immunity}s after.`,
+      },
     ],
   },
   hextower: {
@@ -105,11 +111,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   prism: {
     name: 'Prism Tower',
-    text: 'Must stand next to a crystal vein. Magic light that chains between heroes, flyers included.',
+    text: `Must stand next to a crystal vein. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
     upgrades: ['Focused Prism'],
     branches: [
-      { name: 'Refractor', text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes.` },
-      { name: 'Sun Lance', text: 'A searing beam that fells the mightiest.' },
+      { name: 'Refractor', text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes, leaping to flyers first.` },
+      { name: 'Sun Lance', text: `A searing beam that fells the mightiest from ${sunLance.range} tiles away, dealing ${sunLance.flyerMul}× damage to flyers.` },
     ],
   },
   eye: {
@@ -591,6 +597,10 @@ export const en = {
       aura: 'affects everyone in range',
       silence: 'stops healing',
       poison: (n: number): string => `poisons ×${n}`,
+      grounds: (s: number): string => `grounds flyers ${s}s`,
+      blind: (s: number): string => `blinds ${s}s`,
+      flyerMul: (m: number): string => `${m}× vs flyers`,
+      preferFlyers: 'leaps to flyers first',
     },
 
     heroTraits: {

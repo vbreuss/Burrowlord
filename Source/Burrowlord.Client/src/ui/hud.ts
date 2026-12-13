@@ -116,6 +116,10 @@ function attackTraits(a: TowerAttack): string[] {
     a.aura ? tr.aura : '',
     a.silence ? tr.silence : '',
     a.poison ? tr.poison(a.poison) : '',
+    a.ground ? tr.grounds(a.ground) : '',
+    a.blind ? tr.blind(a.blind) : '',
+    a.flyerMul ? tr.flyerMul(a.flyerMul) : '',
+    a.preferFlyers ? tr.preferFlyers : '',
   ].filter(Boolean);
 }
 

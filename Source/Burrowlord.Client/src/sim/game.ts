@@ -8,7 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
-import { accepts, applyStatus, hasStatus, ignite, tickStatuses, withStatusViews } from './status';
+import { accepts, applyStatus, hasStatus, ignite, misses, tickStatuses, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -373,7 +373,8 @@ export class Game {
     const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
     const pierce = b.relic === 'piercer' && target && !isBuilding(target) && !attack?.magic ? Math.min(RELICS.piercer.armor, this.armorOf(target)) : 0;
     const soak = (raw: number, magic?: boolean, ignored = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic) : raw * links);
-    const base = soak((attack?.damage ?? 0) * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), attack?.magic, pierce);
+    const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), attack?.magic, pierce);
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const crew = primary ? perSecond * (attack?.cooldown ?? 0) * CONFIG.garrisonDamageShare : 0;
     return base + crew;
@@ -1459,6 +1460,7 @@ export class Game {
       this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow', ...tower });
     }
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
+    if (!isBuilding(attacker) && misses(attacker)) return;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, magic);
     this.land(target, raw, amount, magic);
@@ -1588,8 +1590,9 @@ export class Game {
     u.shard = 0;
   }
 
+  /** A grounded flyer counts as a hero on foot for every tower, trap and effect, though it still moves through the air. */
   isFlying(e: Entity): boolean {
-    return !isBuilding(e) && !!UNIT_STATS[e.kind].flying;
+    return !isBuilding(e) && !!UNIT_STATS[e.kind].flying && !hasStatus(e, 'grounded');
   }
 
   /** An idle Digling waiting beside the Ember Core hides inside it, out of every hero's reach. */

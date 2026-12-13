@@ -103,7 +103,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
     const d = Math.hypot(dx, dy);
     const arrives = d <= step;
     const to = arrives ? { x: grid.x(next), y: grid.y(next) } : { x: u.x + (dx / d) * step, y: u.y + (dy / d) * step };
-    const blocked = crowds(g, u) && !hasRoom(g, u, g.tileOf(to));
+    const blocked = crowds(u) && !hasRoom(g, u, g.tileOf(to));
     if ((u.jam?.tile ?? -1) >= 0) {
       if (blocked) wait(g, u, (dt * step) / fullStep);
       return;
@@ -123,8 +123,8 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
 }
 
 /** Heroes on foot take up room on the floor; flyers, creatures and Diglings pass through everyone. */
-function crowds(g: Game, u: Unit): boolean {
-  return u.faction === 'hero' && !g.isFlying(u);
+function crowds(u: Unit): boolean {
+  return u.faction === 'hero' && !UNIT_STATS[u.kind].flying;
 }
 
 /**
@@ -136,7 +136,7 @@ function hasRoom(g: Game, u: Unit, tile: number): boolean {
   if (tile === from) return true;
   let load = UNIT_STATS[u.kind].crowd ?? 1;
   for (const o of g.units) {
-    if (o !== u && !o.dead && crowds(g, o) && g.tileOf(o) === tile && o.path[0] !== from) load += UNIT_STATS[o.kind].crowd ?? 1;
+    if (o !== u && !o.dead && crowds(o) && g.tileOf(o) === tile && o.path[0] !== from) load += UNIT_STATS[o.kind].crowd ?? 1;
   }
   return load <= CONFIG.crowdCapacity;
 }
@@ -507,6 +507,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.stun) applyStatus(u, 'stun', attack.stun * (hasStatus(u, 'wet') ? CONFIG.wetStunMul : 1));
     if (attack.wet) applyStatus(u, 'wet', attack.wet);
     if (attack.poison) poison(u, attack.poison);
+    if (attack.ground) applyStatus(u, 'grounded', attack.ground);
+    if (attack.blind) applyStatus(u, 'blind', attack.blind);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
@@ -527,7 +529,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     const struck = new Set([target]);
     let jumps = (attack.chain ?? 0) + extraJumps(target);
     for (let k = 0; k < jumps; k++) {
-      const next = g.units.find((o) => !struck.has(o) && enemy(o) && Math.hypot(o.x - last.x, o.y - last.y) <= CONFIG.chainJump);
+      const near = g.units.filter((o) => !struck.has(o) && enemy(o) && Math.hypot(o.x - last.x, o.y - last.y) <= CONFIG.chainJump);
+      const next = (attack.preferFlyers && near.find((o) => g.isFlying(o))) || near[0];
       if (!next) break;
       jumps += extraJumps(next);
       g.shots.push({ fromX: last.x, fromY: last.y, toX: next.x, toY: next.y, time: g.time, kind: 'bolt', tower: b.kind });

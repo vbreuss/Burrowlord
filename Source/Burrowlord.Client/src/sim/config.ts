@@ -126,6 +126,10 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   stun: { stacking: 'strongest', immunity: 2 },
   wet: { stacking: 'refresh' },
   poison: { stacking: 'stack', maxStacks: 5 },
+  /** A grounded flyer counts as a hero on foot; it is never extended, only applied anew once its immunity has run out. */
+  grounded: { stacking: 'strongest', immunity: 4 },
+  /** Stacks count the attacks swung while blind, so every second one misses. */
+  blind: { stacking: 'refresh' },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -166,6 +170,14 @@ export interface TowerAttack {
   burningGround?: number;
   /** Poison stacks every hit hero takes. */
   poison?: number;
+  /** Seconds every hit flyer stays grounded. */
+  ground?: number;
+  /** Seconds every hit hero stays blind. */
+  blind?: number;
+  /** Damage multiplier against flyers. */
+  flyerMul?: number;
+  /** Chain jumps go to flyers before heroes on foot. */
+  preferFlyers?: boolean;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -246,7 +258,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 3 } },
-      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.2 } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.2, ground: 3 } },
     ],
   },
   hextower: {
@@ -336,12 +348,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 3,
     near: Tile.Crystal,
     requires: 'runecraft',
-    attack: { damage: 22, range: 12, cooldown: 1.8, magic: true, air: true, chain: 2 },
+    attack: { damage: 22, range: 12, cooldown: 1.8, magic: true, air: true, chain: 2, blind: 2 },
     garrison: 2,
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     branches: [
-      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6 } },
-      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 3, range: 16, chain: 0 } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 3, range: 20, chain: 0, flyerMul: 2 } },
     ],
   },
   eye: {
