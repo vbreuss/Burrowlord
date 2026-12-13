@@ -67,7 +67,7 @@ export class Music {
   }
 
   setVolume(bus: 'music' | 'sfx', volume: number): void {
-    this.update({ [bus]: volume });
+    this.update(bus === 'music' ? { music: volume, musicMuted: false } : { sfx: volume, sfxMuted: false });
   }
 
   /** The threat from 0 (calm) to 1 (the heart under siege); the music follows it over the next few bars. */

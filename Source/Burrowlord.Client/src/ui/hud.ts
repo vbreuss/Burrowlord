@@ -341,8 +341,8 @@ export class Hud {
           CONFIG.spellEmpowerCost.length + 1,
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
-        <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
+      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button></div></div>
       <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
       <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button></div></div>
@@ -465,6 +465,9 @@ export class Hud {
       );
     });
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.menuBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.el.menuBackdrop) this.input.menuOpen = false;
+    });
     this.el.begin.addEventListener('click', () => (this.input.introOpen = false));
     this.el.continueRun.addEventListener('click', () => this.actions.continueRun());
     this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
@@ -482,7 +485,6 @@ export class Hud {
       this.goalsClosed = false;
       this.input.showSide('goals');
     };
-    this.el.menuGoals.addEventListener('click', showGoals);
     this.el.goals.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
       if (target.closest('[data-show-goals]')) return showGoals();
@@ -491,7 +493,6 @@ export class Hud {
       const spot = row && Number(row.dataset.goal) === game.objective ? OBJECTIVES[game.objective].focus(game) : null;
       if (spot) this.renderer.focus(spot.x, spot.y);
     });
-    this.el.menuHelp.addEventListener('click', () => this.input.showSide('help'));
     const confirmed = (name: string, run: () => void) =>
       this.el[name].addEventListener('click', () => {
         if (this.menuArm.press(name, performance.now() / 1000)) run();
@@ -656,7 +657,8 @@ export class Hud {
       replay(this.el.scoreBox, 'best');
     }
     const link = performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLink(game.seed)}`;
-    setHtml(this.el.seed, link);
+    setHtml(this.el.seed, performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLinkShort}`);
+    setText(this.el.menuSeed, tx.mapSeed(game.seed));
     setHtml(this.el.introSeed, link);
     setHtml(this.el.pop, `${game.popUsed()}<small>/${game.popCap()}</small>`);
     this.el.pop.parentElement!.classList.toggle('full', game.popUsed() >= game.popCap());
@@ -730,12 +732,12 @@ export class Hud {
     setText(this.el.pause, paused ? '▶' : '❚❚');
     for (const b of this.speedButtons) b.classList.toggle('on', Number(b.dataset.speed) === speed);
     this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
-    setHtml(this.el.menuMusic, `${tx.music(!audio.musicMuted)} <kbd>M</kbd>`);
-    setHtml(this.el.menuSfx, `${tx.sounds(!audio.sfxMuted)} <kbd>⇧M</kbd>`);
-    setHtml(this.el.menuScale, tx.uiScale(Math.round(100 * this.uiScale())));
+    setHtml(this.el.menuMusic, `${icon(audio.musicMuted || !audio.music ? 'mute' : 'sound')} ${tx.music}`);
+    setHtml(this.el.menuSfx, `${icon(audio.sfxMuted || !audio.sfx ? 'mute' : 'sound')} ${tx.sounds}`);
+    setHtml(this.el.menuScale, `‹ ${Math.round(100 * this.uiScale())}% ›`);
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
-      const value = String(Math.round(audio[bus] * 100));
+      const value = String(audio[`${bus}Muted`] ? 0 : Math.round(audio[bus] * 100));
       if (slider.value !== value) slider.value = value;
     }
 
@@ -769,7 +771,7 @@ export class Hud {
     this.input.introPrimary = saved ? () => this.actions.continueRun() : () => (this.input.introOpen = false);
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
     this.el.pausedChip.style.display = this.scoutOpen ? 'none' : '';
-    this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'grid' : 'none';
+    this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
     if (!this.input.menuOpen) this.menuArm.cancel();
     const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
     for (const [name, label] of Object.entries(menuLabels)) {

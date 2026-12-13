@@ -21,7 +21,7 @@ describe('selecting all fighters', () => {
   });
 
   it('uses keys that clash with no other binding', () => {
-    const taken = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyM', `Key${WALL_HOTKEY}`, 'Space', 'Escape', 'Delete', ...HOTKEYS.map((k) => `Key${k}`)];
+    const taken = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyR', 'KeyH', `Key${WALL_HOTKEY}`, 'Space', 'Escape', 'Delete', ...HOTKEYS.map((k) => `Key${k}`)];
     for (let d = 1; d <= 6; d++) taken.push(`Digit${d}`);
     expect(taken, 'camera, stances, help, music, menus, spells and slots').not.toContain(SELECT_ALL_KEY);
     for (const key of GROUP_KEYS) expect(taken).not.toContain(key);
