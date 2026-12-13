@@ -1345,7 +1345,13 @@ export class Hud {
     if (kind === 't') {
       const tech = TECHS[id as TechId];
       const lock =
-        tech.era > game.era() ? warn(tx.requiresEra(t().eras[tech.era])) : tech.requires && !game.techs.has(tech.requires) ? warn(tx.requiresTech(t().techs[tech.requires].name)) : '';
+        tech.era > game.era()
+          ? warn(tx.requiresEra(t().eras[tech.era]))
+          : tech.requires && !game.techs.has(tech.requires)
+            ? warn(tx.requiresTech(t().techs[tech.requires].name))
+            : tech.line && !game.hasTowerLine(tech.line)
+              ? warn(tx.requiresLine[tech.line])
+              : '';
       return `<b>${t().techs[id as TechId].name}</b><br>${t().techs[id as TechId].text}<div class="cost">${formatCost(tech.cost, have)} · ${icon('time')} ${tech.time}s</div>${lock}`;
     }
     return null;

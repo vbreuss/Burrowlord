@@ -1189,6 +1189,17 @@ function abyssFoundry(root: THREE.Group): BuildingModel {
   };
 }
 
+/** A crypt of bone where the craft of the physical towers is studied: four rib pillars around a skull. */
+function boneSanctum(root: THREE.Group): BuildingModel {
+  base(root, 2, 0x2a2028);
+  box(root, 0, 0, 0.08, 1.3, 0.7, 1.3, stone(0x3a3034));
+  for (const [x, z] of [[-0.55, -0.55], [0.55, -0.55], [-0.55, 0.55], [0.55, 0.55]]) boneRod(root, [x, 0.1, z], [x * 0.5, 1.6, z * 0.5], 0.05);
+  ball(root, 0, 1.05, 0, 0.26, mat(BONE));
+  eyes(root, 1.08, 0.22, 0.09, 0.045, 0xff3322);
+  const soul = lamp(root, 0, 1.75, 0, 0.1, SOUL);
+  return { root, height: 1.9, update: (t) => (soul.position.y = 1.75 + Math.sin(t * 2) * 0.06) };
+}
+
 // ---- Towers: level I, II, then one look per specialisation ----
 
 /** Garrisoned creatures shown as souls circling the tower. */
@@ -2093,6 +2104,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   quarry: [quarry, quarryYard, cutFace, runeQuarry],
   archive: [archive, tieredArchive, forbiddenLibrary],
   forge: [forge, greatForge, abyssFoundry],
+  sanctum: [boneSanctum],
   portal: [portal],
   shrine: [emberShrine(2, 0xffb030), emberShrine(3, 0xffb030), emberShrine(4, 0x60c0ff), emberShrine(4, 0xffd840)],
   watch: [watchPost],

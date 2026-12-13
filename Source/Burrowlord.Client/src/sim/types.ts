@@ -40,6 +40,8 @@ export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 
 export type DamageKind = 'physical' | 'magic';
 /** What a hit or a burn is made of; a hero weak to it takes `CONFIG.weaknessMul` times the damage. */
 export type Element = 'fire' | 'poison' | 'lightning';
+/** A kind of tower hit an element line of research grows from: an element, eating armour, or reaping. */
+export type TowerLine = Element | 'acid' | 'reap';
 /** A status a hero shrugs off, or `ground`: the traps and burning ground below a flyer that is not grounded. */
 export type Immunity = StatusKind | 'ground';
 
@@ -101,7 +103,8 @@ export type BuildingKind =
   | 'pitfall'
   | 'relay'
   | 'shrine'
-  | 'watch';
+  | 'watch'
+  | 'sanctum';
 
 export type TechId =
   | 'era2'
@@ -115,7 +118,33 @@ export type TechId =
   | 'hide1'
   | 'hide2'
   | 'sporecraft'
-  | 'runecraft';
+  | 'runecraft'
+  | 'drilledCrews'
+  | 'veterans'
+  | 'bondedCrews'
+  | 'serratedBolts'
+  | 'heavyShells'
+  | 'skyBarbs'
+  | 'focus'
+  | 'unweaving'
+  | 'lingeringHex'
+  | 'venomBolts'
+  | 'virulence'
+  | 'contagion'
+  | 'pitch'
+  | 'wildfire'
+  | 'inferno'
+  | 'stormRods'
+  | 'conductors'
+  | 'overcharge'
+  | 'corrodedSpikes'
+  | 'deepRot'
+  | 'soulHarvest'
+  | 'graveCall'
+  | 'deeperTar'
+  | 'resonance'
+  | 'quicksand'
+  | 'bedrock';
 
 export type Faction = 'keeper' | 'hero';
 

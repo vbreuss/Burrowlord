@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { Tile, type Resource } from '../sim/types';
 import type { Strings } from './en';
@@ -23,6 +23,7 @@ const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
 const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
 const watch = BUILDINGS.watch.watch!;
+const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
 const prism = BUILDINGS.prism.attack!;
@@ -74,8 +75,9 @@ export const de: Strings = {
     storage: { name: 'Vorratsgrube', text: `Gräberlinge lagern hier ihre Beute ab: Bau sie nahe an deinen Grabungen für kürzere Wege.` },
     farm: { name: 'Pilzfarm', text: 'Ein Gräberling pflegt sie und bringt die Pilze nach Hause.' },
     quarry: { name: 'Steinbruch', text: 'Ein Gräberling haut hier Stein und bringt ihn nach Hause; der Bruch erschöpft sich nie.' },
-    archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge und Farmen sowie die Künste, die den Sporenmörser und den Prismenturm freischalten.' },
-    forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kreaturen.' },
+    archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge und Farmen, die Künste, die den Sporenmörser und den Prismenturm freischalten, sowie arkane, elementare und Erdwerk-Forschung für deine Türme, Fallen und Schreine.' },
+    forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kreaturen und drillt sie für den Dienst in Türmen.' },
+    sanctum: { name: 'Knochensanktum', text: 'Erforscht das Handwerk der physischen Türme: rüstungsbrechende Bolzen, weitere Granaten und Widerhaken gegen Flieger.' },
     portal: { name: 'Heldenportal', text: 'Jede Heldenwelle kommt hier durch. Es kann nicht beschädigt werden; überstehe die letzte Welle, um zu siegen.' },
     bonetower: {
       name: 'Knochenturm',
@@ -311,6 +313,32 @@ export const de: Strings = {
     hide1: { name: 'Eisenhaut', text: '+1 Rüstung für Kreaturen' },
     claws2: { name: 'Reißende Klauen', text: '+3 weiteren Schaden für Kreaturen' },
     hide2: { name: 'Obsidianhaut', text: '+2 weitere Rüstung für Kreaturen' },
+    drilledCrews: { name: 'Gedrillte Besatzungen', text: `Besatzungen geben ${percent(CONFIG.garrisonDamageShare + fx.drilledCrews.share)} % ihres Schadens an die Schüsse ihres Turms statt ${percent(CONFIG.garrisonDamageShare)} %` },
+    veterans: { name: 'Veteranen', text: `Kreaturen, die einen Turm besetzen, zählen mindestens als Rang ${fx.veterans.rank}` },
+    bondedCrews: { name: 'Eingeschworene Besatzungen', text: `Besatzungsvorteile sind ${percent(fx.bondedCrews.perkMul - 1)} % stärker` },
+    serratedBolts: { name: 'Gezackte Bolzen', text: `Physische Türme ignorieren ${fx.serratedBolts.armor} Rüstung` },
+    heavyShells: { name: 'Schwere Granaten', text: `Die Flächenwirkung physischer Türme reicht ${fx.heavyShells.splash} Felder weiter` },
+    skyBarbs: { name: 'Himmelshaken', text: `Physische Türme machen ${percent(fx.skyBarbs.flyerMul - 1)} % mehr Schaden an Fliegern` },
+    focus: { name: 'Fokus', text: `Magische Türme reichen ${fx.focus.range} Feld weiter` },
+    unweaving: { name: 'Entwirken', text: `Magische Türme ignorieren ${percent(fx.unweaving.ward)} % des Magieschutzes` },
+    lingeringHex: { name: 'Anhaltender Fluch', text: `Zeichen, Gift und Feuer halten ${percent(fx.lingeringHex.durationMul - 1)} % länger` },
+    venomBolts: { name: 'Giftbolzen', text: `Jeder Treffer eines Knochenturms gibt ${fx.venomBolts.poison} Giftladung dazu` },
+    virulence: { name: 'Virulenz', text: `Gift stapelt sich bis zu ${fx.virulence.maxStacks} Ladungen statt ${poisonCap}` },
+    contagion: { name: 'Ansteckung', text: 'Stirbt ein vergifteter Held, gehen seine Giftladungen auf den nächsten Helden über' },
+    pitch: { name: 'Pech', text: `Feuer brennt ${fx.pitch.burnTime} s statt ${CONFIG.burnTime} s` },
+    wildfire: { name: 'Flächenbrand', text: `Brennende Helden entzünden Helden bis ${fx.wildfire.burnSpread} Felder entfernt statt ${CONFIG.burnSpread}` },
+    inferno: { name: 'Inferno', text: `Brennende Helden nehmen ${percent(fx.inferno.damageMul - 1)} % mehr Schaden von physischen Türmen` },
+    stormRods: { name: 'Sturmstäbe', text: `Jeder Treffer von Fluchturm und Prismenturm betäubt ${fx.stormRods.stun} s lang` },
+    conductors: { name: 'Leiter', text: `Blitztürme springen auf ${fx.conductors.jumps} Helden mehr über` },
+    overcharge: { name: 'Überladung', text: `Ein betäubter Held kann nach ${fx.overcharge.immunity} s statt ${STATUSES.stun.immunity} s wieder betäubt werden` },
+    corrodedSpikes: { name: 'Zerfressene Stacheln', text: `Stachelfallen geben jedem getroffenen Helden ${fx.corrodedSpikes.acid} Säure` },
+    deepRot: { name: 'Tiefe Fäulnis', text: `Säure frisst bis zu ${fx.deepRot.cap} Rüstung statt ${acidCap}` },
+    soulHarvest: { name: 'Seelenernte', text: 'Jeder magische Turm erntet: Er trifft härter, je mehr LP dem Ziel fehlen, und erntet von fast Toten mehr Seelen' },
+    graveCall: { name: 'Grabesruf', text: `Erweckte Skelette halten ${fx.graveCall.raiseDeadTime} s statt ${CONFIG.raiseDeadTime} s` },
+    deeperTar: { name: 'Zäherer Teer', text: `Teergruben bremsen Helden auf ${percent(fx.deeperTar.slowMul)} % Tempo statt ${percent(tarTrap.slowMul!)} %` },
+    resonance: { name: 'Resonanz', text: `Glutschreine reichen ${fx.resonance.range} Felder weiter` },
+    quicksand: { name: 'Treibsand', text: `Jede Fesselung hält ${fx.quicksand.root} s länger` },
+    bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
   spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
   spellText: {
@@ -711,6 +739,13 @@ export const de: Strings = {
     requiresEra: (era) => `Erfordert den ${era}`,
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}`,
     requiresTech: (tech) => `Erfordert ${tech}`,
+    requiresLine: {
+      poison: 'Baue zuerst einen Giftturm',
+      fire: 'Baue zuerst einen Feuerturm',
+      lightning: 'Baue zuerst einen Blitzturm',
+      acid: 'Baue zuerst einen Säureturm',
+      reap: 'Baue zuerst einen erntenden Turm',
+    },
     requiresUpgrade: (upgrade) => `Erfordert den Ausbau ${upgrade}`,
     upgradeFirst: 'Zuerst ausbauen',
 
