@@ -115,6 +115,16 @@ describe('power grid', () => {
     expect(runUntil(g, () => l.hp >= l.maxHp, CONFIG.linkRepairTime + 5)).not.toBeNull();
   });
 
+  it('never has archers hack at power lines behind rock, where neither they nor the towers can see each other', () => {
+    const g = makeGame(['################', '#Hccccccccccccc#', ...Array.from({ length: 3 }, () => '#cccccccccccccc#'), '################', '#..............#', '################'], { resources: RICH, heroAI: false });
+    g.addBuilding('relay', 24, 2, true);
+    const l = g.links[0];
+    const archer = g.spawnUnit('archer', g.grid.idx(14, 12));
+    archer.stance = 'aggressive';
+    run(g, 3);
+    expect(l.hp).toBe(l.maxHp);
+  });
+
   it('does not let towers without power reinforce their neighbours', () => {
     const g = hall();
     const near = g.addBuilding('bonetower', 18, 6, true);

@@ -94,11 +94,11 @@ interface Point {
   y: number;
 }
 
-function distanceToSegment(p: Point, a: Point, b: Point): number {
+function nearestOnSegment(p: Point, a: Point, b: Point): Point {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
   const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
+  return { x: a.x + t * dx, y: a.y + t * dy };
 }
 
 /** The share of the summed costs in basic resources, rounded up; rare resources are left out. */
@@ -931,11 +931,13 @@ export class Game {
     return a && b ? [this.center(a), this.center(b)] : null;
   }
 
-  /** An unbroken line passing within `range` of the point, for heroes to hack at. */
+  /** An unbroken line passing within `range` of the point, in sight of it, for heroes to hack at. */
   linkInReach(p: Point, range: number): PowerLink | null {
     for (const l of this.links) {
       const ends = l.hp > 0 ? this.linkEnds(l) : null;
-      if (ends && distanceToSegment(p, ends[0], ends[1]) <= range) return l;
+      if (!ends) continue;
+      const near = nearestOnSegment(p, ends[0], ends[1]);
+      if (Math.hypot(near.x - p.x, near.y - p.y) <= range && this.hasLineOfSight(p, near)) return l;
     }
     return null;
   }
