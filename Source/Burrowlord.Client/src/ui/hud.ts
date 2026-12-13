@@ -348,12 +348,14 @@ export class Hud {
     const w = game.waves;
     if (w) {
       const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
-      const interval = w.sent === 0 ? CONFIG.waveFirst : CONFIG.waveInterval;
+      const marching = w.sent > 0 && !w.resting(game);
+      const interval = w.sent === 0 ? CONFIG.waveFirst : marching ? CONFIG.waveMaxInterval : CONFIG.waveBreak;
       const left = w.nextAt - game.time;
       const now = raiders > 0 ? `<span class="warn">${tx.raidersLeft(raiders)}</span> · ` : '';
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
-      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b><span class="timer">${formatTime(left)}</span>`);
+      const timer = marching ? tx.whenCleared : formatTime(left);
+      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b><span class="timer">${timer}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
       this.updateScout(game, last);
     }
@@ -666,7 +668,7 @@ export class Hud {
         const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
         return `<b>${tx.wave(w.number)}</b>${rows}${tough}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
       }
-      if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerSec, CONFIG.waveInterval)}`;
+      if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
       if (id === 'core') {
         const loose = game.shardsAtLarge();
@@ -793,7 +795,8 @@ export class Hud {
         : '';
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
-    setHtml(this.el.scoutBody, `${banner}<div class="heroes">${heroes}</div>${hint}`);
+    const when = w.sent > 0 && !w.resting(game) ? `<div class="counter">${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}</div>` : '';
+    setHtml(this.el.scoutBody, `${banner}<div class="heroes">${heroes}</div>${hint}${when}`);
     setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 

@@ -67,7 +67,7 @@ describe('wave director', () => {
     expect(raiders.every((h) => h.maxHp === Math.round(UNIT_STATS[h.kind].hp * plan.hpMul))).toBe(true);
     expect(g.messages.some((m) => m.text.includes('Wave 1'))).toBe(true);
     expect(w.next.number).toBe(2);
-    expect(w.nextAt).toBeCloseTo(1 + CONFIG.waveInterval, 0);
+    expect(w.nextAt, 'while the wave marches only the longest wait is set').toBeCloseTo(1 + CONFIG.waveMaxInterval, 0);
     expect(start).toBeDefined();
   });
 
@@ -114,7 +114,7 @@ describe('victory and endless mode', () => {
 
     g.continueEndless();
     expect(g.status).toBe('playing');
-    expect(waves.nextAt, 'the player gets a breather before the first endless wave').toBeGreaterThanOrEqual(g.time + CONFIG.waveInterval);
+    expect(waves.nextAt, 'the player gets a breather before the first endless wave').toBeGreaterThanOrEqual(g.time + CONFIG.waveBreak);
     waves.nextAt = g.time;
     g.step(0.05);
     expect(waves.sent).toBe(CONFIG.waveCount + 1);
@@ -155,33 +155,79 @@ describe('map seed', () => {
     expect(Array.from(a.grid.tiles)).toEqual(Array.from(Game.create(123456).grid.tiles));
   });
 });
-describe('calling a wave early', () => {
-  it('sends the next wave at once and pays gold for the time given up, capped at one wave interval', () => {
+/** Sends the first wave and waits until all of it has come through the portal. */
+function launchFirst(g: Game): void {
+  const w = g.waves!;
+  w.nextAt = 0;
+  g.step(0.05);
+  run(g, CONFIG.waveSpawnInterval * (waveFor(1).groups.reduce((s, x) => s + x.count, 0) + 2));
+}
+
+/** Replaces the marching heroes with one of the same wave that stands still, so it neither dies nor reaches the Core. */
+function leaveOneStraggler(g: Game) {
+  for (const h of g.heroes()) h.dead = true;
+  const straggler = g.spawnUnit('squire', g.grid.idx(40, 12));
+  straggler.wave = g.waves!.sent;
+  return straggler;
+}
+
+describe('wave pacing', () => {
+  it('holds the next wave while the current one still lives, then sends it a short break after the last hero escapes', () => {
     const g = world();
     const w = g.waves!;
-    const gold = g.resources.gold;
-    expect(w.callBonus(g)).toBe(CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
-    expect(w.callEarly(g)).toBe(true);
-    expect(w.sent).toBe(1);
-    expect(g.resources.gold).toBe(gold + CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
-    run(g, 10);
-    const bonus = w.callBonus(g);
-    expect(bonus, 'the bonus shrinks as the timer runs down').toBe(Math.floor((w.nextAt - g.time) * CONFIG.callEarlyGoldPerSec));
-    expect(bonus).toBeLessThan(CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
+    launchFirst(g);
+    const straggler = leaveOneStraggler(g);
+    run(g, 30);
+    expect(w.sent, 'a hero of wave 1 still lives').toBe(1);
+    g.escape(straggler);
+    run(g, CONFIG.waveBreak - 0.2);
+    expect(w.sent, 'the break is not over yet').toBe(1);
+    run(g, 0.3);
+    expect(w.sent).toBe(2);
   });
 
-  it('pays only once for the time left when two waves are called back to back', () => {
+  it('sends the next wave once the longest wait is up, even if a hero of the current one lives', () => {
     const g = world();
     const w = g.waves!;
-    w.nextAt = 0;
-    g.step(0.05);
-    run(g, 15);
-    const left = Math.floor((w.nextAt - g.time) * CONFIG.callEarlyGoldPerSec);
+    launchFirst(g);
+    const launchedAt = g.time - CONFIG.waveSpawnInterval * (waveFor(1).groups.reduce((s, x) => s + x.count, 0) + 2);
+    leaveOneStraggler(g);
+    runUntil(g, () => w.sent === 2, CONFIG.waveMaxInterval + 5);
+    expect(w.sent).toBe(2);
+    expect(g.time - launchedAt).toBeCloseTo(CONFIG.waveMaxInterval, 0);
+  });
+});
+
+describe('calling a wave early', () => {
+  it('pays for every live hero of the latest wave, and nothing more for calling again straight away', () => {
+    const g = world();
+    const w = g.waves!;
+    launchFirst(g);
+    const alive = g.heroes().filter((h) => h.wave === 1).length;
+    expect(alive).toBeGreaterThan(0);
     const gold = g.resources.gold;
+    expect(w.callBonus(g)).toBe(alive * CONFIG.callEarlyGoldPerHero);
     expect(w.callEarly(g)).toBe(true);
+    expect(w.sent).toBe(2);
+    expect(g.resources.gold).toBe(gold + alive * CONFIG.callEarlyGoldPerHero);
+    expect(w.callBonus(g), 'no hero of wave 2 has come through the portal yet').toBe(0);
     expect(w.callEarly(g)).toBe(true);
     expect(w.sent).toBe(3);
-    expect(g.resources.gold - gold, 'the second call skips no time on the schedule').toBeLessThanOrEqual(left);
+    expect(g.resources.gold).toBe(gold + alive * CONFIG.callEarlyGoldPerHero);
+  });
+
+  it('pays nothing during the break between waves but still sends the next one at once', () => {
+    const g = world();
+    const w = g.waves!;
+    launchFirst(g);
+    for (const h of g.heroes()) h.dead = true;
+    g.step(0.05);
+    expect(w.nextAt, 'the break has begun').toBeCloseTo(g.time + CONFIG.waveBreak, 0);
+    const gold = g.resources.gold;
+    expect(w.callBonus(g)).toBe(0);
+    expect(w.callEarly(g)).toBe(true);
+    expect(w.sent).toBe(2);
+    expect(g.resources.gold).toBe(gold);
   });
 
   it('cannot call past the last regular wave', () => {

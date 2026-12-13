@@ -464,7 +464,10 @@ export const en = {
     tougher: (pct: number): string => `Heroes have +${pct}% health.`,
     followArrows: (core: string): string => `They follow the red arrows to your ${core}. Click to show or hide the wave details.`,
     callTitle: 'Call the wave now',
-    callText: (gold: number, max: number): string => `Send the next wave at once and get ${gold} gold for every second left on the timer (up to ${max}).`,
+    callText: (gold: number): string =>
+      `Send the next wave at once, on top of any heroes still marching, and get ${gold} gold for every hero of the latest wave still alive on the map. Nothing during the break between waves.`,
+    whenCleared: 'when cleared',
+    nextAfterCleared: (pause: number, max: string): string => `Comes ${pause} s after this wave is cleared, at the latest in ${max}.`,
     scoreTitle: 'Score',
     scoreText: (core: string): string => `100 for every wave beaten, plus what is left of your ${core}. Same map seed, same waves: compare with friends.`,
     coreText:

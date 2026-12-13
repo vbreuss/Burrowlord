@@ -465,7 +465,10 @@ export const CONFIG = {
   /** How close any hero, archers included, must come to the Ember Core to tear a shard out of it. */
   breachReach: melee,
   waveFirst: 240,
-  waveInterval: 45,
+  /** Seconds of calm between a cleared wave and the next. */
+  waveBreak: 10,
+  /** The next wave comes at the latest this many seconds after the previous one, so a straggler cannot stall the game. */
+  waveMaxInterval: 90,
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
   waveHpGrowth: 0.08,
@@ -477,7 +480,7 @@ export const CONFIG = {
   championEvery: 5,
   championHpMul: 4,
   championBounty: 60,
-  /** Gold for each second still left on the wave timer when you call the wave early, counted up to one wave interval. */
-  callEarlyGoldPerSec: 1,
+  /** Gold for each live hero of the latest wave when you call the next one early. */
+  callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,
 };
