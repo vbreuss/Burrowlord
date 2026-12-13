@@ -88,7 +88,7 @@ export const de: Strings = {
     burrow: {
       name: 'Höhle',
       text: `Bietet ${BUILDINGS.burrow.pop} weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten und mehr Gold einzubringen.`,
-      upgrades: ['Tiefe Höhle', 'Bau', 'Großer Bau'],
+      upgrades: ['Tiefe Höhle', 'Verzweigte Höhle', 'Höhlenstadt'],
     },
     relay: {
       name: 'Glutbecken',
