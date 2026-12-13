@@ -421,7 +421,7 @@ export const en = {
     gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (glowing yellow) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
     iron: 'Dig iron veins (bluish speckled).',
-    fungus: `Grown in Fungus Farms, tended by Diglings. Every creature eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
+    fungus: `Grown in Fungus Farms, tended by Diglings. Every creature eats ${Math.round(CONFIG.fighterUpkeep * 60)} per minute for each population slot; without fungus they hit only half as hard.`,
     souls: `Harvested from slain heroes; a fallen champion brings ${CONFIG.championBounty} more.`,
     crystal: 'Dig crystal veins (glowing pink).',
   } satisfies Record<Resource, string>,
