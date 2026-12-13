@@ -38,6 +38,7 @@ export class Effects {
   private readonly spare: Particle[] = [];
   private silence: THREE.SpriteMaterial | null = null;
   private readonly poison = new Map<number, THREE.SpriteMaterial>();
+  private readonly acid = new Map<number, THREE.SpriteMaterial>();
   private readonly marks = new Map<MarkKind, THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
@@ -110,6 +111,16 @@ export class Effects {
     if (!m) {
       m = new THREE.SpriteMaterial({ map: this.texture(`poison:${stacks}`, () => drawPoison(stacks)), depthTest: false, transparent: true });
       this.poison.set(stacks, m);
+    }
+    return m;
+  }
+
+  /** One material per amount of armour lost, shared by every acid-eaten unit's marker. */
+  acidMaterial(lost: number): THREE.SpriteMaterial {
+    let m = this.acid.get(lost);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: this.texture(`acid:${lost}`, () => drawAcid(lost)), depthTest: false, transparent: true });
+      this.acid.set(lost, m);
     }
     return m;
   }
@@ -255,6 +266,16 @@ function drawPoison(stacks: number): HTMLCanvasElement {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#d8ffb0';
   ctx.fillText(String(stacks), 32, 35);
+  return c;
+}
+
+function drawAcid(lost: number): HTMLCanvasElement {
+  const { c, ctx } = markCanvas('rgba(60, 56, 6, 0.9)', '#e8f040');
+  ctx.font = 'bold 30px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f8ffb0';
+  ctx.fillText(`-${lost}`, 32, 35);
   return c;
 }
 

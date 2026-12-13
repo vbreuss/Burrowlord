@@ -535,6 +535,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.blind) applyStatus(u, 'blind', attack.blind);
     if (attack.mark) applyStatus(u, 'mark', attack.mark);
     if (attack.fear) frighten(g, u, attack.fear);
+    if (attack.acid) applyStatus(u, 'acid', Infinity, attack.acid);
+    if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
@@ -581,9 +583,9 @@ export function revealed(g: Game, u: Unit): boolean {
 export function updateTrap(g: Game, b: Building, dt: number): void {
   const trap = BUILDINGS[b.kind].trap!;
   b.cooldown = Math.max(0, b.cooldown - dt);
-  if (b.cooldown > 0) return;
+  if (b.cooldown > 0 || b.sprung) return;
   const tiles = g.footprint(b);
-  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u));
+  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0));
   const onTrap = heroes.filter((u) => tiles.includes(g.tileOf(u)));
   if (onTrap.length === 0) return;
   const c = g.center(b);
@@ -594,7 +596,12 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
     if (trap.ignite) ignite(u);
     if (trap.poison) poison(u, trap.poison);
     if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
+    if (trap.pit) {
+      applyStatus(u, 'root', trap.pit.root);
+      g.land(u, u.maxHp * trap.pit.hpShare, u.maxHp * trap.pit.hpShare, false);
+    }
   }
+  if (trap.pit) b.sprung = true;
   b.cooldown = trap.rearm;
   b.revealed = true;
 }
@@ -685,6 +692,17 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       if (!b || !mendable(g, b)) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       g.mend(b, (b.maxHp / CONFIG.towerRepairTime) * work);
+      return;
+    }
+    case 'redig': {
+      const b = g.building(u.target);
+      if (!b || !rediggable(g, b)) return setIdle(u);
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      u.timer -= work;
+      if (u.timer <= 0) {
+        b.sprung = false;
+        setIdle(u);
+      }
       return;
     }
     case 'farm': {
@@ -822,6 +840,19 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     if (path) return assign(u, 'mend', mendAt.get(path[path.length - 1])!, path, 0);
   }
 
+  const pitAt = new Map<number, number>();
+  for (const b of g.buildings) {
+    if (!rediggable(g, b) || count('redig', b.id) > 0) continue;
+    for (const i of g.tilesAround(b)) pitAt.set(i, b.id);
+  }
+  if (pitAt.size > 0) {
+    const path = findPath(grid, start, (i) => pitAt.has(i), cost);
+    if (path) {
+      const b = g.building(pitAt.get(path[path.length - 1])!)!;
+      return assign(u, 'redig', b.id, path, BUILDINGS[b.kind].trap!.pit!.redig);
+    }
+  }
+
   const farmers = others.filter((o) => o.activity === 'farm').length;
   if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
 
@@ -861,6 +892,12 @@ export function mendable(g: Game, b: Building): boolean {
   return g.canRebuild(b);
 }
 
+/** A sprung pit of yours with no hero close enough to make digging it out dangerous. */
+function rediggable(g: Game, b: Building): boolean {
+  if (b.dead || !b.built || !b.sprung || b.faction !== 'keeper') return false;
+  return !threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
+}
+
 /** A hero within the range Diglings flee from makes fetching the relic too dangerous. */
 function relicGuarded(g: Game, d: RelicDrop): boolean {
   return threats(g).some((h) => Math.hypot(h.x - d.x, h.y - d.y) <= CONFIG.diglingFleeRange);
@@ -871,7 +908,7 @@ function threats(g: Game): Unit[] {
   return g.heroes().filter((h) => !h.escaping);
 }
 
-function assign(u: Unit, activity: 'build' | 'fetch' | 'repair' | 'mend' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
+function assign(u: Unit, activity: 'build' | 'fetch' | 'repair' | 'mend' | 'redig' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;

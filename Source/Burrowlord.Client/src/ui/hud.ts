@@ -124,6 +124,8 @@ function attackTraits(a: TowerAttack): string[] {
     a.fear ? tr.fear(a.fear) : '',
     a.global ? tr.global : '',
     a.reap ? tr.reap : '',
+    a.acid ? tr.acid(a.acid) : '',
+    a.siegeStun ? tr.siegeStun(a.siegeStun) : '',
   ].filter(Boolean);
 }
 
@@ -867,7 +869,7 @@ export class Hud {
     setAttr(part('hp')!, 'style', `width:${Math.round(100 * ratio)}%`);
     const reachedUpgrade = game.reachedUpgrades(b).at(-1);
     part('name')!.textContent = b.kind === 'heart' ? game.coreName() : b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
-    const trapState = def.trap && b.built ? (b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
+    const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
     part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {

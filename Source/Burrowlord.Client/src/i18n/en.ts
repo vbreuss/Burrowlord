@@ -23,6 +23,11 @@ const sporeTrap = BUILDINGS.spore.trap!;
 const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
 const poisonRule = `Each stack deals ${CONFIG.poisonDps} damage a second past armor and ward for ${CONFIG.poisonDuration}s, renewed by every new stack, up to ${poisonCap} stacks. Poisoned heroes heal only ${percent(CONFIG.poisonHealMul)}% as much.`;
 const volley = BUILDINGS.bonetower.branches![1].attack;
+const sniper = BUILDINGS.bonetower.branches![0].attack;
+const boulder = BUILDINGS.mortar.branches![1].attack;
+const pit = BUILDINGS.pitfall.trap!.pit!;
+const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
+const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
 const prism = BUILDINGS.prism.attack!;
 const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
@@ -59,7 +64,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength. Each other Bone Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Bone Spire'],
     branches: [
-      { name: 'Marrow Sniper', text: 'Slow, heavy long-range shots that armor barely dents.' },
+      { name: 'Marrow Sniper', text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
       {
         name: 'Splinter Volley',
         text: `Showers ${volley.multi} heroes at once and grounds every flyer it hits for ${volley.ground}s: grounded flyers count as heroes on foot, so every tower, trap and slow reaches them. A flyer cannot be grounded again for ${STATUSES.grounded.immunity}s after.`,
@@ -84,7 +89,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
         name: 'Plague Mortar',
         text: `Wide spore clouds that poison everyone caught with ${BUILDINGS.mortar.branches![0].attack.poison} stacks. ${poisonRule}`,
       },
-      { name: 'Boulder Thrower', text: 'Crushing shells for packed, armored columns.' },
+      {
+        name: 'Boulder Thrower',
+        text: `Crushing shells for packed, armored columns: every hero hit takes ${boulder.acid} Acid, and siege engines are stunned for ${boulder.siegeStun}s. ${acidRule}`,
+      },
     ],
   },
   totem: {
@@ -142,6 +150,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Spore Pod',
     text: `Hidden until it goes off, then heroes attack it. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule}`,
   },
+  pitfall: {
+    name: 'Pitfall',
+    text: `Hidden until it goes off, then heroes attack it. Only heroes of at least ${pit.minMaxHp} max HP are heavy enough to fall in: held for ${pit.root}s and losing ${percent(pit.hpShare)}% of their max HP, past armor. Works once, then a Digling must dig it out again before it arms again.`,
+  },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
@@ -163,7 +175,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   knight: { name: 'Knight', text: 'Heavily armored: physical attacks barely scratch it. Use magic.' },
   scout: { name: 'Scout', text: 'Very fast and fragile: slow it down or it slips past.' },
   gryphon: { name: 'Gryphon Rider', text: 'Follows the red road, but flies over traps and anything in its way. Only anti-air towers, ranged creatures and the Ember Bolt can hit it.' },
-  ram: { name: 'Battering Ram', text: 'Siege engine: ignores your creatures and batters buildings.' },
+  ram: { name: 'Battering Ram', text: `Siege engine: ignores your creatures and batters buildings. Its ${UNIT_STATS.ram.armor} armor blunts plain arrows and claws.` },
   thief: {
     name: 'Thief',
     text: 'Fast and fragile. Skips the fighting, steals your rarest stored resource from the nearest store and runs back to the portal. Kill it to get the loot back.',
@@ -171,7 +183,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 };
 
 const counterHints: Partial<Record<UnitKind, string>> = {
-  ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
+  ram: `The Ram ignores creatures, batters buildings and its ${UNIT_STATS.ram.armor} armor blunts arrows. Boulder Throwers stun it for ${boulder.siegeStun}s with every hit and, like Marrow Snipers, eat its armor away with Acid. A Pitfall on its road swallows it for ${pit.root}s and ${percent(pit.hpShare)}% of its max HP.`,
   gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, other anti-air towers, ranged creatures and the Ember Bolt can hit them.',
   priest: `The Priest heals the others. Kill it first: the Hex Tower outranges it. A Hush Totem stops Priests healing in its range, Mother Elune included. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Priests, champions and Regenerating waves alike.`,
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
@@ -253,6 +265,7 @@ const activities: Record<Activity, string> = {
   flee: 'flee',
   mend: 'mend',
   fetch: 'fetch',
+  redig: 're-dig',
 };
 
 const stances: Record<Stance, string> = { aggressive: 'aggressive', guard: 'guard' };
@@ -535,6 +548,7 @@ export const en = {
     release: 'Release',
     rearming: (s: number): string => ` · re-arming ${s}s`,
     armed: ' · armed',
+    sprung: ' · sprung: a Digling must dig it out',
     underConstruction: (pct: number): string => `Building · ${pct}%`,
     ruined: (pct: number): string => `Ruin · ${pct}% repaired`,
     rebuildCost: (cost: string): string => `Rebuild ${cost}`,
@@ -614,6 +628,8 @@ export const en = {
       fear: (s: number): string => `fears ${s}s`,
       global: 'whole map',
       reap: 'reaps',
+      acid: (n: number): string => `acid ×${n}`,
+      siegeStun: (s: number): string => `stuns siege ${s}s`,
     },
 
     heroTraits: {

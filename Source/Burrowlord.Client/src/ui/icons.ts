@@ -88,6 +88,7 @@ const ICONS = {
   spikes: SPIKES,
   tar: fill('M3 17.5c0-2 3-3 6-3s4-1 7-1 5 1 5 3-3 3.5-9 3.5-9-.5-9-2.5z') + ring(9, 10, 1.8) + ring(14.5, 7, 2.3),
   vent: fill('M12 3c1 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4.5 3-6.5 0 2 1 3.5 2.5 3.5C11 8.5 11 6 12 3z') + line('M4 21h16'),
+  pitfall: line('M2 9.5h5M17 9.5h5') + fill('M7 9.5h10l-2 11H9z') + line('M10 20.5l.5-4M14 20.5l-.5-4M12 20.5v-5'),
   spore: line('M3 20.5h18') + fill('M6 20.5a6 6.5 0 0 1 12 0z') + dot(10, 16.5, 1) + dot(14, 15, 1) + ring(7, 8, 2) + ring(12.5, 5, 1.5) + ring(17, 9, 2.2),
 
   // creatures

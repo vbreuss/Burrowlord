@@ -178,6 +178,7 @@ interface UnitView {
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   poison: THREE.Sprite;
+  acid: THREE.Sprite;
   grounded: THREE.Sprite;
   blind: THREE.Sprite;
   mark: THREE.Sprite;
@@ -1337,6 +1338,9 @@ export class GameRenderer {
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       view.poison.visible = hasStatus(u, 'poison');
       if (view.poison.visible) view.poison.material = this.effects.poisonMaterial(u.statuses.poison!.stacks);
+      const lost = u.faction === 'hero' ? this.game.armorLost(u) : 0;
+      view.acid.visible = lost > 0;
+      if (lost > 0) view.acid.material = this.effects.acidMaterial(lost);
       view.grounded.visible = hasStatus(u, 'grounded');
       view.blind.visible = hasStatus(u, 'blind');
       view.mark.visible = hasStatus(u, 'mark');
@@ -1440,6 +1444,11 @@ export class GameRenderer {
     poison.renderOrder = 12;
     poison.scale.setScalar(0.3);
     poison.raycast = () => {};
+    const acid = new THREE.Sprite(this.effects.acidMaterial(1));
+    acid.visible = false;
+    acid.renderOrder = 12;
+    acid.scale.setScalar(0.3);
+    acid.raycast = () => {};
     const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map((kind) => {
       const s = new THREE.Sprite(this.effects.markMaterial(kind));
       s.visible = false;
@@ -1448,7 +1457,7 @@ export class GameRenderer {
       s.raycast = () => {};
       return s;
     });
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, mark, fear);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1462,6 +1471,7 @@ export class GameRenderer {
     blind.position.set(0.35, hush.position.y, 0);
     mark.position.set(-0.35, poison.position.y, 0);
     fear.position.set(0.35, poison.position.y, 0);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, mark, fear, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    acid.position.y = poison.position.y + 0.35;
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

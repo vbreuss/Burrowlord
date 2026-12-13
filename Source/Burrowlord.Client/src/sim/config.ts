@@ -134,6 +134,8 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   blind: { stacking: 'refresh' },
   mark: { stacking: 'refresh' },
   fear: { stacking: 'strongest', immunity: 4 },
+  /** Strength is the armour eaten away for good. */
+  acid: { stacking: 'permanent', cap: 5 },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -190,6 +192,10 @@ export interface TowerAttack {
   global?: boolean;
   /** Hits harder the more HP the target is missing, and reaps extra souls from the nearly dead it kills. */
   reap?: boolean;
+  /** Acid every hit hero takes, each removing 1 armour for good. */
+  acid?: number;
+  /** Seconds every hit siege hero stays stunned. */
+  siegeStun?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -209,6 +215,14 @@ export interface UpgradeDef {
   healMul?: number;
   /** Creatures the building can train from this step on. */
   trains?: UnitKind[];
+}
+
+/** A single-use pit only heroes of at least `minMaxHp` max HP fall into: rooted for `root` seconds and losing `hpShare` of their max HP. A Digling re-digs it in `redig` seconds of work. */
+export interface Pit {
+  minMaxHp: number;
+  root: number;
+  hpShare: number;
+  redig: number;
 }
 
 export interface BuildingDef {
@@ -241,7 +255,7 @@ export interface BuildingDef {
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
   /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow and poison stacks. */
-  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean; poison?: number };
+  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean; poison?: number; pit?: Pit };
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
 }
@@ -269,7 +283,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     branches: [
-      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 3 } },
+      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 3, acid: 2 } },
       { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.2, ground: 3 } },
     ],
   },
@@ -302,7 +316,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
       { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 } },
-      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 4.5 } },
+      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 4.5, acid: 1, siegeStun: 1 } },
     ],
   },
   totem: {
@@ -387,9 +401,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
   spore: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, fungus: 40, iron: 20 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 } },
+  pitfall: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 60, iron: 30 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 0, rearm: 0, pit: { minMaxHp: 300, root: 4, hpShare: 0.15, redig: 6 } } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;

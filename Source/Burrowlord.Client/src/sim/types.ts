@@ -34,7 +34,7 @@ export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
 
-export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid';
 export type DamageKind = 'physical' | 'magic';
 
 /** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */
@@ -86,6 +86,7 @@ export type BuildingKind =
   | 'tar'
   | 'vent'
   | 'spore'
+  | 'pitfall'
   | 'relay';
 
 export type TechId =
@@ -121,7 +122,8 @@ export type Activity =
   | 'fortify'
   | 'flee'
   | 'mend'
-  | 'fetch';
+  | 'fetch'
+  | 'redig';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -234,6 +236,8 @@ export interface Building {
   rebuildPaid?: boolean;
   /** A trap that went off: heroes know where it is and fight it. */
   revealed?: boolean;
+  /** A single-use trap that went off: it stays harmless until a Digling digs it out again. */
+  sprung?: boolean;
   /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */
