@@ -281,4 +281,10 @@ export interface Shot {
   toY: number;
   time: number;
   kind: 'bolt' | 'arrow' | 'heal';
+  /** The kind of tower that fired, so each tower family can look its own; unset for units' shots. */
+  tower?: BuildingKind;
+  /** Id of the building the shot leaves from; unset when it jumps on from a hero in a chain. */
+  source?: number;
+  /** Radius the hit spreads over, for the splash shown where it lands. */
+  splash?: number;
 }

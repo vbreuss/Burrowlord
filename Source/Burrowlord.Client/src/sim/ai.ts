@@ -381,7 +381,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     for (let k = 0; k < (attack.chain ?? 0); k++) {
       const next = g.units.find((o) => !struck.has(o) && enemy(o) && Math.hypot(o.x - last.x, o.y - last.y) <= CONFIG.chainJump);
       if (!next) break;
-      g.shots.push({ fromX: last.x, fromY: last.y, toX: next.x, toY: next.y, time: g.time, kind: 'bolt' });
+      g.shots.push({ fromX: last.x, fromY: last.y, toX: next.x, toY: next.y, time: g.time, kind: 'bolt', tower: b.kind });
       splashOrChain(next);
       struck.add(next);
       last = next;
@@ -390,7 +390,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
 }
 
 /** Priests standing in a Hush Totem's range cannot heal. */
-function silenced(g: Game, u: Unit): boolean {
+export function silenced(g: Game, u: Unit): boolean {
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 

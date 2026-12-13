@@ -36,6 +36,7 @@ export class Effects {
   private readonly particles: Particle[] = [];
   /** Dead particles kept for reuse, so steady emitters like lava embers allocate nothing. */
   private readonly spare: Particle[] = [];
+  private silence: THREE.SpriteMaterial | null = null;
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -90,6 +91,15 @@ export class Effects {
       p.color.setHex(color).multiplyScalar(0.8 + Math.random() * 0.4);
       this.particles.push(p);
     }
+  }
+
+  /** One material for every silenced unit's icon: healing crossed out. */
+  silenceMaterial(): THREE.SpriteMaterial {
+    return (this.silence ??= new THREE.SpriteMaterial({
+      map: this.texture('silence', () => drawSilence(() => (this.textures.get('silence')!.needsUpdate = true))),
+      depthTest: false,
+      transparent: true,
+    }));
   }
 
   floatText(text: string, color: string, x: number, y: number, z: number): void {
@@ -204,6 +214,30 @@ function drawText(text: string, color: string): HTMLCanvasElement {
   ctx.strokeText(text, 64, 34);
   ctx.fillStyle = color;
   ctx.fillText(text, 64, 34);
+  return c;
+}
+
+function drawSilence(loaded: () => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = 'rgba(40, 16, 60, 0.9)';
+  ctx.beginPath();
+  ctx.arc(32, 32, 28, 0, Math.PI * 2);
+  ctx.fill();
+  const image = new Image();
+  image.onload = () => {
+    ctx.drawImage(image, 14, 14, 36, 36);
+    ctx.strokeStyle = '#ff4a4a';
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(32, 32, 25, 0, Math.PI * 2);
+    ctx.moveTo(14, 14);
+    ctx.lineTo(50, 50);
+    ctx.stroke();
+    loaded();
+  };
+  image.src = iconUrl('heal', '#c8f0d0');
   return c;
 }
 
