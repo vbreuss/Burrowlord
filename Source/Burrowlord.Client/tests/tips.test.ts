@@ -152,6 +152,6 @@ describe('nudges', () => {
     expect(nudge('spellSlot').when(g)).toBe(true);
     g.slotSpell(2, 'cavein');
     expect(nudge('spellSlot').when(g)).toBe(false);
-    expect(nudge('grimoire').when(g), 'every spell has a slot').toBe(false);
+    expect(nudge('grimoire').when(g), 'the Unveil and the Reclaim are known from the second era but not slotted').toBe(true);
   });
 });

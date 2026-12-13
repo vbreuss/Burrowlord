@@ -28,7 +28,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
-export type SpellKind = 'bolt' | 'cavein' | 'snare';
+export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim';
 
 export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
 export type RelicKind = (typeof RELIC_KINDS)[number];
@@ -40,7 +40,7 @@ export type ChampionBuff = 'bulwark' | 'mending' | 'swift' | 'stormward' | 'hall
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted' | 'shielded' | 'purified';
 
-export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken' | 'unveiled';
 export type DamageKind = 'physical' | 'magic';
 /** What a hit or a burn is made of; a hero weak to it takes `CONFIG.weaknessMul` times the damage. */
 export type Element = 'fire' | 'poison' | 'lightning';

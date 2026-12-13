@@ -126,6 +126,8 @@ const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
 const SNARE_COLOR = 0x5a1a8a;
+const UNVEIL_COLOR = 0x80e0ff;
+const RECLAIM_COLOR = 0xffb040;
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
 const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
 /** Two wedges pressing in on a jammed hero from either side. */
@@ -1168,6 +1170,12 @@ export class GameRenderer {
           this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4 });
         } else if (e.spell === 'cavein') {
           this.effects.burst(e.x, 2.6, e.y, DUST_COLOR, { count: 40, speed: 1.6, up: -2, size: 0.25, life: 1, gravity: 6 });
+        } else if (e.spell === 'unveil') {
+          this.effects.ripple(e.x, e.y, this.game.spellStat('unveil', 'radius'), UNVEIL_COLOR, 1.2);
+          this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0 });
+        } else if (e.spell === 'reclaim') {
+          this.effects.ripple(e.x, e.y, this.game.spellStat('reclaim', 'radius'), RECLAIM_COLOR, 0.8);
+          this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2 });
         } else {
           this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0 });
           this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0 });

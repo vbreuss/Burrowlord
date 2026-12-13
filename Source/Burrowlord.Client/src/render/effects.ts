@@ -50,7 +50,7 @@ export class Effects {
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
-  private readonly pulses: { mesh: THREE.Mesh; age: number; radius: number }[] = [];
+  private readonly pulses: { mesh: THREE.Mesh; age: number; radius: number; life: number }[] = [];
   private readonly pulseGeometry = new THREE.RingGeometry(0.88, 1, 48);
   private readonly bubble: THREE.Sprite;
   private readonly textures = new Map<string, THREE.CanvasTexture>();
@@ -191,13 +191,18 @@ export class Effects {
 
   /** A Quake Drum's pulse: a ring racing out over the floor to the edge of its reach, with dust kicked up; a Drumroll's double beat is golden and dustier. */
   pulse(x: number, z: number, radius: number, strong: boolean): void {
-    const mesh = new THREE.Mesh(this.pulseGeometry, new THREE.MeshBasicMaterial({ color: strong ? 0xffd060 : 0xd0a070, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    this.ripple(x, z, radius, strong ? 0xffd060 : 0xd0a070);
+    this.burst(x, 0.1, z, 0x8a7060, { count: strong ? 32 : 14, speed: 2.4, up: 1.5, size: 0.12, life: 0.5, gravity: 4 });
+  }
+
+  /** A ring racing out over the floor to `radius` tiles and fading over `life` seconds. */
+  ripple(x: number, z: number, radius: number, color: number, life = PULSE_LIFE): void {
+    const mesh = new THREE.Mesh(this.pulseGeometry, new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     mesh.rotation.x = -Math.PI / 2;
     mesh.position.set(x * this.tile, 0.08, z * this.tile);
     mesh.raycast = () => {};
     this.group.add(mesh);
-    this.pulses.push({ mesh, age: 0, radius: radius * this.tile });
-    this.burst(x, 0.1, z, 0x8a7060, { count: strong ? 32 : 14, speed: 2.4, up: 1.5, size: 0.12, life: 0.5, gravity: 4 });
+    this.pulses.push({ mesh, age: 0, radius: radius * this.tile, life });
   }
 
   /** One material per look of the rank banner, shared by every tower showing it. */
@@ -288,7 +293,7 @@ export class Effects {
     for (let k = this.pulses.length - 1; k >= 0; k--) {
       const p = this.pulses[k];
       p.age += dt;
-      const t = Math.min(1, p.age / PULSE_LIFE);
+      const t = Math.min(1, p.age / p.life);
       p.mesh.scale.setScalar(p.radius * (0.15 + 0.85 * (1 - (1 - t) ** 2)));
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - t);
       if (t >= 1) {

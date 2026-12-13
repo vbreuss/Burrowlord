@@ -384,8 +384,8 @@ export const de: Strings = {
     },
     shadow: {
       name: 'Nyx, die Schattenkönigin',
-      trait: 'Unsichtbar: Niemand kann sie angreifen, solange kein gestähltes Abgrundauge und kein Wachposten sie enthüllt.',
-      buff: `Solange sie lebt, ist jeder Held ihrer Welle, der mehr als ${CHAMPIONS.shadow.buff.strength} Felder von deinem nächsten Turm entfernt ist, getarnt: Niemand kann ihn angreifen, solange kein gestähltes Abgrundauge und kein Wachposten ihn enthüllt. ${shaken}`,
+      trait: 'Unsichtbar: Niemand kann sie angreifen, solange kein gestähltes Abgrundauge, kein Wachposten und keine Entschleierung sie enthüllt.',
+      buff: `Solange sie lebt, ist jeder Held ihrer Welle, der mehr als ${CHAMPIONS.shadow.buff.strength} Felder von deinem nächsten Turm entfernt ist, getarnt: Niemand kann ihn angreifen, solange kein gestähltes Abgrundauge, kein Wachposten und keine Entschleierung ihn enthüllt. ${shaken}`,
       ability: 'Schleier der Nacht: Sobald sie fällt, ist ihre Welle wieder zu sehen.',
     },
   },
@@ -451,13 +451,17 @@ export const de: Strings = {
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
       `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen (Flieger entkommen), und die Helden müssen sich durch die neue Erde graben.`,
     snare: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, wird ${seconds} s lang festgehalten. Gefangene Helden schlagen weiter zu, was in ihrer Reichweite ist. Wirke sie vor ihnen, um sie auf dem Weg zu fangen.`,
+    unveil: (seconds, radius) =>
+      `Klicke auf offenen Boden: Jeder getarnte Held im Umkreis von ${radius} Feldern ist ${seconds} s lang enthüllt, wohin er auch geht, sodass deine Türme und Zauber ihn treffen können, als stünde ein Wachposten daneben.`,
+    reclaim: (seconds, radius) =>
+      `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, der einen Kernsplitter oder Beute trägt, wird ${seconds} s lang betäubt und lässt alles fallen; Beute geht sofort zurück in deine Lager. Danach fliegt jeder Kernsplitter, der in Reichweite liegt, sofort heim zum Kern. Rammböcke und Eisengolems schütteln die Betäubung ab, lassen aber trotzdem fallen, was sie tragen.`,
   },
   activities: {
     idle: 'untätig',
@@ -560,7 +564,7 @@ export const de: Strings = {
     spellSlotClosed: (era) => `Dieser Zauberplatz öffnet sich mit dem ${era}.`,
     boltTarget: 'Der Glutblitz muss einen Helden treffen.',
     caveinTarget: 'Ein Einsturz braucht freien Boden ohne Gebäude.',
-    snareTarget: 'Die Seelenschlinge muss auf offenen Boden gewirkt werden.',
+    groundTarget: (spell) => `Die ${spell} muss auf offenen Boden gewirkt werden.`,
     underConstruction: 'Es ist noch im Bau.',
     ruined: 'Es liegt in Trümmern, bis Gräberlinge es reparieren.',
     unpowered: 'Es hat keine Kraft.',
@@ -920,7 +924,7 @@ export const de: Strings = {
     waveWarnings: {
       unhurt: (heroes) => `Nichts, was du hast, kann diesen Helden schaden: ${heroes}. Bau einen Turm an ihrer Straße und bemanne ihn, oder bilde Kämpfer aus.`,
       flyersUnguarded: 'Flieger kommen, und kein Flugabwehrturm deckt ihre Straße.',
-      stealthUnrevealed: 'Die Schattenkönigin kommt: Deine Türme sehen weder sie noch die Helden um sie herum, solange kein Wachposten oder enthüllender Turm nahe ihrer Straße steht.',
+      stealthUnrevealed: 'Die Schattenkönigin kommt: Deine Türme sehen weder sie noch die Helden um sie herum, solange kein Wachposten oder enthüllender Turm nahe ihrer Straße steht und keine Entschleierung bereitliegt.',
       slowsWasted: 'Diese Welle ist unaufhaltsam: Deine bremsenden Türme und Teergruben bewirken nichts.',
     },
 

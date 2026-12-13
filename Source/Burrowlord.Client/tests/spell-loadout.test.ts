@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
-import { CONFIG, SPELLS } from '../src/sim/config';
+import { CONFIG, SPELL_KINDS, SPELLS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { restoreGame, serializeGame } from '../src/sim/save';
 import { makeGame, RICH, run, runUntil } from './helpers';
@@ -33,7 +33,7 @@ describe('spell slots', () => {
     const game = field();
     expect(game.loadout()).toEqual(['bolt', 'snare']);
     expect(game.knownSpells()).toEqual(['bolt', 'cavein', 'snare']);
-    expect(Object.values(SPELLS).every((s) => s.era === 1)).toBe(true);
+    expect(SPELL_KINDS.filter((k) => SPELLS[k].era === 1), 'the later spells come with later eras').toEqual(['bolt', 'cavein', 'snare']);
   });
 
   it('grow with the era: two, two, three, then four, each new slot opening empty and announced', () => {

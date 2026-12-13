@@ -53,7 +53,9 @@ export class Sfx {
         const v = this.voice('spell', 0.4, e.x, e.y);
         if (!v) return;
         this.burst(v, t, e.spell === 'cavein' ? 0.4 : 0.15, 0.4, 'lowpass', 6000);
-        this.sweep(v, 'square', e.spell === 'snare' ? 500 : 1400, e.spell === 'snare' ? 150 : 200, t, 0.3, 0.1);
+        if (e.spell === 'unveil') this.sweep(v, 'sine', 600, 1800, t, 0.5, 0.12);
+        else if (e.spell === 'reclaim') this.sweep(v, 'triangle', 1200, 300, t, 0.35, 0.14);
+        else this.sweep(v, 'square', e.spell === 'snare' ? 500 : 1400, e.spell === 'snare' ? 150 : 200, t, 0.3, 0.1);
         return;
       }
       case 'broke': {

@@ -106,9 +106,9 @@ export interface SpellDef {
   era: number;
   mana: number[];
   cooldown: number[];
-  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare. */
+  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil and of stun for the Reclaim. */
   power?: number[];
-  /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the Soul Snare. */
+  /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the others. */
   radius?: number[];
 }
 
@@ -116,9 +116,11 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
   bolt: { era: 1, mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
   cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4] },
   snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
+  unveil: { era: 2, mana: [15, 13, 10], cooldown: [20, 18, 15], power: [15, 18, 22], radius: [8, 9, 10] },
+  reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8] },
 };
 
-export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
@@ -193,6 +195,8 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   shroud: { stacking: 'refresh' },
   /** Strength is the share of speed lost. */
   shaken: { stacking: 'refresh' },
+  /** Seen through stealth, as if a Watch Post stood by. */
+  unveiled: { stacking: 'refresh' },
 };
 
 /** A creature's perk for the tower it mans: extra max HP share, max HP share repaired per second, extra attack speed share, extra range, and extra damage share of a heavy shot. */
