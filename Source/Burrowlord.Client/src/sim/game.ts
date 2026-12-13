@@ -1208,10 +1208,12 @@ export class Game {
     return magic ? raw * (1 - (UNIT_STATS[target.kind].ward ?? 0)) : Math.max(1, raw - this.armorOf(target));
   }
 
-/** A hero that reaches the Ember Core tears out a shard of it and runs for the portal; the Core only loses that HP if the shard gets through. */
+/** A hero that reaches the Ember Core tears out a shard of it and runs for the portal; the Core only loses that HP if the shard gets through. Once all of the Core is out in shards, latecomers leave empty-handed. */
   breach(u: Unit): void {
-    u.shard = UNIT_STATS[u.kind].breach ?? 0;
+    const left = Math.max(0, this.heart.hp - this.shardsAtLarge().amount);
+    u.shard = Math.min(UNIT_STATS[u.kind].breach ?? 0, left);
     this.flee(u);
+    if (!u.shard) return;
     this.effect({ type: 'breach', x: u.x, y: u.y });
     this.log(t().log.shardTorn(unitName(u), u.shard!, this.coreName()));
   }
