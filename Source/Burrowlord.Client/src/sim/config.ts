@@ -521,4 +521,6 @@ export const CONFIG = {
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,
+  /** Heroes walking faster than this count as fast in the trait icons. */
+  fastSpeed: 5,
 };

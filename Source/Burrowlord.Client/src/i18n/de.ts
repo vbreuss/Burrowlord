@@ -472,6 +472,8 @@ export const de: Strings = {
       first: { name: 'Vorderster', text: 'Beschießt zuerst Helden mit einem Splitter, die ihrem Portal am nächsten zuerst, danach die Helden, die dem Kern am nächsten sind.' },
       strongest: { name: 'Stärkster', text: 'Beschießt den Helden mit den meisten verbleibenden LP.' },
       weakest: { name: 'Schwächster', text: 'Beschießt den Helden mit den wenigsten verbleibenden LP, um ihn zu erledigen.' },
+      champion: { name: 'Champion', text: 'Beschießt zuerst Champions, dann den Helden mit den meisten verbleibenden LP.' },
+      flyers: { name: 'Flieger', text: 'Beschießt zuerst fliegende Helden, dann den Helden, der diesem Turm am nächsten ist.' },
     },
     targetHint: 'Klicken oder B drücken zum Wechseln. Bei Gleichstand der nächste Held.',
     socketRelic: 'Relikt einsetzen',
@@ -522,6 +524,27 @@ export const de: Strings = {
       minRange: (r) => `nicht näher als ${r}`,
       aura: 'wirkt auf alle in Reichweite',
       silence: 'verhindert Heilung',
+    },
+
+    heroTraits: {
+      armored: 'Gepanzert',
+      warded: 'Magiefest',
+      flying: 'Fliegend',
+      healer: 'Heiler',
+      siege: 'Belagerung',
+      fast: 'Schnell',
+      thief: 'Dieb',
+      tunneller: 'Tunnelgräber',
+      groups: 'Gruppen',
+    },
+    counters: {
+      strong: 'Stark gegen',
+      weak: 'Schwach gegen',
+      cantHit: 'Trifft nicht',
+    },
+    waveWarnings: {
+      flyersUnguarded: 'Flieger kommen, und kein Flugabwehrturm deckt ihre Straße.',
+      slowsWasted: 'Diese Welle ist unaufhaltsam: Deine bremsenden Türme und Teergruben bewirken nichts.',
     },
 
     requiresEra: (era) => `Erfordert den ${era}`,

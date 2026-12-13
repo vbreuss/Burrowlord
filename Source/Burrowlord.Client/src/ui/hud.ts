@@ -4,6 +4,7 @@ import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game, Status } from '../sim/game';
+import { heroTraits, towerCounters, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
@@ -15,7 +16,7 @@ import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { icon } from './icons';
 import { GestureTracker } from './gestures';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
+import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -106,6 +107,28 @@ function attackTraits(a: TowerAttack): string[] {
     a.aura ? tr.aura : '',
     a.silence ? tr.silence : '',
   ].filter(Boolean);
+}
+
+/** A hero kind's traits with their names; armor and ward carry their values. */
+function traitList(kind: UnitKind): string {
+  const s = UNIT_STATS[kind];
+  const names = t().hud.heroTraits;
+  const value = (tr: HeroTrait) => (tr === 'armored' ? ` ${s.armor}` : tr === 'warded' ? ` ${Math.round(s.ward! * 100)}%` : '');
+  return heroTraits(kind)
+    .map((tr) => `${TRAIT_ICON[tr]} ${names[tr]}${value(tr)}`)
+    .join(' · ');
+}
+
+function heroChip(kind: UnitKind): string {
+  return `<span class="mod" data-tip="hero:${kind}">${UNIT_ICON[kind]} ${heroTraits(kind).map((tr) => TRAIT_ICON[tr]).join('')}</span>`;
+}
+
+/** "Strong vs", "Weak vs" and "Can't hit", each only when it names something. */
+function counterParts(a: TowerAttack): string[] {
+  const tx = t().hud;
+  const c = towerCounters(a);
+  const part = (label: string, list: CounterTarget[]) => (list.length ? `${label}: ${list.map((x) => `${TRAIT_ICON[x]} ${tx.heroTraits[x]}`).join(', ')}` : '');
+  return [part(tx.counters.strong, c.strong), part(tx.counters.weak, c.weak), part(tx.counters.cantHit, c.cantHit)].filter(Boolean);
 }
 
 const own = (b: Building) => b.faction === 'keeper';
@@ -745,7 +768,7 @@ export class Hud {
       <h3 data-tip="c:about">${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ` <span class="dim">· ${tx.heroes}</span>`}</h3>
       <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
       ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
-      ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
+      ${def.attack ? '<div class="chips" data-c="tower"></div><div class="chips" data-c="counters"></div>' : ''}
       ${this.game.hasTargetMode(b) ? '<div class="row"><button class="btn" data-c="target" data-target="1" data-tip="c:target"></button></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
@@ -791,6 +814,8 @@ export class Hud {
         [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
       );
     }
+    const counters = part('counters');
+    if (counters) setHtml(counters, counterParts(game.towerAttack(b)!).map((c) => `<span class="chip tag">${c}</span>`).join(''));
     const target = part('target');
     if (target) setHtml(target, `${tx.target(tx.targetModes[b.target].name)} <kbd>B</kbd>`);
     const ruinLine = part('ruin');
@@ -971,15 +996,17 @@ export class Hud {
     const have = game.resources;
     const tx = t().hud;
     const warn = (text: string) => `<div class="warn">${text}</div>`;
+    if (kind === 'hero') return `<b>${t().units[id as UnitKind].name}</b><br>${traitList(id as UnitKind)}`;
     if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
       if (id === 'wave' && game.waves) {
         if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>${tx.lastWaveTitle}</b><br>${tx.lastWaveText}`;
         const w = game.waves.next;
-        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
+        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""} <span class="dim">${traitList(g.kind)}</span>`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
         const mods = w.modifiers.map((m) => `<br>${icon(m)} <b>${t().modifiers[m].name}</b> · ${t().modifiers[m].text}`).join('');
-        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}${mods}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
+        const warnings = waveWarnings(game, w).map((x) => warn(tx.waveWarnings[x])).join('');
+        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}${mods}${warnings}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
       }
       if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
@@ -1057,7 +1084,7 @@ export class Hud {
       const lock = buildLock(game, id as BuildingKind);
       const power = def.relay ? ` · ${icon('power')} ${tx.powerReach(def.relay.supply, def.relay.link)}` : '';
       const attack = def.attack
-        ? `<br><span class="dim">${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}</span>${names.branches ? `<br><span class="dim">${tx.specialisesInto(names.branches.map((br) => br.name))}</span>` : ''}`
+        ? `<br><span class="dim">${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}<br>${counterParts(def.attack).join(' · ')}</span>${names.branches ? `<br><span class="dim">${tx.specialisesInto(names.branches.map((br) => br.name))}</span>` : ''}`
         : '';
       return `<b>${names.name}</b><br>${names.text}${attack}<div class="cost">${formatCost(def.cost, have)} · ${icon('time')} ${def.buildTime}s${power}</div>${lock ? warn(lock) : ''}`;
     }
@@ -1129,8 +1156,10 @@ export class Hud {
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
     const when = w.sent > 0 && !w.resting(game) ? `<div class="counter">${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}</div>` : '';
-    const mods = next.modifiers.length ? `<div class="mods">${next.modifiers.map(modifierChip).join('')}</div>` : '';
-    setHtml(this.el.scoutBody, `${banner}${mods}<div class="heroes">${heroes}</div>${hint}${when}`);
+    const chips = [...next.modifiers.map(modifierChip), ...next.groups.filter((g) => heroTraits(g.kind).length).map((g) => heroChip(g.kind))];
+    const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
+    const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${tx.waveWarnings[x]}</div>`).join('');
+    setHtml(this.el.scoutBody, `${banner}${mods}${warnings}<div class="heroes">${heroes}</div>${hint}${when}`);
     setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 
@@ -1147,7 +1176,7 @@ export class Hud {
       const name = unitName(unit);
       const hp = tx.hpShort(Math.ceil(unit.hp), unit.maxHp);
       if (unit.faction === 'hero')
-        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}`;
+        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);
