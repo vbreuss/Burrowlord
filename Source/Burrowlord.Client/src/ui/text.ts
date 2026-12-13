@@ -67,6 +67,8 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   spore: icon('spore'),
   pitfall: icon('pitfall'),
   relay: icon('relay'),
+  shrine: icon('shrine'),
+  watch: icon('watch'),
 };
 
 export const UNIT_ICON: Record<UnitKind, string> = {

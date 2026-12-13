@@ -521,7 +521,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     })
     .sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (targets.length === 0) return;
-  b.cooldown = attack.cooldown;
+  b.cooldown = g.towerCooldown(b);
   const roots = !!attack.root && !b.rootTimer;
   if (roots) b.rootTimer = attack.rootEvery;
   const afflict = (u: Unit) => {
@@ -574,9 +574,23 @@ export function silenced(g: Game, u: Unit): boolean {
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
-/** Stealthy heroes can only be targeted while within the range of a working Abyssal Eye. */
+/** Stealthy heroes can only be targeted while within the range of a working Abyssal Eye or the reveal reach of a Watch Post. */
 export function revealed(g: Game, u: Unit): boolean {
-  return g.buildings.some((b) => b.kind === 'eye' && b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= g.towerRange(b));
+  const reach = (b: Building) => (b.kind === 'eye' ? g.towerRange(b) : (BUILDINGS[b.kind].watch?.reveal ?? -1));
+  return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= reach(b));
+}
+
+/** Every idle creature within rally reach of the Watch Post goes for the nearest thief within its reveal reach. */
+export function updateWatch(g: Game, b: Building): void {
+  const watch = BUILDINGS[b.kind].watch!;
+  const thieves = g.heroes().filter((h) => h.kind === 'thief' && g.distanceTo(h, b) <= watch.reveal);
+  if (thieves.length === 0) return;
+  for (const c of g.creatures()) {
+    if (c.activity !== 'idle' || c.attackTarget >= 0 || g.distanceTo(c, b) > watch.rally) continue;
+    const near = (h: Unit) => Math.hypot(h.x - c.x, h.y - c.y);
+    const thief = thieves.filter((h) => g.canHit(c, h)).sort((p, q) => near(p) - near(q))[0];
+    if (thief) c.attackTarget = thief.id;
+  }
 }
 
 /** Fires when a hero stands on the trap, which gives it away, then waits to re-arm. */

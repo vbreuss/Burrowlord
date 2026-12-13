@@ -220,7 +220,7 @@ describe('specialisation', () => {
     const targets = (a: TowerAttack) => (a.multi ?? 1) * (1 + (a.chain ?? 0));
     for (const kind of Object.keys(BUILDINGS) as BuildingKind[]) {
       const branches = BUILDINGS[kind].branches;
-      if (!branches) continue;
+      if (!branches || !BUILDINGS[kind].attack) continue;
       const tower = g.addBuilding(kind, 0, 0, true);
       tower.level = 2;
       const level2 = g.towerAttack(tower)!;

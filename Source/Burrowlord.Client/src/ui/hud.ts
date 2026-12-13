@@ -1200,9 +1200,11 @@ export class Hud {
       const choice = this.selectedBranch(Number(id));
       if (!b || !choice) return null;
       const text = t().buildings[b.kind].branches![Number(id)];
-      const after = { ...BUILDINGS[b.kind].attack!, ...choice.attack };
+      const base = BUILDINGS[b.kind].attack;
+      const after = base && { ...base, ...choice.attack };
       const lock = choice.era > game.era() ? warn(tx.requiresEra(t().eras[choice.era])) : b.level < 2 ? warn(tx.upgradeFirst) : '';
-      return `<b>${BRANCH_ICON[Number(id)]} ${text.name}</b><br>${text.text}<br><span class="dim">${tx.damageRange(after.damage, after.range)} · ${attackTraits(after).join(' · ')}</span><div class="cost">${formatCost(choice.cost, have)} · ${icon('time')} ${choice.time}s</div>${lock}`;
+      const stats = after ? `<br><span class="dim">${tx.damageRange(after.damage, after.range)} · ${attackTraits(after).join(' · ')}</span>` : '';
+      return `<b>${BRANCH_ICON[Number(id)]} ${text.name}</b><br>${text.text}${stats}<div class="cost">${formatCost(choice.cost, have)} · ${icon('time')} ${choice.time}s</div>${lock}`;
     }
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];

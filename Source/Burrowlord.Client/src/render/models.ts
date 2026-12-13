@@ -1955,6 +1955,43 @@ function pitfall(root: THREE.Group): BuildingModel {
   };
 }
 
+/** A stepped altar with a hovering ember, taller with each level; `flame` tells the specialisations apart. */
+function emberShrine(tiers: number, flame: number): MakeBuilding {
+  return (root) => {
+    base(root, 1, 0x2a1a14);
+    for (let k = 0; k < tiers; k++) box(root, 0, 0, 0.08 + k * 0.2, 0.8 - k * 0.18, 0.2, 0.8 - k * 0.18, stone(0x3a2c28));
+    const top = 0.08 + tiers * 0.2;
+    const show = rank(root, top + 0.02, 0.18);
+    const fire = lamp(root, 0, top + 0.3, 0, 0.12, flame, 3);
+    return {
+      root,
+      height: top + 0.5,
+      update(t, b) {
+        fire.position.y = top + 0.3 + Math.sin(t * 1.7) * 0.05;
+        fire.visible = b.built;
+        show(b);
+      },
+    };
+  };
+}
+
+/** A lookout on stilts with a lantern that swings as it keeps watch. */
+function watchPost(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a1a14);
+  for (const [x, z] of [[-0.3, -0.3], [0.3, -0.3], [-0.3, 0.3], [0.3, 0.3]]) cyl(root, x, z, 0.08, 1.1, 0.04, 0.04, mat(WOOD), 6);
+  box(root, 0, 0, 1.15, 0.8, 0.08, 0.8, mat(WOOD));
+  cyl(root, 0, 0, 1.4, 0.4, 0.55, 0, mat(0x3a2418), 4);
+  const lantern = lamp(root, 0, 1.3, 0, 0.07, 0xffc060, 2.5);
+  return {
+    root,
+    height: 1.8,
+    update(t, b) {
+      lantern.position.x = Math.sin(t * 1.3) * 0.08;
+      lantern.visible = b.built;
+    },
+  };
+}
+
 type MakeBuilding = (root: THREE.Group) => BuildingModel;
 
 /**
@@ -1984,6 +2021,8 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   archive: [archive, tieredArchive, forbiddenLibrary],
   forge: [forge, greatForge, abyssFoundry],
   portal: [portal],
+  shrine: [emberShrine(2, 0xffb030), emberShrine(3, 0xffb030), emberShrine(4, 0x60c0ff), emberShrine(4, 0xffd840)],
+  watch: [watchPost],
 };
 
 /**

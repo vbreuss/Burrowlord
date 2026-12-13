@@ -204,6 +204,18 @@ export interface Branch {
   time: number;
   era: number;
   attack: Partial<TowerAttack>;
+  shrine?: Partial<Shrine>;
+}
+
+/** What an Ember Shrine lends the powered towers within `range` of it; a tower takes the best of each from the Shrines around it, never their sum. */
+export interface Shrine {
+  range: number;
+  /** Share added to attack speed. */
+  haste: number;
+  /** Tiles added to range. */
+  reach: number;
+  /** Gold for every soul a hero killed within `range` is worth. */
+  plunder: number;
 }
 
 export interface UpgradeDef {
@@ -258,6 +270,9 @@ export interface BuildingDef {
   trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean; poison?: number; pit?: Pit };
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
+  shrine?: Shrine;
+  /** Reveals stealthy heroes within `reveal`; a thief coming that close sends the idle creatures within `rally` after it. */
+  watch?: { reveal: number; rally: number };
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -402,9 +417,24 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
   spore: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, fungus: 40, iron: 20 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 } },
   pitfall: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 60, iron: 30 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 0, rearm: 0, pit: { minMaxHp: 300, root: 4, hpShare: 0.15, redig: 6 } } },
+  shrine: {
+    faction: 'keeper',
+    size: 2,
+    hp: 400,
+    cost: { stone: 80, gold: 60, iron: 40 },
+    buildTime: 15,
+    era: 2,
+    shrine: { range: 6, haste: 0.15, reach: 0, plunder: 0 },
+    upgrades: [{ cost: { stone: 100, iron: 50 }, time: 25, era: 2 }],
+    branches: [
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, reach: 2 } },
+      { cost: { gold: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, plunder: 5 } },
+    ],
+  },
+  watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;
