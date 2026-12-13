@@ -34,7 +34,7 @@ export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
 
-export type StatusKind = 'slow' | 'root';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred';
 export type DamageKind = 'physical' | 'magic';
 
 /** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */

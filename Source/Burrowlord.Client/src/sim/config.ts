@@ -120,6 +120,9 @@ export type StatusRule = ({ stacking: 'strongest' } | { stacking: 'refresh' } | 
 export const STATUSES: Record<StatusKind, StatusRule> = {
   slow: { stacking: 'strongest' },
   root: { stacking: 'strongest' },
+  /** Strength is the damage multiplier, so a burn fed by tar keeps burning hotter when it is refreshed. */
+  fire: { stacking: 'strongest' },
+  tarred: { stacking: 'refresh' },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -147,6 +150,10 @@ export interface TowerAttack {
   aura?: boolean;
   /** Heroes in range cannot heal. */
   silence?: boolean;
+  /** Sets every hero it hits on fire. */
+  ignite?: boolean;
+  /** Seconds the tiles within its splash burn, setting heroes on foot alight. */
+  burningGround?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -198,7 +205,7 @@ export interface BuildingDef {
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
   /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow. */
-  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number };
+  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean };
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
 }
@@ -300,12 +307,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 30,
     era: 3,
     near: Tile.Lava,
-    attack: { damage: 60, range: 12, cooldown: 4, splash: 3 },
+    attack: { damage: 60, range: 12, cooldown: 4, splash: 3, ignite: true },
     garrison: 2,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     branches: [
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 } },
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 16, cooldown: 0.5, range: 9, splash: 0, magic: true } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 } },
     ],
   },
   prism: {
@@ -341,8 +348,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     ],
   },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
-  tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5 } },
-  vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 3, rearm: 10 } },
+  tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
+  vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
 };
 
 export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
@@ -534,6 +541,14 @@ export const CONFIG = {
   wardedWard: 0.3,
   /** Share of max HP a regenerating hero heals per second. */
   regeneratingRate: 0.01,
+  /** Damage a burning hero takes once a second, through armor and ward, and how long a fire lasts. */
+  burnDamage: 10,
+  burnTime: 3,
+  /** Once a second a burning hero sets the nearest hero within this many tiles alight. */
+  burnSpread: 1.5,
+  /** Seconds a hero stays tarred after leaving a Tar Pit, and how much harder a fire it catches meanwhile burns. */
+  tarredTime: 4,
+  tarredFireMul: 2,
   hastedSpeedMul: 1.2,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,

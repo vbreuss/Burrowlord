@@ -87,11 +87,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   magma: {
     name: 'Magma Cannon',
-    text: 'Must stand next to lava. Fires devastating molten shells into groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.',
+    text: `Must stand next to lava. Fires molten shells into groups and sets every hero hit on fire: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight, so it is strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.`,
     upgrades: ['Magma Battery'],
     branches: [
       { name: 'Eruption', text: 'Huge molten blasts.' },
-      { name: 'Flame Jet', text: 'A constant stream of fire that melts through armor.' },
+      { name: 'Lava Flow', text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
     ],
   },
   prism: {
@@ -113,8 +113,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     ],
   },
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
-  tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s.` },
-  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it. Bursts into flame, burning every hero within ${BUILDINGS.vent.trap!.radius} tiles. Slow to re-arm.` },
+  tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s and stay tarred for ${CONFIG.tarredTime}s after leaving: the next fire they catch burns away the tar and does ${CONFIG.tarredFireMul}× damage.` },
+  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm.` },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
