@@ -11,7 +11,7 @@ export interface Objective {
   focus(g: Game): { x: number; y: number } | null;
 }
 
-export const DIG_GOAL = 48;
+export const DIG_GOAL = 50;
 /** How close to the heroes' road a Bone Tower must stand to count as guarding it. */
 const ROAD_REACH = 6;
 

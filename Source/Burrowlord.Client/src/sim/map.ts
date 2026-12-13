@@ -64,9 +64,6 @@ export const HEART_POS = { x: 12, y: 76 };
 export const PORTAL_POS = { x: 76, y: 14 };
 /** Crystal, the era-III resource, only forms this far from the Core. */
 export const CRYSTAL_MIN_DISTANCE = 36;
-/** The map is laid out in cells this many tiles wide, so caverns, veins and the road keep their bulk while buildings snap to single tiles. */
-const CELL = 2;
-const CELLS = MAP_SIZE / CELL;
 
 /** Blows every tile up into a square `factor` tiles wide; buildings keep their corner. */
 export function upscale(map: MapData, factor: number): MapData {
@@ -76,93 +73,89 @@ export function upscale(map: MapData, factor: number): MapData {
 }
 
 export function generateMap(seed: number): MapData {
-  return upscale(layOutCells(seed), CELL);
-}
-
-function layOutCells(seed: number): MapData {
   const rng = createRng(seed);
-  const heartCell = { x: HEART_POS.x / CELL, y: HEART_POS.y / CELL };
-  const portalCell = { x: PORTAL_POS.x / CELL, y: PORTAL_POS.y / CELL };
-  const grid = new Grid(CELLS, CELLS);
-  const interior = (x: number, y: number) => x > 0 && y > 0 && x < CELLS - 1 && y < CELLS - 1;
+  const grid = new Grid(MAP_SIZE, MAP_SIZE);
+  const interior = (x: number, y: number) => x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1;
   const set = (x: number, y: number, t: Tile) => {
     if (interior(x, y)) grid.tiles[grid.idx(x, y)] = t;
   };
-  for (let y = 0; y < CELLS; y++) {
-    for (let x = 0; x < CELLS; x++) grid.tiles[grid.idx(x, y)] = interior(x, y) ? Tile.Rock : Tile.Bedrock;
+  for (let y = 0; y < MAP_SIZE; y++) {
+    for (let x = 0; x < MAP_SIZE; x++) grid.tiles[grid.idx(x, y)] = interior(x, y) ? Tile.Rock : Tile.Bedrock;
   }
 
-  const heartCenter = { x: heartCell.x + 1, y: heartCell.y + 1 };
+  const heartCenter = { x: HEART_POS.x + 3, y: HEART_POS.y + 3 };
   const nearPlayer = (x: number, y: number, r: number) => Math.abs(x - heartCenter.x) <= r && Math.abs(y - heartCenter.y) <= r;
-  const portalCenter = { x: portalCell.x + 1, y: portalCell.y + 1 };
-  const nearHeroes = (x: number, y: number, r: number) => Math.abs(x - portalCenter.x) <= r + 4 && Math.abs(y - portalCenter.y) <= r + 4;
-  const randomSpot = () => ({ x: 3 + Math.floor(rng() * (CELLS - 6)), y: 3 + Math.floor(rng() * (CELLS - 6)) });
+  const portalCenter = { x: PORTAL_POS.x + 3, y: PORTAL_POS.y + 3 };
+  const nearHeroes = (x: number, y: number, r: number) => Math.abs(x - portalCenter.x) <= r + 8 && Math.abs(y - portalCenter.y) <= r + 8;
+  const randomSpot = () => ({ x: 6 + Math.floor(rng() * (MAP_SIZE - 12)), y: 6 + Math.floor(rng() * (MAP_SIZE - 12)) });
 
   for (let k = 0; k < 10; k++) {
     const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 7) && !nearHeroes(p.x, p.y, 3)) randomWalk(grid, rng, p.x, p.y, 7, Tile.Bedrock);
+    if (!nearPlayer(p.x, p.y, 14) && !nearHeroes(p.x, p.y, 6)) randomWalk(grid, rng, p.x, p.y, 14, Tile.Bedrock);
   }
   for (let k = 0; k < 12; k++) {
     const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 9) && !nearHeroes(p.x, p.y, 3)) randomWalk(grid, rng, p.x, p.y, 20 + Math.floor(rng() * 25), Tile.Floor);
+    if (!nearPlayer(p.x, p.y, 18) && !nearHeroes(p.x, p.y, 6)) randomWalk(grid, rng, p.x, p.y, 40 + Math.floor(rng() * 50), Tile.Floor);
   }
   for (let k = 0; k < 16; k++) {
     const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 4) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 6), Tile.Gold);
+    if (!nearPlayer(p.x, p.y, 8) && !nearHeroes(p.x, p.y, 2)) randomWalk(grid, rng, p.x, p.y, 6 + Math.floor(rng() * 12), Tile.Gold);
   }
   for (let k = 0; k < 10; k++) {
     const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 1)) randomWalk(grid, rng, p.x, p.y, 3 + Math.floor(rng() * 4), Tile.Iron);
+    if (!nearPlayer(p.x, p.y, 12) && !nearHeroes(p.x, p.y, 2)) randomWalk(grid, rng, p.x, p.y, 6 + Math.floor(rng() * 8), Tile.Iron);
   }
   for (let k = 0; k < 8; k++) {
     const p = randomSpot();
-    if (!nearPlayer(p.x, p.y, 6) && !nearHeroes(p.x, p.y, 2)) randomWalk(grid, rng, p.x, p.y, 10 + Math.floor(rng() * 12), Tile.Granite);
+    if (!nearPlayer(p.x, p.y, 12) && !nearHeroes(p.x, p.y, 4)) randomWalk(grid, rng, p.x, p.y, 20 + Math.floor(rng() * 24), Tile.Granite);
   }
   const features: [Tile, number, number][] = [
-    [Tile.Lava, 4, 12],
-    [Tile.Water, 4, 12],
-    [Tile.Chasm, 4, 8],
+    [Tile.Lava, 4, 24],
+    [Tile.Water, 4, 24],
+    [Tile.Chasm, 4, 16],
   ];
   for (const [tile, count, length] of features) {
     for (let k = 0; k < count; k++) {
       const p = randomSpot();
-      if (!nearPlayer(p.x, p.y, 9) && !nearHeroes(p.x, p.y, 3)) flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
+      if (!nearPlayer(p.x, p.y, 18) && !nearHeroes(p.x, p.y, 6)) flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
     }
   }
+  const nearWater = (x: number, y: number) =>
+    grid.tilesInRect(x - 2, y - 2, x + 2, y + 2).some((n) => grid.tiles[n] === Tile.Water && Math.abs(grid.x(n) - x) + Math.abs(grid.y(n) - y) <= 2);
   for (let i = 0; i < grid.size; i++) {
     const x = grid.x(i);
     const y = grid.y(i);
-    const shore = grid.tiles[i] !== Tile.Water && grid.neighbors4(i).some((n) => grid.tiles[n] === Tile.Water);
-    if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 8)) grid.tiles[i] = Tile.Mud;
+    const shore = grid.tiles[i] !== Tile.Water && nearWater(x, y);
+    if (shore && (grid.tiles[i] === Tile.Floor || grid.tiles[i] === Tile.Rock) && rng() < 0.6 && !nearPlayer(x, y, 16)) grid.tiles[i] = Tile.Mud;
   }
   const lane: { x: number; y: number }[] = [];
-  carveLane(rng, portalCenter, { x: heartCenter.x + 5, y: heartCenter.y - 3 }, (x, y, t) => {
+  carveLane(rng, portalCenter, { x: heartCenter.x + 10, y: heartCenter.y - 6 }, (x, y, t) => {
     lane.push({ x, y });
     set(x, y, t);
   });
   // Crystal hugs the far stretch of the heroes' road, so mining it means working where the raids pass.
-  const farLane = lane.filter((p) => Math.hypot(p.x - heartCenter.x, p.y - heartCenter.y) > CRYSTAL_MIN_DISTANCE / CELL && !nearHeroes(p.x, p.y, 1));
+  const farLane = lane.filter((p) => Math.hypot(p.x - heartCenter.x, p.y - heartCenter.y) > CRYSTAL_MIN_DISTANCE && !nearHeroes(p.x, p.y, 2));
   for (let k = 0; k < 7 && farLane.length > 0; k++) {
     const p = farLane[Math.floor(rng() * farLane.length)];
     const angle = rng() * Math.PI * 2;
-    const reach = 2 + rng() * 2;
-    randomWalk(grid, rng, Math.round(Math.min(CELLS - 2, Math.max(1, p.x + Math.cos(angle) * reach))), Math.round(Math.min(CELLS - 2, Math.max(1, p.y + Math.sin(angle) * reach))), 3 + Math.floor(rng() * 4), Tile.Crystal);
+    const reach = 4 + rng() * 4;
+    randomWalk(grid, rng, Math.round(p.x + Math.cos(angle) * reach), Math.round(p.y + Math.sin(angle) * reach), 6 + Math.floor(rng() * 8), Tile.Crystal);
   }
-  for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
-  for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 11, Tile.Iron);
+  for (let dy = -3; dy <= 2; dy++) for (let dx = 0; dx <= 1; dx++) set(heartCenter.x + 12 + dx, heartCenter.y + dy, Tile.Gold);
+  for (let dx = -3; dx <= 2; dx++) for (let dy = 0; dy <= 1; dy++) set(heartCenter.x + dx, heartCenter.y - 22 + dy, Tile.Iron);
 
-  for (let dy = -5; dy <= 5; dy++) {
-    for (let dx = -5; dx <= 5; dx++) {
-      if (Math.abs(dx) + Math.abs(dy) <= 8) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
+  for (let dy = -11; dy <= 10; dy++) {
+    for (let dx = -11; dx <= 10; dx++) {
+      if (Math.abs(dx + 0.5) + Math.abs(dy + 0.5) <= 17) set(heartCenter.x + dx, heartCenter.y + dy, Tile.Floor);
     }
   }
-  carveDisc(portalCenter.x, portalCenter.y, 3.5, set);
+  carveDisc(portalCenter.x, portalCenter.y, 7, set);
 
   return {
     grid,
     buildings: [
-      { kind: 'heart', ...heartCell },
-      { kind: 'portal', ...portalCell },
+      { kind: 'heart', ...HEART_POS },
+      { kind: 'portal', ...PORTAL_POS },
     ],
   };
 }
@@ -179,13 +172,13 @@ function carveDisc(x: number, y: number, r: number, set: (x: number, y: number, 
  * the goal, so the road is as short as any tunnel and heroes stay on it instead of digging shortcuts.
  */
 export function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: number; y: number }, set: (x: number, y: number, t: Tile) => void): void {
-  const freq = 0.07 + rng() * 0.08;
+  const freq = 0.035 + rng() * 0.04;
   const phase = rng() * Math.PI * 2;
-  let radius = 1;
+  let radius = 2;
   let { x, y } = from;
   for (let step = 0; x !== to.x || y !== to.y; step++) {
-    radius = Math.min(1.8, Math.max(0.8, radius + (rng() - 0.5) * 0.4));
-    carveDisc(x, y, rng() < 0.03 ? radius + 1 : radius, set);
+    radius = Math.min(3.6, Math.max(1.6, radius + (rng() - 0.5) * 0.4));
+    carveDisc(x, y, rng() < 0.015 ? radius + 2 : radius, set);
     const rx = Math.abs(to.x - x);
     const ry = Math.abs(to.y - y);
     const pX = Math.min(0.95, Math.max(0.05, rx / (rx + ry) + 0.45 * Math.sin(phase + step * freq)));
@@ -197,21 +190,25 @@ export function carveLane(rng: Rng, from: { x: number; y: number }, to: { x: num
 
 /** Like a random walk, but also spreads over open floor: lakes, lava flows and chasms cut through caves too. */
 function flood(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: Tile): void {
-  for (let s = 0; s < steps; s++) {
-    const i = grid.idx(x, y);
+  walk(grid, rng, x, y, steps, (i) => {
     if (grid.tiles[i] === Tile.Rock || grid.tiles[i] === Tile.Floor) grid.tiles[i] = tile;
-    const dir = Math.floor(rng() * 4);
-    x = Math.min(CELLS - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
-    y = Math.min(CELLS - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
-  }
+  });
 }
 
 function randomWalk(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: Tile): void {
-  for (let s = 0; s < steps; s++) {
-    const i = grid.idx(x, y);
+  walk(grid, rng, x, y, steps, (i) => {
     if (grid.tiles[i] === Tile.Rock) grid.tiles[i] = tile;
+  });
+}
+
+/** Wanders a tile at a time with a brush two tiles wide, so veins and caves keep their bulk without snapping to a coarse grid. */
+function walk(grid: Grid, rng: Rng, x: number, y: number, steps: number, paint: (i: number) => void): void {
+  x = Math.min(grid.width - 3, Math.max(1, x));
+  y = Math.min(grid.height - 3, Math.max(1, y));
+  for (let s = 0; s < steps; s++) {
+    for (const i of grid.tilesInRect(x, y, x + 1, y + 1)) paint(i);
     const dir = Math.floor(rng() * 4);
-    x = Math.min(CELLS - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
-    y = Math.min(CELLS - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
+    x = Math.min(grid.width - 3, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
+    y = Math.min(grid.height - 3, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
   }
 }
