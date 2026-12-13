@@ -146,6 +146,28 @@ describe('generateMap', () => {
     }
   });
 
+  it('gives every map granite with room for a Quake Drum beside it, which Diglings can dig their way to from the Core', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { grid } = generateMap(seed);
+      const start = grid.idx(HEART_POS.x + 3, HEART_POS.y + 3);
+      const reached = new Set([start]);
+      for (const queue = [start]; queue.length > 0; ) {
+        for (const n of grid.neighbors4(queue.pop()!)) {
+          if (reached.has(n) || !(grid.isWalkable(n) || grid.isDiggable(n))) continue;
+          reached.add(n);
+          queue.push(n);
+        }
+      }
+      const room = (i: number) => reached.has(i) && (grid.tiles[i] === Tile.Rock || grid.tiles[i] === Tile.Floor);
+      const spot = [...reached].some((i) => {
+        const [x, y] = [grid.x(i), grid.y(i)];
+        const footprint = grid.tilesInRect(x, y, x + 1, y + 1);
+        return footprint.length === 4 && footprint.every(room) && grid.tilesInRect(x - 1, y - 1, x + 2, y + 2).some((n) => grid.tiles[n] === Tile.Granite);
+      });
+      expect(spot, `seed ${seed}`).toBe(true);
+    }
+  });
+
   it('keeps the hero road narrow on average', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const carved = new Set<string>();

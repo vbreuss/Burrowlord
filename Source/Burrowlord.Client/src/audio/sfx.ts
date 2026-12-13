@@ -3,12 +3,13 @@ import type { BuildingKind, GameEffect, Resource } from '../sim/types';
 import { midiToFreq } from './composer';
 import { placeSound, VoiceLimiter, type Hearing } from './mix';
 
-type FireSound = 'twang' | 'hum' | 'thump' | 'whoosh' | 'roar' | 'zing' | 'zap' | 'rail';
+type FireSound = 'twang' | 'hum' | 'thump' | 'boom' | 'whoosh' | 'roar' | 'zing' | 'zap' | 'rail';
 
 const FIRE_SOUND: Partial<Record<BuildingKind, FireSound>> = {
   bonetower: 'twang',
   hextower: 'hum',
   mortar: 'thump',
+  drum: 'boom',
   magma: 'whoosh',
   flue: 'roar',
   geyser: 'whoosh',
@@ -73,6 +74,9 @@ export class Sfx {
       }
       case 'strike':
         if (e.tower) this.fire(e.tower, e.x, e.y, t);
+        return;
+      case 'pulse':
+        this.fire('drum', e.x, e.y, t);
         return;
       case 'awakening': {
         const v = this.voice('awakening', 0.9, e.x, e.y);
@@ -195,6 +199,11 @@ export class Sfx {
       case 'thump':
         this.sweep(v, 'sine', 120, 40, t, 0.35, 0.35, 600);
         this.burst(v, t, 0.2, 0.2, 'lowpass', 400);
+        return;
+      case 'boom':
+        this.sweep(v, 'sine', 75, 32, t, 0.6, 0.5, 300);
+        this.sweep(v, 'triangle', 150, 60, t, 0.12, 0.15, 500);
+        this.burst(v, t, 0.3, 0.25, 'lowpass', 220);
         return;
       case 'whoosh':
         this.burst(v, t, 0.4, 0.25, 'bandpass', 400, 1800, 0.08);

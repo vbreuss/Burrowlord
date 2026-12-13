@@ -100,6 +100,7 @@ export type BuildingKind =
   | 'hextower'
   | 'mortar'
   | 'totem'
+  | 'drum'
   | 'geyser'
   | 'magma'
   | 'flue'
@@ -357,6 +358,8 @@ export type GameEffect =
   | { type: 'breath'; tower: BuildingKind; x: number; y: number; aim: number; cone: number; range: number; element?: Element }
   /** An Ancient tower of kind `tower` let its awakening loose at x/y. */
   | { type: 'awakening'; tower: BuildingKind; x: number; y: number }
+  /** A Quake Drum's pulse rang out from x/y over `radius` tiles; `strong` for a Drumroll's double beat. */
+  | { type: 'pulse'; x: number; y: number; radius: number; strong: boolean }
   /** The unit `target` shrugged off an effect it is immune to. */
   | { type: 'immune'; target: number; x: number; y: number }
   /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */

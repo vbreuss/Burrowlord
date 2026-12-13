@@ -1,7 +1,7 @@
 import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
+import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, quake, regenerates, statusStrength } from './status';
 import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type StatusKind, type Unit, type UnitKind } from './types';
 
 function boost(g: Game, u: Unit): number {
@@ -588,7 +588,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
-    targets.forEach(afflict);
+    if (attack.damage > 0) pulse(g, b, targets, afflict);
+    else targets.forEach(afflict);
     return;
   }
   const victims = new Set<Unit>();
@@ -702,6 +703,34 @@ function spit(g: Game, b: Building, u: Unit, attack: TowerAttack): void {
   if (!attack.fear) return;
   frighten(g, u, attack.fear);
   g.claim(u, 'fear', b.id);
+}
+
+/**
+ * A Quake Drum's pulse: every hero in reach takes the tower's damage, the nearest also the crew's share, and a quake stuns them and wipes out their digging.
+ * Drumroll makes every `beat.every`th pulse `beat.mul` times as strong.
+ */
+function pulse(g: Game, b: Building, targets: Unit[], afflict: (u: Unit) => void): void {
+  const attack = g.towerAttack(b)!;
+  const beat = g.towerAwakening(b)?.beat;
+  b.shots = (b.shots ?? 0) + 1;
+  const strong = !!beat && b.shots % beat.every === 0;
+  const mul = strong ? beat.mul : 1;
+  const heavy = g.heavyShotMul(b);
+  const from = g.center(b);
+  g.effect({ type: 'pulse', ...from, radius: g.towerRange(b), strong });
+  if (strong) g.effect({ type: 'awakening', tower: b.kind, ...from });
+  targets.forEach((u, k) => {
+    const primary = k === 0;
+    const power = mul * (primary ? heavy : 1);
+    (u.struckBy ??= new Map()).set(b.id, g.time);
+    g.land(u, g.towerDamage(b, primary) * power, g.towerDamage(b, primary, u) * power, g.towerShotMagic(b, primary), 1, attackElement(attack), b);
+    afflict(u);
+    if (!attack.quake) return;
+    quake(u, attack.quake * mul);
+    u.digProgress = 0;
+    if (u.jam) u.jam.progress = 0;
+  });
+  g.creditKills(b, targets.filter((u) => u.dead).length);
 }
 
 /** Frenzy: every shot in a row cuts the cooldown further; the moment it reaches full speed shows. */

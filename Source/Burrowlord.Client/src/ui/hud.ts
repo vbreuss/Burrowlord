@@ -151,6 +151,7 @@ function attackTraits(a: TowerAttack): string[] {
     a.slow ? tr.slow(a.slow) : '',
     a.root ? tr.root(a.root) : '',
     a.stun ? tr.stun(a.stun) : '',
+    a.quake ? tr.quake(a.quake) : '',
     a.wet ? tr.wet(a.wet) : '',
     a.minRange ? tr.minRange(a.minRange) : '',
     a.aura ? tr.aura : '',

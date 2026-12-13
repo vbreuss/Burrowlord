@@ -1583,6 +1583,121 @@ function hushTotem(root: THREE.Group): BuildingModel {
   };
 }
 
+const HIDE = 0xc8a878;
+
+/** A drum standing at `y0`: a wooden shell with iron hoops, a hide head and lacing down its side. Returns the head, so it can kick. */
+function drumShell(root: THREE.Group, y0: number, r: number, h: number, shell: number): THREE.Mesh {
+  cyl(root, 0, 0, y0, h, r * 0.92, r, mat(shell, { roughness: 0.8 }), 14);
+  for (const y of [y0 + 0.04, y0 + h - 0.04]) ring(root, 0, y, 0, r + 0.01, metal(0x3a3a40), 0.022);
+  for (const [x, z] of around(8, r + 0.005)) rod(root, [x, y0 + 0.06, z], [x * 0.94, y0 + h - 0.06, z * 0.94], 0.008, mat(HIDE));
+  return cyl(root, 0, 0, y0 + h, 0.03, r * 0.98, r * 0.98, mat(HIDE, { roughness: 0.95 }), 14);
+}
+
+/** Kicks the drum head down and back up each time the tower's cooldown restarts, that is on every pulse. */
+function drumBeat(head: THREE.Mesh, mallets?: THREE.Object3D): (t: number, b: Building) => void {
+  let last = 0;
+  let struck = -Infinity;
+  const y = head.position.y;
+  return (t, b) => {
+    if (b.cooldown > last + 0.5) struck = t;
+    last = b.cooldown;
+    const k = Math.max(0, 1 - (t - struck) / 0.3);
+    head.position.y = y - 0.04 * k;
+    if (mallets) mallets.rotation.x = -0.5 + 0.5 * (1 - k);
+  };
+}
+
+function drumPost(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a2622);
+  for (const [x, z] of around(3, 0.28, 0.4)) box(root, x, z, 0.08, 0.16, 0.12, 0.16, stone(0x6a6460));
+  const head = drumShell(root, 0.2, 0.3, 0.38, WOOD);
+  const show = rank(root, 0.72);
+  const beat = drumBeat(head);
+  return {
+    root,
+    height: 0.75,
+    update(t, b) {
+      beat(t, b);
+      show(b);
+    },
+  };
+}
+
+function warDrum(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a2622);
+  cyl(root, 0, 0, 0.08, 0.2, 0.44, 0.4, stone(0x5a5450), 10);
+  const head = drumShell(root, 0.28, 0.38, 0.55, 0x5a3424);
+  for (const [x, z] of around(4, 0.36, Math.PI / 4)) spike(root, [x, 0.6, z], [x * 1.3, 0.95, z * 1.3], 0.04, mat(HORN));
+  const mallets = add(root, new THREE.Group());
+  mallets.position.set(0, 0.95, 0.1);
+  for (const x of [-0.15, 0.15]) {
+    rod(mallets, [x, 0, 0], [x * 1.4, 0.32, 0.12], 0.018, mat(WOOD));
+    ball(mallets, x * 1.4, 0.34, 0.13, 0.05, mat(HIDE));
+  }
+  const show = rank(root, 1.05, 0.26);
+  const beat = drumBeat(head, mallets);
+  return {
+    root,
+    height: 1.35,
+    update(t, b) {
+      beat(t, b);
+      show(b);
+    },
+  };
+}
+
+/** Quake: a heavy drum sunk into cracked granite, glowing where the stone splits, with a stone hammer hung above it. */
+function quakeDrum(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x221e1c);
+  for (const [x, z] of around(6, 0.38)) box(root, x, z, 0.08, 0.2, 0.18 + Math.abs(x) * 0.2, 0.2, stone(0x5a5654));
+  for (const a of [0.3, 2.2, 4.1]) rod(root, [0, 0.09, 0], [Math.cos(a) * 0.46, 0.09, Math.sin(a) * 0.46], 0.015, glow(0xff8030, 2));
+  const head = drumShell(root, 0.16, 0.36, 0.5, 0x3a2418);
+  for (const x of [-0.4, 0.4]) box(root, x, 0, 0.08, 0.1, 1.3, 0.1, stone(0x4a4644));
+  box(root, 0, 0, 1.38, 0.92, 0.1, 0.12, stone(0x4a4644));
+  const hammer = add(root, new THREE.Group());
+  hammer.position.y = 1.38;
+  rod(hammer, [0, 0, 0], [0, -0.45, 0], 0.025, mat(WOOD));
+  box(hammer, 0, 0, -0.62, 0.3, 0.18, 0.22, stone(0x6a6460));
+  const show = rank(root, 1.5, 0.26);
+  const beat = drumBeat(head);
+  let last = 0;
+  let struck = -Infinity;
+  return {
+    root,
+    height: 1.55,
+    update(t, b) {
+      beat(t, b);
+      if (b.cooldown > last + 0.5) struck = t;
+      last = b.cooldown;
+      hammer.position.y = 1.38 + 0.12 * Math.min(1, (t - struck) / 0.6);
+      show(b);
+    },
+  };
+}
+
+/** Bone Burst: a drum caged in ribs, a skull on its front, beaten with thigh bones. */
+function boneBurstDrum(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a2622);
+  cyl(root, 0, 0, 0.08, 0.16, 0.44, 0.42, stone(0x5a5450), 10);
+  const head = drumShell(root, 0.24, 0.36, 0.55, 0x4a2c20);
+  for (const [x, z] of around(6, 0.42)) boneRod(root, [x, 0.24, z], [x * 0.6, 1.45, z * 0.6], 0.022);
+  ball(root, 0, 0.55, 0.38, 0.11, mat(BONE));
+  eyes(root, 0.58, 0.48, 0.04, 0.025, 0xff6040);
+  const mallets = add(root, new THREE.Group());
+  mallets.position.set(0, 1.0, 0.1);
+  for (const x of [-0.16, 0.16]) boneRod(mallets, [x, 0, 0], [x * 1.4, 0.35, 0.12], 0.024);
+  const show = rank(root, 1.25, 0.26);
+  const beat = drumBeat(head, mallets);
+  return {
+    root,
+    height: 1.55,
+    update(t, b) {
+      beat(t, b);
+      show(b);
+    },
+  };
+}
+
 /** The geyser's water column, surging up and down. */
 function spout(root: THREE.Group, y0: number, min: number, range: number, rb: number, rt: number): (t: number) => void {
   const water = add(
@@ -2269,6 +2384,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   hextower: [hexStone, greaterHex, curseSpire, soulSiphon],
   mortar: [sporePot, heavyMortar, plagueMortar, boulderThrower],
   totem: [gloomPost, deepGloom, dreadTotem, hushTotem],
+  drum: [drumPost, warDrum, quakeDrum, boneBurstDrum],
   geyser: [spring, greatGeyser, steamVent, whirlpool],
   flue: [wyrmFlue(0.8, 0xff7020, 0x4a3024, false), wyrmFlue(1.2, 0xff7020, 0x4a3024, true), wyrmFlue(1.5, 0xffb030, 0x3a2418, true), wyrmFlue(1.5, 0x90d040, 0x34402a, true)],
   magma: [lavaKiln, magmaBattery, eruption, flameJet],

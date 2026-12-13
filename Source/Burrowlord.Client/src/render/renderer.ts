@@ -1107,6 +1107,9 @@ export class GameRenderer {
         this.effects.breath(e.x, e.y, e.aim, e.cone, e.range, color, core);
         return;
       }
+      case 'pulse':
+        this.effects.pulse(e.x, e.y, e.radius, e.strong);
+        return;
       case 'awakening':
         this.effects.awaken(e.x, e.y, AWAKENING_COLOR);
         this.effects.floatText(t().buildings[e.tower].awakening?.name ?? '', `#${AWAKENING_COLOR.toString(16)}`, e.x, 2, e.y);

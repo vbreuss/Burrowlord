@@ -7,14 +7,17 @@ export function immunities(u: Unit): Immunity[] {
   return u.modifiers?.includes('purified') && !own.includes('poison') ? [...own, 'poison'] : own;
 }
 
-/** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. A running fear is not extended, so overlapping Totems cannot chain it. A `piercing` source ignores the hero's immunities. */
-export function accepts(u: Unit, kind: StatusKind, piercing = false): boolean {
+/**
+ * The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. A running fear is not extended, so overlapping Totems cannot chain it.
+ * A `piercing` source ignores the hero's immunities; a `quake` is no lightning, so champion buffs, which switch off a kind of defence, do not hold it off.
+ */
+export function accepts(u: Unit, kind: StatusKind, piercing = false, quake = false): boolean {
   if (!piercing && immunities(u).includes(kind)) return false;
   if (kind === 'slow' && u.modifiers?.includes('unslowable')) return false;
   if (kind === 'fire' && isWet(u)) return false;
   if (kind === 'grounded' && (!UNIT_STATS[u.kind].flying || hasStatus(u, 'grounded'))) return false;
   if (kind === 'fear' && (u.champion || hasStatus(u, 'fear'))) return false;
-  if (Object.values(CHAMPIONS).some((c) => c.buff.immune?.includes(kind) && hasStatus(u, c.buff.status))) return false;
+  if (!quake && Object.values(CHAMPIONS).some((c) => c.buff.immune?.includes(kind) && hasStatus(u, c.buff.status))) return false;
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 
@@ -24,8 +27,8 @@ export function weakness(u: Unit, element: Element): number {
 }
 
 /** Whether the unit turns the status away, marking it for the Immune feedback when its immunities are the reason. */
-function refuses(u: Unit, kind: StatusKind, piercing = false): boolean {
-  if (accepts(u, kind, piercing)) return false;
+function refuses(u: Unit, kind: StatusKind, piercing = false, quake = false): boolean {
+  if (accepts(u, kind, piercing, quake)) return false;
   if (!piercing && immunities(u).includes(kind)) u.shrugged = true;
   return true;
 }
@@ -52,7 +55,15 @@ export function regenerates(u: Unit): boolean {
 
 /** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says; a `piercing` source ignores the hero's immunity, and `cap` replaces the rule's most stacks or cap. */
 export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength = 1, piercing = false, cap?: number): void {
-  if (refuses(u, kind, piercing)) return;
+  if (!refuses(u, kind, piercing)) put(u, kind, seconds, strength, cap);
+}
+
+/** Stuns the unit with a quake: the hero's own immunity to stuns holds, a champion's stormward does not. */
+export function quake(u: Unit, seconds: number): void {
+  if (!refuses(u, 'stun', false, true)) put(u, 'stun', seconds, 1);
+}
+
+function put(u: Unit, kind: StatusKind, seconds: number, strength: number, cap?: number): void {
   const base = STATUSES[kind];
   const rule = cap === undefined ? base : base.stacking === 'stack' ? { ...base, maxStacks: cap } : base.stacking === 'permanent' ? { ...base, cap } : base;
   const s = u.statuses[kind];

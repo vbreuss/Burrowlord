@@ -5,6 +5,7 @@ import type { ChampionBuff } from '../sim/types';
 const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
 const RING_SEGMENTS = 28;
+const PULSE_LIFE = 0.6;
 
 interface Particle {
   x: number;
@@ -45,6 +46,8 @@ export class Effects {
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
+  private readonly pulses: { mesh: THREE.Mesh; age: number; radius: number }[] = [];
+  private readonly pulseGeometry = new THREE.RingGeometry(0.88, 1, 48);
   private readonly bubble: THREE.Sprite;
   private readonly textures = new Map<string, THREE.CanvasTexture>();
   private readonly matrix = new THREE.Matrix4();
@@ -71,6 +74,8 @@ export class Effects {
       (t.sprite.material as THREE.SpriteMaterial).dispose();
     }
     this.texts.length = 0;
+    for (const p of this.pulses) this.dropPulse(p.mesh);
+    this.pulses.length = 0;
   }
 
   /** Share of the particle pool in use, 0..1. */
@@ -180,6 +185,17 @@ export class Effects {
     this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2 });
   }
 
+  /** A Quake Drum's pulse: a ring racing out over the floor to the edge of its reach, with dust kicked up; a Drumroll's double beat is golden and dustier. */
+  pulse(x: number, z: number, radius: number, strong: boolean): void {
+    const mesh = new THREE.Mesh(this.pulseGeometry, new THREE.MeshBasicMaterial({ color: strong ? 0xffd060 : 0xd0a070, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    mesh.rotation.x = -Math.PI / 2;
+    mesh.position.set(x * this.tile, 0.08, z * this.tile);
+    mesh.raycast = () => {};
+    this.group.add(mesh);
+    this.pulses.push({ mesh, age: 0, radius: radius * this.tile });
+    this.burst(x, 0.1, z, 0x8a7060, { count: strong ? 32 : 14, speed: 2.4, up: 1.5, size: 0.12, life: 0.5, gravity: 4 });
+  }
+
   floatText(text: string, color: string, x: number, y: number, z: number): void {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(`t:${text}:${color}`, () => drawText(text, color)), depthTest: false, transparent: true }));
     sprite.renderOrder = 11;
@@ -253,6 +269,23 @@ export class Effects {
         this.texts.splice(k, 1);
       }
     }
+
+    for (let k = this.pulses.length - 1; k >= 0; k--) {
+      const p = this.pulses[k];
+      p.age += dt;
+      const t = Math.min(1, p.age / PULSE_LIFE);
+      p.mesh.scale.setScalar(p.radius * (0.15 + 0.85 * (1 - (1 - t) ** 2)));
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.75 * (1 - t);
+      if (t >= 1) {
+        this.dropPulse(p.mesh);
+        this.pulses.splice(k, 1);
+      }
+    }
+  }
+
+  private dropPulse(mesh: THREE.Mesh): void {
+    this.group.remove(mesh);
+    (mesh.material as THREE.Material).dispose();
   }
 
   private createRing(): { root: THREE.Group; fill: THREE.Mesh } {
