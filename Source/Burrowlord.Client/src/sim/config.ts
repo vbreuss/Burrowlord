@@ -385,6 +385,9 @@ export const CONFIG = {
 
   aggroRange: 12,
   heroAggroRange: 10,
+  /** Raiding heroes only leave their route for what stands this close, attacked them within `heroGrudgeTime` seconds, or is their own prey; otherwise any cheap building would be a decoy. */
+  heroPathAggroRange: 3,
+  heroGrudgeTime: 5,
   guardRadius: 8,
   heroDigWork: 2,
   /** Route cost of smashing through one of your buildings: heroes only do it when there is no way to walk or dig around. */

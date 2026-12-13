@@ -230,10 +230,18 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   if (u.stance === 'guard' && u.anchor >= 0) {
     const anchor = { x: g.grid.x(u.anchor), y: g.grid.y(u.anchor) };
     if (engage(g, u, dt, Infinity, cost, (e) => g.distanceTo(anchor, e) <= CONFIG.guardRadius)) return true;
-  } else if (engage(g, u, dt, u.faction === 'hero' ? CONFIG.heroAggroRange : CONFIG.aggroRange, cost)) {
+  } else if (u.faction === 'hero' ? engage(g, u, dt, CONFIG.heroAggroRange, cost, (e) => worthLeavingRouteFor(g, u, e)) : engage(g, u, dt, CONFIG.aggroRange, cost)) {
     return true;
   }
   return false;
+}
+
+/** Siege engines go for every building in reach; other heroes only for what struck them lately or stands in plain sight beside their way, so they never tunnel to a decoy. */
+function worthLeavingRouteFor(g: Game, u: Unit, e: Entity): boolean {
+  if (UNIT_STATS[u.kind].siege) return true;
+  const struck = u.struckBy?.get(e.id);
+  if (struck !== undefined && g.time - struck <= CONFIG.heroGrudgeTime) return true;
+  return g.distanceTo(u, e) <= CONFIG.heroPathAggroRange && g.canSee(u, e);
 }
 
 /** Fighters of both sides: keeper creatures and heroes. */
@@ -330,6 +338,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     return;
   }
   const splashOrChain = (u: Unit) => {
+    (u.struckBy ??= new Map()).set(b.id, g.time);
     g.damage(u, g.mitigate(u, g.towerDamage(b, false), !!attack.magic));
     slow(u);
   };
