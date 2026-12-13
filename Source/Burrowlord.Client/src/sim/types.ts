@@ -40,7 +40,7 @@ export type ChampionBuff = 'bulwark' | 'mending' | 'swift' | 'stormward' | 'hall
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted' | 'shielded' | 'purified';
 
-export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken' | 'unveiled';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken' | 'unveiled' | 'hushed';
 export type DamageKind = 'physical' | 'magic';
 /** What a hit or a burn is made of; a hero weak to it takes `CONFIG.weaknessMul` times the damage. */
 export type Element = 'fire' | 'poison' | 'lightning';

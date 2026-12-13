@@ -1,20 +1,25 @@
 import { t } from '../i18n';
-import { SPELLS } from '../sim/config';
+import { CONFIG, SPELLS } from '../sim/config';
 import type { CounterTarget } from '../sim/counters';
 import { icon } from './icons';
 import type { BuildingKind, Resource, SpellKind, TechId, UnitKind, WaveModifier } from '../sim/types';
 
 export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare'), unveil: icon('unveil'), reclaim: icon('reclaim'), deluge: icon('deluge'), surge: icon('surge'), upheaval: icon('upheaval'), heartfire: icon('heartfire') };
 
-/** What a spell does at a level (1-based). */
+/** What a spell does at a level (1-based), and from level 3 on its twist in words. */
 export function spellText(kind: SpellKind, level: number): string {
+  const text = spellNumbers(kind, level);
+  return level >= 3 ? `${text} ${t().spellLevel3[kind]}` : text;
+}
+
+function spellNumbers(kind: SpellKind, level: number): string {
   const s = SPELLS[kind];
   const k = level - 1;
   if (kind === 'bolt') return t().spellText.bolt(s.power![k]);
   if (kind === 'cavein') return t().spellText.cavein(s.power![k], s.radius![k] > 1);
   if (kind === 'unveil') return t().spellText.unveil(s.power![k], s.radius![k]);
   if (kind === 'reclaim') return t().spellText.reclaim(s.power![k], s.radius![k]);
-  if (kind === 'deluge') return t().spellText.deluge(s.power![k], s.radius![k], s.seconds![k]);
+  if (kind === 'deluge') return t().spellText.deluge(s.power![k], s.radius![k], s.seconds![k], (level >= 3 && s.level3.slow) || CONFIG.delugeSlow);
   if (kind === 'surge') return t().spellText.surge(s.power![k], s.seconds![k]);
   if (kind === 'upheaval') return t().spellText.upheaval(s.power![k], s.radius![k]);
   if (kind === 'heartfire') return t().spellText.heartfire(s.power![k], s.radius![k], s.seconds![k]);

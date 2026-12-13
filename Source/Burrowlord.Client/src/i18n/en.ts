@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
 import type { NudgeId } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
@@ -465,6 +465,18 @@ const requiresLine: Record<TowerLine, string> = {
 };
 
 const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval', heartfire: 'Heartfire' };
+/** What level 3 adds to each spell, shown after its text from level 3 on. */
+const spellLevel3: Record<SpellKind, string> = {
+  bolt: 'Level 3: the bolt is real fire and sets the hero alight. Fire immunity and weakness count, tar makes it burn hotter, and your fire research applies.',
+  cavein: `Level 3: the earth comes down fortified, so heroes take ${CONFIG.fortifiedDigMul}× as long to tunnel through it.`,
+  snare: 'Level 3: while snared, heroes can neither heal nor be healed, as if silenced by a Hush Totem.',
+  unveil: `Level 3: every hero it reveals is also Marked for ${SPELLS.unveil.level3.mark}s.`,
+  reclaim: `Level 3: every shard it brings home also heals the Core for ${percent(SPELLS.reclaim.level3.shardBonus!)}% of the shard's worth.`,
+  deluge: `Level 3: the slow takes ${percent(SPELLS.deluge.level3.slow!)}% of a hero's speed instead of ${percent(CONFIG.delugeSlow)}%.`,
+  surge: `Level 3: while it surges, the tower's hits also ignore ${SPELLS.surge.level3.pierce} armor.`,
+  upheaval: `Level 3: every hero it throws is stunned for ${SPELLS.upheaval.level3.stun}s as it lands, unless it shrugs off stuns.`,
+  heartfire: `Level 3: the ground within its reach burns for ${SPELLS.heartfire.level3.burningGround}s, setting heroes on foot alight; flyers pass over it.`,
+};
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -572,8 +584,8 @@ export const en = {
       `Click open ground: every stealthed hero within ${radius} tiles is revealed for ${seconds}s, wherever it walks, so your towers and spells can strike it as if a Watch Post stood by.`,
     reclaim: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles carrying a Core shard or stolen loot is stunned for ${seconds}s and drops it, the loot straight back into your stores. Then every Core shard lying within reach flies home to the Core at once. Battering Rams and Iron Golems shrug off the stun but still drop what they carry.`,
-    deluge: (wet: number, radius: number, slow: number): string =>
-      `Click open ground: every hero within ${radius} tiles, flyers too, is Wet for ${wet}s and slowed by ${percent(CONFIG.delugeSlow)}% for ${slow}s. Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them, a Storm Siphon's mastery deals double damage to them, and they cannot catch fire.`,
+    deluge: (wet: number, radius: number, slow: number, share: number): string =>
+      `Click open ground: every hero within ${radius} tiles, flyers too, is Wet for ${wet}s and slowed by ${percent(share)}% for ${slow}s. Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them, a Storm Siphon's mastery deals double damage to them, and they cannot catch fire.`,
     surge: (haste: number, seconds: number): string =>
       `Click one of your attacking towers: for ${seconds}s it fires ${percent(haste)}% faster and earns ${CONFIG.surgeXpMul}× the experience. Not for traps, the Shrine or the Watch Post.`,
     upheaval: (tiles: number, radius: number): string =>
@@ -581,6 +593,7 @@ export const en = {
     heartfire: (power: number, radius: number, fear: number): string =>
       `Press its key, or click the Core: the Core erupts. Every hero within ${radius} tiles of it, flyers too, takes ${power} magic damage plus ${percent(CONFIG.heartfireHpShare)}% of its own max HP and is Feared for ${fear}s. Ready again when the second wave after the cast starts.`,
   },
+  spellLevel3,
   activities,
   stances,
   tiles,

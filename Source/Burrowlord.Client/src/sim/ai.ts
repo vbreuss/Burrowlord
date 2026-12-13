@@ -792,19 +792,20 @@ function torrent(g: Game, b: Building, at: Unit, splash: number, push: NonNullab
   }
 }
 
-/** Moves the hero `tiles` steps back along the road a fear would walk it, stopping short of anything it would have to dig or smash through. */
-export function washBack(g: Game, u: Unit, tiles: number): void {
+/** Moves the hero `tiles` steps back along the road a fear would walk it, stopping short of anything it would have to dig or smash through; false if it cannot move at all. */
+export function washBack(g: Game, u: Unit, tiles: number): boolean {
   let to = -1;
   for (const i of backRoad(g, u, heroCost(g, u)).slice(0, tiles)) {
     if (!g.grid.isWalkable(i)) break;
     to = i;
   }
-  if (to < 0) return;
+  if (to < 0) return false;
   u.x = g.grid.x(to);
   u.y = g.grid.y(to);
   u.jam = undefined;
   u.path = [];
   u.thinkTimer = 0;
+  return true;
 }
 
 /** Gnashers patch the tower up while no hero is near; Shades leap out after fast heroes and thieves in range, one Shade per hero. */
@@ -839,9 +840,9 @@ function returnToTower(g: Game, u: Unit): void {
   u.path = [];
 }
 
-/** Priests standing in a Hush Totem's range cannot heal. */
+/** Priests standing in a Hush Totem's range, or hushed by a Soul Snare, cannot heal. */
 export function silenced(g: Game, u: Unit): boolean {
-  return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
+  return hasStatus(u, 'hushed') || g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
 /** Stealthy heroes can only be targeted while within the range of a working tower whose trait reveals, like a Hardened Abyssal Eye, or the reveal reach of a Watch Post, or while an Unveil lasts. */
