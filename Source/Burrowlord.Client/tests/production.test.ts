@@ -16,9 +16,11 @@ const BASE = [
 
 describe('training units', () => {
   it('the heart trains diglings for fungus', () => {
-    const game = makeGame(BASE, { resources: { fungus: 100 } });
+    const first = CONFIG.diglingBaseCost;
+    const second = CONFIG.diglingBaseCost + CONFIG.diglingCostStep;
+    const game = makeGame(BASE, { resources: { fungus: first + second } });
     expect(game.queueUnit(game.heart.id, 'digling')).toBe(true);
-    expect(game.resources.fungus).toBe(100 - UNIT_STATS.digling.cost.fungus!);
+    expect(game.resources.fungus).toBe(second);
     run(game, UNIT_STATS.digling.trainTime - 0.5);
     expect(game.diglingCount()).toBe(0);
     run(game, 1);
@@ -40,19 +42,19 @@ describe('training units', () => {
     expect(game.queueUnit(game.heart.id, 'digling')).toBe(false);
     const fungus = game.resources.fungus;
     expect(game.cancelQueued(game.heart.id, 4)).toBe(true);
-    expect(game.resources.fungus).toBe(fungus + UNIT_STATS.digling.cost.fungus!);
+    expect(game.resources.fungus).toBe(fungus + CONFIG.diglingBaseCost + 4 * CONFIG.diglingCostStep);
   });
 
   it('pauses training while the population is at its cap', () => {
-    const game = makeGame(BASE, { resources: RICH, diglings: BUILDINGS.heart.pop });
-    for (const u of game.units) u.thinkTimer = 1e9;
-    game.queueUnit(game.heart.id, 'digling');
-    run(game, UNIT_STATS.digling.trainTime + 2);
-    expect(game.diglingCount()).toBe(BUILDINGS.heart.pop);
+    const game = makeGame(BASE, { resources: RICH });
+    for (let k = 0; k < BUILDINGS.heart.pop!; k++) game.spawnUnit('gnasher', game.grid.idx(4 + 2 * k, 13)).thinkTimer = 1e9;
+    game.queueUnit(game.heart.id, 'gnasher');
+    run(game, UNIT_STATS.gnasher.trainTime + 2);
+    expect(game.creatures()).toHaveLength(BUILDINGS.heart.pop!);
     expect(game.messages.some((m) => m.text.includes('Population limit'))).toBe(true);
     game.addBuilding('burrow', 14, 8, true);
-    run(game, UNIT_STATS.digling.trainTime + 0.5);
-    expect(game.diglingCount()).toBe(BUILDINGS.heart.pop! + 1);
+    run(game, UNIT_STATS.gnasher.trainTime + 0.5);
+    expect(game.creatures()).toHaveLength(BUILDINGS.heart.pop! + 1);
   });
 
   it('new fighters walk to the rally point and guard it', () => {
@@ -135,6 +137,46 @@ describe('Digling refill', () => {
     run(game, CONFIG.diglingRefill * 2);
     expect(game.diglingCount(), 'never beyond the starting number').toBe(3);
     expect(game.resources.gold, 'regrown Diglings cost nothing').toBe(gold);
+  });
+});
+
+describe('Diglings outside population', () => {
+  it('lets the Core train a fighter with five Diglings and no Burrow', () => {
+    const game = makeGame(BASE, { resources: RICH, diglings: 5 });
+    expect(game.queueUnit(game.heart.id, 'gnasher')).toBe(true);
+    run(game, UNIT_STATS.gnasher.trainTime + 0.5);
+    expect(game.creatures().map((u) => u.kind), 'Diglings do not fill the Core\'s population').toEqual(['gnasher']);
+  });
+
+  it('counts only fighters as population', () => {
+    const game = makeGame(BASE, { diglings: 5 });
+    expect(game.popUsed()).toBe(0);
+    game.spawnUnit('gnasher', game.grid.idx(10, 4));
+    expect(game.popUsed()).toBe(UNIT_STATS.gnasher.pop);
+  });
+
+  it('raises the Digling price with every Digling owned, held or queued', () => {
+    const game = makeGame(BASE, { resources: RICH, diglings: 5 });
+    const price = (owned: number) => CONFIG.diglingBaseCost + CONFIG.diglingCostStep * owned;
+    expect(game.unitCost('digling')).toEqual({ fungus: 125 });
+    expect(game.pickUp(game.units[0].id)).toBe(true);
+    expect(game.unitCost('digling'), 'a Digling in the hand still counts').toEqual({ fungus: price(5) });
+    const fungus = game.resources.fungus;
+    for (let k = 0; k < 4; k++) expect(game.queueUnit(game.heart.id, 'digling')).toBe(true);
+    expect(game.resources.fungus, 'each queued Digling raises the next one\'s price').toBe(fungus - price(5) - price(6) - price(7) - price(8));
+    expect(game.unitCost('digling'), 'the 10th Digling').toEqual({ fungus: 185 });
+    expect(game.unitCost('gnasher')).toEqual(UNIT_STATS.gnasher.cost);
+  });
+
+  it('refunds exactly what a cancelled Digling cost', () => {
+    const game = makeGame(BASE, { resources: RICH, diglings: 5 });
+    const fungus = game.resources.fungus;
+    game.queueUnit(game.heart.id, 'digling');
+    game.queueUnit(game.heart.id, 'digling');
+    expect(game.cancelQueued(game.heart.id, 0)).toBe(true);
+    expect(game.resources.fungus, 'the 125 paid for the first comes back, not today\'s price').toBe(fungus - 140);
+    expect(game.cancelQueued(game.heart.id, 0)).toBe(true);
+    expect(game.resources.fungus).toBe(fungus);
   });
 });
 

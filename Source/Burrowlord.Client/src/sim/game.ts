@@ -555,6 +555,13 @@ export class Game {
     return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires));
   }
 
+  /** Queued Diglings count as owned, so queueing many at once doesn't lock in the low price. */
+  unitCost(kind: UnitKind): Cost {
+    if (kind !== 'digling') return UNIT_STATS[kind].cost;
+    const queued = this.buildings.flatMap((b) => b.queue).filter((q) => q.type === 'unit' && q.unit === 'digling').length;
+    return { fungus: CONFIG.diglingBaseCost + CONFIG.diglingCostStep * (this.diglingCount() + queued) };
+  }
+
   canTrain(kind: UnitKind): boolean {
     return this.era() >= (UNIT_ERA[kind] ?? 1);
   }
@@ -786,8 +793,9 @@ export class Game {
   queueUnit(buildingId: number, kind: UnitKind): boolean {
     const b = this.building(buildingId);
     if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !this.trainable(b).includes(kind)) return false;
-    if (!this.canTrain(kind) || b.queue.length >= CONFIG.queueLimit || !this.pay(UNIT_STATS[kind].cost)) return false;
-    b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime });
+    const cost = this.unitCost(kind);
+    if (!this.canTrain(kind) || b.queue.length >= CONFIG.queueLimit || !this.pay(cost)) return false;
+    b.queue.push({ type: 'unit', unit: kind, remaining: UNIT_STATS[kind].trainTime, paid: cost });
     return true;
   }
 
@@ -821,7 +829,7 @@ export class Game {
   }
 
   private itemCost(b: Building, q: QueueItem): Cost {
-    if (q.type === 'unit') return UNIT_STATS[q.unit].cost;
+    if (q.type === 'unit') return q.paid;
     if (q.type === 'tech') return TECHS[q.tech].cost;
     if (q.type === 'branch') return BUILDINGS[b.kind].branches![q.branch].cost;
     return this.nextUpgrade(b)?.cost ?? {};
@@ -1463,7 +1471,7 @@ export class Game {
 
   /** Works on one queued item for `dt` and applies it once done; true when it is finished. */
   private advanceItem(b: Building, item: QueueItem, dt: number): boolean {
-    if (item.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[item.unit].pop > this.popCap()) {
+    if (item.type === 'unit' && b.faction === 'keeper' && UNIT_STATS[item.unit].pop > 0 && this.popUsed() + UNIT_STATS[item.unit].pop > this.popCap()) {
       if (!this.popWarned) this.log(t().log.popLimit);
       this.popWarned = true;
       return false;

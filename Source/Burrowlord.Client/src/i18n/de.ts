@@ -26,7 +26,7 @@ export const de: Strings = {
     },
     burrow: {
       name: 'Bau',
-      text: `Bietet 5 weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kämpfer in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
+      text: `Bietet 5 weiteren Kämpfern Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kämpfer in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
       upgrades: ['Tiefer Bau'],
     },
     relay: {
@@ -116,7 +116,10 @@ export const de: Strings = {
     vent: { name: 'Feuerschlot', text: 'Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und verbrennt jeden Helden daneben. Spannt sich langsam neu.' },
   },
   units: {
-    digling: { name: 'Gräberling', text: 'Gräbt, baut, erntet, repariert und schleppt. Kann nicht kämpfen.' },
+    digling: {
+      name: 'Gräberling',
+      text: `Gräbt, baut, erntet, repariert und schleppt. Kann nicht kämpfen. Braucht keinen Bevölkerungsplatz, aber jeder Gräberling, den du hast, verteuert den nächsten um ${CONFIG.diglingCostStep} Pilze.`,
+    },
     gnasher: { name: 'Knirscher', text: 'Billige, zähe Nahkampfbestie.' },
     shade: { name: 'Schemen', text: 'Schnell und schlagkräftig, aber zerbrechlich.' },
     warlock: { name: 'Hexer', text: 'Schleudert magische Blitze aus der Ferne: Sie ignorieren Rüstung und treffen Flieger.' },
@@ -397,7 +400,7 @@ export const de: Strings = {
       linksTitle: (building) => `Verbund: ${building}`,
       linksText: (building, pct) => `Jeder andere ${building} in Reichweite gibt +${pct} % Schaden.`,
       housingTitle: 'Unterkunft',
-      housingText: 'Platz für so viele Kreaturen.',
+      housingText: 'Platz für so viele Kämpfer.',
       healingTitle: 'Heilung',
       healingText: (r) => `Kämpfer im Umkreis von ${r} Feldern heilen langsam.`,
       powerTitle: 'Kraft',
@@ -450,7 +453,7 @@ export const de: Strings = {
     idleTitle: 'Untätige Gräberlinge',
     idleText: 'Sie hatten eine Weile nichts zu tun. Klicke, um nacheinander zu ihnen zu springen; markiere Wände zum Graben oder platziere Gebäude, um sie zu beschäftigen.',
     popTitle: 'Bevölkerung',
-    popText: 'Jede Kreatur braucht Platz. Errichte oder vertiefe Baue, um mehr unterzubringen.',
+    popText: 'Jeder Kämpfer braucht Platz, Gräberlinge nicht. Errichte oder vertiefe Baue, um mehr unterzubringen.',
     powerTitle: 'Kraft',
     powerText: (core) =>
       `Der ${core} versorgt alles in seiner Nähe mit Kraft; seine Reichweite wächst mit dem Kern. Glutbecken leiten sie weiter und verbinden sich mit jedem Glutbecken in Reichweite, sodass zusätzliche Verbindungen das Netz schwerer zu kappen machen. Helden hacken auf Kraftleitungen ein; Gräberlinge reparieren sie. Gebäude ohne Kraft arbeiten nicht und zerfallen langsam.`,
