@@ -8,7 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
-import { accepts, applyStatus, clearStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, withStatusViews } from './status';
+import { accepts, applyStatus, clearStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, weakness, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -747,7 +747,18 @@ export class Game {
   }
 
   private heroArmor(u: Unit): number {
-    return UNIT_STATS[u.kind].armor + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0) + statusStrength(u, 'bulwark');
+    return UNIT_STATS[u.kind].armor + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0) + statusStrength(u, 'bulwark') + this.aura(u, 'armor');
+  }
+
+  /** The best of `stat` the auras of the heroes around lend this hero, 0 if none reaches it. */
+  aura(u: Unit, stat: 'guard' | 'speed' | 'armor'): number {
+    if (u.faction !== 'hero') return 0;
+    let best = 0;
+    for (const o of this.units) {
+      const a = UNIT_STATS[o.kind].aura;
+      if (a?.[stat] && !o.dead && o.faction === u.faction && Math.hypot(o.x - u.x, o.y - u.y) <= a.radius) best = Math.max(best, a[stat]);
+    }
+    return best;
   }
 
   wardOf(u: Unit): number {
@@ -1346,7 +1357,7 @@ export class Game {
       const fire = u.statuses.fire;
       const burning = fire?.time ?? 0;
       if (hasStatus(u, 'poison')) {
-        this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * dt);
+        this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * weakness(u, 'poison') * dt);
         if (u.dead) continue;
       }
       tickStatuses(u, dt);
@@ -1358,6 +1369,7 @@ export class Game {
       if (u.smokeTimer) u.smokeTimer = Math.max(0, u.smokeTimer - dt);
       const stunned = hasStatus(u, 'stun');
       if (u.champion && !stunned) this.championAbility(u, dt);
+      if (UNIT_STATS[u.kind].cleanse && !stunned) this.cleanse(u, dt);
       if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
         if (u.dead) continue;
@@ -1382,7 +1394,7 @@ export class Game {
   /** Every whole second of `fire` burnt away since `before`: the hero sets the nearest hero beside it alight, then takes the burn through armor and ward. */
   private burn(u: Unit, fire: UnitStatus, before: number): void {
     const seconds = (time: number) => Math.ceil(time - 1e-9);
-    const amount = CONFIG.burnDamage * fire.strength;
+    const amount = CONFIG.burnDamage * fire.strength * weakness(u, 'fire');
     for (let k = seconds(before) - seconds(fire.time); k > 0 && !u.dead; k--) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
       const next = this.units
@@ -1561,11 +1573,18 @@ export class Game {
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     if (!isBuilding(attacker) && misses(attacker)) return;
     const magic = isBuilding(attacker) ? this.towerShotMagic(attacker, primary) : !!UNIT_STATS[attacker.kind].magic;
-    const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
+    const soaked = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
+    const amount = !magic && !isBuilding(target) && this.singleTarget(attacker) ? soaked * (1 - this.aura(target, 'guard')) : soaked;
     const reaped = isBuilding(attacker) && this.towerAttack(attacker)?.reap && !isBuilding(target) ? target : null;
     if (!reaped) return this.land(target, raw, amount, magic);
     const mul = this.reapMul(reaped);
     this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1);
+  }
+
+  /** Every unit's attack strikes one foe; a tower's only without splash, chain or extra volleys. */
+  private singleTarget(attacker: Unit | Building): boolean {
+    const a = isBuilding(attacker) ? this.towerAttack(attacker) : null;
+    return !a?.splash && !a?.chain && !a?.multi;
   }
 
   /** Reaping adds 1 % damage for every 1 % of HP the target is missing. */
@@ -1843,6 +1862,23 @@ export class Game {
     }
     this.effect({ type: 'ability', ability: 'mendingLight', x: u.x, y: u.y });
     this.log(t().log.mendingLight(unitName(u)), 'info', { x: u.x, y: u.y });
+  }
+
+  /** A silenced cleanser holds its cleanse until the silence lifts. */
+  private cleanse(u: Unit, dt: number): void {
+    const { every, radius, statuses } = UNIT_STATS[u.kind].cleanse!;
+    u.abilityTimer = (u.abilityTimer ?? every) - dt;
+    if (u.abilityTimer > 0) return;
+    if (silenced(this, u)) {
+      u.abilityTimer = 0;
+      return;
+    }
+    u.abilityTimer += every;
+    for (const h of this.heroes()) {
+      if (Math.hypot(h.x - u.x, h.y - u.y) > radius || !statuses.some((k) => hasStatus(h, k))) continue;
+      for (const k of statuses) clearStatus(h, k);
+      this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
+    }
   }
 
   /** Kestrel's Smoke: once, when she drops low, she slips out of every attacker's sight. */

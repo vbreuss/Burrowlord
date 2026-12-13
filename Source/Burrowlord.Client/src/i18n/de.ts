@@ -34,6 +34,11 @@ const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
 const dread = BUILDINGS.totem.branches![0].attack;
+const shieldAura = UNIT_STATS.shieldbearer.aura!;
+const banner = UNIT_STATS.standardbearer.aura!;
+const mageCleanse = UNIT_STATS.battlemage.cleanse!;
+const cure = UNIT_STATS.plaguedoctor.cleanse!;
+const weakness = String(CONFIG.weaknessMul).replace('.', ',');
 const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
 const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist erschüttert und ${CONFIG.shakenTime} s lang ${percent(CONFIG.shakenSlow)} % langsamer.`;
 
@@ -204,6 +209,15 @@ export const de: Strings = {
       name: 'Dieb',
       text: 'Schnell und zerbrechlich. Meidet den Kampf, stiehlt deinen seltensten Vorrat aus dem nächsten Lager und rennt zurück zum Portal. Töte ihn, um die Beute zurückzuholen.',
     },
+    shieldbearer: { name: 'Schildträger', text: `Gepanzert, und hält einen großen Schild über jeden Helden im Umkreis von ${shieldAura.radius} Feldern, sich selbst eingeschlossen: Sie nehmen ${percent(shieldAura.guard!)} % weniger von physischen Einzeltreffern.` },
+    standardbearer: { name: 'Bannerträger', text: `Schnell und zerbrechlich. Sein Banner verleiht jedem Helden im Umkreis von ${banner.radius} Feldern +${percent(banner.speed!)} % Tempo und +${banner.armor} Rüstung.` },
+    battlemage: {
+      name: 'Kampfmagier',
+      text: `Wirkt Magie, heilt und steckt ${percent(UNIT_STATS.battlemage.ward!)} % der Magie weg. Alle ${mageCleanse.every} s nimmt er jedem Helden im Umkreis von ${mageCleanse.radius} Feldern Verlangsamung, Zeichen, Gift und Feuer. Kann nicht verängstigt werden, trägt aber keine Rüstung.`,
+    },
+    salamander: { name: 'Salamanderritter', text: `Fängt kein Feuer, nimmt aber ${weakness}× Giftschaden.` },
+    plaguedoctor: { name: 'Pestarzt', text: `Immun gegen Gift und heilt alle ${cure.every} s jeden Helden im Umkreis von ${cure.radius} Feldern davon. Nimmt ${weakness}× Brandschaden.` },
+    golem: { name: 'Eisengolem', text: 'Zwergisches Belagerungsgerät: ignoriert deine Kreaturen, rammt Gebäude und lässt sich nicht betäuben. Füllt einen engen Gang wie der Rammbock.' },
   },
   counterHints: {
     ram: `Der Rammbock ignoriert Kreaturen, rammt Gebäude, und seine ${UNIT_STATS.ram.armor} Rüstung stumpft Pfeile ab. Felsschleudern betäuben ihn mit jedem Treffer ${boulder.siegeStun} s lang und fressen ihm wie Markschützen mit Säure die Rüstung weg. Eine Fallgrube auf seiner Straße verschluckt ihn für ${pit.root} s und ${percent(pit.hpShare)} % seiner max. LP.`,
@@ -216,6 +230,12 @@ export const de: Strings = {
     archer: `Bogenschützen schießen ${UNIT_STATS.archer.range} Felder weit. Knochentürme reichen ${BUILDINGS.bonetower.attack!.range} und treffen zuerst.`,
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen. Ein Wachposten schickt untätige Kreaturen jedem Dieb nach, der ihm zu nahe kommt.',
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
+    shieldbearer: `Der Schildträger halbiert jeden physischen Einzeltreffer auf die Helden im Umkreis von ${shieldAura.radius} Feldern. Flächenschaden von Sporenmörsern und Magmakanonen, Kettenblitze und Magie von Fluchtürmen und Hexern gehen glatt hindurch.`,
+    standardbearer: 'Der Bannerträger macht die Helden um sich schneller und zäher, ist selbst aber zerbrechlich. Weitreichende Türme wie der Markschütze und das Abgrundauge holen ihn herunter, bevor die Kolonne dich erreicht.',
+    battlemage: `Der Kampfmagier nimmt den Helden um sich alle ${mageCleanse.every} s Verlangsamung, Zeichen, Gift und Feuer und lässt sich nicht verängstigen. Ein Schweigetotem stoppt seine Reinigung und seine Heilung. Er trägt keine Rüstung: Wuchtige physische Treffer von Knochentürmen und Knirschern fällen ihn schnell.`,
+    salamander: `Salamanderritter brennen nicht, Magmakanonen und Feuerschlote treffen sie also nur. Gift vom Seuchenmörser oder von Sporenkapseln macht ihnen ${weakness}× Schaden.`,
+    plaguedoctor: `Der Pestarzt ist immun gegen Gift und heilt die Helden im Umkreis von ${cure.radius} Feldern alle ${cure.every} s davon; ein Schweigetotem stoppt die Heilung. Feuer macht ihm ${weakness}× Schaden: Eine Magmakanone oder ein Feuerschlot brennt ihn nieder.`,
+    golem: `Der Eisengolem ignoriert Kreaturen, rammt Gebäude und lässt sich nicht betäuben: Felsschleudern und Blitze schaden ihm so sehr wie immer, halten ihn aber nie fest. Säure von Markschützen und Felsschleudern frisst seine ${UNIT_STATS.golem.armor} Rüstung weg, und eine Fallgrube verschluckt ihn für ${pit.root} s.`,
   },
   champions: {
     aldric: {

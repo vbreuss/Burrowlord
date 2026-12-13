@@ -41,6 +41,10 @@ const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
 const dread = BUILDINGS.totem.branches![0].attack;
+const shieldAura = UNIT_STATS.shieldbearer.aura!;
+const banner = UNIT_STATS.standardbearer.aura!;
+const mageCleanse = UNIT_STATS.battlemage.cleanse!;
+const cure = UNIT_STATS.plaguedoctor.cleanse!;
 const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
 
 const buildings: Record<BuildingKind, BuildingText> = {
@@ -197,6 +201,15 @@ const units: Record<UnitKind, { name: string; text: string }> = {
     name: 'Thief',
     text: 'Fast and fragile. Skips the fighting, steals your rarest stored resource from the nearest store and runs back to the portal. Kill it to get the loot back.',
   },
+  shieldbearer: { name: 'Shieldbearer', text: `Armored, and holds a great shield over every hero within ${shieldAura.radius} tiles, itself included: they take ${percent(shieldAura.guard!)}% less from single-target physical hits.` },
+  standardbearer: { name: 'Standard-bearer', text: `Fast and fragile. Its banner lends every hero within ${banner.radius} tiles +${percent(banner.speed!)}% speed and +${banner.armor} armor.` },
+  battlemage: {
+    name: 'Battle Mage',
+    text: `Casts magic, heals and shrugs off ${percent(UNIT_STATS.battlemage.ward!)}% of magic. Every ${mageCleanse.every}s it strips slows, Marks, poison and fire off every hero within ${mageCleanse.radius} tiles. Cannot be feared, but wears no armor.`,
+  },
+  salamander: { name: 'Salamander Knight', text: `Cannot catch fire, but takes ${CONFIG.weaknessMul}× poison damage.` },
+  plaguedoctor: { name: 'Plague Doctor', text: `Immune to poison, and every ${cure.every}s cures every hero within ${cure.radius} tiles of it. Takes ${CONFIG.weaknessMul}× burn damage.` },
+  golem: { name: 'Iron Golem', text: 'Dwarven siege engine: ignores your creatures, batters buildings and cannot be stunned. Fills a narrow way like the Battering Ram.' },
 };
 
 const counterHints: Partial<Record<UnitKind, string>> = {
@@ -210,6 +223,12 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   archer: `Archers shoot from ${UNIT_STATS.archer.range} tiles. Bone Towers reach ${BUILDINGS.bonetower.attack!.range} and hit them first.`,
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down. A Watch Post sends idle creatures after every thief that comes close.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
+  shieldbearer: `The Shieldbearer halves every single-target physical hit on the heroes within ${shieldAura.radius} tiles. Splash from Spore Mortars and Magma Cannons, chain lightning and magic from Hex Towers and Warlocks go straight through.`,
+  standardbearer: 'The Standard-bearer speeds up and armors the heroes around it, but is fragile itself. Long-range towers like the Marrow Sniper and the Abyssal Eye pick it off before the column reaches you.',
+  battlemage: `The Battle Mage strips slows, Marks, poison and fire off the heroes around it every ${mageCleanse.every}s and cannot be feared. A Hush Totem stops its cleanse and its heals. It wears no armor: heavy physical hits from Bone Towers and Gnashers bring it down fast.`,
+  salamander: `Salamander Knights cannot burn, so Magma Cannons and Fire Vents only hit them. Poison from the Plague Mortar or Spore Pods does ${CONFIG.weaknessMul}× damage to them.`,
+  plaguedoctor: `The Plague Doctor is immune to poison and cures the heroes within ${cure.radius} tiles every ${cure.every}s; a Hush Totem stops the cure. Fire does ${CONFIG.weaknessMul}× damage to it: a Magma Cannon or Fire Vent burns it down.`,
+  golem: `The Iron Golem ignores creatures, batters buildings and cannot be stunned: Boulder Throwers and lightning still damage it as much as ever, but never hold it. Acid from Marrow Snipers and Boulder Throwers eats its ${UNIT_STATS.golem.armor} armor, and a Pitfall swallows it for ${pit.root}s.`,
 };
 
 const shaken = `Kill the champion and the buff breaks: the wave is Shaken, ${percent(CONFIG.shakenSlow)}% slower for ${CONFIG.shakenTime} s.`;

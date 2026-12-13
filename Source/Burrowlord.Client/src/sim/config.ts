@@ -28,6 +28,17 @@ export interface UnitStats {
   breach?: number;
   /** How much of a tile's `CONFIG.crowdCapacity` this hero fills; 1 if unset. */
   crowd?: number;
+  /** Statuses that never take hold on it. */
+  immune?: StatusKind[];
+  /** Burns or poison it takes `CONFIG.weaknessMul` times the damage from. */
+  weak?: ('fire' | 'poison')[];
+  /**
+   * What it lends every hero within `radius`, itself included; a hero takes the best of each from the auras around it, never their sum.
+   * `guard` is the share taken off single-target physical hits, `speed` the share of speed added, `armor` extra armour.
+   */
+  aura?: { radius: number; guard?: number; speed?: number; armor?: number };
+  /** Every `every` seconds, unless silenced, takes these statuses off every hero within `radius`, itself included. */
+  cleanse?: { every: number; radius: number; statuses: StatusKind[] };
 }
 
 const melee = 2.6;
@@ -51,6 +62,18 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 4.8, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 6, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
   ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2 },
+  shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
+  standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 5.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
+  battlemage: {
+    faction: 'hero', hp: 160, damage: 14, armor: 0, range: 7, speed: 3.2, cooldown: 1.5, pop: 1, cost: {}, trainTime: 18, souls: 8, magic: true, ward: 0.3, heal: 8, breach: 8,
+    immune: ['fear'], cleanse: { every: 6, radius: 4, statuses: ['slow', 'mark', 'poison', 'fire'] },
+  },
+  salamander: { faction: 'hero', hp: 280, damage: 20, armor: 3, range: melee, speed: 3, cooldown: 1.2, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, immune: ['fire'], weak: ['poison'] },
+  plaguedoctor: {
+    faction: 'hero', hp: 150, damage: 10, armor: 1, range: melee, speed: 3.2, cooldown: 1.2, pop: 1, cost: {}, trainTime: 15, souls: 6, breach: 6,
+    immune: ['poison'], weak: ['fire'], cleanse: { every: 5, radius: 3, statuses: ['poison'] },
+  },
+  golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.6, cooldown: 2.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, immune: ['stun'] },
 };
 
 export interface ChampionDef {
@@ -673,6 +696,8 @@ export const CONFIG = {
   poisonDuration: 6,
   /** Share of every heal a poisoned hero still receives. */
   poisonHealMul: 0.5,
+  /** How many times the burn or poison damage a hero weak to it takes. */
+  weaknessMul: 1.5,
   /** Damage multiplier on a Marked hero, for every source. */
   markDamageMul: 1.25,
   /** Reaping damage grows by the share of HP the target is missing, up to this multiplier. */

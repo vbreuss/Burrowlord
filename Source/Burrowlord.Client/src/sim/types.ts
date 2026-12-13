@@ -65,7 +65,13 @@ export type UnitKind =
   | 'scout'
   | 'gryphon'
   | 'ram'
-  | 'thief';
+  | 'thief'
+  | 'shieldbearer'
+  | 'standardbearer'
+  | 'battlemage'
+  | 'salamander'
+  | 'plaguedoctor'
+  | 'golem';
 
 export type BuildingKind =
   | 'heart'
@@ -174,7 +180,7 @@ export interface Unit {
   champion?: ChampionId;
   /** The champion already used its once-per-life trait. */
   championSpent?: boolean;
-  /** Seconds until a champion's next Shield Wall or Mending Light. */
+  /** Seconds until a champion's next Shield Wall or Mending Light, or a cleansing hero's next cleanse. */
   abilityTimer?: number;
   /** Seconds left of a Shield Wall, and the share of damage it lets through. */
   shieldTimer?: number;
