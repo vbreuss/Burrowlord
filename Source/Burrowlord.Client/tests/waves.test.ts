@@ -197,6 +197,24 @@ describe('wave pacing', () => {
     expect(w.sent).toBe(2);
     expect(g.time - launchedAt).toBeCloseTo(CONFIG.waveMaxInterval, 0);
   });
+
+  it('remembers when the wave was sent and when it was cleared, and forgets the clearing with the next wave', () => {
+    const g = world();
+    const w = g.waves!;
+    launchFirst(g);
+    expect(w.launchedAt, 'the first wave leaves right away').toBeCloseTo(0, 0);
+    expect(w.clearedAt, 'the wave still marches').toBeUndefined();
+    const straggler = leaveOneStraggler(g);
+    run(g, 10);
+    g.escape(straggler);
+    g.step(0.05);
+    const clearedAt = g.time;
+    run(g, 5);
+    expect(w.clearedAt, 'the break began when the last hero left').toBeCloseTo(clearedAt, 1);
+    runUntil(g, () => w.sent === 2, CONFIG.waveBreak + 5);
+    expect(w.launchedAt).toBeCloseTo(g.time, 1);
+    expect(w.clearedAt, 'the new wave marches again').toBeUndefined();
+  });
 });
 
 describe('calling a wave early', () => {
