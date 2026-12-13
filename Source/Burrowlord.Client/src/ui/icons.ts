@@ -135,6 +135,11 @@ const ICONS = {
   repair: WRENCH,
   shield: SHIELD,
   flee: line('M12 4v10') + dot(12, 19, 1.5),
+
+  // hub
+  goals: fill('M6 3h10l3 3v15H6z') + line('M9 9h7M9 13h7M9 17h4'),
+  help: ring(12, 12, 9) + line('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.2v.1'),
+  menu: line('M5 7h14M5 12h14M5 17h14'),
 };
 
 export type IconName = keyof typeof ICONS;

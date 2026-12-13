@@ -1,6 +1,7 @@
 import { language, LANGUAGES, t, unitName, upgradeName, type Language } from '../i18n';
 import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
+import { SPEEDS } from '../loop';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game, Status } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
@@ -10,6 +11,7 @@ import { recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
+import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { icon } from './icons';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
@@ -18,6 +20,8 @@ import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighte
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** localStorage key set once a player has finished the first-session goals, so later games skip them. */
 export const GOALS_DONE_KEY = 'burrowlord.objectivesDone';
+/** localStorage key set once the goals knob has been clicked; until then the side panel opens on load and the knob pulses. */
+export const HUB_SEEN_KEY = 'burrowlord.hubSeen';
 /** Seconds the finished goal list lingers before fading away. */
 const GOALS_LINGER = 6;
 /** Seconds without a job before a Digling counts as idle. */
@@ -50,6 +54,18 @@ function setHtml(el: HTMLElement, html: string): void {
     el.innerHTML = html;
   }
 }
+
+function setAttr(el: Element, name: string, value: string): void {
+  if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+function setText(el: Element, text: string): void {
+  if (el.textContent !== text) el.textContent = text;
+}
+
+/** Top-bar tooltips open below their element, all others above it. */
+const TOP_BAR = '#res, #status, #scout';
+const TIP_GAP = 8;
 
 function actionKey(a: BuildingAction): string {
   return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : 'up:';
@@ -110,14 +126,21 @@ export class Hud {
   private game!: Game;
   private cardFor = -1;
   private goalsKey = '';
-  private goalsHidden = false;
   private goalsDoneAt = -1;
+  /** Set once finished goals have lingered and closed the side panel, so it is closed only once. */
+  private goalsClosed = false;
+  private hubSeen = localStorage.getItem(HUB_SEEN_KEY) === '1';
+  private paused = false;
   /** Upgrade level and next era the card was built for: either changes its upgrade button. */
   private cardLevel = '';
   private queueKey = '';
   /** What the pointer rests on in the HUD: "b:kind", "u:kind", "t:tech", "tool:x" or "r:resource". */
   private tip: string | null = null;
-  private readonly spellButtons = new Map<SpellKind, HTMLElement>();
+  /** The element the tooltip is anchored to; null for the map, where it follows the pointer. */
+  private tipAnchor: Element | null = null;
+  private readonly spellButtons = new Map<SpellKind, SVGGElement>();
+  private readonly crestButtons: SVGGElement[] = [];
+  private readonly speedButtons: HTMLElement[] = [];
   private linkCopiedAt = -Infinity;
   private resultCopiedAt = -Infinity;
   /** The best score as it stood before this run, so an endless run that ends later is still measured against it. */
@@ -136,6 +159,8 @@ export class Hud {
     getGame: () => Game,
     private readonly actions: {
       newGame: (seed?: number) => void;
+      togglePause: () => void;
+      setSpeed: (speed: number) => void;
       toggleMusic: () => void;
       toggleSfx: () => void;
       setVolume: (bus: 'music' | 'sfx', volume: number) => void;
@@ -148,7 +173,7 @@ export class Hud {
     parent.appendChild(root);
     root.insertAdjacentHTML(
       'beforeend',
-      `<div id="res" class="leather" data-el="res">
+      `<div id="res" class="stone" data-el="res">
         ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${resIcon(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
         <span class="sep"></span>
         <span class="pill" data-tip="r:core">${icon('core')}<b data-el="core"></b><small class="warn" data-el="shards"></small></span>
@@ -157,13 +182,15 @@ export class Hud {
         <span class="pill" data-tip="r:power">${icon('power')}<b data-el="power"></b></span>
         <span class="pill idle" data-tip="r:idle" data-el="idle">${icon('idle')}<b data-el="idleCount"></b></span>
         <span class="pill" data-tip="r:relics" data-el="relicsPill">${icon('relic')}<b data-el="relics"></b></span>
-        <div id="cost" class="leather" data-el="cost"></div>
+        <div id="cost" class="stone" data-el="cost"></div>
       </div>
-      <div id="status" class="leather" data-el="status">
+      <div id="status" class="stone" data-el="status">
+        <button class="ctl" data-el="pause" data-tip="ctl:pause"></button>
+        ${SPEEDS.map((s) => `<button class="ctl" data-speed="${s}" data-tip="ctl:speed">${s}×</button>`).join('')}
+        <span class="bar-sep"></span>
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
       </div>
-      <div id="goals" class="leather" data-el="goals"></div>
-      <div id="scout" class="leather" data-el="scout">
+      <div id="scout" class="stone" data-el="scout">
         <div data-el="scoutBody"></div>
         <button class="call" data-el="callNow" data-tip="r:call"></button>
       </div>
@@ -178,34 +205,42 @@ export class Hud {
           <button class="btn" data-el="selGuard"><kbd>G</kbd>${tx.guardHere}</button>
           <button class="btn" data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
         </div>
-        <div id="tray" class="leather" data-el="tray"><button class="close" data-el="trayClose" title="${tx.close}">×</button></div>
       </div>
-      <div id="dock" class="leather" data-el="dock"></div>
-      <div id="right">
-        <div id="info" class="parchment" data-el="info"></div>
-        <div id="mapframe" class="leather" data-el="mapframe"></div>
-      </div>
-      <div id="help" class="parchment" data-el="help">
-        <button class="close" data-el="helpClose" title="${tx.close}">×</button>
-        <h4>${tx.helpTitle}</h4>
-        <div class="keys">
-          ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n          ')}
+      <div id="hub" data-el="hub">
+        ${hubMarkup(
+          [
+            ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
+            { tip: 'tool:wall', icon: WALL_ICON, key: WALL_HOTKEY, attr: 'data-crest="wall"' },
+          ],
+          SPELL_KINDS.map((kind, k) => ({ tip: `spell:${kind}`, icon: SPELL_ICON[kind], key: String(k + 4), attr: `data-spell="${kind}"` })),
+          CONFIG.spellEmpowerCost.length + 1,
+          { side: 'hub:side', menu: 'hub:menu' },
+        )}
+        <div id="tray" class="stone" data-el="tray"></div>
+        <div id="side" class="stone" data-el="side">
+          <div class="tabs"><button class="tab" data-tab="goals">${tx.goalsTab}</button><button class="tab" data-tab="help">${tx.helpTab}</button></div>
+          <div class="goals" data-el="goals"></div>
+          <div class="keys" data-el="help">
+            ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n            ')}
+          </div>
         </div>
+        <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn wide" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
       <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
-      <div id="menu" data-el="menu"><div class="panel leather"><button class="close" data-el="menuClose" title="${tx.resume}">×</button><h2>${tx.paused}</h2><button class="btn primary" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTitle} <kbd>H</kbd></button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger" data-el="quit">${tx.quit}</button></div></div>
+      <div id="tip" class="stone" data-el="tip"></div>
+      <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="begin">${tx.begin} <kbd>Enter</kbd></button></div></div>
       <div id="paused" class="leather" data-el="paused">${tx.pausedBanner}<small>${tx.spaceToResume}</small></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
-    TRAY_SECTIONS.forEach((section, s) => this.round(section.icon, String(s + 1), `menu:${s}`).addEventListener('click', () => this.input.toggleTray(s)));
-    this.round(WALL_ICON, WALL_HOTKEY, 'tool:wall').addEventListener('click', () => this.input.chooseTool('wall'));
-    this.el.dock.insertAdjacentHTML('beforeend', '<span class="sep"></span><div class="manabar" data-tip="spell:mana"><i data-el="manaFill"></i></div>');
-    SPELL_KINDS.forEach((kind, k) => {
-      const b = this.round(SPELL_ICON[kind], String(k + 4), `spell:${kind}`);
-      b.classList.add('spell');
-      b.insertAdjacentHTML('beforeend', '<span class="cd"></span><span class="mp"></span><span class="lv"></span>');
+    this.el.hub.querySelectorAll<SVGGElement>('[data-crest]').forEach((b) => {
+      const crest = b.dataset.crest!;
+      b.addEventListener('click', () => (crest === 'wall' ? this.input.chooseTool('wall') : this.input.toggleTray(Number(crest))));
+      this.crestButtons.push(b);
+    });
+    this.el.hub.querySelectorAll<SVGGElement>('[data-spell]').forEach((b) => {
+      const kind = b.dataset.spell as SpellKind;
       b.addEventListener('click', () => this.input.toggleSpell(kind));
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();
@@ -213,7 +248,20 @@ export class Hud {
       });
       this.spellButtons.set(kind, b);
     });
-    root.querySelectorAll<HTMLElement>('[data-el="manaFill"]').forEach((e) => (this.el.manaFill = e));
+    this.el.hub.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.el.sideKnob.addEventListener('click', () => {
+      localStorage.setItem(HUB_SEEN_KEY, '1');
+      this.hubSeen = true;
+      if (this.input.side) this.input.side = null;
+      else this.input.showSide('goals');
+    });
+    this.el.side.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.input.showSide(b.dataset.tab as 'goals' | 'help')));
+    this.el.menuKnob.addEventListener('click', () => this.input.toggleMenu());
+    this.el.status.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => {
+      b.addEventListener('click', () => this.actions.setSpeed(Number(b.dataset.speed)));
+      this.speedButtons.push(b);
+    });
+    this.el.pause.addEventListener('click', () => this.actions.togglePause());
 
     TRAY_SECTIONS.forEach((section, s) => {
       this.el.tray.insertAdjacentHTML('beforeend', `<div class="tsec" data-section="${s}"><h5>${t().traySections[s]}</h5><div class="trow"></div></div>`);
@@ -230,15 +278,18 @@ export class Hud {
     });
 
     this.el.callNow.addEventListener('click', () => getGame().waves?.callEarly(getGame()));
-    this.el.status.addEventListener('click', () => (this.scoutOpen = !this.scoutOpen));
-    for (const panel of [this.el.res, this.el.status, this.el.scout, this.el.dock, this.el.tray, this.el.card]) {
-      panel.addEventListener('pointerover', (e) => {
-        const target = (e.target as HTMLElement).closest<HTMLElement>('[data-tip]');
-        this.tip = target?.dataset.tip ?? null;
-        this.tipSlot = target?.dataset.slot ?? null;
-      });
-      panel.addEventListener('pointerleave', () => (this.tip = this.tipSlot = null));
-    }
+    this.el.status.addEventListener('click', (e) => {
+      if (!(e.target as Element).closest('.ctl')) this.scoutOpen = !this.scoutOpen;
+    });
+    root.addEventListener('pointerover', (e) => {
+      const target = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
+      this.tip = target?.dataset.tip ?? null;
+      this.tipSlot = target?.dataset.slot ?? null;
+      this.tipAnchor = target;
+    });
+    root.addEventListener('pointerout', (e) => {
+      if (!root.contains(e.relatedTarget as Node | null)) this.tip = this.tipSlot = this.tipAnchor = null;
+    });
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
     this.el.endless.addEventListener('click', () => getGame().continueEndless());
     this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
@@ -260,7 +311,8 @@ export class Hud {
       );
     });
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
-    this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
+    this.el.begin.addEventListener('click', () => (this.input.introOpen = false));
+    this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
     this.el.menuSfx.addEventListener('click', () => this.actions.toggleSfx());
     this.el.musicVolume.addEventListener('input', () => this.actions.setVolume('music', Number((this.el.musicVolume as HTMLInputElement).value) / 100));
@@ -269,28 +321,21 @@ export class Hud {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
     });
-    this.el.menuGoals.addEventListener('click', () => {
+    const showGoals = () => {
       getGame().showObjectives();
-      this.goalsHidden = false;
-      this.input.menuOpen = false;
-    });
+      this.goalsClosed = false;
+      this.input.showSide('goals');
+    };
+    this.el.menuGoals.addEventListener('click', showGoals);
     this.el.goals.addEventListener('click', (e) => {
       const target = e.target as HTMLElement;
-      if (target.closest('[data-goal-close]')) {
-        this.goalsHidden = true;
-        return;
-      }
+      if (target.closest('[data-show-goals]')) return showGoals();
       const game = getGame();
       const row = target.closest<HTMLElement>('[data-goal]');
       const spot = row && Number(row.dataset.goal) === game.objective ? OBJECTIVES[game.objective].focus(game) : null;
       if (spot) this.renderer.focus(spot.x, spot.y);
     });
-    this.el.menuHelp.addEventListener('click', () => {
-      this.input.menuOpen = false;
-      this.input.helpOpen = true;
-    });
-    this.el.helpClose.addEventListener('click', () => (this.input.helpOpen = false));
-    this.el.trayClose.addEventListener('click', () => (this.input.tray = -1));
+    this.el.menuHelp.addEventListener('click', () => this.input.showSide('help'));
     const confirmed = (name: string, run: () => void) =>
       this.el[name].addEventListener('click', () => {
         if (this.menuArm.press(name, performance.now() / 1000)) run();
@@ -301,14 +346,16 @@ export class Hud {
       this.input.menuOpen = false;
       getGame().abandon();
     });
-    this.el.seed.addEventListener('click', () => {
+    const copyLink = () => {
       const game = getGame();
       const copied = navigator.clipboard?.writeText(location.href) ?? Promise.reject(new Error('no clipboard'));
       copied.then(
         () => (this.linkCopiedAt = performance.now()),
         () => game.log(t().log.linkFailed(game.seed, location.href)),
       );
-    });
+    };
+    this.el.seed.addEventListener('click', copyLink);
+    this.el.introSeed.addEventListener('click', copyLink);
     this.el.idle.addEventListener('click', () => {
       if (!this.idle.length) return;
       const u = this.idle[this.idleCursor++ % this.idle.length];
@@ -330,18 +377,22 @@ export class Hud {
       this.goalsDoneAt = game.time;
       localStorage.setItem(GOALS_DONE_KEY, '1');
     }
-    const faded = finished && game.time - this.goalsDoneAt > GOALS_LINGER;
-    const visible = game.objective >= 0 && !this.goalsHidden && !this.input.helpOpen && !faded;
-    panel.style.display = visible ? 'block' : 'none';
-    panel.classList.toggle('fading', finished && game.time - this.goalsDoneAt > GOALS_LINGER - 2);
+    if (finished && !this.goalsClosed && game.time - this.goalsDoneAt > GOALS_LINGER) {
+      this.goalsClosed = true;
+      if (this.input.side === 'goals') this.input.side = null;
+    }
     const key = String(game.objective);
-    if (!visible || key === this.goalsKey) return;
+    if (key === this.goalsKey) return;
     this.goalsKey = key;
+    if (game.objective < 0) {
+      panel.innerHTML = `<button class="btn" data-show-goals>${t().hud.showGoals}</button>`;
+      return;
+    }
     const rows = OBJECTIVES.map((o, k) => {
       const state = k < game.objective ? 'done' : k === game.objective ? 'now' : '';
-      return `<div class="goal ${state}" data-goal="${k}"><span class="box">${k < game.objective ? '✓' : ''}</span><span>${t().objectives[o.id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span></div>`;
+      return `<div class="goal ${state}" data-goal="${k}"><span class="box"></span><span>${t().objectives[o.id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span></div>`;
     });
-    panel.innerHTML = `<button class="close" data-goal-close title="${t().hud.hideGoals}">×</button><h4>${t().hud.goalsTitle}</h4>${rows.join('')}${finished ? `<p class="stands">${t().hud.goalsDone}</p>` : ''}`;
+    panel.innerHTML = `${rows.join('')}${finished ? `<p class="stands">${t().hud.goalsDone}</p>` : ''}`;
   }
 
   dispose(): void {
@@ -358,15 +409,16 @@ export class Hud {
     banner.classList.add('show');
   }
 
-  update(game: Game, paused: boolean, audio: AudioSettings): void {
+  update(game: Game, paused: boolean, speed: number, audio: AudioSettings): void {
     if (this.game !== game) {
       this.cardFor = -1;
       this.goalsKey = '';
-      this.goalsHidden = false;
       this.goalsDoneAt = -1;
+      this.goalsClosed = false;
     }
     this.updateGoals(game);
     this.game = game;
+    this.paused = paused;
     const tx = t().hud;
     const tipCost = this.tipCost();
     const short = tipCost ? missingResources(game.resources, tipCost) : [];
@@ -383,7 +435,9 @@ export class Hud {
     const loose = game.shardsAtLarge();
     setHtml(this.el.shards, loose.count > 0 ? `${icon('shard')}${loose.count} (−${loose.amount})` : '');
     this.el.score.textContent = String(game.score());
-    setHtml(this.el.seed, performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLink(game.seed)}`);
+    const link = performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLink(game.seed)}`;
+    setHtml(this.el.seed, link);
+    setHtml(this.el.introSeed, link);
     this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
     const housed = game.popUsed() >= game.popCap();
     this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
@@ -418,17 +472,37 @@ export class Hud {
 
     const placingItem = this.input.placing;
     const placingMenu = placingItem ? TRAY_SECTIONS.findIndex((s) => s.items.includes(placingItem)) : -1;
-    TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
-    this.el.dock.querySelector('[data-tip="tool:wall"]')!.classList.toggle('on', this.input.tool === 'wall');
-    this.el.manaFill.style.width = `${(100 * game.mana) / CONFIG.manaMax}%`;
-    for (const [kind, b] of this.spellButtons) {
-      const total = game.spellStat(kind, 'cooldown');
-      b.querySelector<HTMLElement>('.cd')!.style.setProperty('--p', `${total > 0 ? (100 * game.spellCooldown[kind]) / total : 0}%`);
-      b.querySelector<HTMLElement>('.mp')!.textContent = String(game.spellStat(kind, 'mana'));
-      b.querySelector<HTMLElement>('.lv')!.textContent = game.spellLevel[kind] > 1 ? ROMAN[game.spellLevel[kind]] : '';
-      b.classList.toggle('on', this.input.spell === kind);
-      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || game.spellCooldown[kind] > 0);
+    for (const b of this.crestButtons) {
+      const crest = b.dataset.crest!;
+      b.classList.toggle('on', crest === 'wall' ? this.input.tool === 'wall' : this.input.tray === Number(crest) || (!this.input.trayOpen && placingMenu === Number(crest)));
     }
+    setAttr(this.el.manaFill, 'stroke-dasharray', `${((100 * game.mana) / CONFIG.manaMax).toFixed(1)} 100`);
+    SPELL_KINDS.forEach((kind, k) => {
+      const b = this.spellButtons.get(kind)!;
+      const total = game.spellStat(kind, 'cooldown');
+      const left = game.spellCooldown[kind];
+      const { x, y } = gemCentre(k, SPELL_KINDS.length);
+      setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, total > 0 ? left / total : 0));
+      setText(b.querySelector('.cdt')!, left > 0 ? String(Math.ceil(left)) : '');
+      b.querySelectorAll('.pip').forEach((pip, p) => pip.classList.toggle('on', p < game.spellLevel[kind]));
+      b.classList.toggle('on', this.input.spell === kind);
+      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0);
+    });
+    const openGoals = game.objective >= 0 ? Math.max(0, OBJECTIVES.length - game.objective) : 0;
+    const knob = this.el.sideKnob;
+    knob.classList.toggle('on', !!this.input.side);
+    knob.classList.toggle('help', this.input.side === 'help');
+    knob.classList.toggle('pulse', !this.hubSeen);
+    knob.classList.toggle('badged', openGoals > 0);
+    setText(this.el.goalBadge, String(openGoals));
+    this.el.menuKnob.classList.toggle('on', this.input.menuOpen);
+    this.el.side.style.display = this.input.side ? 'block' : 'none';
+    this.el.side.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.input.side));
+    this.el.goals.style.display = this.input.side === 'goals' ? '' : 'none';
+    this.el.help.style.display = this.input.side === 'help' ? '' : 'none';
+    this.el.pause.classList.toggle('on', paused);
+    setText(this.el.pause, paused ? '▶' : '❚❚');
+    for (const b of this.speedButtons) b.classList.toggle('on', Number(b.dataset.speed) === speed);
     this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
     setHtml(this.el.menuMusic, `${tx.music(!audio.musicMuted)} <kbd>M</kbd>`);
     setHtml(this.el.menuSfx, `${tx.sounds(!audio.sfxMuted)} <kbd>⇧M</kbd>`);
@@ -437,9 +511,8 @@ export class Hud {
       const value = String(Math.round(audio[bus] * 100));
       if (slider.value !== value) slider.value = value;
     }
-    this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
 
-    this.el.tray.style.display = this.input.trayOpen ? 'flex' : 'none';
+    this.el.tray.style.display = this.input.trayOpen ? 'block' : 'none';
     for (const [kind, card] of this.trayCards) {
       const def = BUILDINGS[kind];
       const locked = !!buildLock(game, kind);
@@ -464,12 +537,13 @@ export class Hud {
 
     const tip = this.describeTip(game);
     const key = this.tipSlot ? HOTKEYS[Number(this.tipSlot)] : undefined;
-    const info = (tip && key ? tip.replace('</b>', `</b> <kbd>${key}</kbd>`) : tip) ?? this.describeHover(game);
-    setHtml(this.el.info, info);
-    this.el.info.style.display = info ? 'block' : 'none';
+    const info = (tip && key ? tip.replace('</b>', `</b> <kbd>${key}</kbd>`) : tip) ?? (this.input.introOpen || this.input.menuOpen || this.input.overHud ? '' : this.describeHover(game));
+    this.placeTip(info);
     this.minimap.draw(performance.now() / 1000);
-    this.el.paused.style.display = paused && !this.input.menuOpen && game.status === 'playing' ? 'block' : 'none';
-    this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
+    const intro = this.input.introOpen && game.status === 'playing';
+    this.el.intro.style.display = intro ? 'flex' : 'none';
+    this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
+    this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'grid' : 'none';
     if (!this.input.menuOpen) this.menuArm.cancel();
     const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
     for (const [name, label] of Object.entries(menuLabels)) {
@@ -530,13 +604,24 @@ export class Hud {
     return lines.join('');
   }
 
-  private round(icon: string, key: string, tip: string): HTMLElement {
-    const b = document.createElement('button');
-    b.className = 'round';
-    b.dataset.tip = tip;
-    b.innerHTML = `${icon}<kbd>${key}</kbd>`;
-    this.el.dock.appendChild(b);
-    return b;
+  /** Shows the tooltip beside its element (below for the top bars, above elsewhere), or beside the pointer over the map, kept on screen. */
+  private placeTip(html: string): void {
+    const el = this.el.tip;
+    setHtml(el, html);
+    el.style.display = html ? 'block' : 'none';
+    if (!html) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const anchor = this.tipAnchor?.isConnected ? this.tipAnchor.getBoundingClientRect() : null;
+    const p = this.input.pointer;
+    const box = anchor ?? { left: p.x - 12, right: p.x + 12, top: p.y - 12, bottom: p.y + 18, width: 24 };
+    const below = !!this.tipAnchor?.closest(TOP_BAR);
+    const above = box.top - h - TIP_GAP;
+    const under = box.bottom + TIP_GAP;
+    const y = below ? (under + h > innerHeight ? above : under) : above < TIP_GAP ? under : above;
+    const x = box.left + box.width / 2 - w / 2;
+    el.style.left = `${Math.round(Math.min(innerWidth - w - TIP_GAP, Math.max(TIP_GAP, x)))}px`;
+    el.style.top = `${Math.round(Math.min(innerHeight - h - TIP_GAP, Math.max(TIP_GAP, y)))}px`;
   }
 
   private updateToasts(game: Game): void {
@@ -870,6 +955,8 @@ export class Hud {
       const relic = t().relics[id as RelicKind];
       return `<b>${relic.name}</b><br>${relic.text}<br><span class="dim">${tx.socketHint}</span>`;
     }
+    if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> <kbd>.</kbd><br>${tx.speedText}`;
+    if (kind === 'hub') return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> <kbd>H</kbd>` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
     if (kind === 'menu') {
       const s = Number(id);
       return `<b>${t().traySections[s]}</b> <kbd>${s + 1}</kbd><br>${t().trayText[s]} ${t().trayNote}`;

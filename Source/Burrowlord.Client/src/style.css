@@ -1,3 +1,23 @@
+:root {
+  /* Bone & Soulfire: bleached bone rim on near-black stone, soulfire green for what is active, violet for mana. */
+  --bone-face1: #232622;
+  --bone-face2: #090b0a;
+  --bone-rim: #6a6656;
+  --bone-rim-hi: #d8d0b8;
+  --bone-edge: #030403;
+  --bone-well1: #1e2420;
+  --bone-well2: #050605;
+  --bone-icon: #e4dcc6;
+  --soul: #7af0c0;
+  --soul-ring: #7af0c0aa;
+  --soul-halo: #5ae0b044;
+  --mana: #9a7aff;
+  --mana-glow: #7a4aff;
+  --stone-1: #1d1417f6;
+  --stone-2: #0c0709f6;
+  --stone-border: #3a4038;
+}
+
 html,
 body {
   margin: 0;
@@ -25,24 +45,12 @@ body {
   box-shadow: inset 0 1px 0 #ffffff14, inset 0 0 12px #0008, 0 4px 18px #000b;
 }
 
-.parchment {
-  background: linear-gradient(#ecdcb6f4, #d4c094f4);
-  color: #2a1a10;
-  border-radius: 4px;
-  box-shadow: inset 0 0 22px #8a6a3a99, 0 4px 16px #000b;
-}
-
 .dim {
   opacity: 0.6;
 }
 
 .warn {
   color: #ff7a5a;
-}
-
-.parchment .warn {
-  color: #a01a08;
-  font-weight: bold;
 }
 
 kbd {
@@ -67,15 +75,10 @@ kbd {
   margin: 0 3px 0 1px;
 }
 
-.parchment .ri {
-  filter: brightness(0.62) saturate(1.5);
-}
-
 .pill .i,
 .round .i,
 .bcard .ic .i,
-#card h3 .i,
-#goals h4 .i {
+#card h3 .i {
   color: #ffd890;
 }
 
@@ -93,7 +96,7 @@ kbd {
   position: absolute;
   top: 10px;
   left: 10px;
-  max-width: calc(100% - 300px);
+  max-width: calc(100% - 440px);
   display: flex;
   flex-wrap: wrap;
   gap: 2px;
@@ -199,7 +202,7 @@ kbd {
 }
 
 #status:hover {
-  border-color: #ffb066;
+  border-color: var(--bone-rim);
 }
 
 #status::after {
@@ -235,86 +238,6 @@ kbd {
   padding: 2px;
   border-radius: 50%;
   background: #241210;
-  color: #ffd890;
-}
-
-#goals {
-  position: absolute;
-  bottom: 12px;
-  left: 10px;
-  width: 330px;
-  padding: 10px 12px;
-  font-size: 13px;
-  transition: opacity 2s;
-}
-
-#goals.fading {
-  opacity: 0;
-}
-
-#goals h4 {
-  margin: 0 0 6px;
-  color: #ffd890;
-  font-size: 15px;
-  font-variant: small-caps;
-  letter-spacing: 0.5px;
-}
-
-#goals .goal {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 8px;
-  border-left: 2px solid transparent;
-  border-radius: 0 6px 6px 0;
-  opacity: 0.55;
-}
-
-#goals .goal.now {
-  margin: 2px 0;
-  padding: 6px 8px;
-  color: #ffe6b0;
-  background: #00000040;
-  border-left-color: #ff8a3a;
-  opacity: 1;
-  cursor: pointer;
-}
-
-#goals .goal.now:hover {
-  background: #ffffff10;
-}
-
-#goals .goal.done {
-  opacity: 0.4;
-}
-
-#goals .box {
-  flex: none;
-  width: 12px;
-  text-align: center;
-  font-size: 11px;
-  color: #8ae08a;
-}
-
-#goals .goal:not(.done) .box::before {
-  content: '◇';
-  color: #d8a040;
-}
-
-#goals .goal.now .box::before {
-  content: '◆';
-  color: #ff8a3a;
-}
-
-#goals .reward {
-  margin-left: auto;
-  white-space: nowrap;
-  font-size: 12px;
-}
-
-#goals .stands {
-  margin: 6px 0 0;
-  font-style: italic;
   color: #ffd890;
 }
 
@@ -500,17 +423,6 @@ kbd {
 
 /* ---- bottom ---- */
 
-#dock {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 10px;
-}
-
 .sep {
   width: 1px;
   height: 34px;
@@ -542,65 +454,9 @@ button {
   box-shadow: 0 0 10px #ff7a3a88;
 }
 
-.round.on {
-  border-color: #ffb066;
-  box-shadow: 0 0 12px #ff7a3a;
-  background: radial-gradient(#8a3a1a, #3a1610);
-}
-
-.round.off {
-  opacity: 0.45;
-}
-
 .round:disabled {
   opacity: 0.35;
   cursor: default;
-}
-
-.manabar {
-  position: absolute;
-  top: -5px;
-  left: 14px;
-  right: 14px;
-  height: 5px;
-  border-radius: 3px;
-  background: #000a;
-  border: 1px solid #8a6a40;
-  overflow: hidden;
-}
-
-.manabar i {
-  display: block;
-  height: 100%;
-  background: linear-gradient(90deg, #6a3aff, #c89aff);
-}
-
-.round.spell .cd {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(#000b var(--p, 0%), transparent 0);
-  pointer-events: none;
-}
-
-.round.spell .mp {
-  position: absolute;
-  top: -8px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 10px;
-  padding: 0 3px;
-  border-radius: 6px;
-  background: #1a0c0a;
-  color: #c89aff;
-}
-
-.round.spell .lv {
-  position: absolute;
-  left: -4px;
-  bottom: -4px;
-  font-size: 10px;
-  color: #ffd890;
 }
 
 .round kbd {
@@ -617,7 +473,7 @@ button {
 
 #stack {
   position: absolute;
-  bottom: 80px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -628,56 +484,30 @@ button {
   max-width: calc(100% - 20px);
 }
 
-#tray {
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 8px 12px 10px;
-}
-
-#tray .tsec {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-#tray h5 {
-  align-self: flex-start;
-  margin: 4px 0 0;
-  color: #d8b878;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-#tray .trow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
 .bcard {
   position: relative;
-  width: 86px;
-  padding: 7px 2px 6px;
+  padding: 9px 3px 6px;
   text-align: center;
   border-radius: 8px;
-  background: #ffffff08;
-  border: 1px solid #8a6a4055;
+  background: radial-gradient(circle at 50% 30%, var(--bone-well1), var(--bone-well2) 80%);
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--stone-border);
   cursor: pointer;
 }
 
 .bcard:hover {
-  border-color: #ffb066;
-  background: #ffffff14;
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
 }
 
 .bcard kbd {
   position: absolute;
   top: 4px;
-  left: 4px;
+  left: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-size: 9px;
+  color: var(--soul);
+  opacity: 0.8;
 }
 
 .bcard .ic {
@@ -685,13 +515,16 @@ button {
 }
 
 .bcard .nm {
-  font-size: 12px;
+  font-size: 11px;
   margin: 2px 0;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bcard .ct {
-  font-size: 11px;
+  font-size: 10px;
+  color: #b0a890;
 }
 
 .bcard.locked {
@@ -705,11 +538,6 @@ button {
 
 .short {
   color: #ff6a4a;
-}
-
-.parchment .short {
-  color: #a01a08;
-  font-weight: bold;
 }
 
 .why {
@@ -799,47 +627,6 @@ button {
   display: none;
   padding: 5px 12px;
   font-size: 13px;
-}
-
-#right {
-  position: absolute;
-  right: 10px;
-  bottom: 10px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  pointer-events: none;
-}
-
-#info {
-  display: none;
-  max-width: 300px;
-  padding: 8px 12px;
-  font-size: 13px;
-  line-height: 1.45;
-  pointer-events: none;
-}
-
-#info .cost {
-  margin-top: 4px;
-}
-
-#info kbd {
-  color: #ffd890;
-}
-
-#mapframe {
-  pointer-events: auto;
-  padding: 6px;
-  line-height: 0;
-}
-
-#minimap {
-  width: 150px;
-  height: 150px;
-  border-radius: 4px;
-  cursor: pointer;
 }
 
 /* ---- building card ---- */
@@ -944,41 +731,7 @@ button {
 
 /* ---- misc ---- */
 
-#help {
-  position: absolute;
-  top: 60px;
-  left: 10px;
-  display: none;
-  padding: 12px 18px 14px;
-  font-size: 13px;
-}
-
-#help h4 {
-  margin: 0 0 8px;
-  font-size: 17px;
-  color: #6a1408;
-  font-variant: small-caps;
-}
-
-#help .keys {
-  display: grid;
-  grid-template-columns: auto auto;
-  gap: 5px 14px;
-  align-items: baseline;
-}
-
-#help .keys > b {
-  text-align: right;
-  white-space: nowrap;
-}
-
-#help kbd {
-  font-size: 11px;
-  padding: 0 5px;
-}
-
-#overlay,
-#menu {
+#overlay {
   position: absolute;
   inset: 0;
   display: none;
@@ -1193,29 +946,6 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-#menu .panel {
-  gap: 9px;
-  width: 260px;
-}
-
-#menu .vol {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-#menu .vol input {
-  accent-color: #ffd890;
-}
-
-#menu h2 {
-  margin: 0 0 8px;
-  font-size: 28px;
-  font-variant: small-caps;
-  letter-spacing: 2px;
-  color: #ffd890;
-}
-
 #card .lvl {
   display: flex;
   align-items: center;
@@ -1272,15 +1002,7 @@ button {
     box-shadow: 0 0 10px #ffb84088;
   }
 }
-#tray {
-  position: relative;
-}
-
-#tray .close,
-#help .close,
-#goals .close,
-#card .close,
-#menu .close {
+#card .close {
   position: absolute;
   top: 4px;
   right: 6px;
@@ -1297,11 +1019,550 @@ button {
   cursor: pointer;
 }
 
-#tray .close:hover,
-#help .close:hover,
-#goals .close:hover,
-#card .close:hover,
-#menu .close:hover {
+#card .close:hover {
   background: #a3322a;
   color: #fff;
+}
+
+/* ---- Bone & Soulfire: top bars, hub and its panels ---- */
+
+.stone {
+  background: linear-gradient(180deg, var(--stone-1), var(--stone-2));
+  border: 1px solid var(--stone-border);
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d;
+}
+
+#res,
+#status {
+  border-radius: 16px;
+}
+
+.ctl {
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 11px;
+  font-size: 11px;
+  color: #c8b090;
+  background: #0a0507;
+  box-shadow: inset 0 1px 3px #000;
+}
+
+.ctl:hover {
+  color: #fff0d8;
+}
+
+.ctl.on {
+  color: #ffd8a8;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+}
+
+#status .ctl + .ctl {
+  margin-left: -6px;
+}
+
+.bar-sep {
+  width: 1px;
+  height: 16px;
+  background: var(--stone-border);
+}
+
+#hub {
+  position: absolute;
+  right: 12px;
+  bottom: 8px;
+  width: 340px;
+  height: 372px;
+  pointer-events: none;
+}
+
+#hub > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hub-base * {
+  pointer-events: visiblePainted;
+}
+
+.hub-base .edge-fill {
+  fill: var(--bone-edge);
+  stroke: var(--bone-edge);
+}
+
+.hub-base .inner-rim {
+  fill: none;
+  stroke: var(--bone-rim-hi);
+  stroke-opacity: 0.08;
+}
+
+.hub-base .rune {
+  font: 9px serif;
+  fill: var(--soul);
+  opacity: 0.16;
+}
+
+#mapwell {
+  position: absolute;
+  border-radius: 10px;
+  overflow: hidden;
+  line-height: 0;
+  pointer-events: auto;
+}
+
+#mapwell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  box-shadow: inset 0 0 14px 6px #0009;
+  pointer-events: none;
+}
+
+#minimap {
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+
+.hub-top .map-edge {
+  fill: none;
+  stroke: var(--bone-edge);
+  stroke-width: 2;
+}
+
+.well {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  color: var(--bone-icon);
+}
+
+.well.on {
+  color: #fff0d8;
+}
+
+.well .ic {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.well .edge {
+  fill: var(--bone-edge);
+  opacity: 0.9;
+}
+
+.well .ring {
+  fill: none;
+  stroke: var(--bone-rim);
+  stroke-width: 1;
+}
+
+.well:hover .ring {
+  stroke: var(--bone-rim-hi);
+}
+
+.well.on .ring {
+  stroke: var(--soul);
+  stroke-width: 1.6;
+  filter: url(#hub-glow);
+}
+
+.well .hk {
+  font: 7.5px Georgia, serif;
+  fill: var(--soul);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.gem.off .ic {
+  opacity: 0.45;
+}
+
+.gem .cd {
+  fill: #000;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.gem .cdt {
+  font: 11px Georgia, serif;
+  fill: #fff;
+  opacity: 0.85;
+  text-anchor: middle;
+  pointer-events: none;
+}
+
+.gem .pip {
+  fill: var(--bone-edge);
+  stroke: var(--bone-rim);
+  stroke-width: 0.8;
+}
+
+.gem .pip.on {
+  fill: var(--soul);
+  stroke: none;
+  filter: url(#hub-glow);
+}
+
+.knob .help,
+.knob.help .goals,
+.knob .pulse,
+.knob .badge {
+  display: none;
+}
+
+.knob.help .help,
+.knob.pulse .pulse,
+.knob.badged .badge {
+  display: inline;
+}
+
+.knob .pulse {
+  fill: none;
+  stroke: var(--soul);
+  stroke-width: 1.2;
+  filter: url(#hub-glow);
+  pointer-events: none;
+}
+
+.knob .badge {
+  pointer-events: none;
+}
+
+.knob .badge circle {
+  fill: var(--soul);
+  filter: url(#hub-glow);
+}
+
+.knob .badge text {
+  font: bold 7.5px Georgia, serif;
+  fill: #1a0a04;
+  text-anchor: middle;
+}
+
+.mana .groove,
+.mana .fill,
+.mana .hit {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.mana .groove {
+  stroke: var(--bone-edge);
+  stroke-width: 7;
+}
+
+.mana .fill {
+  stroke: var(--mana);
+  stroke-width: 3.6;
+  filter: url(#hub-mglow);
+}
+
+.mana .hit {
+  stroke: transparent;
+  stroke-width: 14;
+  pointer-events: stroke;
+}
+
+/* The panels open into the free space beside the hub: trays and menu straight up from the crest, the side panel left of the goals knob, above the spell gems. */
+#tray,
+#side,
+#menu {
+  position: absolute;
+  display: none;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  pointer-events: auto;
+}
+
+#tray::before,
+#side::before,
+#menu::before,
+#intro .card::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 9px;
+  border: 1px solid #7af0c014;
+  pointer-events: none;
+}
+
+#tray,
+#menu {
+  right: 26px;
+  bottom: 344px;
+}
+
+#tray h5,
+#side h4,
+#menu h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: normal;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #a8b8a0;
+}
+
+#tray .trow {
+  display: grid;
+  grid-template-columns: repeat(4, 80px);
+  gap: 8px;
+}
+
+#side {
+  right: 282px;
+  bottom: 112px;
+  width: 420px;
+  max-height: calc(100vh - 200px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  scrollbar-color: var(--bone-rim) transparent;
+  scrollbar-width: thin;
+}
+
+.tabs {
+  display: flex;
+  gap: 4px;
+  margin: -2px 0 10px;
+}
+
+.tab {
+  flex: 1;
+  padding: 5px 0;
+  border: none;
+  border-radius: 6px;
+  font-size: 11px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: #9a8a6a;
+  background: #0a0507;
+  box-shadow: inset 0 1px 3px #000;
+}
+
+.tab.on {
+  color: #ffd8a8;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 10px var(--soul-halo);
+}
+
+#side .goal {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  color: #b8a488;
+}
+
+#side .goal .box {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  transform: rotate(45deg);
+  box-shadow: inset 0 0 0 1px #8a6a4a;
+}
+
+#side .goal.done {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+#side .goal.done .box {
+  background: #8a6a4a;
+}
+
+#side .goal.now {
+  color: #ffe0b8;
+  cursor: pointer;
+}
+
+#side .goal.now .box {
+  box-shadow: inset 0 0 0 1px var(--soul), 0 0 8px var(--soul);
+}
+
+#side .reward {
+  margin-left: auto;
+  white-space: nowrap;
+  font-size: 11px;
+  color: #d8b060;
+}
+
+#side .stands {
+  margin: 6px 0 0;
+  font-style: italic;
+  color: #ffd890;
+}
+
+.stone .keys {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 10px;
+  align-items: baseline;
+  font-size: 11.5px;
+  color: #c8b498;
+}
+
+.stone .keys > b {
+  max-width: 160px;
+  font-weight: normal;
+  text-align: right;
+  color: #ffcf98;
+}
+
+#menu {
+  width: 300px;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  text-align: center;
+}
+
+#menu h4,
+#menu .wide,
+#menu .vol,
+#menu hr {
+  grid-column: 1 / -1;
+}
+
+#menu h4 {
+  margin: 0 0 2px;
+}
+
+#menu hr {
+  width: 100%;
+  margin: 2px 0;
+  border: none;
+  border-top: 1px solid var(--stone-border);
+}
+
+#menu .vol {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#menu .vol .btn {
+  flex: none;
+  width: calc(50% - 3px);
+}
+
+#menu .vol input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--soul);
+}
+
+#menu .btn,
+#side .btn,
+#intro .btn {
+  padding: 6px 8px;
+  border: none;
+  border-radius: 7px;
+  font-size: 12.5px;
+  color: #e6d6bc;
+  background: #0a0507;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--stone-border);
+}
+
+#menu .btn:hover,
+#side .btn:hover,
+#intro .btn:hover {
+  color: #fff3dc;
+  background: #120c0d;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--bone-rim);
+}
+
+#menu .btn.primary,
+#intro .btn.primary {
+  color: #ffe0b8;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+}
+
+#menu .btn.danger {
+  color: #ff9a7a;
+}
+
+#tip {
+  position: absolute;
+  display: none;
+  max-width: 300px;
+  padding: 8px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+#tip .cost {
+  margin-top: 4px;
+}
+
+#tip kbd {
+  color: var(--soul);
+}
+
+#intro {
+  position: absolute;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(#0004, #000a);
+}
+
+#intro .card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 380px;
+  padding: 22px 26px;
+  text-align: center;
+}
+
+#intro h2 {
+  margin: 0;
+  font-size: 26px;
+  font-weight: normal;
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--bone-icon);
+  text-shadow: 0 0 18px var(--soul-halo);
+}
+
+#intro p {
+  margin: 0;
+  font-size: 15px;
+  color: #ffe0b8;
+}
+
+#intro .keys {
+  font-size: 13px;
+}
+
+#intro .keys > b {
+  max-width: none;
+}
+
+#intro .langs {
+  display: flex;
+  gap: 6px;
+}
+
+#intro .btn.primary {
+  padding: 8px 28px;
+  font-size: 15px;
+}
+
+@media (min-height: 1000px) {
+  #hub {
+    transform: scale(1.15);
+    transform-origin: right bottom;
+  }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { CONFIG } from '../src/sim/config';
+import { t } from '../src/i18n';
+import { CONFIG, SPELL_KINDS } from '../src/sim/config';
 import { DIG_GOAL, OBJECTIVES, type ObjectiveId } from '../src/sim/objectives';
 import { makeGame, run, runUntil } from './helpers';
 
@@ -21,6 +22,10 @@ const step = (g: ReturnType<typeof dungeon>) => run(g, 0.1);
 const goal = (id: ObjectiveId) => OBJECTIVES.findIndex((o) => o.id === id);
 
 describe('first-session goals', () => {
+  it('teach a fighter before the tower it must man, and the spell once the first wave is beaten', () => {
+    expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'gnasher', 'tower', 'wave', 'spell']);
+  });
+
   it('stay off unless the game asks for them, and can be switched on later', () => {
     const g = makeGame(DUNGEON, { heroAI: false });
     g.tilesDug = DIG_GOAL;
@@ -53,13 +58,21 @@ describe('first-session goals', () => {
     expect(g.messages.some((m) => m.text.startsWith('Goal reached: Dig out'))).toBe(true);
   });
 
-  it('wants the Bone Tower beside the red road, not anywhere', () => {
+  it('wants a manned Bone Tower beside the red road, not anywhere', () => {
     const g = dungeon({ gold: 0 });
     g.objective = goal('tower');
-    g.addBuilding('bonetower', 6, 14, true);
+    const man = (tower: ReturnType<typeof g.addBuilding>) => {
+      const crew = g.spawnUnit('gnasher', g.grid.idx(tower.x, tower.y - 2));
+      g.units.splice(g.units.indexOf(crew), 1);
+      tower.garrison.push(crew);
+    };
+    man(g.addBuilding('bonetower', 6, 14, true));
     step(g);
     expect(g.objective, 'a tower far from the road guards nothing').toBe(goal('tower'));
-    g.addBuilding('bonetower', 20, 6, true);
+    const near = g.addBuilding('bonetower', 20, 6, true);
+    step(g);
+    expect(g.objective, 'an empty tower only half defends the road').toBe(goal('tower'));
+    man(near);
     step(g);
     expect(g.objective).toBe(goal('tower') + 1);
     expect(g.resources.gold).toBe(50);
@@ -87,15 +100,31 @@ describe('first-session goals', () => {
     expect(g.resources.souls).toBe(30);
   });
 
-  it('ends with surviving the first wave, then the dungeon stands', () => {
+  it('asks to survive the first wave, then ends with the spell, and the dungeon stands', () => {
     const g = makeGame(DUNGEON, { objectives: true, resources: { gold: 0 } });
     g.objective = goal('wave');
     step(g);
     expect(g.objective).toBe(goal('wave'));
     vi.spyOn(g.waves!, 'cleared').mockReturnValue(1);
     step(g);
+    expect(g.objective).toBe(goal('spell'));
+    expect(goal('spell'), 'the spell is the last goal').toBe(OBJECTIVES.length - 1);
+    g.mana = CONFIG.manaMax;
+    expect(g.castSpell('snare', g.grid.idx(20, 8))).toBe(true);
+    step(g);
     expect(g.objective).toBe(OBJECTIVES.length);
     expect(g.messages.some((m) => m.text.startsWith('Your dungeon stands'))).toBe(true);
+  });
+
+  it('names a spell for the spell goal that can be cast with no hero on the map', () => {
+    const g = dungeon();
+    g.mana = CONFIG.manaMax;
+    const castable = SPELL_KINDS.filter((k) => g.spellProblem(k, g.grid.idx(20, 8)) === null);
+    expect(g.heroes(), 'between waves the road is empty').toHaveLength(0);
+    expect(
+      castable.some((k) => t().objectives.spell.includes(t().spells[k])),
+      `the goal text "${t().objectives.spell}" should name one of ${castable.join(', ')}`,
+    ).toBe(true);
   });
 
   it('points the camera somewhere useful for every goal', () => {
