@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mendable } from '../src/sim/ai';
 import { CONFIG } from '../src/sim/config';
-import { Tile, type Resource } from '../src/sim/types';
+import type { Resource } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
 import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 
@@ -46,13 +46,19 @@ describe('damage types', () => {
 });
 
 describe('flying heroes', () => {
-  it('fly straight over earth and lava to the Heart without tunnelling', () => {
-    const g = makeGame(['############', '#Hccrrlrr..#', '#cccrrlrr..#', '#cccrrlrr..#', '############'], { heroAI: false });
-    const gryphon = g.spawnUnit('gryphon', g.grid.idx(20, 4));
+  it('follow the road to the Core instead of flying straight over rock', () => {
+    const g = makeGame(
+      ['######################', '#Hccccrrrrrrrrrr.G...#', '#ccccccrrrrrrrrr.....#', '#ccccccrrrrrrrrr.....#', '#ccccccccccccccccccc.#', '######################'],
+      { heroAI: false },
+    );
+    const gryphon = g.spawnUnit('gryphon', g.raidRoute()[0]);
     gryphon.stance = 'aggressive';
-    expect(runUntil(g, () => g.heart.hp < g.heart.maxHp, 30)).not.toBeNull();
-    expect(g.grid.tiles[g.grid.idx(8, 4)]).toBe(Tile.Rock);
-    expect(gryphon.hp).toBe(gryphon.maxHp);
+    let overRock = false;
+    expect(runUntil(g, () => {
+      overRock ||= !g.grid.isWalkable(g.tileOf(gryphon));
+      return gryphon.escaping === true;
+    }, 40)).not.toBeNull();
+    expect(overRock, 'it takes the open detour the road shows, not the beeline over the rock').toBe(false);
   });
 
   it('can only be hit by ranged creatures and anti-air towers, and never trigger traps', () => {

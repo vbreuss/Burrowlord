@@ -44,7 +44,6 @@ export function raidCost(g: Game): CostFn {
 
 function heroCostFor(g: Game, kind: UnitKind): CostFn {
   const stats = UNIT_STATS[kind];
-  if (stats.flying) return (i) => (g.grid.tiles[i] === Tile.Bedrock ? Infinity : 1);
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
   return (i) => {
     if (g.grid.isWalkable(i)) return stepCost(g, i);
@@ -278,7 +277,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     }
     if (g.heart.dead) return;
     if (inReach(g, u, g.heart, CONFIG.breachReach)) return g.breach(u);
-    pursue(g, u, dt, g.heart, stats.flying ? cost : raidCost(g), 'raid', CONFIG.breachReach);
+    pursue(g, u, dt, g.heart, raidCost(g), 'raid', CONFIG.breachReach);
     return;
   }
   if (u.stance === 'guard' && u.anchor >= 0) {

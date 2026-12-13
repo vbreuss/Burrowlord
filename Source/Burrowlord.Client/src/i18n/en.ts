@@ -123,7 +123,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   paladin: { name: 'Paladin', text: 'Holy warrior: shrugs off half of all magic damage.' },
   knight: { name: 'Knight', text: 'Heavily armored: physical attacks barely scratch it. Use magic.' },
   scout: { name: 'Scout', text: 'Very fast and fragile: slow it down or it slips past.' },
-  gryphon: { name: 'Gryphon Rider', text: 'Flies over walls, lava and chasms. Only anti-air towers and ranged creatures can hit it.' },
+  gryphon: { name: 'Gryphon Rider', text: 'Follows the red road, but flies over traps and anything in its way. Only anti-air towers and ranged creatures can hit it.' },
   ram: { name: 'Battering Ram', text: 'Siege engine: ignores your creatures and batters buildings.' },
   thief: {
     name: 'Thief',
@@ -133,7 +133,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 
 const counterHints: Partial<Record<UnitKind, string>> = {
   ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
-  gryphon: 'Gryphons fly over everything. Only Bone Towers, ranged creatures and other anti-air towers can hit them.',
+  gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, ranged creatures and other anti-air towers can hit them.',
   priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
