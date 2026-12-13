@@ -55,8 +55,15 @@ describe('Ember Bolt', () => {
 });
 
 describe('Cave-in', () => {
-  it('buries open floor, crushes heroes under it and shoves survivors and creatures aside', () => {
+  /** The Cave-in is known but not slotted when a run starts. */
+  function slotted() {
     const game = field();
+    game.slotSpell(1, 'cavein');
+    return game;
+  }
+
+  it('buries open floor, crushes heroes under it and shoves survivors and creatures aside', () => {
+    const game = slotted();
     const center = game.grid.idx(20, 6);
     const paladin = game.spawnUnit('paladin', center);
     const squire = game.spawnUnit('squire', game.grid.idx(22, 6));
@@ -71,7 +78,7 @@ describe('Cave-in', () => {
   });
 
   it('refuses earth and buildings', () => {
-    const game = field();
+    const game = slotted();
     expect(game.castSpell('cavein', game.grid.idx(0, 6))).toBe(false);
     expect(game.castSpell('cavein', game.grid.idx(game.heart.x + 2, game.heart.y + 2))).toBe(false);
     expect(game.mana).toBe(CONFIG.manaMax);

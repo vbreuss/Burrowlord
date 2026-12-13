@@ -1,12 +1,12 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX, SOULFIRE_HEX } from '../render/renderer';
 import { t } from '../i18n';
-import { CONFIG, SPELL_KINDS } from '../sim/config';
+import { CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
 import { TwoStep } from './confirm';
 import { GestureTracker, type Gesture } from './gestures';
-import { HOTKEYS, SPEED_KEY, WALL_HOTKEY } from './text';
+import { HOTKEYS, SPEED_KEY, SPELL_KEYS, WALL_HOTKEY } from './text';
 import {
   applyTool,
   buildingActions,
@@ -74,6 +74,8 @@ export class Input {
   placing: BuildingKind | null = null;
   /** Spell waiting for a target: the next left click casts it. */
   spell: SpellKind | null = null;
+  /** The spell slot whose picker of known spells is open, or -1. */
+  picker = -1;
   /** Building being relocated while `placing` is set, or -1 for a new one. */
   movingId = -1;
   placementProblem: string | null = null;
@@ -167,7 +169,8 @@ export class Input {
     if (this.menuOpen) this.closePanels('menu');
   }
 
-  private closePanels(keep: 'tray' | 'side' | 'menu'): void {
+  private closePanels(keep: 'tray' | 'side' | 'menu' | 'picker'): void {
+    if (keep !== 'picker') this.picker = -1;
     if (keep !== 'tray') this.tray = -1;
     if (keep !== 'side') this.side = null;
     if (keep !== 'menu') this.menuOpen = false;
@@ -181,14 +184,37 @@ export class Input {
     this.tool = tool;
     this.placing = null;
     this.spell = null;
+    this.picker = -1;
   }
 
-  /** Readies a spell for targeting, or puts it away if it is already readied. */
-  toggleSpell(kind: SpellKind): void {
-    const on = this.spell !== kind;
+  /** Readies the spell in a slot for targeting, or puts it away if it is already readied; an empty slot opens or closes its picker instead. */
+  toggleSpell(slot: number): void {
+    const kind = this.getGame().loadout()[slot] ?? null;
+    const on = kind !== null && this.spell !== kind;
+    const picking = kind === null && this.picker !== slot;
     this.setTool('dig');
     this.spell = on ? kind : null;
     this.tray = -1;
+    if (picking) this.openPicker(slot);
+  }
+
+  /** A clicked spell gem readies its spell like its key and opens the slot's picker beside it; clicked again, it closes both. */
+  clickSlot(slot: number): void {
+    const open = this.picker !== slot;
+    this.setTool('dig');
+    if (!open) return;
+    this.spell = this.getGame().loadout()[slot] ?? null;
+    this.openPicker(slot);
+  }
+
+  private openPicker(slot: number): void {
+    this.closePanels('picker');
+    this.picker = slot;
+  }
+
+  /** Puts a spell into the open picker's slot and closes the picker. */
+  pickSpell(kind: SpellKind): void {
+    if (this.getGame().slotSpell(this.picker, kind)) this.setTool('dig');
   }
 
   /** Picks the wall order from its dock button. */
@@ -397,7 +423,7 @@ export class Input {
     } else if (button === 0) {
       if (this.spell) {
         const target = this.spell === 'bolt' ? (unit?.id ?? -1) : tile;
-        if (game.castSpell(this.spell, target)) this.spell = null;
+        if (game.castSpell(this.spell, target)) this.setTool('dig');
       } else if (this.placing) {
         const moving = this.moving;
         if (tile >= 0 && (moving ? tryMove(game, moving, tile) : confirmPlacement(game, this.placing, tile, shiftKey) === 'placed')) this.setTool('dig');
@@ -407,8 +433,8 @@ export class Input {
         this.dragStart = tile;
         this.dragEnd = tile;
       }
-    } else if (button === 2 && this.spell) {
-      this.spell = null;
+    } else if (button === 2 && (this.spell || this.picker >= 0)) {
+      this.setTool('dig');
     } else if (button === 2) {
       const selected = this.selectedBuilding;
       const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
@@ -475,7 +501,7 @@ export class Input {
       return;
     }
     if (e.code === 'Escape') {
-      const busy = !!this.spell || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
+      const busy = !!this.spell || this.picker >= 0 || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
         this.reset();
         this.side = null;
@@ -502,9 +528,11 @@ export class Input {
       this.onCycleSpeed();
       return;
     }
-    const spell = ['Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
-    if (spell >= 0) {
-      this.toggleSpell(SPELL_KINDS[spell]);
+    const spell = SPELL_KEYS.indexOf(e.code);
+    // Q is also the first slot of the build menu and of the building card, which keep it while they are open.
+    if (spell >= 0 && (e.code !== 'KeyQ' || (!this.trayOpen && !this.selectedBuilding))) {
+      if (spell < game.spellSlotCount()) this.toggleSpell(spell);
+      else game.log(t().problems.spellSlotClosed(t().eras[CONFIG.spellSlots.findIndex((n) => n > spell) + 1]));
       return;
     }
     const menu = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);

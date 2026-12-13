@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -195,6 +195,8 @@ export class Game {
   readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1 };
   /** Seconds until each spell can be cast again. */
   readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0 };
+  /** The spells in the slots in key order, null for an empty one; slots not open yet are left out. */
+  private spellSlots: (SpellKind | null)[] = [...CONFIG.spellStart];
   private popWarned = false;
   /** Ids of keeper buildings with power, as of the last `refreshPower`. */
   private powered = new Set<number>();
@@ -1509,6 +1511,53 @@ export class Game {
     return CONFIG.manaRegen + CONFIG.manaRegenPerEra * (this.era() - 1);
   }
 
+  manaCap(): number {
+    return CONFIG.manaMax + CONFIG.manaMaxPerEra * (this.era() - 1);
+  }
+
+  spellSlotCount(): number {
+    return CONFIG.spellSlots[this.era() - 1];
+  }
+
+  /** The spells the keeper knows, slotted or not. */
+  knownSpells(): SpellKind[] {
+    return SPELL_KINDS.filter((k) => SPELLS[k].era <= this.era());
+  }
+
+  /** What sits in each open slot, in key order; null is an empty slot. */
+  loadout(): (SpellKind | null)[] {
+    return Array.from({ length: this.spellSlotCount() }, (_, i) => this.spellSlots[i] ?? null);
+  }
+
+  /** A locked spell cannot leave its slot. For now that is while it cools down, so a spell is never slotted while on cooldown. */
+  spellLocked(kind: SpellKind): boolean {
+    return this.spellCooldown[kind] > 0;
+  }
+
+  /** Why the spell cannot go into this open slot, or null. */
+  slotProblem(slot: number, kind: SpellKind): string | null {
+    const slots = this.loadout();
+    if (slots[slot] === kind) return null;
+    if (!this.knownSpells().includes(kind)) return t().problems.spellUnknown(t().spells[kind]);
+    const leaving = [slots[slot], slots.includes(kind) ? kind : null].find((k) => k && this.spellLocked(k));
+    return leaving ? t().problems.spellLocked(t().spells[leaving]) : null;
+  }
+
+  /** Puts a known spell into an open slot; one slotted elsewhere already trades places with what was there. Logs why when it cannot. */
+  slotSpell(slot: number, kind: SpellKind): boolean {
+    const problem = this.slotProblem(slot, kind);
+    if (problem) {
+      this.log(problem);
+      return false;
+    }
+    const slots = this.loadout();
+    const from = slots.indexOf(kind);
+    if (from >= 0) slots[from] = slots[slot];
+    slots[slot] = kind;
+    this.spellSlots = slots;
+    return true;
+  }
+
   /** A spell's value at its current level. */
   spellStat(kind: SpellKind, stat: 'mana' | 'cooldown' | 'power' | 'radius'): number {
     return SPELLS[kind][stat]?.[this.spellLevel[kind] - 1] ?? 0;
@@ -1527,6 +1576,7 @@ export class Game {
   /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
   spellProblem(kind: SpellKind, target: number): string | null {
     const name = t().spells[kind];
+    if (!this.loadout().includes(kind)) return t().problems.spellNotSlotted(name);
     if (this.spellCooldown[kind] > 0) return t().problems.spellNotReady(name, Math.ceil(this.spellCooldown[kind]));
     if (this.mana < this.spellStat(kind, 'mana')) return t().problems.noMana(name);
     if (kind === 'bolt') {
@@ -2485,8 +2535,10 @@ export class Game {
       this.log(t().log.mastered(t().buildings[b.kind].name, t().masteryName(t().buildings[b.kind].branches![b.branch].name)));
     } else {
       const ranks = this.buildings.map((o) => this.towerRank(o));
+      const slots = this.spellSlotCount();
       this.techs.add(item.tech);
       this.log(item.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[item.tech].name));
+      if (this.spellSlotCount() > slots) this.log(t().log.spellSlotOpened);
       this.buildings.forEach((o, k) => this.rankChanged(o, ranks[k]));
     }
     return true;
@@ -2524,7 +2576,7 @@ export class Game {
   }
 
   private updateMana(dt: number): void {
-    this.mana = Math.min(CONFIG.manaMax, this.mana + this.manaRegen() * dt);
+    this.mana = Math.min(this.manaCap(), this.mana + this.manaRegen() * dt);
     for (const k of Object.keys(this.spellCooldown) as SpellKind[]) this.spellCooldown[k] = Math.max(0, this.spellCooldown[k] - dt);
   }
 

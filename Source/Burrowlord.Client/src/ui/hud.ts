@@ -3,7 +3,7 @@ import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
@@ -15,13 +15,13 @@ import { bestScore, recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
-import { gemCentre, hubMarkup, sweepPath } from './hub';
+import { gemCentre, gemsMarkup, hubMarkup, sweepPath } from './hub';
 import { bannerState, bannerSvg } from './banner';
 import { crossedIcon, icon, immunityIcons } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
+import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellKey, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -283,7 +283,8 @@ export class Hud {
   private tipAnchor: Element | null = null;
   /** A goals knob or tab just clicked: its tip stays hidden until the pointer leaves it, so it does not cover the panel that opened. */
   private tipMuted: Element | null = null;
-  private readonly spellButtons = new Map<SpellKind, SVGGElement>();
+  /** The slots the spell gems were last drawn for, so they are drawn anew only when a slot opens or a spell is swapped. */
+  private gemsKey = '';
   private readonly crestButtons: SVGGElement[] = [];
   private readonly speedButtons: HTMLElement[] = [];
   private linkCopiedAt = -Infinity;
@@ -393,13 +394,12 @@ export class Hud {
           </div>
         </div>
         <div id="tray" class="stone" data-el="tray"></div>
+        <div id="grimoire" class="stone" data-el="grimoire"></div>
         ${hubMarkup(
           [
             ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
             { tip: 'tool:wall', icon: WALL_ICON, key: WALL_HOTKEY, attr: 'data-crest="wall"' },
           ],
-          SPELL_KINDS.map((kind, k) => ({ tip: `spell:${kind}`, icon: SPELL_ICON[kind], key: String(k + 4), attr: `data-spell="${kind}"` })),
-          CONFIG.spellEmpowerCost.length + 1,
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
       </div>
@@ -429,15 +429,25 @@ export class Hud {
       b.addEventListener('click', () => (crest === 'wall' ? this.input.chooseTool('wall') : this.input.toggleTray(Number(crest))));
       this.crestButtons.push(b);
     });
-    this.el.hub.querySelectorAll<SVGGElement>('[data-spell]').forEach((b) => {
-      const kind = b.dataset.spell as SpellKind;
-      b.addEventListener('click', () => this.input.toggleSpell(kind));
-      b.addEventListener('contextmenu', (e) => {
-        e.preventDefault();
-        // A held finger also raises a context menu; touch empowers through the longer hold instead.
-        if (!this.held) getGame().empowerSpell(kind);
-      });
-      this.spellButtons.set(kind, b);
+    const gem = (e: Event) => (e.target as Element).closest<SVGGElement>('[data-spell]');
+    this.el.gems.addEventListener('click', (e) => {
+      const b = gem(e);
+      if (b) this.input.clickSlot(Number(b.dataset.spell));
+    });
+    this.el.gems.addEventListener('contextmenu', (e) => {
+      const kind = getGame().loadout()[Number(gem(e)?.dataset.spell)];
+      // A held finger also raises a context menu; touch empowers through the longer hold instead.
+      if (kind && !this.held) getGame().empowerSpell(kind);
+    });
+    const pick = (e: Event) => (e.target as Element).closest<HTMLElement>('[data-pick]')?.dataset.pick as SpellKind | undefined;
+    this.el.grimoire.addEventListener('click', (e) => {
+      const kind = pick(e);
+      if (kind) this.input.pickSpell(kind);
+    });
+    this.el.grimoire.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      const kind = pick(e);
+      if (kind) getGame().empowerSpell(kind);
     });
     this.el.hub.addEventListener('contextmenu', (e) => e.preventDefault());
     this.el.sideKnob.addEventListener('click', () => {
@@ -789,6 +799,44 @@ export class Hud {
     return this.root.getBoundingClientRect().width / this.root.clientWidth || 1;
   }
 
+  /** The spell gems, one per open slot, and the picker of a slot the player clicked. */
+  private updateGems(game: Game): void {
+    const slots = game.loadout();
+    const key = slots.join();
+    if (key !== this.gemsKey) {
+      this.gemsKey = key;
+      const gems = slots.map((kind, i) => ({ tip: `spell:${i}`, icon: kind ? SPELL_ICON[kind] : '', key: spellKey(i), attr: `data-spell="${i}"` }));
+      this.el.gems.innerHTML = gemsMarkup(gems, CONFIG.spellEmpowerCost.length + 1);
+    }
+    this.el.gems.querySelectorAll<SVGGElement>('[data-spell]').forEach((b, i) => {
+      const kind = slots[i];
+      b.classList.toggle('on', this.input.picker === i || (!!kind && this.input.spell === kind));
+      if (!kind) return;
+      const total = game.spellStat(kind, 'cooldown');
+      const left = game.spellCooldown[kind];
+      const { x, y } = gemCentre(i, slots.length);
+      setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, total > 0 ? left / total : 0, slots.length));
+      setText(b.querySelector('.cdt')!, left > 0 ? String(Math.ceil(left)) : '');
+      b.querySelectorAll('.pip').forEach((pip, p) => pip.classList.toggle('on', p < game.spellLevel[kind]));
+      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0);
+    });
+    const slot = this.input.picker;
+    const panel = this.el.grimoire;
+    panel.style.display = slot >= 0 ? 'block' : 'none';
+    if (slot < 0) return;
+    const tx = t().hud;
+    const rows = game.knownSpells().map((k) => {
+      const at = slots.indexOf(k);
+      const locked = at >= 0 && game.spellLocked(k);
+      const where = locked ? `<span class="lock">${icon('lock')} ${tx.spellLocked}</span>` : at >= 0 ? `<kbd>${spellKey(at)}</kbd>` : '';
+      const level = game.spellLevel[k];
+      const next = CONFIG.spellEmpowerCost[level - 1];
+      const empower = next === undefined ? tx.fullyEmpowered : tx.pickEmpower(formatCost({ souls: next }, game.resources));
+      return `<button class="pick${at === slot ? ' on' : ''}" data-pick="${k}"${game.slotProblem(slot, k) ? ' aria-disabled="true"' : ''}>${SPELL_ICON[k]}<b>${t().spells[k]}</b><span class="dim">${tx.level(level)} · ${tx.manaCost(game.spellStat(k, 'mana'))}</span>${where}<small>${spellText(k, level)}<br><span class="dim">${empower}</span></small></button>`;
+    });
+    setHtml(panel, `<h4>${tx.spellSlot(spellKey(slot))}</h4>${rows.join('')}`);
+  }
+
   private releaseHeld(): void {
     if (this.heldTip) this.tip = this.tipSlot = this.tipAnchor = null;
     this.held?.querySelector('.hold')?.setAttribute('d', '');
@@ -809,11 +857,13 @@ export class Hud {
       this.tipAnchor = held;
       if (held.dataset.spell) this.empowerAt = now + EMPOWER_HOLD_MS;
     }
-    const kind = held?.dataset.spell as SpellKind | undefined;
+    const slots = game.loadout();
+    const slot = Number(held?.dataset.spell);
+    const kind = slots[slot];
     if (!held || !kind || this.empowerAt === null) return;
     const left = this.empowerAt - now;
-    const { x, y } = gemCentre(SPELL_KINDS.indexOf(kind), SPELL_KINDS.length);
-    setAttr(held.querySelector('.hold')!, 'd', left > 0 ? sweepPath(x, y, 1 - left / EMPOWER_HOLD_MS) : '');
+    const { x, y } = gemCentre(slot, slots.length);
+    setAttr(held.querySelector('.hold')!, 'd', left > 0 ? sweepPath(x, y, 1 - left / EMPOWER_HOLD_MS, slots.length) : '');
     if (left > 0) return;
     game.empowerSpell(kind);
     this.empowerAt = null;
@@ -923,18 +973,8 @@ export class Hud {
       const crest = b.dataset.crest!;
       b.classList.toggle('on', crest === 'wall' ? this.input.tool === 'wall' : this.input.tray === Number(crest) || (!this.input.trayOpen && placingMenu === Number(crest)));
     }
-    setAttr(this.el.manaFill, 'stroke-dasharray', `${((100 * game.mana) / CONFIG.manaMax).toFixed(1)} 100`);
-    SPELL_KINDS.forEach((kind, k) => {
-      const b = this.spellButtons.get(kind)!;
-      const total = game.spellStat(kind, 'cooldown');
-      const left = game.spellCooldown[kind];
-      const { x, y } = gemCentre(k, SPELL_KINDS.length);
-      setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, total > 0 ? left / total : 0));
-      setText(b.querySelector('.cdt')!, left > 0 ? String(Math.ceil(left)) : '');
-      b.querySelectorAll('.pip').forEach((pip, p) => pip.classList.toggle('on', p < game.spellLevel[kind]));
-      b.classList.toggle('on', this.input.spell === kind);
-      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0);
-    });
+    setAttr(this.el.manaFill, 'stroke-dasharray', `${((100 * game.mana) / game.manaCap()).toFixed(1)} 100`);
+    this.updateGems(game);
     const openGoals = game.objective >= 0 ? Math.max(0, OBJECTIVES.length - game.objective) : 0;
     const knob = this.el.sideKnob;
     knob.classList.toggle('on', !!this.input.side);
@@ -1484,13 +1524,15 @@ export class Hud {
       return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${income}`;
     }
     if (kind === 'spell') {
-      if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;
-      const s = id as SpellKind;
+      if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${game.manaCap()}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;
+      const slot = Number(id);
+      const s = game.loadout()[slot];
+      const key = spellKey(slot);
+      if (!s) return `<b>${tx.emptySlot}</b> <kbd>${key}</kbd><br>${tx.emptySlotText}`;
       const level = game.spellLevel[s];
-      const key = SPELL_KINDS.indexOf(s) + 4;
       const next = CONFIG.spellEmpowerCost[level - 1];
       const empower = next === undefined ? `<br><span class="dim">${tx.fullyEmpowered}</span>` : `<br><span class="dim">${tx.empower(level + 1, formatCost({ souls: next }, game.resources), spellText(s, level + 1))}</span>`;
-      return `<b>${t().spells[s]}</b> <kbd>${key}</kbd> ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'))}</div>${empower}`;
+      return `<b>${t().spells[s]}</b> <kbd>${key}</kbd> ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'))}</div>${empower}<br><span class="dim">${tx.swapSpell}</span>`;
     }
     if (kind === 'c') {
       const b = this.input.selectedBuilding;

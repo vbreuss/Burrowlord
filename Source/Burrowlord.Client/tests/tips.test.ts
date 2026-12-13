@@ -140,4 +140,18 @@ describe('nudges', () => {
     g.spellLevel.bolt = 2;
     expect(nudge('empower').when(g), 'the player has found out').toBe(false);
   });
+
+  it('tell of a known spell left out of the slots once a spell has been cast, and of a slot standing empty', () => {
+    const g = quiet();
+    expect(nudge('grimoire').when(g), 'not before the first spell').toBe(false);
+    g.spellsCast = 1;
+    expect(nudge('grimoire').when(g)).toBe(true);
+    expect(nudge('spellSlot').when(g)).toBe(false);
+    g.techs.add('era2');
+    g.techs.add('era3');
+    expect(nudge('spellSlot').when(g)).toBe(true);
+    g.slotSpell(2, 'cavein');
+    expect(nudge('spellSlot').when(g)).toBe(false);
+    expect(nudge('grimoire').when(g), 'every spell has a slot').toBe(false);
+  });
 });
