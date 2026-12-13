@@ -1,7 +1,7 @@
 import type { Game } from './game';
-import type { Resource } from './types';
+import type { Building, Resource } from './types';
 
-export type ObjectiveId = 'dig' | 'tower' | 'burrow' | 'gnasher' | 'spell' | 'wave';
+export type ObjectiveId = 'dig' | 'tower' | 'burrow' | 'gnasher' | 'spell' | 'wave' | 'economy' | 'brazier' | 'hextower' | 'call' | 'era';
 
 export interface Objective {
   id: ObjectiveId;
@@ -16,6 +16,7 @@ export const DIG_GOAL = 50;
 const ROAD_REACH = 6;
 
 const finished = (g: Game, kind: string) => g.buildings.filter((b) => b.kind === kind && b.built && !b.dead);
+const besideRoad = (g: Game, b: Building) => g.raidRoute().some((i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b) <= ROAD_REACH);
 
 /** A road tile a few steps short of the Core: close enough to defend, far enough to leave room. */
 function roadSpot(g: Game): { x: number; y: number } | null {
@@ -27,7 +28,8 @@ function roadSpot(g: Game): { x: number; y: number } | null {
 
 /**
  * The first-session goals, taught in order; each pays a small reward. Only fighters man towers, so the Gnasher comes
- * before the tower; the spell comes once the first wave is beaten, when the road may be empty.
+ * before the tower; the spell comes once the first wave is beaten, when the road may be empty. Then the economy, power reaching further,
+ * a second kind of tower, calling a wave early and the next era.
  */
 export const OBJECTIVES: Objective[] = [
   {
@@ -52,10 +54,7 @@ export const OBJECTIVES: Objective[] = [
     id: 'tower',
     reward: { resource: 'gold', amount: 50 },
     done: (g) => {
-      const towers = finished(g, 'bonetower').filter((b) => b.garrison.length > 0);
-      if (towers.length === 0) return false;
-      const road = g.raidRoute().map((i) => ({ x: g.grid.x(i), y: g.grid.y(i) }));
-      return towers.some((b) => road.some((p) => g.distanceTo(p, b) <= ROAD_REACH));
+      return finished(g, 'bonetower').some((b) => b.garrison.length > 0 && besideRoad(g, b));
     },
     focus: roadSpot,
   },
@@ -70,5 +69,35 @@ export const OBJECTIVES: Objective[] = [
     reward: { resource: 'souls', amount: 30 },
     done: (g) => g.spellsCast > 0,
     focus: roadSpot,
+  },
+  {
+    id: 'economy',
+    reward: { resource: 'gold', amount: 60 },
+    done: (g) => finished(g, 'farm').length > 0 && finished(g, 'quarry').length > 0,
+    focus: (g) => g.center(g.heart),
+  },
+  {
+    id: 'brazier',
+    reward: { resource: 'stone', amount: 60 },
+    done: (g) => finished(g, 'relay').length > 0,
+    focus: (g) => g.center(g.heart),
+  },
+  {
+    id: 'hextower',
+    reward: { resource: 'gold', amount: 80 },
+    done: (g) => finished(g, 'hextower').some((b) => besideRoad(g, b)),
+    focus: roadSpot,
+  },
+  {
+    id: 'call',
+    reward: { resource: 'fungus', amount: 60 },
+    done: (g) => (g.waves?.called ?? 0) > 0,
+    focus: roadSpot,
+  },
+  {
+    id: 'era',
+    reward: { resource: 'souls', amount: 50 },
+    done: (g) => g.era() >= 2,
+    focus: (g) => g.center(g.heart),
   },
 ];

@@ -22,8 +22,8 @@ const step = (g: ReturnType<typeof dungeon>) => run(g, 0.1);
 const goal = (id: ObjectiveId) => OBJECTIVES.findIndex((o) => o.id === id);
 
 describe('first-session goals', () => {
-  it('teach a fighter before the tower it must man, and the spell once the first wave is beaten', () => {
-    expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'gnasher', 'tower', 'wave', 'spell']);
+  it('teach a fighter before the tower it must man, the spell once the first wave is beaten, then the economy, power, a second tower, calling early and the next era', () => {
+    expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'gnasher', 'tower', 'wave', 'spell', 'economy', 'brazier', 'hextower', 'call', 'era']);
   });
 
   it('stay off unless the game asks for them, and can be switched on later', () => {
@@ -100,7 +100,7 @@ describe('first-session goals', () => {
     expect(g.resources.souls).toBe(30);
   });
 
-  it('asks to survive the first wave, then ends with the spell, and the dungeon stands', () => {
+  it('asks to survive the first wave, then for the spell', () => {
     const g = makeGame(DUNGEON, { objectives: true, resources: { gold: 0 } });
     g.objective = goal('wave');
     step(g);
@@ -108,10 +108,53 @@ describe('first-session goals', () => {
     vi.spyOn(g.waves!, 'cleared').mockReturnValue(1);
     step(g);
     expect(g.objective).toBe(goal('spell'));
-    expect(goal('spell'), 'the spell is the last goal').toBe(OBJECTIVES.length - 1);
     g.mana = CONFIG.manaMax;
     expect(g.castSpell('snare', g.grid.idx(20, 8))).toBe(true);
     step(g);
+    expect(g.objective).toBe(goal('spell') + 1);
+  });
+
+  it('then wants both a Fungus Farm and a Quarry, finished', () => {
+    const g = dungeon();
+    g.objective = goal('economy');
+    g.addBuilding('farm', 8, 8, true);
+    step(g);
+    expect(g.objective, 'a farm alone is not enough').toBe(goal('economy'));
+    const quarry = g.addBuilding('quarry', 16, 8, false);
+    step(g);
+    expect(g.objective, 'the quarry is not finished').toBe(goal('economy'));
+    quarry.built = true;
+    step(g);
+    expect(g.objective).toBe(goal('economy') + 1);
+  });
+
+  it('wants an Ember Brazier, then a Hex Tower beside the red road', () => {
+    const g = dungeon({ gold: 0, stone: 0 });
+    g.objective = goal('brazier');
+    g.addBuilding('relay', 12, 8, true);
+    step(g);
+    expect(g.objective).toBe(goal('hextower'));
+    expect(g.resources.stone).toBe(OBJECTIVES[goal('brazier')].reward.amount);
+    g.addBuilding('hextower', 4, 16, true);
+    step(g);
+    expect(g.objective, 'far from the road').toBe(goal('hextower'));
+    const road = g.raidRoute()[4];
+    g.addBuilding('hextower', g.grid.x(road), g.grid.y(road) + 3, true);
+    step(g);
+    expect(g.objective).toBe(goal('call'));
+  });
+
+  it('ends with calling a wave early and the next era, and the dungeon stands', () => {
+    const g = makeGame(DUNGEON, { objectives: true });
+    g.objective = goal('call');
+    step(g);
+    expect(g.objective).toBe(goal('call'));
+    expect(g.waves!.callEarly(g)).toBe(true);
+    step(g);
+    expect(g.objective).toBe(goal('era'));
+    g.techs.add('era2');
+    step(g);
+    expect(goal('era'), 'the era is the last goal').toBe(OBJECTIVES.length - 1);
     expect(g.objective).toBe(OBJECTIVES.length);
     expect(g.messages.some((m) => m.text.startsWith('Your dungeon stands'))).toBe(true);
   });

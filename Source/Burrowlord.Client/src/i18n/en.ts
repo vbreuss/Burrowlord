@@ -1,5 +1,6 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
+import type { NudgeId } from '../sim/tips';
 import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
 
 export interface BuildingText {
@@ -510,6 +511,26 @@ const objectives: Record<ObjectiveId, string> = {
   gnasher: 'Train a Gnasher in the Core',
   spell: `Cast a ${spells.snare} on the red road: key 6`,
   wave: 'Survive the first wave',
+  economy: 'Build a Fungus Farm and a Quarry for a steady supply',
+  brazier: 'Build an Ember Brazier to carry power further from your Core',
+  hextower: 'Build a Hex Tower beside the red road: its magic ignores armor',
+  call: 'Call a wave early from the wave panel at the top right, for gold',
+  era: 'Grow your Core into the Blaze Core: research it in the Core',
+};
+
+const nudges: Record<NudgeId, { title: string; text: string }> = {
+  shard: { title: 'A shard is getting away', text: 'A hero has torn a shard out of your Core and runs for its portal. Kill it on the way and the shard drifts home; let it through and the Core loses HP.' },
+  thief: { title: 'A thief', text: 'Thieves raid your stores and run off with the loot. A Watch Post sends your idle creatures after any thief that comes near it.' },
+  unmanned: { title: 'An empty tower', text: `A tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%. Select fighters and right-click the tower to send them in.` },
+  unpowered: { title: 'No power', text: 'This building is cut off from your Core’s power and does nothing. Build an Ember Brazier within reach to link it.' },
+  popFull: { title: 'No room for more creatures', text: 'Your creatures fill every place you have. Build a Burrow, or deepen one, to train more.' },
+  champion: {
+    title: 'A champion is coming',
+    text: 'A named champion leads the next wave and strengthens all of it. Kill it and its wave is Shaken, and it leaves a relic for one of your towers. Point at the wave counter to see what it does.',
+  },
+  modifier: { title: 'Modified waves', text: 'From now on every wave has a modifier, like Armored or Hasted. The chips at the wave counter name them: point at one to see what it does.' },
+  relic: { title: 'A relic', text: 'A champion’s relic is waiting in your Core. Select a tower and socket it there to make that tower stronger.' },
+  empower: { title: 'Empower your spells', text: 'You have souls to spare: right-click a spell button, or hold it, to empower that spell for good.' },
 };
 
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
@@ -549,6 +570,7 @@ export const en = {
   stances,
   tiles,
   objectives,
+  nudges,
   traySections: ['Buildings', 'Towers', 'Traps'],
   trayText: [
     'Housing, farms, storage, power and research.',
@@ -743,7 +765,7 @@ export const en = {
     tips: 'Tips',
     tipsOn: 'On',
     tipsOff: 'Off',
-    advice: { newDefence: 'You can build this now', showMe: 'Show me', gotIt: 'Got it' },
+    advice: { newDefence: 'You can build this now', tip: 'Tip', showMe: 'Show me', gotIt: 'Got it' },
     continueRun: (seed: number, wave: number): string => `Continue run · map #${seed} · wave ${wave}`,
     newRun: 'New run',
     unpowered: (n: number): string => `${n} unpowered`,
