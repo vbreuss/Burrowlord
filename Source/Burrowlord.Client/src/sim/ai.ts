@@ -537,6 +537,9 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   if (attack.swallow) return gorge(g, b, attack.swallow, g.units.filter(inReach).sort(targetOrder(g, b)));
   const targets = g.units.filter(inReach).sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (attack.auraFirst) targets.sort((p, q) => Number(!!UNIT_STATS[q.kind].aura) - Number(!!UNIT_STATS[p.kind].aura));
+  // A ramping beam stays on its hero while it is in reach: re-picking by target mode every tick would reset the ramp, and Strongest would even flee the hero it is burning down.
+  const focused = attack.ramp && b.focus ? targets.findIndex((u) => u.id === b.focus!.target) : -1;
+  if (focused > 0) targets.unshift(...targets.splice(focused, 1));
   if (targets.length === 0) {
     if (attack.charge) b.charge = Math.min(attack.charge.time, (b.charge ?? 0) + dt);
     if (b.focus) b.focus = undefined;

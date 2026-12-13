@@ -234,7 +234,7 @@ export const de: Strings = {
         },
         {
           name: 'Sengender Strahl', mastery: `Brennt bis zu ${masteredAttack('spear', 1).ramp!.max}× heißer.`,
-          text: `Ein steter magischer Strahl, der Rüstung ignoriert und alle ${searingBeam.cooldown} s jeden Helden auf seiner Linie verbrennt. Je länger er dasselbe Ziel hält, desto heißer brennt er: bis zu ${searingBeam.ramp!.max}× Schaden nach ${searingBeam.ramp!.time} s, zurück auf 1×, sobald sein Ziel wechselt.`,
+          text: `Ein steter magischer Strahl, der Rüstung ignoriert und alle ${searingBeam.cooldown} s jeden Helden auf seiner Linie verbrennt. Je länger er dasselbe Ziel hält, desto heißer brennt er: bis zu ${searingBeam.ramp!.max}× Schaden nach ${searingBeam.ramp!.time} s. Er bleibt an diesem Helden, bis er fällt oder seine Reichweite verlässt, und beginnt dann wieder bei 1×.`,
         },
       ],
     },
