@@ -115,17 +115,17 @@ describe('generateMap', () => {
     }
   });
 
-  it('gives every map water, a chasm and a lava pool a Magma Cannon can stand on', () => {
+  it('gives every map water, a chasm, a lava pool a Magma Cannon can stand on and a bog a Bog Maw can stand on', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const { grid } = generateMap(seed);
       const square = (x: number, y: number, size: number, t: Tile) => grid.tilesInRect(x, y, x + size - 1, y + size - 1).every((i) => grid.tiles[i] === t);
       // Its sides need ground Diglings can walk on, or dig out, to reach it.
-      const reachable = (x: number, y: number) =>
-        [...grid.tilesInRect(x, y - 1, x + 3, y - 1), ...grid.tilesInRect(x, y + 4, x + 3, y + 4), ...grid.tilesInRect(x - 1, y, x - 1, y + 3), ...grid.tilesInRect(x + 4, y, x + 4, y + 3)].some(
-          (i) => grid.isWalkable(i) || grid.isDiggable(i),
-        );
+      const sides = (x: number, y: number) => [...grid.tilesInRect(x, y - 1, x + 3, y - 1), ...grid.tilesInRect(x, y + 4, x + 3, y + 4), ...grid.tilesInRect(x - 1, y, x - 1, y + 3), ...grid.tilesInRect(x + 4, y, x + 4, y + 3)];
+      const reachable = (x: number, y: number) => sides(x, y).some((i) => grid.isWalkable(i) || grid.isDiggable(i));
+      const walkableSide = (x: number, y: number) => sides(x, y).some((i) => grid.isWalkable(i));
       const spots = (size: number, t: Tile) => [...grid.tiles.keys()].filter((i) => grid.x(i) + size <= MAP_SIZE && grid.y(i) + size <= MAP_SIZE && square(grid.x(i), grid.y(i), size, t));
       expect(spots(4, Tile.Lava).some((i) => reachable(grid.x(i), grid.y(i))), `seed ${seed}: lava`).toBe(true);
+      expect(spots(4, Tile.Mud).some((i) => walkableSide(grid.x(i), grid.y(i))), `seed ${seed}: mud`).toBe(true);
       expect(spots(2, Tile.Water).length, `seed ${seed}: water`).toBeGreaterThan(0);
       expect(grid.tiles.includes(Tile.Chasm), `seed ${seed}: chasm`).toBe(true);
     }

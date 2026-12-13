@@ -1,4 +1,4 @@
-import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
+import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
 import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
@@ -498,6 +498,7 @@ export class Game {
     if (a.minRange && trait.minRange !== undefined) a.minRange = Math.min(a.minRange, trait.minRange);
     if (a.wet && trait.wet) a.wet += trait.wet;
     if (a.chain && trait.chain) a.chain += trait.chain;
+    if (a.digest && trait.digest) a.digest *= 1 + trait.digest;
     return a;
   }
 
@@ -675,6 +676,38 @@ export class Game {
     b.maxHp = max;
   }
 
+  /** Heroes in the bellies of your Bog Maws: off the map, yet alive and still part of their wave. */
+  swallowed(): Unit[] {
+    return this.buildings.flatMap((b) => b.belly ?? []);
+  }
+
+  /** The Bog Maw swallows the hero whole: it drops its Core shard where it stood, and a thief's loot goes back into your stores. */
+  swallow(b: Building, u: Unit): void {
+    this.recover(u);
+    this.units.splice(this.units.indexOf(u), 1);
+    this.unitsVersion++;
+    u.swallowed = 0;
+    u.path = [];
+    u.jam = undefined;
+    (b.belly ??= []).push(u);
+    this.effect({ type: 'swallow', building: b.id, x: u.x, y: u.y });
+  }
+
+  /** Lets the hero out at the Maw's edge, on the side it was swallowed from, with the HP it has left. */
+  disgorge(b: Building, u: Unit): void {
+    b.belly!.splice(b.belly!.indexOf(u), 1);
+    const near = (i: number) => Math.hypot(this.grid.x(i) - u.x, this.grid.y(i) - u.y);
+    const tile = this.tilesAround(b).sort((p, q) => near(p) - near(q))[0] ?? this.nearestWalkable(this.grid.idx(b.x, b.y));
+    u.x = this.grid.x(tile);
+    u.y = this.grid.y(tile);
+    u.swallowed = undefined;
+    u.path = [];
+    u.thinkTimer = 0;
+    this.units.push(u);
+    this.unitsVersion++;
+    this.effect({ type: 'spit', building: b.id, x: u.x, y: u.y });
+  }
+
   /** A Shade leaps out of its tower beside the hero it chases. */
   sortie(b: Building, u: Unit, prey: Unit): void {
     b.garrison.splice(b.garrison.indexOf(u), 1);
@@ -699,6 +732,7 @@ export class Game {
   relicFits(b: Building, relic: RelicKind): boolean {
     const a = this.towerAttack(b);
     if (!a) return false;
+    if (a.swallow) return relic === 'hawkeye' || relic === 'quicksilver';
     if (relic === 'skyhook') return !a.air;
     if (relic === 'frost') return (a.slow ?? 0) < RELICS.frost.slow || (a.slowMul ?? 1) > RELICS.frost.slowMul;
     if (relic === 'piercer') return !a.aura && !a.magic;
@@ -1243,6 +1277,7 @@ export class Game {
     }
     this.pay(this.moveCost(b));
     this.ejectGarrison(b);
+    this.releaseBelly(b);
     for (const i of this.footprint(b)) this.grid.setOccupant(i, -1);
     for (const u of this.units) {
       if (u.target === b.id && (u.activity === 'build' || u.activity === 'farm' || u.activity === 'enter')) {
@@ -2063,13 +2098,14 @@ export class Game {
     if (loot.length > 0) this.log(t().log.thiefEscaped(loot), 'critical', { x: u.x, y: u.y });
   }
 
-  /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
+  /** A slain or swallowed carrier drops what it took: the shard falls where it was, stolen resources go straight back into your stores. */
   private recover(u: Unit): void {
     this.dropShard(u);
     for (const r of RESOURCES) {
       if (u.cargo[r] <= 0) continue;
       this.resources[r] += u.cargo[r];
       this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount: u.cargo[r] });
+      u.cargo[r] = 0;
     }
   }
 
@@ -2233,7 +2269,7 @@ export class Game {
   /** The champion's buff leaves its wave the moment the champion does. */
   private endBuff(champion: Unit): void {
     const { status, strength } = CHAMPIONS[champion.champion!].buff;
-    for (const h of this.heroes()) {
+    for (const h of [...this.heroes(), ...this.swallowed()]) {
       if (h.wave !== champion.wave) continue;
       if (status === 'skyborne' && UNIT_STATS[h.kind].flying && hasStatus(h, status)) scaleHp(h, 1 / (1 + strength));
       clearStatus(h, status);
@@ -2328,6 +2364,11 @@ export class Game {
     u.path = [];
   }
 
+  /** Lets every hero a Bog Maw holds out at its edge. */
+  private releaseBelly(b: Building): void {
+    for (const u of [...(b.belly ?? [])]) this.disgorge(b, u);
+  }
+
   /** Puts every sheltered creature back on the ground next to the building. */
   private ejectGarrison(b: Building): void {
     if (b.garrison.length === 0) return;
@@ -2354,6 +2395,7 @@ export class Game {
   /** A fallen tower stays as rubble anyone can walk over, so it never walls off a route while it cannot be fought. */
   private ruin(b: Building): void {
     this.ejectGarrison(b);
+    this.releaseBelly(b);
     b.hp = 0;
     b.built = false;
     b.ruined = true;
@@ -2381,6 +2423,7 @@ export class Game {
 
   private removeBuilding(b: Building): void {
     this.ejectGarrison(b);
+    this.releaseBelly(b);
     b.dead = true;
     for (const i of this.footprint(b)) if (this.grid.occupant[i] === b.id) this.grid.setOccupant(i, -1);
     this.buildings.splice(this.buildings.indexOf(b), 1);
@@ -2394,6 +2437,7 @@ export class Game {
         if (b.faction === 'hero') this.advanceConstruction(b, dt);
         continue;
       }
+      if (b.belly?.length) updateBelly(this, b, dt);
       if (!this.isPowered(b)) {
         this.damage(b, b.maxHp * CONFIG.unpoweredDecay * dt);
         continue;

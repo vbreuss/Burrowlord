@@ -2188,6 +2188,76 @@ function watchPost(root: THREE.Group): BuildingModel {
   };
 }
 
+/** How many heroes the Bog Maw holds at its level and specialisation; it bites shut once that many are inside. */
+function mawRoom(b: Building): number {
+  const def = BUILDINGS.maw;
+  const branch = b.branch >= 0 ? def.branches![b.branch] : undefined;
+  return (b.level >= 4 ? branch?.mastery?.attack?.swallow : undefined) ?? branch?.attack.swallow ?? def.attack!.swallow ?? 1;
+}
+
+/**
+ * A mossy mud mound with a flytrap mouth on top: two toothed jaws gape while it has room and bite shut once it is full,
+ * chewing while it digests. Gorge has a fatter belly and a double row of teeth; Spit an acid sac that drools.
+ */
+function bogMaw({ mound, mouth, gorge = false, spit = false }: { mound: number; mouth: number; gorge?: boolean; spit?: boolean }): MakeBuilding {
+  return (root) => {
+    base(root, 2, 0x2a2416);
+    const belly = dome(root, 0, 0, 0.08, mound, gorge ? 0.6 : 0.5, stone(0x4a3a22));
+    const moss = mat(0x3a5a2a, { roughness: 1 });
+    for (const [x, z, r] of [[-0.45, 0.3, 0.22], [0.4, -0.35, 0.18], [0.1, 0.55, 0.15], [-0.3, -0.5, 0.16]]) dome(root, x * mound, z * mound, 0.1, r, 0.08, moss);
+    for (const [x, z, l] of [[-0.8, 0.6, 0.6], [-0.7, 0.75, 0.45], [0.82, 0.5, 0.5], [0.7, -0.8, 0.55]]) rod(root, [x, 0.08, z], [x * 1.05, 0.08 + l, z * 1.05], 0.015, mat(0x6a7a3a));
+    const show = rank(root, 0.22, mound + 0.04);
+    const top = (gorge ? 0.6 : 0.5) + 0.02;
+    const gullet = lamp(root, 0, top, 0, mouth * 0.4, 0xb03020, 1.6);
+    const shell = mat(0x5a4628, { roughness: 0.9, side: THREE.DoubleSide });
+    const tooth = mat(BONE);
+    const jaws = [1, -1].map((side) => {
+      const turn = add(root, new THREE.Group());
+      turn.position.set(0, top, 0);
+      turn.rotation.y = side > 0 ? 0 : Math.PI;
+      const hinge = add(turn, new THREE.Group());
+      add(hinge, part(geo(THREE.SphereGeometry, mouth, 16, 8, 0, Math.PI, 0, Math.PI / 2), shell));
+      const rows = gorge ? [0.95, 0.75] : [0.95];
+      for (const f of rows) {
+        for (let k = 1; k < 8; k++) {
+          const a = (k / 8) * Math.PI;
+          const x = Math.cos(a) * mouth * f;
+          const y = Math.sin(a) * mouth * f;
+          spike(hinge, [x, y, 0.03], [x * 0.85, y * 0.85, -0.12], 0.035, tooth);
+        }
+      }
+      return hinge;
+    });
+    const sac = spit ? ball(root, 0, top * 0.75, -mound * 0.75, 0.2, glow(0x8aff30, 1.4)) : undefined;
+    const drool = spit ? [0, 1].map(() => haze(root, 0, top, mouth, 0.05, 0x9aff40, 0.7)) : [];
+    let open = 0.9;
+    let last = 0;
+    return {
+      root,
+      height: top + mouth,
+      update(t, b) {
+        const dt = Math.min(0.1, Math.max(0, t - last));
+        last = t;
+        const held = b.belly?.length ?? 0;
+        const room = mawRoom(b);
+        const chew = held > 0 ? Math.max(0, Math.sin(t * 6)) * 0.08 : 0;
+        const goal = held >= room ? chew : 0.9 - 0.35 * (held / room) + Math.sin(t * 1.5) * 0.05 + chew;
+        open += (goal - open) * Math.min(1, dt * 8);
+        for (const j of jaws) j.rotation.x = open;
+        gullet.visible = open > 0.15;
+        belly.scale.x = belly.scale.z = 1 + (held > 0 ? Math.sin(t * 3) * 0.03 : 0);
+        if (sac) sac.scale.setScalar(0.9 + Math.sin(t * 2) * 0.1);
+        drool.forEach((d, k) => {
+          const p = (t * 0.6 + k / 2) % 1;
+          d.position.set(0, top - p * top, mouth * (1 + p * 0.1));
+          d.scale.setScalar(1 - p * 0.5);
+        });
+        show(b);
+      },
+    };
+  };
+}
+
 type MakeBuilding = (root: THREE.Group) => BuildingModel;
 
 /**
@@ -2205,6 +2275,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   prism: [shard, focusedPrism, refractor, sunLance],
   spear: [emberSpear, longSpear, railspear, searingBeam],
   eye: [watchingMound, openEye, doomGaze, stormEye],
+  maw: [bogMaw({ mound: 0.8, mouth: 0.42 }), bogMaw({ mound: 0.88, mouth: 0.5 }), bogMaw({ mound: 0.95, mouth: 0.55, gorge: true }), bogMaw({ mound: 0.88, mouth: 0.52, spit: true })],
   spikes: [spikes],
   tar: [tar],
   vent: [vent],

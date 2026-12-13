@@ -35,9 +35,11 @@ export function heroTraits(kind: UnitKind): HeroTrait[] {
 
 export function towerCounters(a: TowerAttack): TowerCounters {
   return {
-    strong: [(a.magic || a.acid) && 'armored', (a.splash || a.chain || a.multi || a.pierce || a.cone || a.fear) && 'groups', (a.slow || a.fear) && 'fast', (a.silence || a.poison) && 'healer', a.siegeStun && 'siege'].filter((c): c is CounterTarget => !!c),
+    strong: [(a.magic || a.acid || a.swallow) && 'armored', (a.splash || a.chain || a.multi || a.pierce || a.cone || a.fear) && 'groups', (a.slow || a.fear) && 'fast', (a.silence || a.poison) && 'healer', a.siegeStun && 'siege', a.swallow && 'thief'].filter(
+      (c): c is CounterTarget => !!c,
+    ),
     weak: a.magic ? ['warded'] : [],
-    cantHit: a.air ? [] : ['flying'],
+    cantHit: [...(a.air ? [] : ['flying' as const]), ...(a.swallow ? ['siege' as const] : [])],
   };
 }
 

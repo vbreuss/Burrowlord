@@ -118,14 +118,15 @@ export function generateMap(seed: number): MapData {
     [Tile.Water, 4, 24],
     [Tile.Chasm, 4, 16],
   ];
-  // Retried until every feature lands, since the Geyser Tower, Magma Cannon and Abyssal Eye need their terrain on every map.
+  // Retried until every feature lands, since the Geyser Tower, Magma Cannon, Bog Maw and Abyssal Eye need their terrain on every map.
   for (const [tile, count, length] of features) {
     for (let placed = 0, tries = 0; placed < count && tries < 100; tries++) {
       const p = randomSpot();
       if (nearPlayer(p.x, p.y, 18) || nearHeroes(p.x, p.y, 6)) continue;
-      // A lava flow wells up from a pool wide enough for a Magma Cannon to stand on.
-      if (tile === Tile.Lava) {
-        for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) if (Math.hypot(dx + 0.5, dy + 0.5) <= 2.5) set(p.x + dx, p.y + dy, Tile.Lava);
+      // A lava flow wells up from a pool wide enough for a Magma Cannon to stand on, a lake from a bog wide enough for a Bog Maw.
+      const pool = tile === Tile.Lava ? Tile.Lava : tile === Tile.Water ? Tile.Mud : undefined;
+      if (pool !== undefined) {
+        for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) if (Math.hypot(dx + 0.5, dy + 0.5) <= 2.5) set(p.x + dx, p.y + dy, pool);
       }
       flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
       placed++;

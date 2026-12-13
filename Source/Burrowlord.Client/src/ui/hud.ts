@@ -168,6 +168,9 @@ function attackTraits(a: TowerAttack): string[] {
     a.acid ? tr.acid(a.acid) : '',
     a.siegeStun ? tr.siegeStun(a.siegeStun) : '',
     a.pierce ? tr.pierce : '',
+    a.swallow ? tr.swallow(a.swallow) : '',
+    a.digest ? tr.digest(+(a.digest * 100).toFixed(1)) : '',
+    a.spit ? tr.spit(a.spit, a.spitTiles!) : '',
   ].filter(Boolean);
 }
 
@@ -969,6 +972,7 @@ export class Hud {
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
+      ${own(b) && def.attack?.swallow ? `${label(`${tx.belly} <span data-c="bellyRoom"></span>`)}<div class="chips" data-c="belly"></div>` : ''}
       ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
       ${units.length ? `${label(tx.train, `<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
       ${techs.length ? `${label(tx.research, units.length ? '' : `<span data-c="queueCount"></span>`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
@@ -1005,10 +1009,11 @@ export class Hud {
     const towerLine = part('tower');
     if (towerLine) {
       const links = game.towerLinks(b).length;
-      const traits = attackTraits(game.towerAttack(b)!).map((t) => `<span class="chip tag">${t}</span>`);
+      const attack = game.towerAttack(b)!;
+      const traits = attackTraits(attack).map((t) => `<span class="chip tag">${t}</span>`);
       setHtml(
         towerLine,
-        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${+game.towerRange(b).toFixed(1)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
+        [attack.swallow ? '' : chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${+game.towerRange(b).toFixed(1)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
       );
     }
     const counters = part('counters');
@@ -1072,6 +1077,12 @@ export class Hud {
       if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="chip warn" data-tip="c:unpowered">${icon('power')} ${tx.noPower}${b.built ? tx.crumbling : ''}</span>`);
       setHtml(powerLine, bits.join(''));
       powerLine.style.display = bits.length ? '' : 'none';
+    }
+    const belly = part('belly');
+    if (belly) {
+      const held = b.belly ?? [];
+      setText(part('bellyRoom')!, `· ${held.length} / ${game.towerAttack(b)!.swallow}`);
+      setHtml(belly, held.map((u) => `<span class="chip">${UNIT_ICON[u.kind]} ${unitName(u)} · ${wholeHp(u.hp, u.maxHp).join(' / ')}</span>`).join(''));
     }
     const garrison = part('garrison');
     if (garrison) {
@@ -1385,7 +1396,8 @@ export class Hud {
       const lock = up.era > game.era() ? warn(tx.requiresEra(t().eras[up.era])) : '';
       const b = this.input.selectedBuilding!;
       const gains = [
-        ...(BUILDINGS[b.kind].attack ? [tx.gains.damage(Math.round((CONFIG.upgradeDamageMul - 1) * 100)), tx.gains.range(CONFIG.upgradeRange)] : []),
+        ...(BUILDINGS[b.kind].attack && !BUILDINGS[b.kind].attack!.swallow ? [tx.gains.damage(Math.round((CONFIG.upgradeDamageMul - 1) * 100))] : []),
+        ...(BUILDINGS[b.kind].attack ? [tx.gains.range(CONFIG.upgradeRange)] : []),
         ...(up.trains ? [tx.gains.trains(up.trains.map((u) => t().units[u].name))] : []),
         ...(up.pop ? [tx.gains.housing(up.pop)] : []),
         ...(up.healRadius ? [tx.gains.healReach(up.healRadius)] : []),

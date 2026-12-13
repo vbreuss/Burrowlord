@@ -121,6 +121,28 @@ export class Sfx {
         this.sweep(v, 'sine', 110, 40, t, 0.6, 0.4, 600);
         return;
       }
+      case 'swallow': {
+        const v = this.voice('swallow', 0.45, e.x, e.y);
+        if (!v) return;
+        this.burst(v, t, 0.15, 0.3, 'lowpass', 1400, 300);
+        this.sweep(v, 'sine', 260, 70, t + 0.05, 0.35, 0.35, 700);
+        return;
+      }
+      case 'gulp': {
+        const v = this.voice('gulp', 0.5, e.x, e.y);
+        if (!v) return;
+        this.sweep(v, 'sine', 90, 180, t, 0.12, 0.35, 600);
+        this.sweep(v, 'sine', 160, 55, t + 0.14, 0.3, 0.35, 500);
+        this.burst(v, t + 0.14, 0.2, 0.15, 'lowpass', 500);
+        return;
+      }
+      case 'spit': {
+        const v = this.voice('spit', 0.3, e.x, e.y);
+        if (!v) return;
+        this.burst(v, t, 0.25, 0.25, 'bandpass', 2400, 700);
+        this.sweep(v, 'square', 200, 420, t, 0.12, 0.05, 1200);
+        return;
+      }
       case 'built': {
         const v = this.voice('built', 0.6, e.x, e.y);
         if (!v) return;

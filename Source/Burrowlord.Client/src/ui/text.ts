@@ -64,6 +64,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   prism: icon('prism'),
   spear: icon('spear'),
   eye: icon('eye'),
+  maw: icon('maw'),
   spikes: icon('spikes'),
   tar: icon('tar'),
   vent: icon('vent'),

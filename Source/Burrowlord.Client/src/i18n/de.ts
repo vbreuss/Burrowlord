@@ -40,6 +40,9 @@ const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
+const maw = BUILDINGS.maw.attack!;
+const gorge = BUILDINGS.maw.branches![0].attack;
+const spit = BUILDINGS.maw.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
 const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
@@ -232,6 +235,20 @@ export const de: Strings = {
           text: `Sieht die ganze Karte: Alle ${doomGaze.cooldown} s trifft er den Helden mit den meisten verbliebenen LP, wo immer er ist, mit ${doomGaze.damage} magischem Schaden. Er erntet: +1 % Schaden für jedes 1 % LP, das dem Ziel fehlt, und ein Todesstoß gegen einen Helden unter ${percent(CONFIG.reapSoulBelow)} % LP bringt ${percent(CONFIG.reapSoulMul - 1)} % mehr Seelen.`,
         },
         { name: 'Sturmauge', mastery: `Betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
+      ],
+    },
+    maw: {
+      name: 'Sumpfschlund',
+      text: `Muss auf Schlamm stehen, mit offenem Boden daneben für die Gräberlinge, die ihn bauen. Verschlingt einen Helden zu Fuß, der in seine Reichweite kommt, mit Haut und Haar: Der Held verschwindet von der Karte, lässt jeden Kernsplitter fallen, gibt die Beute eines Diebes zurück und verliert pro Sekunde ${percent(maw.digest!)} % seiner maximalen LP, an Rüstung und Magieschutz vorbei. Ein Held, der darin stirbt, ist sein Opfer. Solange er voll ist, verschlingt er niemanden sonst, und nachdem er einen Helden freigibt, wartet er ${maw.cooldown} s auf den nächsten. Kann keine Belagerungsmaschinen, Flieger oder Champions verschlingen. Fällt er, kommen die Helden darin mit ihren verbliebenen LP heraus.`,
+      upgrades: ['Tiefer Schlund'],
+      trait: { name: 'Scharfe Säfte', text: `Verdaut ${percent(trait('maw').digest!)} % schneller.` },
+      awakening: { name: 'Vielfraß', text: `Verschlingt auch Champions, lässt jeden aber nach höchstens ${awakening('maw').champions} s wieder frei.` },
+      branches: [
+        { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
+        {
+          name: 'Speier', mastery: `Speit Helden ${masteredAttack('maw', 1).spitTiles} Felder zurück.`,
+          text: `Speit den Helden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und ist dann wieder leer. ${acidRule}`,
+        },
       ],
     },
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
@@ -456,7 +473,7 @@ export const de: Strings = {
     [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall; hinterlässt Kristallboden`,
     [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern; die Magmakanone steht darauf, der Wyrmschlot daneben',
     [Tile.Water]: 'Wasser · bremst Läufer; nur der Geysirturm steht darauf',
-    [Tile.Mud]: 'Schlamm · bremst Läufer; nicht bebaubar; stärkt einen Sporenmörser daneben',
+    [Tile.Mud]: 'Schlamm · bremst Läufer; nur der Sumpfschlund steht darauf; stärkt einen Sporenmörser daneben',
     [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber; das Abgrundauge steht an ihrem Rand',
     [Tile.CrystalFloor]: 'Kristallboden · der einzige Grund, auf dem ein Prismenturm steht',
   },
@@ -488,6 +505,7 @@ export const de: Strings = {
     on: {
       [Tile.Water]: 'Muss auf freiem Wasser stehen.',
       [Tile.Lava]: 'Muss auf freier Lava stehen.',
+      [Tile.Mud]: 'Muss auf freiem Schlamm stehen.',
       [Tile.CrystalFloor]: 'Muss auf freiem Kristallboden stehen: Grabe zuerst eine Kristallader ab.',
     },
     unreachable: 'Braucht offenen Boden daneben, damit Gräberlinge hinkommen.',
@@ -699,6 +717,7 @@ export const de: Strings = {
     demolishAgain: (refund) => `Erneut klicken zum Abreißen (+${refund} zurück)`,
     demolishText: (refund, pct) => `Erstattet ${refund}: ${pct} % der Baukosten plus alles in der Warteschlange. Ausbauten werden nicht erstattet. Zum Bestätigen zweimal klicken oder zweimal Entf drücken.`,
     release: 'Freilassen',
+    belly: 'Verschlungen',
     crewRank: (unit, rank) => (rank ? `${unit} · Rang ${rank}` : unit),
     perks: {
       hp: (pct) => `+${pct} % LP`,
@@ -810,6 +829,9 @@ export const de: Strings = {
       acid: (n) => `Säure ×${n}`,
       siegeStun: (s) => `betäubt Belagerung ${s} s`,
       pierce: 'trifft jeden Helden auf seiner Linie',
+      swallow: (n) => (n > 1 ? `verschlingt ${n} Helden` : 'verschlingt einen Helden'),
+      digest: (pct) => `verdaut ${pct} %/s`,
+      spit: (s, tiles) => `speit nach ${s} s ${tiles} Felder weit`,
     },
 
     heroTraits: {
