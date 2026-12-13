@@ -3,13 +3,14 @@ import type { BuildingKind, GameEffect, Resource } from '../sim/types';
 import { midiToFreq } from './composer';
 import { placeSound, VoiceLimiter, type Hearing } from './mix';
 
-type FireSound = 'twang' | 'hum' | 'thump' | 'whoosh' | 'zing' | 'zap' | 'rail';
+type FireSound = 'twang' | 'hum' | 'thump' | 'whoosh' | 'roar' | 'zing' | 'zap' | 'rail';
 
 const FIRE_SOUND: Partial<Record<BuildingKind, FireSound>> = {
   bonetower: 'twang',
   hextower: 'hum',
   mortar: 'thump',
   magma: 'whoosh',
+  flue: 'roar',
   geyser: 'whoosh',
   prism: 'zing',
   eye: 'zap',
@@ -175,6 +176,10 @@ export class Sfx {
         return;
       case 'whoosh':
         this.burst(v, t, 0.4, 0.25, 'bandpass', 400, 1800, 0.08);
+        return;
+      case 'roar':
+        this.sweep(v, 'sawtooth', 70, 50, t, 0.45, 0.1, 500);
+        this.burst(v, t, 0.45, 0.3, 'lowpass', 300, 1400, 0.06);
         return;
       case 'zing':
         this.sweep(v, 'sine', 1800, 2600, t, 0.15, 0.06, 8000);

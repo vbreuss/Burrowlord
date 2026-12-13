@@ -1774,6 +1774,36 @@ function flameJet(root: THREE.Group): BuildingModel {
   };
 }
 
+/** A stone chimney over a lava vent, crowned with a wyrm's head that turns to breathe on its target; it grows taller and horned with each stage. */
+function wyrmFlue(height: number, breath: number, rock: number, horned: boolean): MakeBuilding {
+  return (root) => {
+    base(root, 1, 0x2a1810);
+    cyl(root, 0, 0, 0.08, height, 0.38, 0.24, stone(rock), 8);
+    for (let y = 0.35; y < height; y += 0.45) ring(root, 0, y, 0, 0.38 - (0.14 * y) / height, glow(breath, 1.5), 0.02);
+    const show = rank(root, 0.25, 0.42);
+    const head = add(root, new THREE.Group());
+    head.position.y = 0.08 + height;
+    const skin = stone(rock);
+    box(head, 0, 0, 0, 0.36, 0.26, 0.36, skin);
+    box(head, 0, 0.26, 0.06, 0.24, 0.12, 0.3, skin);
+    box(head, 0, 0.24, 0, 0.22, 0.06, 0.28, stone(0x1a1010));
+    for (const x of [-1, 1]) {
+      lamp(head, x * 0.12, 0.2, 0.16, 0.035, breath);
+      if (horned) rod(head, [x * 0.12, 0.24, -0.1], [x * 0.24, 0.48, -0.32], 0.035, mat(HORN));
+    }
+    const maw = lamp(head, 0, 0.12, 0.42, 0.06, breath, 3);
+    return {
+      root,
+      height: height + 0.4,
+      update(t, b) {
+        if (b.aim !== undefined) head.rotation.y = b.aim;
+        maw.scale.setScalar(1 + Math.sin(t * 9) * 0.2);
+        show(b);
+      },
+    };
+  };
+}
+
 function shard(root: THREE.Group): BuildingModel {
   base(root, 1, 0x1a2a30);
   const show = rank(root, 0.45, 0.28);
@@ -2170,6 +2200,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   mortar: [sporePot, heavyMortar, plagueMortar, boulderThrower],
   totem: [gloomPost, deepGloom, dreadTotem, hushTotem],
   geyser: [spring, greatGeyser, steamVent, whirlpool],
+  flue: [wyrmFlue(0.8, 0xff7020, 0x4a3024, false), wyrmFlue(1.2, 0xff7020, 0x4a3024, true), wyrmFlue(1.5, 0xffb030, 0x3a2418, true), wyrmFlue(1.5, 0x90d040, 0x34402a, true)],
   magma: [lavaKiln, magmaBattery, eruption, flameJet],
   prism: [shard, focusedPrism, refractor, sunLance],
   spear: [emberSpear, longSpear, railspear, searingBeam],

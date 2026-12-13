@@ -131,6 +131,21 @@ describe('generateMap', () => {
     }
   });
 
+  it('gives every map a spot next to lava for a Wyrm Flue that Diglings can dig their way to', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { grid } = generateMap(seed);
+      const open = (i: number) => grid.isWalkable(i) || grid.isDiggable(i);
+      const reached = new Set([grid.idx(HEART_POS.x - 1, HEART_POS.y - 1)]);
+      for (const i of reached) for (const n of grid.neighbors4(i)) if (open(n)) reached.add(n);
+      const spot = (x: number, y: number) => {
+        const tiles = grid.tilesInRect(x, y, x + 1, y + 1);
+        const around = grid.tilesInRect(x - 1, y - 1, x + 2, y + 2).filter((i) => !tiles.includes(i));
+        return tiles.every((i) => grid.isGround(i) || grid.isDiggable(i)) && tiles.some((i) => reached.has(i)) && around.some((i) => grid.tiles[i] === Tile.Lava);
+      };
+      expect([...grid.tiles.keys()].some((i) => grid.x(i) > 0 && grid.y(i) > 0 && grid.x(i) + 2 < MAP_SIZE && grid.y(i) + 2 < MAP_SIZE && spot(grid.x(i), grid.y(i))), `seed ${seed}`).toBe(true);
+    }
+  });
+
   it('keeps the hero road narrow on average', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const carved = new Set<string>();

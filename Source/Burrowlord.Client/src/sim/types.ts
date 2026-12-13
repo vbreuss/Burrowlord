@@ -102,6 +102,7 @@ export type BuildingKind =
   | 'totem'
   | 'geyser'
   | 'magma'
+  | 'flue'
   | 'prism'
   | 'eye'
   | 'spear'
@@ -312,6 +313,8 @@ export interface Building {
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */
   rootTimer?: number;
+  /** Where a cone tower last turned to breathe, as the angle `Math.atan2(dx, dy)` from its centre. */
+  aim?: number;
   /** Seconds until an Ancient tower's awakening with a timer can go off again. */
   awakeningTimer?: number;
   /** An awakening that goes off once a wave went off in this one; a wave starting clears it. */
@@ -345,6 +348,8 @@ export type GameEffect =
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
   /** An attack landed on the unit or building `target`, for `amount` after armor and ward; `resisted` when those took more than half of it. */
   | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean }
+  /** A cone tower at x/y breathed `element` (none for plain fire-less hits) over `cone` degrees around `aim` (`Math.atan2(dx, dy)`), `range` tiles out. */
+  | { type: 'breath'; tower: BuildingKind; x: number; y: number; aim: number; cone: number; range: number; element?: Element }
   /** An Ancient tower of kind `tower` let its awakening loose at x/y. */
   | { type: 'awakening'; tower: BuildingKind; x: number; y: number }
   /** The unit `target` shrugged off an effect it is immune to. */

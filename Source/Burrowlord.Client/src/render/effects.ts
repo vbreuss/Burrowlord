@@ -82,7 +82,7 @@ export class Effects {
     for (let k = 0; k < o.count && this.particles.length < MAX_PARTICLES; k++) {
       const a = Math.random() * Math.PI * 2;
       const s = o.speed * (0.4 + Math.random() * 0.6);
-      const p = this.spare.pop() ?? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, gravity: 0, color: new THREE.Color() };
+      const p = this.take();
       p.x = x * this.tile;
       p.y = y;
       p.z = z * this.tile;
@@ -96,6 +96,32 @@ export class Effects {
       p.color.setHex(color).multiplyScalar(0.8 + Math.random() * 0.4);
       this.particles.push(p);
     }
+  }
+
+  /** A cone tower's breath: flame or rot fanning out from x/z over `cone` degrees around `aim` (`Math.atan2(dx, dz)`), reaching about `range` tiles. */
+  breath(x: number, z: number, aim: number, cone: number, range: number, color: number, core: number): void {
+    const half = (cone / 2) * (Math.PI / 180);
+    for (let k = 0; k < 24 && this.particles.length < MAX_PARTICLES; k++) {
+      const a = aim + (Math.random() * 2 - 1) * half;
+      const p = this.take();
+      p.life = 0.35 + Math.random() * 0.2;
+      const s = (range * this.tile * (0.5 + Math.random() * 0.5)) / p.life;
+      p.x = x * this.tile;
+      p.y = 0.9;
+      p.z = z * this.tile;
+      p.vx = Math.sin(a) * s;
+      p.vy = -0.6 + Math.random() * 0.8;
+      p.vz = Math.cos(a) * s;
+      p.age = 0;
+      p.size = 0.12 + Math.random() * 0.14;
+      p.gravity = -1.5;
+      p.color.setHex(k % 3 === 0 ? core : color).multiplyScalar(0.8 + Math.random() * 0.4);
+      this.particles.push(p);
+    }
+  }
+
+  private take(): Particle {
+    return this.spare.pop() ?? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, gravity: 0, color: new THREE.Color() };
   }
 
   /** One material for every silenced unit's icon: healing crossed out. */

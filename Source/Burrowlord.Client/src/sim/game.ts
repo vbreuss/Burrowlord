@@ -464,7 +464,7 @@ export class Game {
   }
 
   /**
-   * The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait and a socketed relic come on top.
+   * The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait, its awakening's wider cone and a socketed relic come on top.
    * Shared between calls: never mutate it. Remembered per tower, because heroes ask for it of every tower every step; techs are only ever
    * added, so their count stands for which ones are researched (and the era), and the grid version covers the terrain the tower borders.
    */
@@ -484,7 +484,9 @@ export class Game {
     const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
     const mastered = b.level >= 4 ? branch?.mastery?.attack : undefined;
     const researched = this.hardened(b, this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded)));
+    const widened = this.towerAwakening(b)?.cone;
     const attack = { ...researched, damage: researched.damage * (1 + CONFIG.towerRankDamage * this.towerRank(b)) };
+    if (attack.cone && widened) attack.cone = Math.max(attack.cone, widened);
     return b.relic ? withRelic(attack, b.relic) : attack;
   }
 
@@ -1724,14 +1726,14 @@ export class Game {
     }
   }
 
-  /** Sets the walkable tiles within `radius` of the spot burning for `seconds`, by the `source` tower if any. */
-  scorch(at: Point, radius: number, seconds: number, source?: Building): void {
+  /** Sets the walkable tiles within `radius` of the spot, and inside `within` if given, burning for `seconds`, by the `source` tower if any. */
+  scorch(at: Point, radius: number, seconds: number, source?: Building, within?: (p: Point) => boolean): void {
     const cx = Math.round(at.x);
     const cy = Math.round(at.y);
     const r = Math.floor(radius);
     for (let y = cy - r; y <= cy + r; y++) {
       for (let x = cx - r; x <= cx + r; x++) {
-        if (!this.grid.inBounds(x, y) || Math.hypot(x - cx, y - cy) > radius) continue;
+        if (!this.grid.inBounds(x, y) || Math.hypot(x - cx, y - cy) > radius || (within && !within({ x, y }))) continue;
         const i = this.grid.idx(x, y);
         if (!this.grid.isWalkable(i)) continue;
         this.burningGround.set(i, Math.max(this.burningGround.get(i) ?? 0, seconds));
@@ -1905,7 +1907,7 @@ export class Game {
     this.earned[r] += amount;
   }
 
-  /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. `primary` is false for a tower's extra volleys; `heavy` multiplies a tower's shot. */
+  /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers other than cone towers leave a visible projectile. `primary` is false for a tower's extra volleys; `heavy` multiplies a tower's shot. */
   hit(attacker: Unit | Building, target: Entity, primary = true, heavy = 1): void {
     let raw = isBuilding(attacker) ? this.towerDamage(attacker, primary) * heavy : this.damageOf(attacker);
     if (raw <= 0) return;
@@ -1914,7 +1916,7 @@ export class Game {
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 4;
     const to = this.center(target);
     const attack = isBuilding(attacker) ? this.towerAttack(attacker) : undefined;
-    if (ranged) {
+    if (ranged && !attack?.cone) {
       const from = this.center(attacker);
       const end = isBuilding(attacker) && attack?.pierce ? this.lineEnd(attacker, to) : to;
       const tower = isBuilding(attacker) ? { tower: attacker.kind, source: attacker.id, splash: attack?.splash, ...(attack?.ramp ? { beam: true } : {}) } : {};
@@ -1933,10 +1935,10 @@ export class Game {
     this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower);
   }
 
-  /** Every unit's attack strikes one foe; a tower's only without splash, chain, extra volleys or a piercing line. */
+  /** Every unit's attack strikes one foe; a tower's only without splash, chain, extra volleys, a piercing line or a cone. */
   private singleTarget(attacker: Unit | Building): boolean {
     const a = isBuilding(attacker) ? this.towerAttack(attacker) : null;
-    return !a?.splash && !a?.chain && !a?.multi && !a?.pierce;
+    return !a?.splash && !a?.chain && !a?.multi && !a?.pierce && !a?.cone;
   }
 
   /** Reaping adds 1 % damage for every 1 % of HP the target is missing. */

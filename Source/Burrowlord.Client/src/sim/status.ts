@@ -35,11 +35,13 @@ function isWet(u: Unit): boolean {
   return hasStatus(u, 'wet');
 }
 
-/** Sets the unit on fire for `seconds`; tar on it burns away into a fire that burns hotter. */
-export function ignite(u: Unit, seconds = CONFIG.burnTime): void {
+/** Sets the unit on fire for `seconds`; tar on it burns away into a fire that burns hotter, unless `keepTar` keeps it on for that many seconds more. */
+export function ignite(u: Unit, seconds = CONFIG.burnTime, keepTar = 0): void {
   if (refuses(u, 'fire')) return;
-  const mul = hasStatus(u, 'tarred') ? CONFIG.tarredFireMul : 1;
-  clearStatus(u, 'tarred');
+  const tarred = hasStatus(u, 'tarred');
+  const mul = tarred ? CONFIG.tarredFireMul : 1;
+  if (tarred && keepTar > 0) applyStatus(u, 'tarred', keepTar);
+  else clearStatus(u, 'tarred');
   applyStatus(u, 'fire', seconds, Math.max(mul, statusStrength(u, 'fire')));
 }
 

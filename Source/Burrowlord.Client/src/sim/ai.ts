@@ -560,9 +560,10 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   }
   const roots = !!attack.root && !b.rootTimer;
   if (roots) b.rootTimer = attack.rootEvery;
+  const keepTar = (g.towerTrait(b)?.tar ?? 0) * CONFIG.tarredTime;
   const afflict = (u: Unit) => {
     if (attack.slow) slowDown(u, attack.slowMul!, attack.slow);
-    if (attack.ignite) ignite(u, g.burnTime());
+    if (attack.ignite) ignite(u, g.burnTime(), keepTar);
     if (roots) applyStatus(u, 'root', attack.root!);
     if (attack.stun) applyStatus(u, 'stun', attack.stun * (hasStatus(u, 'wet') ? CONFIG.wetStunMul : 1));
     if (attack.wet) applyStatus(u, 'wet', attack.wet);
@@ -607,11 +608,16 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     for (const u of rest) splashOrChain(u, mul);
   }
   const volleys = attack.pierce ? [] : awakens && awakening.shells ? densest(targets, attack.splash ?? 0, awakening.shells) : targets.slice(0, attack.multi ?? 1);
+  const cone = attack.cone ? breathe(g, b, volleys[0], attack.cone, range) : undefined;
   for (const [k, target] of volleys.entries()) {
     g.hit(b, target, k === 0, k === 0 ? heavy : 1);
     victims.add(target);
     afflict(target);
-    if (attack.burningGround) g.scorch(target, attack.splash ?? 0, attack.burningGround, b);
+    if (attack.burningGround) {
+      if (cone) g.scorch(from, range, attack.burningGround, b, cone);
+      else g.scorch(target, attack.splash ?? 0, attack.burningGround, b);
+    }
+    if (cone) for (const o of g.units) if (o !== target && inReach(o) && cone(o)) splashOrChain(o);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;
     const struck = new Set([target]);
@@ -641,6 +647,19 @@ function surge(g: Game, b: Building, attack: TowerAttack, target: Unit): number 
   if (!attack.ramp) return 1;
   if (b.focus?.target !== target.id) b.focus = { target: target.id, since: g.time };
   return 1 + (attack.ramp.max - 1) * Math.min(1, (g.time - b.focus.since) / attack.ramp.time);
+}
+
+/** Turns the tower to its target and breathes a cone of `degrees` around it; returns whether a spot lies inside that cone. */
+function breathe(g: Game, b: Building, target: Unit, degrees: number, range: number): (p: { x: number; y: number }) => boolean {
+  const from = g.center(b);
+  const aim = (b.aim = Math.atan2(target.x - from.x, target.y - from.y));
+  const half = (degrees / 2) * (Math.PI / 180) + 1e-9;
+  const element = attackElement(g.towerAttack(b)!);
+  g.effect({ type: 'breath', tower: b.kind, x: from.x, y: from.y, aim, cone: degrees, range, element });
+  return (p) => {
+    const turn = Math.atan2(p.x - from.x, p.y - from.y) - aim;
+    return Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn))) <= half;
+  };
 }
 
 /** Frenzy: every shot in a row cuts the cooldown further; the moment it reaches full speed shows. */
