@@ -38,6 +38,7 @@ export class Effects {
   private readonly spare: Particle[] = [];
   private silence: THREE.SpriteMaterial | null = null;
   private readonly poison = new Map<number, THREE.SpriteMaterial>();
+  private readonly marks = new Map<'grounded' | 'blind', THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -109,6 +110,16 @@ export class Effects {
     if (!m) {
       m = new THREE.SpriteMaterial({ map: this.texture(`poison:${stacks}`, () => drawPoison(stacks)), depthTest: false, transparent: true });
       this.poison.set(stacks, m);
+    }
+    return m;
+  }
+
+  /** One material per status, shared by every grounded or blind unit's marker. */
+  markMaterial(kind: 'grounded' | 'blind'): THREE.SpriteMaterial {
+    let m = this.marks.get(kind);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: this.texture(`mark:${kind}`, () => (kind === 'grounded' ? drawGrounded() : drawBlind())), depthTest: false, transparent: true });
+      this.marks.set(kind, m);
     }
     return m;
   }
@@ -244,6 +255,61 @@ function drawPoison(stacks: number): HTMLCanvasElement {
   ctx.textBaseline = 'middle';
   ctx.fillStyle = '#d8ffb0';
   ctx.fillText(String(stacks), 32, 35);
+  return c;
+}
+
+function markCanvas(fill: string, stroke: string): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(32, 32, 27, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  return { c, ctx };
+}
+
+/** An arrow pointing down onto a line of ground. */
+function drawGrounded(): HTMLCanvasElement {
+  const { c, ctx } = markCanvas('rgba(70, 45, 20, 0.9)', '#e0b070');
+  ctx.fillStyle = '#ffe0a8';
+  ctx.beginPath();
+  ctx.moveTo(26, 12);
+  ctx.lineTo(38, 12);
+  ctx.lineTo(38, 28);
+  ctx.lineTo(46, 28);
+  ctx.lineTo(32, 42);
+  ctx.lineTo(18, 28);
+  ctx.lineTo(26, 28);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillRect(14, 46, 36, 5);
+  return c;
+}
+
+/** An eye crossed out. */
+function drawBlind(): HTMLCanvasElement {
+  const { c, ctx } = markCanvas('rgba(60, 50, 10, 0.9)', '#fff2a0');
+  ctx.strokeStyle = '#fff8d0';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(12, 32);
+  ctx.quadraticCurveTo(32, 14, 52, 32);
+  ctx.quadraticCurveTo(32, 50, 12, 32);
+  ctx.stroke();
+  ctx.fillStyle = '#fff8d0';
+  ctx.beginPath();
+  ctx.arc(32, 32, 6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#ff5a3a';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(15, 15);
+  ctx.lineTo(49, 49);
+  ctx.stroke();
   return c;
 }
 

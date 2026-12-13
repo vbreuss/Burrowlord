@@ -1,10 +1,11 @@
-import { CONFIG, STATUSES } from './config';
+import { CONFIG, STATUSES, UNIT_STATS } from './config';
 import type { Status, StatusKind, Unit } from './types';
 
 /** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. */
 export function accepts(u: Unit, kind: StatusKind): boolean {
   if (kind === 'slow' && u.modifiers?.includes('unslowable')) return false;
   if (kind === 'fire' && isWet(u)) return false;
+  if (kind === 'grounded' && (!UNIT_STATS[u.kind].flying || hasStatus(u, 'grounded'))) return false;
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 
@@ -60,6 +61,12 @@ export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength
 
 export function hasStatus(u: Unit, kind: StatusKind): boolean {
   return (u.statuses[kind]?.time ?? 0) > 0;
+}
+
+/** Counts an attack of the unit; while blind, the first and every second one after it miss. */
+export function misses(u: Unit): boolean {
+  if (!hasStatus(u, 'blind')) return false;
+  return u.statuses.blind!.stacks++ % 2 === 1;
 }
 
 /** Strength of the status while it is active, otherwise 0. */

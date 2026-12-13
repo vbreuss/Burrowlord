@@ -178,6 +178,8 @@ interface UnitView {
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   poison: THREE.Sprite;
+  grounded: THREE.Sprite;
+  blind: THREE.Sprite;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -1333,6 +1335,8 @@ export class GameRenderer {
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       view.poison.visible = hasStatus(u, 'poison');
       if (view.poison.visible) view.poison.material = this.effects.poisonMaterial(u.statuses.poison!.stacks);
+      view.grounded.visible = hasStatus(u, 'grounded');
+      view.blind.visible = hasStatus(u, 'blind');
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1432,7 +1436,15 @@ export class GameRenderer {
     poison.renderOrder = 12;
     poison.scale.setScalar(0.3);
     poison.raycast = () => {};
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison);
+    const [grounded, blind] = (['grounded', 'blind'] as const).map((kind) => {
+      const s = new THREE.Sprite(this.effects.markMaterial(kind));
+      s.visible = false;
+      s.renderOrder = 12;
+      s.scale.setScalar(0.3);
+      s.raycast = () => {};
+      return s;
+    });
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1442,6 +1454,8 @@ export class GameRenderer {
     hush.position.y = model.height * body.scale.y + 0.5;
     daze.position.y = model.height * body.scale.y + 0.15;
     poison.position.y = hush.position.y + 0.35;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    grounded.position.set(-0.35, hush.position.y, 0);
+    blind.position.set(0.35, hush.position.y, 0);
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, grounded, blind, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

@@ -15,6 +15,9 @@ const siphon = BUILDINGS.hextower.branches![1].attack;
 const sporeTrap = BUILDINGS.spore.trap!;
 const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
 const poisonRule = `Jede Ladung macht ${CONFIG.poisonDps} Schaden pro Sekunde an Rüstung und Magieschutz vorbei, ${CONFIG.poisonDuration} s lang und mit jeder neuen Ladung erneuert, bis zu ${poisonCap} Ladungen. Vergiftete Helden heilen nur zu ${percent(CONFIG.poisonHealMul)} %.`;
+const volley = BUILDINGS.bonetower.branches![1].attack;
+const prism = BUILDINGS.prism.attack!;
+const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -58,7 +61,10 @@ export const de: Strings = {
       upgrades: ['Knochenspitze'],
       branches: [
         { name: 'Markschütze', text: 'Langsame, wuchtige Schüsse auf große Entfernung, denen Rüstung kaum etwas anhaben kann.' },
-        { name: 'Splittersalve', text: `Trifft ${BUILDINGS.bonetower.branches![1].attack.multi} Helden auf einmal.` },
+        {
+          name: 'Splittersalve',
+          text: `Trifft ${volley.multi} Helden auf einmal und holt jeden getroffenen Flieger ${volley.ground} s lang vom Himmel: Am Boden gehaltene Flieger zählen als Helden zu Fuß, also erreicht sie jeder Turm, jede Falle und jede Bremse. Danach kann der Flieger ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden geholt werden.`,
+        },
       ],
     },
     hextower: {
@@ -111,11 +117,11 @@ export const de: Strings = {
     },
     prism: {
       name: 'Prismenturm',
-      text: 'Muss neben einer Kristallader stehen. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen.',
+      text: `Muss neben einer Kristallader stehen. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
       upgrades: ['Gebündeltes Prisma'],
       branches: [
-        { name: 'Lichtbrecher', text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf.` },
-        { name: 'Sonnenlanze', text: 'Ein sengender Strahl, der selbst die Mächtigsten fällt.' },
+        { name: 'Lichtbrecher', text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf und springt zuerst zu Fliegern.` },
+        { name: 'Sonnenlanze', text: `Ein sengender Strahl, der selbst die Mächtigsten aus ${sunLance.range} Feldern Entfernung fällt und Fliegern ${sunLance.flyerMul}× Schaden macht.` },
       ],
     },
     eye: {
@@ -559,6 +565,10 @@ export const de: Strings = {
       aura: 'wirkt auf alle in Reichweite',
       silence: 'verhindert Heilung',
       poison: (n) => `vergiftet ×${n}`,
+      grounds: (s) => `holt Flieger ${s} s vom Himmel`,
+      blind: (s) => `blendet ${s} s`,
+      flyerMul: (m) => `${m}× gegen Flieger`,
+      preferFlyers: 'springt zuerst zu Fliegern',
     },
 
     heroTraits: {
