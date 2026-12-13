@@ -187,6 +187,8 @@ export interface Unit {
   struckBy?: Map<number, number>;
   /** When and for how many seconds this hero lately stood stuck behind a crowd, as [time, seconds]. */
   waits?: [number, number][];
+  /** Since when this hero has been crowded without a break, how many tiles it dug out meanwhile, and the side tile it digs now (-1 if none). */
+  jam?: { since: number; dug: number; tile: number; progress: number };
 }
 
 export type QueueItem =

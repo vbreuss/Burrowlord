@@ -545,6 +545,10 @@ export const CONFIG = {
   /** A hero that waited this many seconds within the last `crowdedWindow` seconds counts as crowded. */
   crowdedWait: 0.5,
   crowdedWindow: 1,
+  /** Seconds a hero must stay crowded before it starts digging the narrow way wider. */
+  jamDigDelay: 2,
+  /** Tiles one hero digs out per jam. */
+  jamDigMax: 2,
   /** Open route tiles at most this many tiles across are shown as choke points. */
   chokeWidth: 2,
 };

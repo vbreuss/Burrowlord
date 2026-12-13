@@ -154,7 +154,7 @@ export const de: Strings = {
     priest: 'Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er.',
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
-    dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, also stoppe sie mit Türmen, nicht mit Wänden.',
+    dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, und im Stau brechen sie Engstellen auf, indem sie deren Seiten wegraben, also stoppe sie mit Türmen, nicht mit Wänden.',
     scout: 'Späher sind schnell und zerbrechlich. Teergruben bremsen sie lange genug für deine Türme.',
     archer: `Bogenschützen schießen ${UNIT_STATS.archer.range} Felder weit. Knochentürme reichen ${BUILDINGS.bonetower.attack!.range} und treffen zuerst.`,
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen.',
@@ -406,7 +406,7 @@ export const de: Strings = {
     clickAgain: 'Zum Bestätigen erneut klicken',
     walls: 'Wände',
     wallText:
-      'Ziehe über freien Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der roten Straße, um die Helden zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.',
+      `Ziehe über freien Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der roten Straße, um die Helden zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Helden, die sich in einem engen Gang stauen, graben seine Seiten breiter; an befestigten Seiten brauchen sie ${CONFIG.fortifiedDigMul}× so lange, also bleibt die Engstelle eng. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.`,
     wallCost: (fortify, fill) => `Befestigen ${fortify} · zuschütten ${fill} pro Feld`,
     goalsTitle: 'Erhebe dich, Burrowlord',
     goalsDone: 'Dein Kerker steht.',

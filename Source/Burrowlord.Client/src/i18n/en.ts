@@ -148,7 +148,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
-  dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, so stop them with towers, not walls.',
+  dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, and when jammed they break a choke point open by digging its sides away, so stop them with towers, not walls.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
   archer: `Archers shoot from ${UNIT_STATS.archer.range} tiles. Bone Towers reach ${BUILDINGS.bonetower.attack!.range} and hit them first.`,
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
@@ -436,7 +436,7 @@ export const en = {
     clickAgain: 'Click again to confirm',
     walls: 'Walls',
     wallText:
-      'Drag over open floor to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the red road to force a detour; heroes can still tunnel through, just slowly. Diglings do the work; drag again to cancel. Right-click when done.',
+      `Drag over open floor to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the red road to force a detour; heroes can still tunnel through, just slowly. Heroes jammed in a narrow way dig its sides wider; fortified sides take them ${CONFIG.fortifiedDigMul}× as long, so the choke stays narrow. Diglings do the work; drag again to cancel. Right-click when done.`,
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
     goalsTitle: 'Rise, Burrowlord',
     goalsDone: 'Your dungeon stands.',
