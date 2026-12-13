@@ -180,24 +180,20 @@ export function voicing(root: number): number[] {
   return chord[0] < 43 ? chord.map((m) => m + 12) : chord;
 }
 
-/** Two-bar rhythms as [beat, length]: few notes, long ones on the strong beats and a held note near the end, so the phrase has room to breathe. */
-const RHYTHMS: [number, number][][] = [
-  [[0, 3], [3, 1], [4, 4], [8, 2], [10, 2], [12, 4]],
-  [[0, 2], [2, 2], [4, 4], [8, 6], [14, 2]],
-  [[0, 4], [4, 2], [6, 2], [8, 8]],
-  [[0, 1], [1, 1], [2, 2], [4, 4], [8, 3], [11, 1], [12, 4]],
-  [[0, 6], [6, 2], [8, 4], [12, 4]],
-];
+const motif = (...notes: [beat: number, step: number, length: number][]): MotifNote[] => notes.map(([beat, step, length]) => ({ beat, step, length }));
 
-/** A lyrical idea that opens on a chord tone on the downbeat, rises once and then mostly falls by step, like a sung phrase sighing back down. */
-export function makeMotif(rng: Rng): MotifNote[] {
-  let step = pick(rng, [0, 2, 4]);
-  return pick(rng, RHYTHMS).map(([beat, length], i) => {
-    if (i === 1) step += pick(rng, [-1, 1, 2, 3]);
-    else if (i > 1) step += pick(rng, [-1, -1, -2, 1]);
-    return { beat, step, length };
-  });
-}
+/**
+ * The soundtrack's own written themes, which the composer develops over every chord. The names in the comments are the notes over Dm – B♭, the theme's first two chords.
+ * Strong beats sit on chord tones, so the harmony never has to bend them.
+ */
+export const THEMES = {
+  /** D – A | F – E | F | D: rises a fifth, sighs back down and holds; over Gm – A it ends on the C♯ that pulls home. */
+  main: motif([0, 0, 2], [2, 4, 2], [4, 2, 3], [7, 1, 1], [8, -3, 4], [12, -5, 4]),
+  /** F – G – A | B♭ – A – F: a warmer climb that settles, for the return after a wave is cleared. */
+  home: motif([0, 2, 3], [3, 3, 1], [4, 4, 4], [8, 0, 2], [10, -1, 2], [12, -3, 4]),
+  /** A – D | F | D – C – B♭: falls a fifth and turns darker; over A it becomes C♯ – B♭ – A. */
+  dusk: motif([0, 4, 2], [2, 0, 2], [4, 2, 4], [8, 2, 2], [10, 1, 2], [12, 0, 4]),
+};
 
 /** Ways to restate a motif so it is recognisably the same idea without repeating verbatim. */
 const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
@@ -205,7 +201,8 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
   (m) => m.map((n) => ({ ...n, step: n.step + 2 })),
   (m) => m.map((n) => ({ ...n, step: 2 * m[0].step - n.step })),
   (m, rng) => m.filter((_, i) => i === 0 || rng() < 0.7),
-  (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...makeMotif(rng).filter((n) => n.beat >= BEATS_PER_BAR)],
+  // The same question with another theme's answer.
+  (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...pick(rng, Object.values(THEMES)).filter((n) => n.beat >= BEATS_PER_BAR)],
 ];
 
 /** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
@@ -305,7 +302,7 @@ export class Composer {
     private readonly rng: Rng,
     style: Style = DEFAULT_STYLE,
   ) {
-    this.motif = makeMotif(rng);
+    this.motif = THEMES.main;
     this.parts = style.parts ?? [style];
     this.style = this.parts[0];
     this.lead = this.style.leads[0];
@@ -349,6 +346,7 @@ export class Composer {
     const chord = voicing(root);
     const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), drone: this.drone, drums: this.drums, melody: this.render(CADENCE, 0, root) };
     this.enterSection('theme');
+    this.motif = THEMES.home;
     return bar;
   }
 
@@ -360,8 +358,8 @@ export class Composer {
   }
 
   private enterSection(name: SectionName): void {
-    // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
-    if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
+    // The theme may come back as the other theme, so long sessions don't circle a single idea.
+    if (name === 'theme' && this.rng() < 0.5) this.motif = this.motif === THEMES.main ? THEMES.dusk : THEMES.main;
     this.section = name;
     this.inSection = 0;
     this.part = (this.part + 1) % this.parts.length;

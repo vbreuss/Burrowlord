@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -39,22 +39,28 @@ describe('note and voicing', () => {
   });
 });
 
-describe('makeMotif', () => {
-  it('opens on the downbeat and stays within its two bars', () => {
-    for (let seed = 0; seed < 30; seed++) {
-      const motif = makeMotif(createRng(seed));
-      expect(motif[0].beat).toBe(0);
-      expect(motif.length).toBeGreaterThanOrEqual(3);
-      for (const n of motif) expect(n.beat).toBeLessThan(BEATS_PER_BAR * MOTIF_BARS);
+describe('themes', () => {
+  it('open on the downbeat and fill their two bars with notes that do not overlap', () => {
+    for (const theme of Object.values(THEMES)) {
+      expect(theme[0].beat).toBe(0);
+      for (let i = 1; i < theme.length; i++) expect(theme[i].beat).toBe(theme[i - 1].beat + theme[i - 1].length);
+      expect(theme.at(-1)!.beat + theme.at(-1)!.length).toBe(BEATS_PER_BAR * MOTIF_BARS);
     }
   });
 
-  it('shapes a lyrical motif as one rise and then mostly falling steps, with notes that do not overlap', () => {
-    for (let seed = 0; seed < 30; seed++) {
-      const motif = makeMotif(createRng(seed));
-      for (let i = 2; i < motif.length; i++) expect(Math.abs(motif[i].step - motif[i - 1].step)).toBeLessThanOrEqual(2);
-      for (let i = 1; i < motif.length; i++) expect(motif[i].beat).toBe(motif[i - 1].beat + motif[i - 1].length);
-    }
+  it('each have their own rhythm', () => {
+    const rhythms = Object.values(THEMES).map((m) => JSON.stringify(m.map((n) => n.beat)));
+    expect(new Set(rhythms).size).toBe(rhythms.length);
+  });
+
+  it('are written on chord tones on the strong beats, so the harmony never bends them', () => {
+    for (const theme of Object.values(THEMES)) for (const n of theme.filter((n) => n.beat % 4 === 0)) expect([0, 2, 4]).toContain(((n.step % 7) + 7) % 7);
+  });
+
+  it('sound as written over the theme’s first chords: the main theme opens D – A – F – E, then F – D over B♭', () => {
+    const [first, second] = bars(1, 2);
+    expect(first.melody.map((n) => n.midi)).toEqual([62, 69, 65, 64]);
+    expect(second.melody.map((n) => n.midi)).toEqual([65, 62]);
   });
 });
 
@@ -177,13 +183,15 @@ describe('Composer', () => {
     }
   });
 
-  it('restates its motif rather than inventing every phrase afresh', () => {
+  it('develops its theme rather than inventing every phrase afresh', () => {
+    const opening = JSON.stringify(THEMES.main.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat));
+    let phrases = 0;
+    let restated = 0;
     for (let seed = 0; seed < 20; seed++) {
-      const all = bars(seed, SECTION_BARS * 2).filter((b) => SECTIONS[b.section].melody === 'full');
-      const rhythms = new Set<string>();
-      for (let p = 0; p < all.length; p += MOTIF_BARS) rhythms.add(JSON.stringify(all.slice(p, p + MOTIF_BARS).map((b) => b.melody.map((n) => n.beat))));
-      expect(rhythms.size, `seed ${seed}`).toBeLessThan(all.length / MOTIF_BARS);
+      const theme = bars(seed, SECTION_BARS);
+      for (let p = 0; p < SECTION_BARS; p += MOTIF_BARS, phrases++) if (JSON.stringify(theme[p].melody.map((n) => n.beat)) === opening) restated++;
     }
+    expect(restated / phrases, 'most phrases keep the theme’s opening bar').toBeGreaterThan(0.6);
   });
 
   it('plays busier melodies as the intensity rises and is reproducible', () => {
@@ -249,6 +257,7 @@ describe('wave cleared', () => {
     expect(cadence.melody.at(-1)!.midi).toBe(73);
     expect(home.section).toBe('theme');
     expect(home.chord).toEqual(voicing(0));
+    expect(home.melody.map((n) => n.beat), 'the warmer home theme greets the calm').toEqual(THEMES.home.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat));
     expect(after.chord).toEqual(voicing(SECTIONS.theme.progression[1]));
   });
 });
