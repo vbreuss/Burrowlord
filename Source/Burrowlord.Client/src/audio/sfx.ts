@@ -171,16 +171,12 @@ export class Sfx {
     if (v) this.sweep(v, 'triangle', 1800, 1200, this.ctx.currentTime, 0.03, 0.05, 6000);
   }
 
-  sting(won: boolean): void {
+  sting(): void {
     const v = this.voice('sting', 2);
     if (!v) return;
     const t = this.ctx.currentTime;
-    if (won) {
-      [62, 66, 69, 74].forEach((midi, k) => this.note(v, midiToFreq(midi), t + k * 0.12, k === 3 ? 1.2 : 0.3, 0.09));
-    } else {
-      [62, 61, 58].forEach((midi, k) => this.note(v, midiToFreq(midi), t + k * 0.25, 0.4, 0.08));
-      this.note(v, midiToFreq(38), t + 0.75, 1.4, 0.18, 'sine');
-    }
+    [62, 61, 58].forEach((midi, k) => this.note(v, midiToFreq(midi), t + k * 0.25, 0.4, 0.08));
+    this.note(v, midiToFreq(38), t + 0.75, 1.4, 0.18, 'sine');
   }
 
   private fire(tower: BuildingKind, x: number, y: number, t: number): void {

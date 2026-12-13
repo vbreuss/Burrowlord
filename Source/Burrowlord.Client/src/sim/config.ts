@@ -128,11 +128,11 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   shadow: { kind: 'thief', buff: { status: 'shroud', strength: 6 }, stealth: true },
 };
 
-/** Champions lead every `championEvery`-th wave, one at a time, two at a time from `championPairsFrom`, in this order; endless waves go on with one at a time. */
-export const CHAMPION_ORDER: ChampionId[] = ['aldric', 'elune', 'stormcaller', 'kestrel', 'warden', 'beastmaster', 'shadow'];
-
-/** The champions leading the finale: those whose buffs strengthen the wave, so no kind of defence is switched off in the last fight. */
-export const FINALE_CHAMPIONS: ChampionId[] = ['aldric', 'elune', 'kestrel'];
+/**
+ * Champions lead every `championEvery`-th wave in this order, one more at a time every `championMoreEvery` waves. Sir Aldric comes late: his Bulwark on top of
+ * a knight's armour would make him most of an early wave's strength.
+ */
+export const CHAMPION_ORDER: ChampionId[] = ['elune', 'stormcaller', 'kestrel', 'warden', 'aldric', 'beastmaster', 'shadow'];
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */
 export const RELICS = {
@@ -979,8 +979,6 @@ export const CONFIG = {
   manaRegenPerEra: 0.25,
   /** Souls to empower a spell to level 2, then level 3. */
   spellEmpowerCost: [30, 60],
-  /** Survive this many waves to win. */
-  waveCount: 25,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
   thievesFrom: 6,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,
@@ -996,26 +994,31 @@ export const CONFIG = {
   waveBreak: 60,
   /** The next wave comes at the latest this many seconds after the previous one, so a straggler cannot stall the game. */
   waveMaxInterval: 120,
+  /** Sizes each wave's theme: half of this budget, in `ROSTER` costs. */
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
-  waveHpGrowth: 0.08,
-  /** Endless waves grow faster than the regular ones, so a strong defence is eventually overrun. */
-  endlessHpGrowth: 0.15,
-  endlessBudgetGrowth: 3.5,
+  /**
+   * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
+   * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
+   */
+  waveStrength: 640,
+  waveStrengthStep: 0.2,
+  waveStrengthGrowth: 1.075,
+  waveArmorHit: 20,
+  /** Every hero of wave n has this to the power of n - 1 times its normal HP; the rest of a wave's growth is more heroes. */
+  waveHpGrowth: 1.05,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
   championEvery: 5,
-  championPairsFrom: 10,
+  championMoreEvery: 25,
   championHpMul: 3,
   championBounty: 60,
   /** When a champion falls, every hero of its wave is Shaken: this much slower for `shakenTime` seconds. */
   shakenSlow: 0.2,
   shakenTime: 5,
-  /** What each champion of the finale takes from its wave's budget: about its kind's cost times `championHpMul`, averaged over the three (12, 8 and 4). */
-  championBudgetCost: 8,
-  /** Wave from which every wave gets a modifier; endless waves add one more every `endlessModifierEvery` waves. */
+  /** Wave from which every wave gets a modifier, one more every `modifierEvery` waves. */
   modifiersFrom: 12,
-  endlessModifierEvery: 5,
+  modifierEvery: 15,
   armoredArmor: 3,
   wardedWard: 0.3,
   /** Share of max HP a regenerating hero heals per second. */

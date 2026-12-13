@@ -100,9 +100,9 @@ describe('champion wave buffs', () => {
     expect(walk(g, squire), 'the shock has worn off').toBeCloseTo(walk(g, plain));
   });
 
-  it('stacks all three buffs in the finale and takes each away with its own champion', () => {
+  it('stacks the buffs of every champion in a wave and takes each away with its own champion', () => {
     const g = game();
-    const wave = CONFIG.waveCount;
+    const wave = 50;
     const aldric = champion(g, 'aldric', 20, wave);
     const elune = champion(g, 'elune', 22, wave);
     const kestrel = champion(g, 'kestrel', 24, wave);
