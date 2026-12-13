@@ -7,7 +7,7 @@ import { OBJECTIVES } from '../sim/objectives';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { recordBest } from './best';
-import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
+import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { icon } from './icons';
@@ -106,6 +106,7 @@ export class Hud {
   private readonly idleTracker = new IdleTracker();
   private idle: Unit[] = [];
   private idleCursor = 0;
+  private toasts: Toast[] = [];
   private game!: Game;
   private cardFor = -1;
   private goalsKey = '';
@@ -312,6 +313,10 @@ export class Hud {
       if (!this.idle.length) return;
       const u = this.idle[this.idleCursor++ % this.idle.length];
       this.renderer.focus(u.x, u.y);
+    });
+    this.el.toasts.addEventListener('click', (e) => {
+      const at = this.toasts[Number((e.target as HTMLElement).closest<HTMLElement>('.toast')?.dataset.toast)]?.at;
+      if (at) this.renderer.focus(at.x, at.y);
     });
     this.el.selAggressive.addEventListener('click', () => this.input.setStance('aggressive'));
     this.el.selGuard.addEventListener('click', () => this.input.setStance('guard'));
@@ -535,12 +540,14 @@ export class Hud {
   }
 
   private updateToasts(game: Game): void {
-    const toasts = groupMessages(game.messages, game.time, TOAST_TTL, 4);
+    const toasts = (this.toasts = groupMessages(game.messages, game.time, TOAST_TTL, 4));
     setHtml(
       this.el.toasts,
-      toasts.map((t) => `<div class="toast leather">${t.text}${t.count > 1 ? `<span class="n">×${t.count}</span>` : ''}</div>`).join(''),
+      toasts
+        .map((t, k) => `<div class="toast leather ${t.level}${t.level === 'critical' && t.at ? ' at' : ''}" data-toast="${k}">${t.text}${t.count > 1 ? `<span class="n">×${t.count}</span>` : ''}</div>`)
+        .join(''),
     );
-    this.el.toasts.querySelectorAll<HTMLElement>('.toast').forEach((e, k) => (e.style.opacity = String(Math.min(1, (TOAST_TTL - toasts[k].age) / 2))));
+    this.el.toasts.querySelectorAll<HTMLElement>('.toast').forEach((e, k) => (e.style.opacity = String(Math.min(1, (toastTtl(toasts[k].level, TOAST_TTL) - toasts[k].age) / 2))));
   }
 
   private buildCard(b: Building): void {

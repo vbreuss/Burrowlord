@@ -1,4 +1,4 @@
-import type { Message } from '../sim/game';
+import type { Message, MessageLevel } from '../sim/game';
 import { RESOURCES, type Cost, type Resource, type Unit } from '../sim/types';
 
 const zero = (): Record<Resource, number> => ({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
@@ -28,18 +28,31 @@ export interface Toast {
   count: number;
   /** Seconds since the latest occurrence. */
   age: number;
+  level: MessageLevel;
+  /** Map position of the latest occurrence. */
+  at?: { x: number; y: number };
 }
 
-/** Recent messages, newest last; repeats are merged into one toast that moves to the newest position. */
+/** Seconds a critical toast stays up at the least, so it cannot vanish before it is read. */
+const CRITICAL_TTL = 6;
+
+export function toastTtl(level: MessageLevel, ttl: number): number {
+  return level === 'critical' ? Math.max(ttl, CRITICAL_TTL) : ttl;
+}
+
+/** Recent messages, newest last; repeats of the same level are merged into one toast that moves to the newest position. Routine messages never show, and critical toasts take the slots first. */
 export function groupMessages(messages: readonly Message[], now: number, ttl: number, max: number): Toast[] {
   const out: Toast[] = [];
   for (const m of messages) {
-    if (now - m.time > ttl) continue;
-    const k = out.findIndex((t) => t.text === m.text);
+    if (m.level === 'routine' || now - m.time > toastTtl(m.level, ttl)) continue;
+    const k = out.findIndex((t) => t.text === m.text && t.level === m.level);
     const count = k >= 0 ? out.splice(k, 1)[0].count + 1 : 1;
-    out.push({ text: m.text, count, age: now - m.time });
+    out.push({ text: m.text, count, age: now - m.time, level: m.level, at: m.at });
   }
-  return out.slice(-max);
+  const critical = out.filter((t) => t.level === 'critical').slice(-max);
+  const room = max - critical.length;
+  const info = room > 0 ? out.filter((t) => t.level !== 'critical').slice(-room) : [];
+  return out.filter((t) => critical.includes(t) || info.includes(t));
 }
 
 /** Diglings that have had nothing to do for at least `threshold` seconds; the short pause between two jobs does not count. */

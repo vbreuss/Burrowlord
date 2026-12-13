@@ -431,6 +431,17 @@ kbd {
   white-space: nowrap;
 }
 
+.toast.critical {
+  border-color: #ff4a3a;
+  box-shadow: inset 0 0 12px #ff4a3a44, 0 0 12px #ff4a3a88;
+  color: #ffd2c8;
+}
+
+.toast.at {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
 #wave-banner {
   position: absolute;
   top: 22%;

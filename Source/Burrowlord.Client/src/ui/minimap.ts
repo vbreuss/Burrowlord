@@ -3,6 +3,8 @@ import type { Game } from '../sim/game';
 import { Tile } from '../sim/types';
 
 const SIZE = 168;
+/** Seconds a critical alert keeps pinging its spot on the map. */
+const PING = 3;
 
 const TERRITORY_RGB: [number, number, number] = [106, 42, 42];
 const TILE_RGB: Record<Tile, [number, number, number]> = {
@@ -98,6 +100,16 @@ export class Minimap {
         ctx.stroke();
       }
     }
+    ctx.strokeStyle = '#ff4a3a';
+    for (const m of game.messages) {
+      const age = game.time - m.time;
+      if (m.level !== 'critical' || !m.at || age < 0 || age > PING) continue;
+      ctx.globalAlpha = 1 - (age % 1);
+      ctx.beginPath();
+      ctx.arc(px(m.at.x), px(m.at.y), 3 + (age % 1) * 12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
     ctx.strokeStyle = '#ffffffcc';
     ctx.beginPath();
     this.renderer.viewCorners().forEach((p, k) => (k ? ctx.lineTo(px(p.x), px(p.y)) : ctx.moveTo(px(p.x), px(p.y))));
