@@ -5,8 +5,10 @@ const M = { x: 110, y: 92, w: 186, h: 186 };
 const F = { x: 94, y: 76, w: 218, h: 218, r: 22 };
 const TOP = { x: 122, y: 34, w: 162, h: 56, r: 18 };
 const BOT = { x: 112, y: 270, w: 182, h: 84, r: 26 };
-const L = { cx: 92, cy: 132, r: 27 };
+const L = { cx: 94, cy: 294, r: 27 };
 const R = { cx: 312, cy: 294, r: 24 };
+const TAB_R = 19;
+const TABS = ['goals', 'help'] as const;
 const GEM_R = 19;
 const RUNES = ['ᚱ', 'ᚢ', 'ᚾ', 'ᛖ', 'ᛞ', 'ᛟ'];
 
@@ -19,6 +21,9 @@ export interface HubSlot {
   key: string;
   attr: string;
 }
+
+/** The `data-tip` of each knob: the side panel's, the menu's and the side panel's two tabs. */
+export type HubKnobTips = Record<'side' | 'menu' | (typeof TABS)[number], string>;
 
 /** Spreads n buttons evenly between two x positions, or centres a single one. */
 const spread = (n: number, i: number, x0: number, x1: number) => (n === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (n - 1));
@@ -74,8 +79,21 @@ function base(): string {
   </svg>`;
 }
 
+/** A round stone boss like the frame's knob mounts, for knobs that come and go and so cannot live in the static base. */
+function boss(x: number, y: number, r: number): string {
+  return `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#hub-rim)" stroke="url(#hub-rim)" stroke-width="7"/><circle cx="${x}" cy="${y}" r="${r}" style="fill:var(--bone-edge);stroke:var(--bone-edge)" stroke-width="3"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#hub-face)"/>`;
+}
+
 /** The buttons, gems, mana groove and knobs, drawn above the minimap since the knobs reach over its edge. */
-function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: string; menu: string }): string {
+function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobTips): string {
+  const tabY = (i: number) => L.cy - L.r - 3.5 - (TAB_R + 10) * (2 * i + 1);
+  const stalkTop = tabY(TABS.length - 1);
+  const bar = (w: number, attrs: string) => `<rect x="${L.cx - w / 2}" y="${stalkTop}" width="${w}" height="${L.cy - stalkTop}" rx="${w / 2}" ${attrs}/>`;
+  const stalk = bar(10, 'fill="url(#hub-rim)" stroke="url(#hub-rim)" stroke-width="5"') + bar(6, 'style="fill:var(--bone-edge)"') + bar(2, 'class="vein"');
+  const tabs = TABS.map((tab, i) => {
+    const y = tabY(i);
+    return `<g class="well" data-tab="${tab}" data-tip="${knob[tab]}">${boss(L.cx, y, TAB_R)}${well(L.cx, y, TAB_R - 7)}${place(icon(tab), L.cx, y, 14)}</g>`;
+  }).join('');
   const crestMarkup = crest
     .map((s, i) => {
       const x = spread(crest.length, i, TOP.x + 25, TOP.x + TOP.w - 25);
@@ -96,7 +114,8 @@ function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: 
     <g class="mana" data-tip="spell:mana"><path class="groove" d="${arc}"/><path class="fill" data-el="manaFill" d="${arc}" pathLength="100" stroke-dasharray="0 100"/><path class="hit" d="${arc}"/></g>
     ${crestMarkup}
     ${gems}
-    <g class="well knob" data-el="sideKnob" data-knob="side" data-tip="${knob.side}">${well(L.cx, L.cy, 17)}<g class="goals">${place(icon('goals'), L.cx, L.cy, 19)}</g><g class="help">${place(icon('help'), L.cx, L.cy, 19)}</g>
+    <g class="side-tabs" data-el="sideTabs">${stalk}${tabs}</g>
+    <g class="well knob" data-el="sideKnob" data-knob="side" data-tip="${knob.side}">${well(L.cx, L.cy, 17)}${place(icon('journal'), L.cx, L.cy, 19)}
       <circle class="pulse" cx="${L.cx}" cy="${L.cy}" r="21"><animate attributeName="r" values="19;24;19" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;.1;.8" dur="1.8s" repeatCount="indefinite"/></circle>
       <g class="badge"><circle cx="${L.cx + 19}" cy="${L.cy - 18}" r="5.5"/><text data-el="goalBadge" x="${L.cx + 19}" y="${L.cy - 15.5}"></text></g></g>
     <g class="well" data-el="menuKnob" data-knob="menu" data-tip="${knob.menu}">${well(R.cx, R.cy, 14)}${place(icon('menu'), R.cx, R.cy, 15)}</g>
@@ -104,6 +123,6 @@ function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: 
 }
 
 /** The whole hub frame; the minimap canvas goes into the `#mapwell` hole between the two layers. */
-export function hubMarkup(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: string; menu: string }): string {
+export function hubMarkup(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobTips): string {
   return `${base()}<div id="mapwell" data-el="mapframe" style="left:${M.x}px;top:${M.y}px;width:${M.w}px;height:${M.h}px"></div>${top(crest, spells, levels, knob)}`;
 }
