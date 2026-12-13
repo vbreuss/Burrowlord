@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { updateTower } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
@@ -41,6 +42,14 @@ describe('game effects', () => {
     const warlock = g.spawnUnit('warlock', g.grid.idx(10, 6));
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'strike' && e.unit === warlock.id), 5)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'strike' && e.unit === warlock.id)).toMatchObject({ ranged: true });
+  });
+
+  it('names the tower kind when a tower fires', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH, heroAI: false });
+    const bone = g.addBuilding('bonetower', 10, 4, true);
+    const squire = g.spawnUnit('squire', g.grid.idx(14, 4));
+    updateTower(g, bone, 0);
+    expect(g.effects.find((e) => e.type === 'strike' && e.unit === bone.id), 'the fire sound is chosen by tower kind').toMatchObject({ tower: 'bonetower', ranged: true, x: squire.x, y: squire.y });
   });
 
   it('keeps only the latest effects when nobody drains them', () => {
