@@ -1,4 +1,4 @@
-import type { GameRenderer } from '../render/renderer';
+import { SOULFIRE_HEX, type GameRenderer } from '../render/renderer';
 import type { Game } from '../sim/game';
 import { Tile } from '../sim/types';
 
@@ -6,7 +6,8 @@ const SIZE = 186;
 /** Seconds a critical alert keeps pinging its spot on the map. */
 const PING = 3;
 
-const TERRITORY_RGB: [number, number, number] = [106, 42, 42];
+const TERRITORY_RGB: [number, number, number] = [30, 61, 53];
+const SOULFIRE = `#${SOULFIRE_HEX.toString(16)}`;
 const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Bedrock]: [20, 18, 24],
   [Tile.Rock]: [58, 44, 34],
@@ -84,15 +85,23 @@ export class Minimap {
       ctx.lineWidth = 1;
     }
     for (const b of game.buildings) {
-      ctx.fillStyle = b.faction === 'keeper' ? '#ff6a4a' : '#5a9aff';
+      ctx.fillStyle = b.faction === 'keeper' ? SOULFIRE : '#5a9aff';
       ctx.fillRect(b.x * s, b.y * s, b.size * s, b.size * s);
     }
     const pulse = 2 + (Math.sin(time * 6) + 1) * 2;
     const px = (v: number) => (v + 0.5) * s;
     for (const u of game.units) {
       const hero = u.faction === 'hero';
-      ctx.fillStyle = hero ? '#ff3333' : u.kind === 'digling' ? '#ffb066' : '#66ff88';
-      ctx.fillRect(px(u.x) - 1.5, px(u.y) - 1.5, 3, 3);
+      const x = px(u.x);
+      const y = px(u.y);
+      ctx.fillStyle = hero ? '#ff3333' : u.kind === 'digling' ? '#e4dcc6' : '#c8ffe8';
+      ctx.beginPath();
+      if (hero) {
+        ctx.moveTo(x, y - 2.5);
+        ctx.lineTo(x + 2.2, y + 1.7);
+        ctx.lineTo(x - 2.2, y + 1.7);
+      } else ctx.arc(x, y, u.kind === 'digling' ? 1.2 : 1.7, 0, Math.PI * 2);
+      ctx.fill();
       if (hero && u.stance === 'aggressive') {
         ctx.strokeStyle = '#ff3333';
         ctx.beginPath();
