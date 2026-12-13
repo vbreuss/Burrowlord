@@ -120,41 +120,43 @@ export class Music {
       const beat = bar.style.beat * (1 - bar.style.rush * this.intensity);
       this.droneGain.gain.setTargetAtTime(bar.drone ? bar.style.drone : 0, this.nextBarTime, 2);
       this.playBar(bar, this.nextBarTime, this.intensity, beat);
-      this.nextBarTime += beat * BEATS_PER_BAR;
+      this.nextBarTime += beat * BEATS_PER_BAR * (1 + bar.stretch);
     }
   }
 
   private playBar(bar: Bar, t: number, intensity: number, beatLength: number): void {
-    const barLength = beatLength * BEATS_PER_BAR;
+    // Rubato: the bar slows evenly towards its end, by `stretch` of its length.
+    const at = (beat: number) => t + beatLength * (beat + (bar.stretch * beat * beat) / BEATS_PER_BAR);
+    const barLength = at(BEATS_PER_BAR) - t;
     for (const midi of bar.chord) {
       if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
       else this.pad(midiToFreq(midi), t, barLength);
     }
     for (const n of bar.bass) {
       const length = n.length * beatLength * 0.9;
-      this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+      this.tone('sine', midiToFreq(n.midi), this.humanize(at(n.beat)), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
     }
-    for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.35 * this.velocity());
-    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, this.velocity());
+    for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * this.velocity());
+    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, this.velocity());
     const layers = layerGains(intensity);
     if (layers.heartbeat > 0) {
       // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.
       for (const beat of [0, 4]) {
-        this.thump(t + beat * beatLength, 0.12 * layers.heartbeat);
-        this.thump(t + (beat + 0.35) * beatLength, 0.07 * layers.heartbeat);
+        this.thump(at(beat), 0.12 * layers.heartbeat);
+        this.thump(at(beat + 0.35), 0.07 * layers.heartbeat);
       }
     }
-    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(t + beat * beatLength), strength, voice);
+    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(at(beat)), strength, voice);
     if (bar.style.urgency === 'piano') {
       // The piano carries the danger too: low octaves strike each half bar, then a second hand starts running the chord.
       if (layers.drums > 0) {
-        for (const beat of [0, 4]) for (const midi of [bar.chord[0] - 12, bar.chord[0] - 24]) this.piano(midiToFreq(midi), this.humanize(t + beat * beatLength), 4 * beatLength, 0.9 * layers.drums);
+        for (const beat of [0, 4]) for (const midi of [bar.chord[0] - 12, bar.chord[0] - 24]) this.piano(midiToFreq(midi), this.humanize(at(beat)), 4 * beatLength, 0.9 * layers.drums);
       }
       if (layers.arpeggio > 0) {
-        for (const n of arpeggio(bar.chord)) this.piano(midiToFreq(n.midi - 12), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.3 * layers.arpeggio * this.velocity());
+        for (const n of arpeggio(bar.chord)) this.piano(midiToFreq(n.midi - 12), this.humanize(at(n.beat)), n.length * beatLength, 0.3 * layers.arpeggio * this.velocity());
       }
     } else if (layers.arpeggio > 0) {
-      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
+      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
     }
     if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, barLength, 0.02 * layers.tremolo);
   }

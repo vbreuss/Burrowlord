@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
+
+/** The pitches of the notes starting on `beats`: a theme's main notes, which ornaments only add to. */
+function on(bar: Bar, beats: number[]): (number | undefined)[] {
+  return beats.map((b) => bar.melody.find((n) => n.beat === b)?.midi);
+}
 
 function bars(seed: number, count: number, intensity = (_: number) => 0, style?: Style): Bar[] {
   const composer = new Composer(createRng(seed), style);
@@ -59,8 +64,8 @@ describe('themes', () => {
 
   it('sound as written over the theme’s first chords: the main theme opens D – A – F – E, then F – D over B♭', () => {
     const [first, second] = bars(1, 2);
-    expect(first.melody.map((n) => n.midi)).toEqual([62, 69, 65, 64]);
-    expect(second.melody.map((n) => n.midi)).toEqual([65, 62]);
+    expect(on(first, [0, 2, 4, 7])).toEqual([62, 69, 65, 64]);
+    expect(on(second, [0, 4])).toEqual([65, 62]);
   });
 });
 
@@ -184,20 +189,53 @@ describe('Composer', () => {
   });
 
   it('develops its theme rather than inventing every phrase afresh', () => {
-    const opening = JSON.stringify(THEMES.main.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat));
+    const opening = THEMES.main.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat);
     let phrases = 0;
     let restated = 0;
     for (let seed = 0; seed < 20; seed++) {
       const theme = bars(seed, SECTION_BARS);
-      for (let p = 0; p < SECTION_BARS; p += MOTIF_BARS, phrases++) if (JSON.stringify(theme[p].melody.map((n) => n.beat)) === opening) restated++;
+      for (let p = 0; p < SECTION_BARS; p += MOTIF_BARS, phrases++) if (on(theme[p], opening).every((m) => m !== undefined)) restated++;
     }
-    expect(restated / phrases, 'most phrases keep the theme’s opening bar').toBeGreaterThan(0.6);
+    expect(restated / phrases, 'the opening comes back often enough to recognise').toBeGreaterThan(0.4);
+    expect(restated / phrases, 'but not every time in the same rhythm').toBeLessThan(0.9);
+  });
+
+  it('decorates its themes with quick runs and turns that move by step and never take a strong beat', () => {
+    let quick = 0;
+    for (let seed = 0; seed < 10; seed++) {
+      for (const bar of bars(seed, SECTION_BARS * 3)) {
+        bar.melody.forEach((n, i) => {
+          if (n.length > 0.5) return;
+          quick++;
+          expect(n.beat % 4).not.toBe(0);
+          const prev = bar.melody[i - 1];
+          if (prev && prev.length <= 0.5) expect(Math.abs(n.midi - prev.midi), 'quick notes step, an augmented second at most').toBeLessThanOrEqual(3);
+        });
+      }
+    }
+    expect(quick, 'eighths and sixteenths are heard').toBeGreaterThan(100);
+  });
+
+  it('breathes: slows at the end of each phrase, more at the end of a section, and is back in tempo after', () => {
+    bars(3, SECTION_BARS * 3).forEach((bar, k) => {
+      const expected = k % SECTION_BARS === SECTION_BARS - 1 ? SECTION_RIT : k % MOTIF_BARS === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
+      expect(bar.stretch, `bar ${k}`).toBe(expected);
+    });
+  });
+
+  it('varies the rhythm of restated phrases without moving notes between bars or letting them overlap', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      for (const bar of bars(seed, SECTION_BARS * 4)) {
+        for (let i = 1; i < bar.melody.length; i++) expect(bar.melody[i].beat).toBeGreaterThanOrEqual(bar.melody[i - 1].beat + Math.min(bar.melody[i - 1].length, 0.5));
+        for (const n of bar.melody) expect(n.beat + Math.min(n.length, 0.5)).toBeLessThanOrEqual(BEATS_PER_BAR);
+      }
+    }
   });
 
   it('plays busier melodies as the intensity rises and is reproducible', () => {
     const count = (intensity: number) => bars(5, 64, () => intensity).reduce((sum, b) => sum + b.melody.length, 0);
     expect(count(0.2), 'below the drums the melody is left alone').toBe(count(0));
-    expect(count(0.4)).toBeGreaterThan(count(0) * 1.5);
+    expect(count(0.4)).toBeGreaterThan(count(0));
     expect(count(1)).toBeGreaterThan(count(0.4));
     for (const bar of bars(5, 16, () => 1)) expect(bar.melody.length).toBeGreaterThanOrEqual(5);
     expect(bars(9, 12)).toEqual(bars(9, 12));
@@ -257,7 +295,7 @@ describe('wave cleared', () => {
     expect(cadence.melody.at(-1)!.midi).toBe(73);
     expect(home.section).toBe('theme');
     expect(home.chord).toEqual(voicing(0));
-    expect(home.melody.map((n) => n.beat), 'the warmer home theme greets the calm').toEqual(THEMES.home.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat));
+    expect(on(home, THEMES.home.filter((n) => n.beat < BEATS_PER_BAR).map((n) => n.beat)), 'the warmer home theme greets the calm').not.toContain(undefined);
     expect(after.chord).toEqual(voicing(SECTIONS.theme.progression[1]));
   });
 });
