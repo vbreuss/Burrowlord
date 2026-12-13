@@ -50,7 +50,7 @@ function actionProblem(game: Game, b: Building, action: BuildingAction): string 
   if (b.ruined) return t().problems.ruined;
   if (!b.built) return t().problems.underConstruction;
   if (!game.isPowered(b)) return t().problems.unpowered;
-  if (b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;
+  if ((action.type === 'unit' || action.type === 'tech') && b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;
   if (action.type === 'tech' && game.techs.has(action.tech)) return t().problems.researched;
   if (action.type === 'advance' && !game.nextEra()) return t().problems.lastEra;
   return t().problems.locked;

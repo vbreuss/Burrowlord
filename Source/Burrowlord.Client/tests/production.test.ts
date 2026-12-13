@@ -4,7 +4,7 @@ import { makeGame, RICH, run, runUntil } from './helpers';
 
 const BASE = [
   '##############',
-  '#HcccWcccFccc#',
+  '#HcccccccFccc#',
   '#cccccccccccc#',
   '#cccccccccccc#',
   '#cccccccccccc#',
@@ -27,13 +27,11 @@ describe('training units', () => {
     expect(game.queueUnit(game.heart.id, 'digling')).toBe(false);
   });
 
-  it('only trains what the building offers, and only once it is built', () => {
+  it('trains fighters in the Core, not in other buildings', () => {
     const game = makeGame(BASE, { resources: RICH });
-    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
-    expect(game.queueUnit(pit.id, 'digling')).toBe(false);
-    expect(game.queueUnit(pit.id, 'gnasher')).toBe(true);
-    const site = game.placeBuilding('warpit', 14, 8)!;
-    expect(game.queueUnit(site.id, 'gnasher')).toBe(false);
+    const burrow = game.addBuilding('burrow', 18, 8, true);
+    expect(game.queueUnit(burrow.id, 'gnasher')).toBe(false);
+    expect(game.queueUnit(game.heart.id, 'gnasher')).toBe(true);
   });
 
   it('limits the queue length and refunds cancelled items', () => {
@@ -59,10 +57,9 @@ describe('training units', () => {
 
   it('new fighters walk to the rally point and guard it', () => {
     const game = makeGame(BASE, { resources: RICH });
-    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
     const rally = game.grid.idx(20, 10);
-    expect(game.setRally(pit.id, rally)).toBe(true);
-    game.queueUnit(pit.id, 'gnasher');
+    expect(game.setRally(game.heart.id, rally)).toBe(true);
+    game.queueUnit(game.heart.id, 'gnasher');
     run(game, UNIT_STATS.gnasher.trainTime + 8);
     const [g] = game.creatures();
     expect(g.kind).toBe('gnasher');
@@ -141,36 +138,29 @@ describe('Digling refill', () => {
   });
 });
 
-describe('War Pit upgrades', () => {
-  it('grows into the Shadow Spire and then the Beast Den, each unlocking new creatures and housing more', () => {
+describe('fighters by era', () => {
+  it('unlocks stronger fighters in the Core as it grows', () => {
     const game = makeGame(BASE, { resources: RICH });
-    const pit = game.buildings.find((b) => b.kind === 'warpit')!;
-    const [spire, den] = BUILDINGS.warpit.upgrades!;
-    const finish = (time: number) => run(game, time + 0.5);
-    const cap = game.popCap();
-    expect(game.queueUnit(pit.id, 'shade'), 'Shades need the Shadow Spire').toBe(false);
-    expect(game.queueUpgrade(pit.id), 'the Spire needs the Blaze Core').toBe(false);
-
+    const core = game.heart.id;
+    expect(game.queueUnit(core, 'shade'), 'Shades need the Blaze Core').toBe(false);
+    expect(game.queueUnit(core, 'warlock'), 'Warlocks need the Blaze Core').toBe(false);
     game.techs.add('era2');
-    expect(game.queueUpgrade(pit.id)).toBe(true);
-    finish(spire.time);
-    expect(pit.level).toBe(2);
-    expect(game.trainable(pit)).toEqual(['gnasher', 'shade', 'warlock']);
-    expect(game.popCap()).toBe(cap + spire.pop!);
-    expect(game.queueUpgrade(pit.id), 'the Den needs the Inferno Core').toBe(false);
-
+    expect(game.queueUnit(core, 'shade')).toBe(true);
+    expect(game.queueUnit(core, 'warlock')).toBe(true);
+    expect(game.queueUnit(core, 'horror'), 'Horrors need the Inferno Core').toBe(false);
     game.techs.add('era3');
-    expect(game.queueUpgrade(pit.id)).toBe(true);
-    finish(den.time);
-    expect(pit.level).toBe(3);
-    expect(game.trainable(pit)).toContain('horror');
-    expect(game.popCap()).toBe(cap + spire.pop! + den.pop!);
-    expect(game.queueUpgrade(pit.id), 'nothing beyond the Beast Den').toBe(false);
-    expect(game.queueUnit(pit.id, 'horror')).toBe(true);
+    expect(game.queueUnit(core, 'horror')).toBe(true);
+    expect(game.queueUnit(core, 'fiend'), 'Fiends need the Abyssal Core').toBe(false);
+    game.techs.add('era4');
+    expect(game.queueUnit(core, 'fiend')).toBe(true);
   });
 
-  it('is no longer a separate building in the build menu', () => {
-    expect(Object.keys(BUILDINGS)).not.toContain('spire');
-    expect(Object.keys(BUILDINGS)).not.toContain('den');
+  it('keeps training while the Core grows into the next era', () => {
+    const game = makeGame(BASE, { resources: RICH });
+    expect(game.queueTech(game.heart.id, 'era2')).toBe(true);
+    for (let k = 0; k < CONFIG.queueLimit; k++) expect(game.queueUnit(game.heart.id, 'gnasher'), 'the era advance takes no queue slot').toBe(true);
+    run(game, UNIT_STATS.gnasher.trainTime + 0.5);
+    expect(game.creatures().filter((u) => u.kind === 'gnasher'), 'training does not wait for the era advance').toHaveLength(1);
+    expect(game.heart.levelUp).toMatchObject({ type: 'tech', tech: 'era2' });
   });
 });

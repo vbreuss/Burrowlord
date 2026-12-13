@@ -166,18 +166,13 @@ export interface BuildingDef {
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
-  heart: { faction: 'keeper', size: 6, hp: 100, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling'], researches: ['era2', 'era3', 'era4'] },
+  heart: { faction: 'keeper', size: 6, hp: 100, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend'], researches: ['era2', 'era3', 'era4'] },
   burrow: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
     upgrades: [{ cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 2, healMul: 1.25 }] },
   storage: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
   farm: { faction: 'keeper', size: 4, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
   quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
-  warpit: { faction: 'keeper', size: 6, hp: 800, cost: { stone: 120, gold: 50 }, buildTime: 25, era: 1, trains: ['gnasher'],
-    upgrades: [
-      { cost: { stone: 150, gold: 100, iron: 60 }, time: 30, era: 2, pop: 3, trains: ['shade', 'warlock'] },
-      { cost: { stone: 200, gold: 100, crystal: 50 }, time: 35, era: 3, pop: 4, trains: ['horror', 'fiend'] },
-    ] },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
   forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
   portal: { faction: 'hero', size: 6, hp: 1, cost: {}, buildTime: 0, era: 1 },
@@ -312,7 +307,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 3, rearm: 10 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'storage', 'farm', 'quarry', 'relay', 'warpit', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
 
 export interface TechDef {
   cost: Cost;
@@ -351,7 +346,7 @@ export function digWorkFor(t: Tile): number {
             : CONFIG.digWork.rock;
 }
 
-export const UNIT_ERA: Partial<Record<UnitKind, number>> = { fiend: 4 };
+export const UNIT_ERA: Partial<Record<UnitKind, number>> = { shade: 2, warlock: 2, horror: 3, fiend: 4 };
 
 /** The Ember Core's era advances, researched one after another. */
 export const ERA_TECHS: TechId[] = ['era2', 'era3', 'era4'];

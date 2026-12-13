@@ -11,9 +11,9 @@ export type TrayItem = 'wall' | BuildingKind;
 
 /** The build menus, one per bottom button, so the player finds a building by what it is for. */
 export const TRAY_SECTIONS: { icon: string; items: TrayItem[] }[] = [
-  { icon: icon('buildings'), items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap)] },
+  { icon: icon('buildings'), items: KEEPER_BUILDINGS.filter((k) => !BUILDINGS[k].attack && !BUILDINGS[k].trap) },
   { icon: icon('towers'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].attack) },
-  { icon: icon('traps'), items: KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap) },
+  { icon: icon('traps'), items: ['wall', ...KEEPER_BUILDINGS.filter((k) => !!BUILDINGS[k].trap)] },
 ];
 
 

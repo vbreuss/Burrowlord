@@ -72,18 +72,18 @@ describe('power grid', () => {
   it('switches unpowered buildings off: no work, no housing, locked actions, slowly crumbling', () => {
     const g = hall();
     const { a, b, c, line } = grid(g);
-    const pit = g.addBuilding('warpit', 36, 8, true);
+    const store = g.addBuilding('storage', 36, 8, true);
     const burrow = g.addBuilding('burrow', 30, 8, true);
     const cap = g.popCap();
     g.damageLink(line(c, a)!, 1e6);
     g.damageLink(line(c, b)!, 1e6);
     expect(g.popCap()).toBe(cap - BUILDINGS.burrow.pop!);
-    expect(g.queueUnit(pit.id, 'gnasher')).toBe(false);
+    expect(g.queueUpgrade(burrow.id)).toBe(false);
     run(g, 10);
-    expect(pit.hp).toBeCloseTo(pit.maxHp * (1 - CONFIG.unpoweredDecay * 10), 0);
+    expect(store.hp).toBeCloseTo(store.maxHp * (1 - CONFIG.unpoweredDecay * 10), 0);
     expect(burrow.hp).toBeLessThan(burrow.maxHp);
     run(g, 1 / CONFIG.unpoweredDecay);
-    expect(g.buildings).not.toContain(pit);
+    expect(g.buildings).not.toContain(store);
   });
 
   it('works again once power is back', () => {
@@ -165,7 +165,7 @@ describe('moving buildings', () => {
     expect(g.moveBuilding(burrow.id, 16, 2)).toBe(false);
   });
 
-  it('lets the garrison out and pauses the queue until rebuilt', () => {
+  it('lets the garrison out and pauses the upgrade until rebuilt', () => {
     const g = game();
     const tower = g.addBuilding('bonetower', 10, 2, true);
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(12, 2));
@@ -177,7 +177,7 @@ describe('moving buildings', () => {
     expect(g.units).toContain(gnasher);
     run(g, BUILDINGS.bonetower.upgrades![0].time + 1);
     expect(tower.level).toBe(1);
-    expect(tower.queue).toHaveLength(1);
+    expect(tower.levelUp).toMatchObject({ type: 'upgrade' });
   });
 });
 

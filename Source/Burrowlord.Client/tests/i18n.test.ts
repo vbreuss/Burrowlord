@@ -41,6 +41,6 @@ describe('languages', () => {
     expect(game.placementProblem('archive', 5, 1)).toBe('Erfordert den Flammenkern.');
     game.placeBuilding('burrow', 8, 1);
     expect(game.messages.at(-1)?.text).toBe('Braucht freien, offenen Boden.');
-    expect(upgradeName('warpit', BUILDINGS.warpit.upgrades![1])).toBe('Bestienhöhle');
+    expect(upgradeName('burrow', BUILDINGS.burrow.upgrades![0])).toBe('Tiefer Bau');
   });
 });

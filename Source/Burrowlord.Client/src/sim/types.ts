@@ -52,7 +52,6 @@ export type BuildingKind =
   | 'storage'
   | 'farm'
   | 'quarry'
-  | 'warpit'
   | 'archive'
   | 'forge'
   | 'portal'
@@ -166,6 +165,8 @@ export interface Building {
   progress: number;
   built: boolean;
   queue: QueueItem[];
+  /** The upgrade, specialisation or era advance under way; it runs beside the queue, so training never waits for it. */
+  levelUp: QueueItem | null;
   rally: number;
   cooldown: number;
   /** 1, 2 once upgraded, 3 once specialised. */

@@ -35,7 +35,6 @@ const BUILDING_LEGEND: Record<string, BuildingKind> = {
   B: 'burrow',
   S: 'storage',
   F: 'farm',
-  W: 'warpit',
   A: 'archive',
   O: 'forge',
   G: 'portal',

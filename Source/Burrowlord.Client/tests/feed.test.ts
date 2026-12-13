@@ -59,19 +59,19 @@ describe('building actions', () => {
   it('gives the Ember Core one upgrade slot for the next era, first like every upgrade, then its training', () => {
     const game = makeGame(['#####', '#Hcc#', '#ccc#', '#ccc#', '#####'], { resources: RICH });
     const actions = buildingActions(game.heart);
-    expect(actions).toEqual([{ type: 'advance' }, { type: 'unit', unit: 'digling' }]);
+    expect(actions).toEqual([{ type: 'advance' }, ...(['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend'] as const).map((unit) => ({ type: 'unit', unit }))]);
     expect(runAction(game, game.heart, actions[0])).toBe(true);
-    expect(game.heart.queue[0]).toMatchObject({ type: 'tech', tech: 'era2' });
+    expect(game.heart.levelUp).toMatchObject({ type: 'tech', tech: 'era2' });
     expect(runAction(game, game.heart, actions[0]), 'one era at a time').toBe(false);
     run(game, TECHS.era2.time + 0.5);
     expect(game.nextEra()).toBe('era3');
     expect(runAction(game, game.heart, actions[0])).toBe(true);
-    expect(game.heart.queue[0]).toMatchObject({ type: 'tech', tech: 'era3' });
+    expect(game.heart.levelUp).toMatchObject({ type: 'tech', tech: 'era3' });
   });
 
   it('puts the upgrade in the first slot on every building that has one', () => {
     const game = makeGame(['#####', '#Hcc#', '#ccc#', '#ccc#', '#####'], { resources: RICH });
-    for (const kind of ['burrow', 'warpit', 'bonetower'] as const) {
+    for (const kind of ['burrow', 'bonetower'] as const) {
       expect(buildingActions(game.addBuilding(kind, 0, 0, false))[0], kind).toEqual({ type: 'upgrade' });
     }
   });

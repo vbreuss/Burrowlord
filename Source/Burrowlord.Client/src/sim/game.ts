@@ -323,12 +323,12 @@ export class Game {
 
   canUpgrade(b: Building): boolean {
     const up = this.nextUpgrade(b);
-    return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && !b.queue.some((q) => q.type === 'upgrade') && this.era() >= up.era;
+    return !!up && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && !b.levelUp && this.era() >= up.era;
   }
 
   canBranch(b: Building, branch: number): boolean {
     const choice = BUILDINGS[b.kind].branches?.[branch];
-    return !!choice && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level === 2 && !b.queue.some((q) => q.type === 'branch') && this.era() >= choice.era;
+    return !!choice && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level === 2 && !b.levelUp && this.era() >= choice.era;
   }
 
   popCap(): number {
@@ -540,7 +540,7 @@ export class Game {
 
   canResearch(tech: TechId): boolean {
     const def = TECHS[tech];
-    const queued = this.buildings.some((b) => b.queue.some((q) => q.type === 'tech' && q.tech === tech));
+    const queued = this.buildings.some((b) => [...b.queue, b.levelUp].some((q) => q?.type === 'tech' && q.tech === tech));
     return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires));
   }
 
@@ -659,7 +659,7 @@ export class Game {
     const b = this.building(id);
     if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
     this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
-    for (const q of b.queue) this.refund(this.itemCost(b, q));
+    for (const q of b.levelUp ? [...b.queue, b.levelUp] : b.queue) this.refund(this.itemCost(b, q));
     this.removeBuilding(b);
     return true;
   }
@@ -702,19 +702,19 @@ export class Game {
 
   queueUpgrade(buildingId: number): boolean {
     const b = this.building(buildingId);
-    if (!b || !this.canUpgrade(b) || b.queue.length >= CONFIG.queueLimit) return false;
+    if (!b || !this.canUpgrade(b)) return false;
     const up = this.nextUpgrade(b)!;
     if (!this.pay(up.cost)) return false;
-    b.queue.push({ type: 'upgrade', remaining: up.time });
+    b.levelUp = { type: 'upgrade', remaining: up.time };
     return true;
   }
 
   queueBranch(buildingId: number, branch: number): boolean {
     const b = this.building(buildingId);
-    if (!b || !this.canBranch(b, branch) || b.queue.length >= CONFIG.queueLimit) return false;
+    if (!b || !this.canBranch(b, branch)) return false;
     const choice = BUILDINGS[b.kind].branches![branch];
     if (!this.pay(choice.cost)) return false;
-    b.queue.push({ type: 'branch', branch, remaining: choice.time });
+    b.levelUp = { type: 'branch', branch, remaining: choice.time };
     return true;
   }
 
@@ -782,8 +782,11 @@ export class Game {
   queueTech(buildingId: number, tech: TechId): boolean {
     const b = this.building(buildingId);
     if (!b || !b.built || b.dead || b.faction !== 'keeper' || !this.isPowered(b) || !BUILDINGS[b.kind].researches?.includes(tech)) return false;
-    if (!this.canResearch(tech) || b.queue.length >= CONFIG.queueLimit || !this.pay(TECHS[tech].cost)) return false;
-    b.queue.push({ type: 'tech', tech, remaining: TECHS[tech].time });
+    const era = ERA_TECHS.includes(tech);
+    if (!this.canResearch(tech) || (era ? !!b.levelUp : b.queue.length >= CONFIG.queueLimit) || !this.pay(TECHS[tech].cost)) return false;
+    const item: QueueItem = { type: 'tech', tech, remaining: TECHS[tech].time };
+    if (era) b.levelUp = item;
+    else b.queue.push(item);
     return true;
   }
 
@@ -792,6 +795,15 @@ export class Game {
     const item = b?.queue[index];
     if (!b || !item || b.faction !== 'keeper') return false;
     b.queue.splice(index, 1);
+    this.refund(this.itemCost(b, item));
+    return true;
+  }
+
+  cancelLevelUp(buildingId: number): boolean {
+    const b = this.building(buildingId);
+    const item = b?.levelUp;
+    if (!b || !item || b.faction !== 'keeper') return false;
+    b.levelUp = null;
     this.refund(this.itemCost(b, item));
     return true;
   }
@@ -1114,6 +1126,7 @@ export class Game {
       progress: built ? def.buildTime : 0,
       built,
       queue: [],
+      levelUp: null,
       rally: -1,
       cooldown: 0,
       level: 1,
@@ -1433,35 +1446,40 @@ export class Game {
       }
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
+      if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
       const head = b.queue[0];
-      if (!head) continue;
-      if (head.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[head.unit].pop > this.popCap()) {
-        if (!this.popWarned) this.log(t().log.popLimit);
-        this.popWarned = true;
-        continue;
-      }
-      head.remaining -= dt;
-      if (head.remaining > 0) continue;
-      if (head.type === 'unit') {
-        if (!this.completeUnit(b, head.unit)) continue;
-        this.popWarned = false;
-      } else if (head.type === 'upgrade') {
-        const extra = b.maxHp * (CONFIG.upgradeHpMul - 1);
-        const up = this.nextUpgrade(b)!;
-        b.level++;
-        b.maxHp += extra;
-        b.hp += extra;
-        this.log(t().log.upgraded(t().buildings[b.kind].name, upgradeName(b.kind, up)));
-      } else if (head.type === 'branch') {
-        b.level = 3;
-        b.branch = head.branch;
-        this.log(t().log.specialised(t().buildings[b.kind].name, t().buildings[b.kind].branches![head.branch].name));
-      } else {
-        this.techs.add(head.tech);
-        this.log(head.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[head.tech].name));
-      }
-      b.queue.shift();
+      if (head && this.advanceItem(b, head, dt)) b.queue.shift();
     }
+  }
+
+  /** Works on one queued item for `dt` and applies it once done; true when it is finished. */
+  private advanceItem(b: Building, item: QueueItem, dt: number): boolean {
+    if (item.type === 'unit' && b.faction === 'keeper' && this.popUsed() + UNIT_STATS[item.unit].pop > this.popCap()) {
+      if (!this.popWarned) this.log(t().log.popLimit);
+      this.popWarned = true;
+      return false;
+    }
+    item.remaining -= dt;
+    if (item.remaining > 0) return false;
+    if (item.type === 'unit') {
+      if (!this.completeUnit(b, item.unit)) return false;
+      this.popWarned = false;
+    } else if (item.type === 'upgrade') {
+      const extra = b.maxHp * (CONFIG.upgradeHpMul - 1);
+      const up = this.nextUpgrade(b)!;
+      b.level++;
+      b.maxHp += extra;
+      b.hp += extra;
+      this.log(t().log.upgraded(t().buildings[b.kind].name, upgradeName(b.kind, up)));
+    } else if (item.type === 'branch') {
+      b.level = 3;
+      b.branch = item.branch;
+      this.log(t().log.specialised(t().buildings[b.kind].name, t().buildings[b.kind].branches![item.branch].name));
+    } else {
+      this.techs.add(item.tech);
+      this.log(item.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[item.tech].name));
+    }
+    return true;
   }
 
   private completeUnit(b: Building, kind: UnitKind): boolean {

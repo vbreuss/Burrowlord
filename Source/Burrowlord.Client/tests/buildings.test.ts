@@ -46,14 +46,14 @@ describe('construction', () => {
   it('several builders finish sooner, up to a limit', () => {
     const timeWith = (diglings: number) => {
       const game = makeGame(HOME, { diglings, resources: RICH });
-      const b = game.placeBuilding('warpit', 10, 2)!;
+      const b = game.placeBuilding('burrow', 10, 2)!;
       return runUntil(game, () => b.built, 120)!;
     };
     const one = timeWith(1);
     const three = timeWith(3);
     expect(three).toBeLessThan(one * 0.6);
     const game = makeGame(HOME, { diglings: CONFIG.maxBuilders + 2, resources: RICH });
-    const b = game.placeBuilding('warpit', 10, 2)!;
+    const b = game.placeBuilding('burrow', 10, 2)!;
     run(game, 1);
     expect(game.units.filter((u) => u.activity === 'build' && u.target === b.id)).toHaveLength(CONFIG.maxBuilders);
   });
