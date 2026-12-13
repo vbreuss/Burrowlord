@@ -1107,11 +1107,16 @@ export class Game {
     return true;
   }
 
+  /** Crew slots: one per level, so upgrades and masteries make room for more. */
+  crewSlots(b: Building): number {
+    return BUILDINGS[b.kind].garrison ? b.level : 0;
+  }
+
   /** Free crew slots, not counting creatures already on their way in. */
   towerRoom(b: Building): number {
     if (b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b)) return 0;
     const coming = this.units.filter((u) => !u.dead && u.activity === 'enter' && u.target === b.id).length;
-    return (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length - coming;
+    return this.crewSlots(b) - b.garrison.length - coming;
   }
 
   queueMastery(buildingId: number): boolean {
@@ -1152,7 +1157,7 @@ export class Game {
 
   /** Moves a unit standing next to the tower inside; false when it is full or gone. */
   enterTower(u: Unit, b: Building): boolean {
-    if (b.dead || !this.isPowered(b) || b.garrison.length >= (BUILDINGS[b.kind].garrison ?? 0)) return false;
+    if (b.dead || !this.isPowered(b) || b.garrison.length >= this.crewSlots(b)) return false;
     this.units.splice(this.units.indexOf(u), 1);
     u.path = [];
     u.activity = 'idle';

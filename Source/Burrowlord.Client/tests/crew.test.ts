@@ -185,13 +185,16 @@ describe('mixed crews', () => {
   it('lend each perk at 75 % once a tower holds more than one kind', () => {
     const g = game();
     const pair = boneTower(g);
+    pair.level = 2;
     man(g, pair, 'gnasher', 'gnasher');
-    expect(pair.maxHp, 'creatures of one kind add up in full').toBeCloseTo(hp * (1 + 2 * perks.gnasher!.hp!));
+    const upgradedHp = hp * CONFIG.upgradeHpMul;
+    expect(pair.maxHp, 'creatures of one kind add up in full').toBeCloseTo(upgradedHp * (1 + 2 * perks.gnasher!.hp!));
     const mixed = g.addBuilding('bonetower', 12, 10, true);
-    man(g, mixed, 'gnasher', 'horror', 'warlock');
-    expect(mixed.maxHp).toBeCloseTo(hp * (1 + CONFIG.mixedCrewMul * (perks.gnasher!.hp! + perks.horror!.hp!)));
+    mixed.level = 2;
+    man(g, mixed, 'gnasher', 'warlock');
+    expect(mixed.maxHp).toBeCloseTo(upgradedHp * (1 + CONFIG.mixedCrewMul * perks.gnasher!.hp!));
     expect(g.crewPerk(mixed, 'repair')).toBeCloseTo(CONFIG.mixedCrewMul * perks.gnasher!.repair!);
-    expect(g.towerRange(mixed)).toBeCloseTo(base.range + CONFIG.mixedCrewMul * perks.warlock!.range!);
+    expect(g.towerRange(mixed)).toBeCloseTo(base.range + CONFIG.upgradeRange + CONFIG.mixedCrewMul * perks.warlock!.range!);
     expect(g.towerShotMagic(mixed), 'the magic shot is not watered down').toBe(true);
   });
 });

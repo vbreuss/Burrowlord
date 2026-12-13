@@ -66,9 +66,9 @@ describe('acid', () => {
     const bone = g.addBuilding('bonetower', 28, 12, true);
     const crewed = g.addBuilding('bonetower', 12, 10, true);
     expect(g.towerLinks(bone), 'too far apart to reinforce each other').toHaveLength(0);
-    for (const k of [0, 1, 2]) g.enterTower(g.spawnUnit('gnasher', g.grid.idx(4, 4 + k)), crewed);
+    g.enterTower(g.spawnUnit('gnasher', g.grid.idx(4, 4)), crewed);
     const knight = hero(g, 20);
-    const crewShare = (armor: number) => 3 * (Math.max(1, UNIT_STATS.gnasher.damage - armor) / UNIT_STATS.gnasher.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;
+    const crewShare = (armor: number) => (Math.max(1, UNIT_STATS.gnasher.damage - armor) / UNIT_STATS.gnasher.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;
     const tower = (armor: number) => Math.max(1, BUILDINGS.bonetower.attack!.damage * CONFIG.unmannedDamageMul - armor);
     const crew = (armor: number) => Math.max(1, BUILDINGS.bonetower.attack!.damage - armor) + crewShare(armor);
     expect(g.towerDamage(bone, true, knight)).toBeCloseTo(tower(7));
