@@ -83,11 +83,6 @@ const music = new Music((x, y) => renderer.hearing(x, y));
 const startMusic = () => music.start();
 window.addEventListener('pointerdown', startMusic, { once: true });
 window.addEventListener('keydown', startMusic, { once: true });
-window.addEventListener('keydown', (e) => {
-  if (e.code !== 'KeyM' || e.repeat) return;
-  if (e.shiftKey) music.toggleSfx();
-  else music.toggleMusic();
-});
 renderer.onDigStrike = (x, y) => music.sounds()?.dig(x, y);
 root.addEventListener('click', (e) => {
   if ((e.target as Element).closest('#hub .well, #hub button, #status button, #intro button')) music.sounds()?.click();

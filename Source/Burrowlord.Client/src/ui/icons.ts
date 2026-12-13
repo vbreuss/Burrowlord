@@ -50,6 +50,8 @@ const ICONS = {
   hand: fill('M8.5 13V6.5a1.5 1.5 0 0 1 3 0V11V4.5a1.5 1.5 0 0 1 3 0V11V6a1.5 1.5 0 0 1 3 0v8c0 4-2.7 7-6.5 7-2.7 0-4.3-1.3-5.5-3.5L4 14a1.5 1.5 0 0 1 2.5-1.5z'),
   lock: line('M8 11V8a4 4 0 0 1 8 0v3') + fill('M5.5 11h13v9.5h-13z') + dot(12, 15.5, 1.3),
   time: ring(12, 13, 8) + line('M12 9v4l3 2M10 3h4'),
+  sound: fill('M3.5 9.5H7l5-4v13l-5-4H3.5z') + line('M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11'),
+  mute: fill('M3.5 9.5H7l5-4v13l-5-4H3.5z') + line('M15.5 9.5l5 5M20.5 9.5l-5 5'),
   upgrade: line('M12 20V5M6 11l6-6 6 6'),
   orb: dot(12, 12, 7) + '<circle cx="9.5" cy="9.5" r="2" fill="#fff" fill-opacity=".45" stroke="none"/>',
   damage: fill('M12 2.5l2 5 5-2.5-2.5 5 5 2-5 2 2.5 5-5-2.5-2 5-2-5-5 2.5 2.5-5-5-2 5-2L5 5l5 2.5z'),
