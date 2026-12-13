@@ -221,6 +221,9 @@ export class Hud {
       setVolume: (bus: 'music' | 'sfx', volume: number) => void;
       setLanguage: (lang: Language) => void;
       cycleUiScale: () => void;
+      /** The saved run the intro card can offer to continue, if any. */
+      savedRun: () => { seed: number; wave: number } | null;
+      continueRun: () => void;
     },
   ) {
     const root = this.root;
@@ -291,7 +294,7 @@ export class Hud {
       </div>
       <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
-      <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="begin">${tx.begin} <kbd>Enter</kbd></button></div></div>
+      <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button></div></div>
       <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -404,6 +407,7 @@ export class Hud {
     });
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.begin.addEventListener('click', () => (this.input.introOpen = false));
+    this.el.continueRun.addEventListener('click', () => this.actions.continueRun());
     this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
     this.el.menuSfx.addEventListener('click', () => this.actions.toggleSfx());
@@ -673,6 +677,12 @@ export class Hud {
     this.minimap.draw(performance.now() / 1000);
     const intro = this.input.introOpen && game.status === 'playing';
     this.el.intro.style.display = intro ? 'flex' : 'none';
+    const saved = intro ? this.actions.savedRun() : null;
+    this.el.continueRun.style.display = saved ? '' : 'none';
+    if (saved) setHtml(this.el.continueRun, `${tx.continueRun(saved.seed, saved.wave)} <kbd>Enter</kbd>`);
+    this.el.begin.classList.toggle('primary', !saved);
+    setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
+    this.input.introPrimary = saved ? () => this.actions.continueRun() : () => (this.input.introOpen = false);
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
     this.el.pausedChip.style.display = this.scoutOpen ? 'none' : '';
     this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'grid' : 'none';

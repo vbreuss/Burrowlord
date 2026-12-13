@@ -3,6 +3,7 @@ import { Music } from './audio/music';
 import { isLanguage, setLanguage, type Language } from './i18n';
 import { fixedSteps, nextSpeed, STEP } from './loop';
 import { GameRenderer } from './render/renderer';
+import { clearSave, loadSave, peekSave, writeSave } from './save-slot';
 import { Game } from './sim/game';
 import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
@@ -30,16 +31,36 @@ applyUiScale();
 document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** Puts the seed into the address bar, so the URL is always a link to the map being played. */
-function createGame(seed: number): Game {
+function showSeed(seed: number): void {
   const url = new URL(location.href);
   url.searchParams.set('seed', String(seed));
   history.replaceState(null, '', url);
+}
+
+function createGame(seed: number): Game {
+  showSeed(seed);
   return Game.create(seed, { objectives: localStorage.getItem(GOALS_DONE_KEY) !== '1', resources: debug ? DEBUG_RESOURCES : undefined });
 }
 
 const linked = Number(new URLSearchParams(location.search).get('seed'));
 let game = createGame(Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
 let paused = false;
+/** Seconds of game time between autosaves, on top of the one at every wave launch. */
+const AUTOSAVE_EVERY = 60;
+/** The run the intro card offers to continue; gone once a run has been continued or a new one has started. */
+let savedRun = peekSave(localStorage, __BUILD_ID__);
+let lastSave = { time: 0, wave: 0 };
+/** A game still waiting behind the intro card is never saved, so it cannot overwrite the run the card offers to continue. */
+function autosave(): void {
+  if (game.status !== 'playing' || game.time === 0) return;
+  writeSave(localStorage, game, __BUILD_ID__);
+  savedRun = null;
+  lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') autosave();
+});
+window.addEventListener('pagehide', autosave);
 const togglePause = () => (paused = !paused);
 /** Game speed from SPEEDS; pausing leaves it as it is. */
 let speed = 1;
@@ -70,6 +91,9 @@ const input = new Input(renderer, () => game, togglePause, () => setSpeed(nextSp
 if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
 const hudActions = {
   newGame: (seed = randomSeed()) => {
+    clearSave(localStorage);
+    savedRun = null;
+    lastSave = { time: 0, wave: 0 };
     game = createGame(seed);
     renderer.setGame(game);
     input.newGame();
@@ -98,6 +122,20 @@ const hudActions = {
     localStorage.setItem(UI_SCALE_KEY, String(uiScale));
     applyUiScale();
   },
+  savedRun: () => savedRun,
+  continueRun: () => {
+    const restored = loadSave(localStorage, __BUILD_ID__);
+    savedRun = null;
+    if (!restored) return;
+    game = restored;
+    showSeed(game.seed);
+    renderer.setGame(game);
+    input.newGame();
+    input.introOpen = false;
+    paused = true;
+    lastStatus = game.status;
+    lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
+  },
 };
 let hud = new Hud(root, input, renderer, () => game, hudActions);
 
@@ -119,7 +157,11 @@ function frame(now: number): void {
     music.effect(e, game.grid);
     hud.effect(e);
   }
-  if (game.status !== lastStatus && game.status !== 'playing') music.sounds()?.sting(game.status === 'won');
+  if (game.status !== lastStatus && game.status !== 'playing') {
+    music.sounds()?.sting(game.status === 'won');
+    clearSave(localStorage);
+  }
+  if (game.status === 'playing' && ((game.waves?.sent ?? 0) !== lastSave.wave || game.time - lastSave.time >= AUTOSAVE_EVERY)) autosave();
   lastStatus = game.status;
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);

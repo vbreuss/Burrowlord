@@ -462,6 +462,8 @@ export const de: Strings = {
       ['<kbd>Leertaste</kbd> · <kbd>H</kbd>', 'Pause · Ziele und Hilfe'],
     ],
     begin: 'Los geht’s',
+    continueRun: (seed, wave) => `Lauf fortsetzen · Karte #${seed} · Welle ${wave}`,
+    newRun: 'Neuer Lauf',
     unpowered: (n) => `${n} ohne Kraft`,
     cut: (n) => `${n} gekappt`,
     idle: (n) => `${n} untätig`,
