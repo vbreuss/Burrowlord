@@ -76,6 +76,8 @@ export function waveFor(n: number): Wave {
 export class WaveDirector {
   sent = 0;
   nextAt = CONFIG.waveFirst;
+  /** Seconds at the end of the countdown that an early call added beyond the time already paid for, so calling again cannot pay for them. */
+  private borrowed = 0;
   private queue: Spawn[] = [];
   private spawnTimer = 0;
   private waveOf = new Map<number, number>();
@@ -106,16 +108,18 @@ export class WaveDirector {
 
   /** Gold for sending the next wave right now. */
   callBonus(g: Game): number {
-    return Math.floor(Math.max(0, Math.min(this.nextAt - g.time, CONFIG.waveInterval)) * CONFIG.callEarlyGoldPerSec);
+    return Math.floor(Math.max(0, Math.min(this.nextAt - this.borrowed - g.time, CONFIG.waveInterval)) * CONFIG.callEarlyGoldPerSec);
   }
 
   /** Sends the next wave now and pays for the time given up. */
   callEarly(g: Game): boolean {
     if (!this.canCall(g) || g.status !== 'playing') return false;
     const bonus = this.callBonus(g);
+    const paidTo = this.nextAt - this.borrowed - bonus / CONFIG.callEarlyGoldPerSec;
     g.earn('gold', bonus);
     g.log(t().log.calledEarly(this.sent + 1, bonus));
     this.launch(g);
+    this.borrowed = Math.max(0, this.nextAt - paidTo);
     return true;
   }
 
@@ -132,6 +136,7 @@ export class WaveDirector {
     const wave = this.next;
     this.sent++;
     this.nextAt = g.time + CONFIG.waveInterval;
+    this.borrowed = 0;
     const champ = wave.champion && CHAMPIONS[wave.champion];
     const speedMul = champ?.waveSpeedMul;
     if (champ) this.queue.push({ kind: champ.kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: wave.champion, speedMul });

@@ -170,6 +170,20 @@ describe('calling a wave early', () => {
     expect(bonus).toBeLessThan(CONFIG.waveInterval * CONFIG.callEarlyGoldPerSec);
   });
 
+  it('pays only once for the time left when two waves are called back to back', () => {
+    const g = world();
+    const w = g.waves!;
+    w.nextAt = 0;
+    g.step(0.05);
+    run(g, 15);
+    const left = Math.floor((w.nextAt - g.time) * CONFIG.callEarlyGoldPerSec);
+    const gold = g.resources.gold;
+    expect(w.callEarly(g)).toBe(true);
+    expect(w.callEarly(g)).toBe(true);
+    expect(w.sent).toBe(3);
+    expect(g.resources.gold - gold, 'the second call skips no time on the schedule').toBeLessThanOrEqual(left);
+  });
+
   it('cannot call past the last regular wave', () => {
     const g = world();
     g.waves!.sent = CONFIG.waveCount;
