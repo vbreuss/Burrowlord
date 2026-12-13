@@ -111,7 +111,7 @@ export const de: Strings = {
         text: `Feuert schneller, je länger er feuert: Jeder Schuss in Folge kürzt seine Abklingzeit um weitere ${percent(awakening('bonetower').frenzy!.step)} %, bis zu ${awakening('bonetower').frenzy!.max}× Angriffstempo. Nach ${awakening('bonetower').frenzy!.idle} s ohne Ziel ist er wieder normal.`,
       },
       branches: [
-        { name: 'Markschütze', mastery: 'Beschießt Helden mit einer Aura, etwa Schildträger und Bannerträger, vor allen anderen.', text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
+        { name: 'Markschütze', mastery: `Ihre Schüsse richten ${masteredAttack('bonetower', 0).damage} Schaden an, und sie beschießt Helden mit einer Aura, etwa Schildträger und Bannerträger, vor allen anderen.`, text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
         {
           name: 'Splittersalve', mastery: `Beschießt ${masteredAttack('bonetower', 1).multi} Helden auf einmal.`,
           text: `Trifft ${volley.multi} Helden auf einmal und holt jeden getroffenen Flieger ${volley.ground} s lang vom Himmel: Am Boden gehaltene Flieger zählen als Helden zu Fuß, also erreicht sie jeder Turm, jede Falle und jede Bremse. Danach kann der Flieger ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden geholt werden.`,
@@ -125,7 +125,7 @@ export const de: Strings = {
       trait: { name: 'Auftrennen', text: `Seine magischen Treffer ignorieren zusätzlich zu Entwirken ${percent(trait('hextower').ward!)} % mehr Magieschutz.` },
       awakening: { name: 'Bannfessel', text: `Zeichnet alle ${awakening('hextower').every} s den Helden in Reichweite mit den meisten LP für ${awakening('hextower').mark} s. Keine Reinigung nimmt dieses Zeichen, auch nicht die eines Kampfmagiers.` },
       branches: [
-        { name: 'Bannspitze', mastery: `Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
+        { name: 'Bannspitze', mastery: `Ihre Flüche richten ${masteredAttack('hextower', 0).damage} Schaden an. Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
         { name: 'Sturmsauger', mastery: `Sein Blitz springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
@@ -141,7 +141,7 @@ export const de: Strings = {
           text: `Weite Sporenwolken, die alle darin mit ${BUILDINGS.mortar.branches![0].attack.poison} Ladungen vergiften. ${poisonRule}`,
         },
         {
-          name: 'Felsschleuder', mastery: `Die Flächenwirkung reicht ${masteredAttack('mortar', 1).splash} Felder.`,
+          name: 'Felsschleuder', mastery: `Ihre Geschosse richten ${masteredAttack('mortar', 1).damage} Schaden an, die Flächenwirkung reicht ${masteredAttack('mortar', 1).splash} Felder.`,
           text: `Vernichtende Geschosse für dichte, gepanzerte Kolonnen: Jeder getroffene Held bekommt ${boulder.acid} Säure, und Belagerungsgeräte werden ${boulder.siegeStun} s lang betäubt. ${acidRule}`,
         },
       ],
@@ -182,7 +182,7 @@ export const de: Strings = {
       trait: { name: 'Durchnässen', text: `Getroffene Helden bleiben ${trait('geyser').wet} s länger nass.` },
       awakening: { name: 'Sturzflut', text: `Alle ${awakening('geyser').every} s spült sein Stoß jeden Helden zu Fuß in seinem Spritzbereich ${awakening('geyser').push!.tiles} Felder auf seiner Straße zurück, Belagerungsgerät ${awakening('geyser').push!.siege} Feld.` },
       branches: [
-        { name: 'Dampfschlot', mastery: `Getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
+        { name: 'Dampfschlot', mastery: `Seine Stöße richten ${masteredAttack('geyser', 0).damage} Schaden an, und getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
         { name: 'Strudel', mastery: `Fesselt Helden alle ${masteredAttack('geyser', 1).rootEvery} s.`, text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
       ],
     },
@@ -266,7 +266,7 @@ export const de: Strings = {
         { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
         {
           name: 'Speier', mastery: `Speit Helden ${masteredAttack('maw', 1).spitTiles} Felder zurück.`,
-          text: `Speit den Helden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und ist dann wieder leer. ${acidRule}`,
+          text: `Fasst ${spit.swallow} Helden zugleich. Speit jeden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,
         },
       ],
     },

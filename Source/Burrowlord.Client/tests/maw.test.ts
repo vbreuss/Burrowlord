@@ -98,7 +98,7 @@ describe('Bog Maw', () => {
     expect(g.units).toContain(second);
   });
 
-  it('digests 8% of max HP a second, ignoring armour', () => {
+  it('digests 12% of max HP a second, ignoring armour', () => {
     const g = game();
     const b = maw(g);
     const u = hero(g, 'knight');
@@ -106,7 +106,7 @@ describe('Bog Maw', () => {
     expect(inside(b)).toEqual([u]);
     const before = u.hp;
     run(g, 1);
-    expect(before - u.hp).toBeCloseTo(u.maxHp * 0.08);
+    expect(before - u.hp).toBeCloseTo(u.maxHp * 0.12);
   });
 
   it('counts a hero digested to death as its kill, with souls, tower XP and crew kills', () => {
@@ -201,58 +201,58 @@ describe('Bog Maw', () => {
     expect(held[0]).toMatchObject({ id: u.id, kind: 'squire', hp: u.hp, swallowed: u.swallowed });
     expect(loaded.units.some((o) => o.id === u.id)).toBe(false);
     run(loaded, 1);
-    expect(held[0].hp).toBeCloseTo(u.hp - u.maxHp * 0.08);
+    expect(held[0].hp).toBeCloseTo(u.hp - u.maxHp * 0.12);
   });
 
   describe('Gorge', () => {
-    it('holds 2 heroes, 3 once mastered, and digests 11% a second', () => {
+    it('holds 3 heroes, 4 once mastered, and digests 15% a second', () => {
       for (const [mastered, room] of [
-        [false, 2],
-        [true, 3],
+        [false, 3],
+        [true, 4],
       ] as const) {
         const g = game();
         const b = maw(g, { branch: 0, mastered });
-        const heroes = [9, 10, 11, 12].map((y) => hero(g, 'squire', 30, y));
+        const heroes = [8, 9, 10, 11, 12].map((y) => hero(g, 'squire', 30, y));
         run(g, 0.5);
         expect(inside(b)).toHaveLength(room);
-        expect(g.units.filter((o) => heroes.includes(o))).toHaveLength(4 - room);
-        expect(g.towerAttack(b)!.digest).toBe(0.11);
+        expect(g.units.filter((o) => heroes.includes(o))).toHaveLength(5 - room);
+        expect(g.towerAttack(b)!.digest).toBe(0.15);
       }
     });
   });
 
   describe('Spit', () => {
-    it('spits the hero back along its road after 3 s, with 2 Acid and 2 s of Fear, and is empty again', () => {
+    it('spits the hero back along its road after 2 s, with 3 Acid and 3 s of Fear, and has room again', () => {
       const g = game();
       const b = maw(g, { branch: 1 });
       const u = hero(g, 'knight');
       g.step(0.05);
       expect(inside(b)).toEqual([u]);
       const out = runUntil(g, () => g.units.includes(u), 4);
-      expect(out).toBeGreaterThanOrEqual(2.95);
-      expect(out).toBeLessThanOrEqual(3.1);
+      expect(out).toBeGreaterThanOrEqual(1.95);
+      expect(out).toBeLessThanOrEqual(2.1);
       expect(inside(b)).toEqual([]);
-      // Out at the east edge (28, 9), then 6 tiles on towards the portal.
-      expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(6);
+      // Out at the east edge (28, 9), then 8 tiles on towards the portal.
+      expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(8);
       expect(u.x).toBeGreaterThan(28);
-      expect(statusStrength(u, 'acid')).toBe(2);
+      expect(statusStrength(u, 'acid')).toBe(3);
       expect(hasStatus(u, 'fear')).toBe(true);
-      expect(u.statuses.fear!.time).toBeGreaterThan(1.9);
+      expect(u.statuses.fear!.time).toBeGreaterThan(2.9);
     });
 
-    it('spits 8 tiles once mastered', () => {
+    it('spits 11 tiles once mastered', () => {
       const g = game();
       const b = maw(g, { branch: 1, mastered: true });
       const u = hero(g, 'knight');
       runUntil(g, () => inside(b).length > 0, 1);
       runUntil(g, () => g.units.includes(u), 4);
-      expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(8);
+      expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(11);
     });
   });
 
   it('digests 25% faster once Hardened', () => {
     const g = game();
-    expect(g.towerAttack(maw(g, { rank: 3 }))!.digest).toBeCloseTo(0.08 * 1.25);
+    expect(g.towerAttack(maw(g, { rank: 3 }))!.digest).toBeCloseTo(0.12 * 1.25);
   });
 
   describe('Glutton', () => {
