@@ -972,6 +972,14 @@ export class Game {
     return true;
   }
 
+  /** New units then stay at the building, as before any rally point was set. */
+  clearRally(buildingId: number): void {
+    const b = this.building(buildingId);
+    if (!b || b.faction !== 'keeper') return;
+    b.rally = -1;
+    this.log(t().log.rallyCleared(b.kind === 'heart' ? this.coreName() : t().buildings[b.kind].name));
+  }
+
   private rallyTower(tile: number): Building | undefined {
     const b = this.building(this.grid.occupant[tile]);
     return b && b.faction === 'keeper' && BUILDINGS[b.kind].garrison ? b : undefined;

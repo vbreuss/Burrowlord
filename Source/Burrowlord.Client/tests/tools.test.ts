@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
 import { HOTKEYS, WALL_HOTKEY } from '../src/ui/text';
-import { applyTool, commandAt, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rightClickAction, selectInRect, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
+import { applyTool, commandAt, confirmPlacement, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rallyAt, rightClickAction, selectInRect, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
 const MAP = [
@@ -41,6 +41,21 @@ describe('building placement', () => {
     const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
     expect(tryPlace(poor, 'burrow', poor.grid.idx(11, 5))).toBe(false);
     expect(poor.messages.at(-1)?.text).toBe('Not enough resources.');
+  });
+
+  it('keeps placing the same building while Shift is held, and ends after one without it', () => {
+    const g = game();
+    expect(confirmPlacement(g, 'burrow', g.grid.idx(12, 4), true), 'Shift keeps the placement going').toBe('again');
+    expect(confirmPlacement(g, 'burrow', g.grid.idx(12, 4), true), 'a refused spot keeps placing as before').toBe('failed');
+    const fresh = game();
+    expect(confirmPlacement(fresh, 'burrow', fresh.grid.idx(12, 4), false), 'without Shift one building ends the placement').toBe('placed');
+  });
+
+  it('ends a Shift placement once the next building is unaffordable, and says why', () => {
+    const none = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
+    const g = game({ ...none, ...BUILDINGS.burrow.cost });
+    expect(confirmPlacement(g, 'burrow', g.grid.idx(12, 4), true)).toBe('placed');
+    expect(g.messages.at(-1)?.text).toBe('Not enough resources.');
   });
 });
 
@@ -135,6 +150,16 @@ describe('rightClickAction', () => {
     const burrow = g.addBuilding('burrow', 18, 2, true);
     expect(rightClickAction(g, { ...idle, building: burrow }), 'a Burrow trains nothing').toBe('none');
     expect(rightClickAction(g, idle)).toBe('none');
+  });
+
+  it('clears the rally point when the selected building itself is right-clicked, and sets it on floor', () => {
+    const g = game();
+    const floor = g.grid.idx(12, 4);
+    rallyAt(g, g.heart, floor);
+    expect(g.heart.rally).toBe(floor);
+    rallyAt(g, g.heart, g.grid.idx(g.heart.x, g.heart.y));
+    expect(g.heart.rally, 'new units stay at the Core again').toBe(-1);
+    expect(g.messages.at(-1)?.text).toBe(t().log.rallyCleared(g.coreName()));
   });
 });
 
