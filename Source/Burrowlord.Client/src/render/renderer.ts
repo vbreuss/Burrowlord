@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
-import { isCrowded, silenced } from '../sim/ai';
+import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
@@ -1275,6 +1275,16 @@ export class GameRenderer {
       if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
       view.crowd.visible = isCrowded(this.game, u);
       view.crowd.position.y = 0.045 - view.group.position.y;
+      const jamTile = u.jam?.tile ?? -1;
+      if (jamTile >= 0 && view.group.visible && Math.random() < dt * 6) {
+        const grid = this.game.grid;
+        const at = { x: (u.x + grid.x(jamTile)) / 2, y: (u.y + grid.y(jamTile)) / 2 };
+        this.effects.burst(at.x, 0.45, at.y, CHIP_COLORS[grid.tiles[jamTile] as Tile] ?? DUST_COLOR, { count: 5, speed: 1.4, up: 2.2, size: 0.07, life: 0.5, gravity: 9 });
+        this.effects.burst(at.x, 0.35, at.y, DUST_COLOR, { count: 4, speed: 0.9, up: 0.9, size: 0.12, life: 0.5, gravity: 0 });
+        this.effects.burst(at.x, 0.5, at.y, 0xffd27a, { count: 3, speed: 1.8, up: 1.4, size: 0.04, life: 0.3, gravity: 4 });
+        const progress = u.jam!.progress / heroDigTime(this.game, u, jamTile);
+        if (progress > 0.6) shaking.set(jamTile, Math.min(1, (progress - 0.6) / 0.4));
+      }
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }

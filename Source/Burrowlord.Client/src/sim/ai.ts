@@ -57,6 +57,11 @@ function hardness(g: Game, i: number): number {
   return t === Tile.Fortified ? CONFIG.fortifiedDigMul : t === Tile.Granite ? CONFIG.graniteDigMul : 1;
 }
 
+/** Seconds this hero needs to tunnel through the tile. */
+export function heroDigTime(g: Game, u: Unit, i: number): number {
+  return (CONFIG.heroDigWork * (UNIT_STATS[u.kind].digMul ?? 1) * hardness(g, i)) / ((u.champion && CHAMPIONS[u.champion].siegeMul) || 1);
+}
+
 export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const stats = UNIT_STATS[u.kind];
@@ -71,7 +76,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
         u.digProgress = 0;
       }
       u.digProgress += dt;
-      if (u.digProgress >= (CONFIG.heroDigWork * (stats.digMul ?? 1) * hardness(g, next)) / ((u.champion && CHAMPIONS[u.champion].siegeMul) || 1)) {
+      if (u.digProgress >= heroDigTime(g, u, next)) {
         g.digOut(next);
         u.digProgress = 0;
       }
@@ -94,7 +99,12 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
     const d = Math.hypot(dx, dy);
     const arrives = d <= step;
     const to = arrives ? { x: grid.x(next), y: grid.y(next) } : { x: u.x + (dx / d) * step, y: u.y + (dy / d) * step };
-    if (crowds(g, u) && !hasRoom(g, u, g.tileOf(to))) {
+    const blocked = crowds(g, u) && !hasRoom(g, u, g.tileOf(to));
+    if ((u.jam?.tile ?? -1) >= 0) {
+      if (blocked) wait(g, u, (dt * step) / fullStep);
+      return;
+    }
+    if (blocked) {
       if (sidestepped || !sidestep(g, u)) return wait(g, u, (dt * step) / fullStep);
       sidestepped = true;
       continue;
@@ -185,6 +195,44 @@ function wait(g: Game, u: Unit, seconds: number): void {
 export function isCrowded(g: Game, u: Unit): boolean {
   const since = g.time - CONFIG.crowdedWindow;
   return (u.waits ?? []).reduce((s, [at, seconds]) => (at > since ? s + seconds : s), 0) >= CONFIG.crowdedWait;
+}
+
+/** A hero crowded long enough digs out a side tile to widen the narrow way, standing still meanwhile; leaving the jam loses the work on that tile. */
+function widenJam(g: Game, u: Unit, dt: number): void {
+  if (!isCrowded(g, u)) {
+    u.jam = undefined;
+    return;
+  }
+  const jam = (u.jam ??= { since: g.time, dug: 0, tile: -1, progress: 0 });
+  if (jam.tile >= 0 && !g.grid.isDiggable(jam.tile)) jam.tile = -1;
+  if (jam.tile < 0) {
+    if (g.time - jam.since < CONFIG.jamDigDelay || jam.dug >= CONFIG.jamDigMax) return;
+    const tile = jamTile(g, u);
+    if (tile < 0 || g.units.some((o) => o !== u && !o.dead && o.jam?.tile === tile)) return;
+    jam.tile = tile;
+    jam.progress = 0;
+  }
+  jam.progress += dt;
+  if (jam.progress >= heroDigTime(g, u, jam.tile)) {
+    g.digOut(jam.tile);
+    jam.dug++;
+    jam.tile = -1;
+  }
+}
+
+/** The diggable tile beside the hero, off its path, nearest its goal; ties go to the lower index. Never a building's tile or the map's rim. */
+function jamTile(g: Game, u: Unit): number {
+  const grid = g.grid;
+  const goal = u.path[u.path.length - 1];
+  if (goal === undefined) return -1;
+  const far = (i: number) => (grid.x(i) - grid.x(goal)) ** 2 + (grid.y(i) - grid.y(goal)) ** 2;
+  const rim = (i: number) => grid.x(i) === 0 || grid.y(i) === 0 || grid.x(i) === grid.width - 1 || grid.y(i) === grid.height - 1;
+  let best = -1;
+  for (const i of grid.neighbors4(g.tileOf(u))) {
+    if (!grid.isDiggable(i) || grid.occupant[i] >= 0 || rim(i) || u.path.includes(i)) continue;
+    if (best < 0 || far(i) < far(best) || (far(i) === far(best) && i < best)) best = i;
+  }
+  return best;
 }
 
 // ---- combat ----
@@ -345,6 +393,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regeneratingRate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
+  if (u.faction === 'hero') widenJam(g, u, dt);
   if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);
   if (u.kind === 'thief' && u.stance === 'aggressive') return raidStores(g, u, dt, cost);
   if (stats.heal && !silenced(g, u) && healAllies(g, u, dt, cost)) return;
