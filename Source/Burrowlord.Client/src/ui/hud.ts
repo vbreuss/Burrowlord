@@ -375,7 +375,7 @@ export class Hud {
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
       </div>
-      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button></div></div>
+      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
       <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
       <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button></div></div>
@@ -883,7 +883,7 @@ export class Hud {
     return lines.join('');
   }
 
-  /** Shows the tooltip beside its element (below for the top bars, measured from the bar's edge so every tip in a bar sits at the same height; left of the stacked goals knob and its tabs, so a tip never covers the next button; above elsewhere), or beside the pointer over the map, kept on screen. */
+  /** Shows the tooltip beside its element (below for the top bars, measured from the bar's edge so every tip in a bar sits at the same height, and for the pause menu, whose buttons sit above its credits; left of the stacked goals knob and its tabs, so a tip never covers the next button; above elsewhere), or beside the pointer over the map, kept on screen. */
   private placeTip(html: string): void {
     const el = this.el.tip;
     setHtml(el, html);
@@ -900,7 +900,7 @@ export class Hud {
     const box = { left: screen.left / s, top: edge.top / s, bottom: edge.bottom / s, width: screen.width / s };
     const width = this.root.clientWidth;
     const height = this.root.clientHeight;
-    const below = !!bar;
+    const below = !!bar || (!!anchor && !!this.tipAnchor!.closest('#menu'));
     const above = box.top - h - TIP_GAP;
     const under = box.bottom + TIP_GAP;
     const left = !!anchor && !!this.tipAnchor!.closest(SIDE_COLUMN);
@@ -1365,6 +1365,7 @@ export class Hud {
       const relic = t().relics[id as RelicKind];
       return `<b>${relic.name}</b><br>${relic.text}<br><span class="dim">${tx.socketHint}</span>`;
     }
+    if (kind === 'credits') return `<b>${tx.credits}</b><br>${tx.creditsText}`;
     if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> <kbd>.</kbd><br>${tx.speedText}`;
     if (kind === 'hub') {
       if (id === 'goals') return `<b>${tx.goalsTab}</b>`;

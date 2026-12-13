@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { PIANO_SAMPLES, pianoSample } from '../src/audio/piano';
 import { AUDIBLE_SCREEN, HALF_VOLUME_DISTANCE, MAX_PAN, placeSound, VoiceLimiter } from '../src/audio/mix';
 import { AUDIO_KEY, DEFAULT_AUDIO, LEGACY_MUTED_KEY, loadAudioSettings, saveAudioSettings } from '../src/audio/settings';
 
@@ -84,5 +85,25 @@ describe('audio settings', () => {
     expect(loadAudioSettings(storage({ [AUDIO_KEY]: 'not json' }))).toEqual(DEFAULT_AUDIO);
     expect(loadAudioSettings(storage({ [AUDIO_KEY]: 'null' }))).toEqual(DEFAULT_AUDIO);
     expect(loadAudioSettings(storage({ [AUDIO_KEY]: JSON.stringify({ music: 3, sfx: 'loud' }) }))).toEqual({ ...DEFAULT_AUDIO, music: 1 });
+  });
+});
+
+describe('pianoSample', () => {
+  it('plays a recorded note as it is', () => {
+    expect(pianoSample(60)).toEqual({ name: 'C4', rate: 1 });
+  });
+
+  it('pitches the nearest recording, never by more than a tritone below C2 or a semitone and a half above', () => {
+    expect(pianoSample(61)).toEqual({ name: 'C4', rate: 2 ** (1 / 12) });
+    expect(pianoSample(62).name).toBe('Ds4');
+    for (let midi = 19; midi <= 85; midi += 0.5) {
+      const shift = Math.abs(12 * Math.log2(pianoSample(midi).rate));
+      expect(shift).toBeLessThanOrEqual((midi < 36 ? 3 : 1.5) + 1e-9);
+    }
+  });
+
+  it('names exactly the samples that ship with the game', () => {
+    const shipped = Object.keys(import.meta.glob('../public/audio/piano/*.mp3')).map((path) => path.split('/').at(-1)!.replace('.mp3', ''));
+    expect(shipped.sort()).toEqual(Object.keys(PIANO_SAMPLES).sort());
   });
 });

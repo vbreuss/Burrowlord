@@ -7,7 +7,7 @@ export const SCALE = [62, 64, 65, 67, 69, 70, 72];
 const DOMINANT = 4;
 const LEADING = 6;
 
-export type SectionName = 'theme' | 'lift' | 'descent' | 'pedal' | 'hollow';
+export type SectionName = 'theme' | 'lift' | 'descent' | 'pedal' | 'hollow' | 'interlude';
 
 /** A stretch of the piece with its own chords (scale degrees of the roots) and how much melody it carries. */
 export interface Section {
@@ -28,6 +28,8 @@ export const SECTIONS: Record<SectionName, Section> = {
   pedal: { progression: [0, 3, 0, 4], melody: 'sparse', next: ['theme', 'lift'] },
   /** Dm – Dm – Gm – Gm with no melody: a breather that lets the drone carry the room before the theme returns. */
   hollow: { progression: [0, 0, 3, 3], melody: 'none', next: ['theme'] },
+  /** A quiet interlude, only when calm: the drum and perhaps the drone go on alone, so the music never turns into wallpaper. */
+  interlude: { progression: [0, 0, 3, 3], melody: 'none', next: ['theme'] },
 };
 
 /** Bars per section: the progression twice, about 48 seconds. */
@@ -45,6 +47,17 @@ export interface Note {
   beat: number;
   midi: number;
   length: number;
+  /** How hard the note is played relative to its part, from the phrase's and section's swell; 1 when unshaped. */
+  velocity?: number;
+}
+
+const PHRASE_BEATS = BEATS_PER_BAR * MOTIF_BARS;
+
+/** How loud a note is at `phraseBeat` (0–16) of a phrase starting at bar `inSection`: each phrase starts soft, swells to its middle and fades, and the section swells a little towards its middle, as a player shapes a line. */
+export function swell(phraseBeat: number, inSection: number): number {
+  const phrase = 0.8 + 0.3 * Math.sin((Math.PI * phraseBeat) / PHRASE_BEATS);
+  const section = 0.9 + 0.15 * Math.sin((Math.PI * (inSection + 0.5)) / SECTION_BARS);
+  return phrase * section;
 }
 
 /** The instrument carrying the melody; the style's main lead is now and then relieved by another so the motif keeps sounding fresh. */
@@ -56,9 +69,14 @@ const OTHER_LEAD = 0.35;
 export type BassPattern = 'held' | 'pulse' | 'octave' | 'walk';
 export const BASS_PATTERNS: readonly BassPattern[] = ['held', 'pulse', 'octave', 'walk'];
 
-/** How the piano's left hand breaks the chord: flowing up and back one beat at a time, rocking between root, fifth and tenth, or a slow rolled chord each half bar. */
-export type Accompaniment = 'flowing' | 'rocking' | 'rolled';
-export const ACCOMPANIMENTS: readonly Accompaniment[] = ['flowing', 'rocking', 'rolled'];
+/** How the piano's left hand breaks the chord: flowing up and back one beat at a time, rocking between root, fifth and tenth, a slow rolled chord each half bar, or lilting in uneven 3 + 3 + 2 groups. */
+export type Accompaniment = 'flowing' | 'rocking' | 'rolled' | 'lilting';
+export const ACCOMPANIMENTS: readonly Accompaniment[] = ['flowing', 'rocking', 'rolled', 'lilting'];
+
+/** How much a bar slows towards its end, as a fraction of its length: a little at the end of a phrase, more at the end of a section and into a cadence. */
+export const PHRASE_RIT = 0.05;
+export const SECTION_RIT = 0.12;
+const CADENCE_RIT = 0.15;
 
 /** Steps above the root (8 is the ninth, 9 the tenth); every note rings to the end of the bar, as if the sustain pedal were down. */
 const BROKEN: Record<Accompaniment, { beat: number; step: number }[]> = {
@@ -68,6 +86,7 @@ const BROKEN: Record<Accompaniment, { beat: number; step: number }[]> = {
     ...[0, 4, 7, 9].map((step, i) => ({ beat: i / 4, step })),
     ...[4, 7, 9].map((step, i) => ({ beat: 4 + i / 4, step })),
   ],
+  lilting: [0, 4, 9, 7, 8, 4].map((step, i) => ({ beat: [0, 1.5, 3, 4.5, 6, 7][i], step })),
 };
 
 /** The left hand over the chord on `root`, starting from the pad's lowest note. */
@@ -124,6 +143,9 @@ export function drumBeats(intensity: number, style: DrumStyle = 'war'): DrumStro
   return strokes.sort((a, b) => a.beat - b.beat);
 }
 
+/** How many sections play between quiet interludes, about four minutes. */
+export const INTERLUDE_EVERY = 4;
+
 /** How often the dark drone joins a section other than those built on it, so it comes and goes instead of droning all the time. */
 const DRONE_CHANCE = 0.3;
 
@@ -151,8 +173,14 @@ export interface Bar {
   style: Style;
   lead: Lead;
   chord: number[];
+  /** The pad's voicing of the chord: the inversion closest to the bar before, so its voices move by small steps. */
+  pad: number[];
   bass: Note[];
   accompaniment: Note[];
+  /** How much the bar slows towards its end (rubato), as a fraction of its length. */
+  stretch: number;
+  /** A quiet interlude bar: melody, left hand, bass and pad rest. */
+  quiet: boolean;
   drums: DrumStyle;
   /** Whether the dark drone sounds under this bar; it comes and goes with the sections. */
   drone: boolean;
@@ -175,29 +203,113 @@ export function note(degree: number, root = 0): number {
 }
 
 /** Root, third and fifth of the triad on `root`, voiced low (lowest note G2 to F♯3) for the pad. */
+/** The pad's lowest and highest notes (G2 to G4). */
+const PAD_LOW = 43;
+const PAD_HIGH = 67;
+
+/**
+ * The close voicing of `chord` (in any inversion and octave within the pad's range) whose voices move least from `from`,
+ * so chord changes glide instead of the whole hand jumping, as a pianist or string section would play them.
+ */
+export function leadVoices(from: number[], chord: number[]): number[] {
+  let best = chord;
+  let bestMove = Infinity;
+  for (let inversion = 0; inversion < chord.length; inversion++) {
+    const tones = [...chord.slice(inversion), ...chord.slice(0, inversion).map((m) => m + 12)];
+    for (const shift of [-24, -12, 0, 12]) {
+      const candidate = tones.map((m) => m + shift);
+      if (candidate[0] < PAD_LOW || candidate.at(-1)! > PAD_HIGH) continue;
+      const move = candidate.reduce((sum, m, i) => sum + Math.abs(m - from[i]), 0);
+      if (move < bestMove) [best, bestMove] = [candidate, move];
+    }
+  }
+  return best;
+}
+
 export function voicing(root: number): number[] {
   const chord = [0, 2, 4].map((i) => note(root + i, root) - 24);
   return chord[0] < 43 ? chord.map((m) => m + 12) : chord;
 }
 
-/** Two-bar rhythms as [beat, length]: few notes, long ones on the strong beats and a held note near the end, so the phrase has room to breathe. */
-const RHYTHMS: [number, number][][] = [
-  [[0, 3], [3, 1], [4, 4], [8, 2], [10, 2], [12, 4]],
-  [[0, 2], [2, 2], [4, 4], [8, 6], [14, 2]],
-  [[0, 4], [4, 2], [6, 2], [8, 8]],
-  [[0, 1], [1, 1], [2, 2], [4, 4], [8, 3], [11, 1], [12, 4]],
-  [[0, 6], [6, 2], [8, 4], [12, 4]],
+/** How often a restated phrase also changes its rhythm. */
+const RHYTHM_CHANCE = 0.6;
+/** How often a leap is filled with a run, a long note gets a turn, and a phrase ends with a run into the next one. */
+const RUN_CHANCE = 0.5;
+const TURN_CHANCE = 0.3;
+const BRIDGE_CHANCE = 0.6;
+/** How often a restated phrase leaves out its answer, so the melody rests for a bar and phrases don't all run two bars. */
+const REST_CHANCE = 0.2;
+/** How much earlier a phrase that does not run into the next one lets go of its last note, so the line takes a breath. */
+const BREATH = 1;
+
+/** A melody note placed on its chord: `degree` is the absolute scale degree (0 is D4), `beat` counts across the phrase's two bars. */
+interface Placed {
+  beat: number;
+  degree: number;
+  length: number;
+}
+
+/** Quick notes stepping towards `to` from the side of `from`, filling `count` slots of `unit` beats that end at `end`. */
+function run(from: number, to: number, count: number, unit: number, end: number): Placed[] {
+  const dir = Math.sign(to - from);
+  return Array.from({ length: count }, (_, k) => ({ beat: end - (count - k) * unit, degree: to - dir * (count - k), length: unit }));
+}
+
+/**
+ * Ways to change a phrase's rhythm while keeping its notes, so a restatement doesn't march in step with the last one.
+ * Each leaves the phrase as it is where it does not apply, and never moves a note into the other bar, whose chord it was not written for.
+ */
+const RHYTHM_VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
+  // Dotted: of two equal notes, the first takes half the second's time.
+  (m, rng) => {
+    const at = candidates(m, (n, o) => n.length >= 1 && o.length === n.length && sameBar(o.beat, o.beat + n.length / 2));
+    if (at === null) return m;
+    const i = pick(rng, at);
+    return m.map((n, k) => (k === i ? { ...n, length: n.length * 1.5 } : k === i + 1 ? { ...n, beat: n.beat + n.length / 2, length: n.length / 2 } : n));
+  },
+  // Anticipation: the note due in the middle of a bar arrives half a beat early.
+  (m, rng) => {
+    const at = candidates(m, (n, o) => n.length >= 1 && o.beat % BEATS_PER_BAR === STRONG_BEAT);
+    if (at === null) return m;
+    const i = pick(rng, at);
+    return m.map((n, k) => (k === i ? { ...n, length: n.length - 0.5 } : k === i + 1 ? { ...n, beat: n.beat - 0.5, length: n.length + 0.5 } : n));
+  },
+  // Ornament: the half beat before a long note becomes its upper neighbour.
+  (m, rng) => {
+    const at = candidates(m, (n, o) => n.length >= 1 && o.length >= 3 && o.beat % BEATS_PER_BAR !== 0);
+    if (at === null) return m;
+    const i = pick(rng, at);
+    const o = m[i + 1];
+    return [...m.slice(0, i), { ...m[i], length: m[i].length - 0.5 }, { beat: o.beat - 0.5, step: o.step + 1, length: 0.5 }, ...m.slice(i + 1)];
+  },
+  // Breath: the phrase comes in a beat late.
+  (m) => (m[0].beat === 0 && m[0].length >= 2 ? [{ ...m[0], beat: 1, length: m[0].length - 1 }, ...m.slice(1)] : m),
 ];
 
-/** A lyrical idea that opens on a chord tone on the downbeat, rises once and then mostly falls by step, like a sung phrase sighing back down. */
-export function makeMotif(rng: Rng): MotifNote[] {
-  let step = pick(rng, [0, 2, 4]);
-  return pick(rng, RHYTHMS).map(([beat, length], i) => {
-    if (i === 1) step += pick(rng, [-1, 1, 2, 3]);
-    else if (i > 1) step += pick(rng, [-1, -1, -2, 1]);
-    return { beat, step, length };
-  });
+/** The indices of notes that run straight into the next one and, with it, fit `fits`; null when none do. */
+function candidates(m: MotifNote[], fits: (n: MotifNote, o: MotifNote) => boolean): number[] | null {
+  const at = m.flatMap((n, i) => (i + 1 < m.length && n.beat + n.length === m[i + 1].beat && fits(n, m[i + 1]) ? [i] : []));
+  return at.length > 0 ? at : null;
 }
+
+function sameBar(a: number, b: number): boolean {
+  return Math.floor(a / BEATS_PER_BAR) === Math.floor(b / BEATS_PER_BAR);
+}
+
+const motif = (...notes: [beat: number, step: number, length: number][]): MotifNote[] => notes.map(([beat, step, length]) => ({ beat, step, length }));
+
+/**
+ * The soundtrack's own written themes, which the composer develops over every chord. The names in the comments are the notes over Dm – B♭, the theme's first two chords.
+ * Strong beats sit on chord tones, so the harmony never has to bend them.
+ */
+export const THEMES = {
+  /** D – A | F – E | F | D: rises a fifth, sighs back down and holds; over Gm – A it ends on the C♯ that pulls home. */
+  main: motif([0, 0, 2], [2, 4, 2], [4, 2, 3], [7, 1, 1], [8, -3, 4], [12, -5, 4]),
+  /** F – G – A | B♭ – A – F: a warmer climb that settles, for the return after a wave is cleared. */
+  home: motif([0, 2, 3], [3, 3, 1], [4, 4, 4], [8, 0, 2], [10, -1, 2], [12, -3, 4]),
+  /** A – D | F | D – C – B♭: falls a fifth and turns darker; over A it becomes C♯ – B♭ – A. */
+  dusk: motif([0, 4, 2], [2, 0, 2], [4, 2, 4], [8, 2, 2], [10, 1, 2], [12, 0, 4]),
+};
 
 /** Ways to restate a motif so it is recognisably the same idea without repeating verbatim. */
 const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
@@ -205,7 +317,8 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
   (m) => m.map((n) => ({ ...n, step: n.step + 2 })),
   (m) => m.map((n) => ({ ...n, step: 2 * m[0].step - n.step })),
   (m, rng) => m.filter((_, i) => i === 0 || rng() < 0.7),
-  (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...makeMotif(rng).filter((n) => n.beat >= BEATS_PER_BAR)],
+  // The same question with another theme's answer.
+  (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...pick(rng, Object.values(THEMES)).filter((n) => n.beat >= BEATS_PER_BAR)],
 ];
 
 /** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
@@ -292,10 +405,13 @@ export class Composer {
   private bassPattern: BassPattern = 'held';
   private accompaniment: Accompaniment;
   private motif: MotifNote[];
-  private phrase: MotifNote[] = [];
+  private phrase: Placed[] = [];
   private champions: ChampionId[] = [];
   private cadence = false;
   private drone = false;
+  private pad: number[] | null = null;
+  /** Sections since the last quiet interlude. */
+  private sinceInterlude = 0;
   private drums: DrumStyle = 'war';
   private readonly parts: Style[];
   private part = 0;
@@ -305,7 +421,7 @@ export class Composer {
     private readonly rng: Rng,
     style: Style = DEFAULT_STYLE,
   ) {
-    this.motif = makeMotif(rng);
+    this.motif = THEMES.main;
     this.parts = style.parts ?? [style];
     this.style = this.parts[0];
     this.lead = this.style.leads[0];
@@ -329,15 +445,28 @@ export class Composer {
   /** The next bar; `intensity` (0–1) decides how busy the melody gets. */
   next(intensity: number): Bar {
     if (this.cadence) return this.cadenceBar();
-    if (this.inSection === SECTION_BARS) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
+    // Danger ends an interlude at once.
+    if (this.section === 'interlude' && intensity >= LAYER_START.drums) this.enterSection('theme');
+    if (this.inSection === SECTION_BARS) this.enterSection(this.following(intensity));
     const { progression, melody: density } = SECTIONS[this.section];
     const root = progression[this.inSection % progression.length];
-    if (this.inPhrase === 0) this.phrase = this.nextPhrase(density);
-    const melody = this.render(this.phrase, this.inPhrase, root);
+    if (this.inPhrase === 0) {
+      const line = this.nextPhrase(density);
+      const roots = [root, progression[(this.inSection + 1) % progression.length]];
+      this.phrase = place(line, roots);
+      // Leitmotifs stay plain, so they are recognised.
+      if (!Object.values(LEITMOTIFS).includes(line)) {
+        const after = this.inSection + MOTIF_BARS < SECTION_BARS ? progression[(this.inSection + MOTIF_BARS) % progression.length] : 0;
+        this.phrase = this.ornament(this.phrase, after);
+      }
+    }
+    const melody = this.render(this.phrase, this.inPhrase, root, this.inSection - this.inPhrase);
     if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
+    const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
     const next = progression[(this.inSection + 1) % progression.length];
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root), drone: this.drone, drums: this.drums, melody };
+    const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -347,22 +476,61 @@ export class Composer {
     this.cadence = false;
     const root = DOMINANT;
     const chord = voicing(root);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), drone: this.drone, drums: this.drums, melody: this.render(CADENCE, 0, root) };
+    const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
+    this.motif = THEMES.home;
     return bar;
   }
 
-  private render(phrase: MotifNote[], half: number, root: number): Note[] {
+  private render(phrase: Placed[], half: number, root: number, phraseStart: number): Note[] {
     const from = half * BEATS_PER_BAR;
     return phrase
       .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
-      .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
+      .map((n) => ({ beat: n.beat - from, midi: note(n.degree, root), length: n.length, velocity: swell(n.beat, phraseStart) }));
+  }
+
+  /**
+   * Decorates a phrase the way a pianist would, with quick notes between its main ones: a run of eighths or sixteenths across a leap, a turn on a long note,
+   * and a short run at the end that leads into the chord after it (`after`); a phrase that does not run on takes a breath instead.
+   * Quick notes only take time from the end of the note before them and never fall on a strong beat.
+   */
+  private ornament(notes: Placed[], after: number): Placed[] {
+    const out: Placed[] = [];
+    notes.forEach((n, i) => {
+      const o = notes[i + 1];
+      const gap = o ? o.degree - n.degree : 0;
+      const leap = o && Math.abs(gap) >= 2 && n.beat + n.length === o.beat && sameBar(n.beat, o.beat - 0.25);
+      const count = Math.min(Math.abs(gap) - 1, 3);
+      const unit = count === 1 ? 0.5 : 0.25;
+      if (leap && o.beat - count * unit >= n.beat + 1 && this.rng() < RUN_CHANCE) {
+        const fill = run(n.degree, o.degree, count, unit, o.beat);
+        if (fill.every(offBeat)) return out.push({ ...n, length: fill[0].beat - n.beat }, ...fill);
+      }
+      if (n.length >= 3 && offBeat({ ...n, beat: n.beat + 1 }) && this.rng() < TURN_CHANCE) {
+        const b = n.beat + 1;
+        return out.push({ ...n, length: 1 }, { beat: b, degree: n.degree + 1, length: 0.25 }, { beat: b + 0.25, degree: n.degree, length: 0.25 }, { beat: b + 0.5, degree: n.degree - 1, length: 0.25 }, { beat: b + 0.75, degree: n.degree, length: n.length - 1.75 });
+      }
+      const last = !o;
+      if (last && n.length >= 2 && n.beat + n.length === PHRASE_BEATS && this.rng() < BRIDGE_CHANCE) {
+        const target = nearestChordTone(n.degree, after);
+        const steps = Math.min(Math.abs(target - n.degree), 3);
+        const end = n.beat + n.length;
+        if (steps > 0) {
+          const fill = run(n.degree, target, steps, steps === 1 ? 0.5 : 0.25, end);
+          if (fill.every(offBeat)) return out.push({ ...n, length: fill[0].beat - n.beat }, ...fill);
+        }
+      }
+      out.push(last && n.length > BREATH ? { ...n, length: n.length - BREATH } : n);
+    });
+    return out;
   }
 
   private enterSection(name: SectionName): void {
-    // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
-    if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
+    // The theme may come back as the other theme, so long sessions don't circle a single idea.
+    if (name === 'theme' && this.rng() < 0.5) this.motif = this.motif === THEMES.main ? THEMES.dusk : THEMES.main;
     this.section = name;
+    this.sinceInterlude = name === 'interlude' ? 0 : this.sinceInterlude + 1;
     this.inSection = 0;
     this.part = (this.part + 1) % this.parts.length;
     this.style = this.parts[this.part];
@@ -376,11 +544,19 @@ export class Composer {
     this.accompaniment = name === 'hollow' && patterns.includes('rolled') ? 'rolled' : pick(this.rng, patterns);
   }
 
+  /** The section after this one: a quiet interlude once enough calm sections have played, otherwise one of the section's own successors. */
+  private following(intensity: number): SectionName {
+    if (this.sinceInterlude >= INTERLUDE_EVERY && intensity < LAYER_START.drums) return 'interlude';
+    return pick(this.rng, SECTIONS[this.section].next);
+  }
+
   private nextPhrase(density: Section['melody']): MotifNote[] {
     // Leitmotifs play whole and unvaried even in quiet sections, since recognising them is the point; several champions take turns.
     if (this.champions.length > 0 && this.phrases++ % 2 === 0) return LEITMOTIFS[this.champions[this.heralded++ % this.champions.length]];
     if (density === 'none') return [];
-    const line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
+    let line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
+    if (this.inSection > 0 && this.rng() < RHYTHM_CHANCE) line = pick(this.rng, RHYTHM_VARIATIONS)(line, this.rng);
+    if (this.inSection > 0 && this.rng() < REST_CHANCE) line = line.filter((n) => n.beat < BEATS_PER_BAR);
     return density === 'sparse' ? line.filter((_, i) => i % 2 === 0) : line;
   }
 
@@ -427,6 +603,22 @@ function bassLine(pattern: BassPattern, chord: number[], next: number): Note[] {
 function harmonise(step: number, beat: number): number {
   if (beat % STRONG_BEAT !== 0) return step;
   return step + [0, -1, 0, -1, 0, -1, 1][mod7(step)];
+}
+
+/** A phrase's notes on the chords of its two bars, pulled onto chord tones on the strong beats and folded into the melody's range. */
+function place(line: MotifNote[], roots: number[]): Placed[] {
+  return line.map((n) => ({ beat: n.beat, degree: fold(roots[Math.floor(n.beat / BEATS_PER_BAR)] + harmonise(n.step, n.beat)), length: n.length }));
+}
+
+/** The chord tone of the triad on `root` closest to `degree` but not on it, within the melody's range: where a phrase-ending run should lead. */
+function nearestChordTone(degree: number, root: number): number {
+  let best = degree;
+  for (let d = LOWEST; d <= HIGHEST; d++) if (d !== degree && [0, 2, 4].includes(mod7(d - root)) && (best === degree || Math.abs(d - degree) < Math.abs(best - degree))) best = d;
+  return best;
+}
+
+function offBeat(n: { beat: number }): boolean {
+  return n.beat % STRONG_BEAT !== 0;
 }
 
 function clamp01(n: number): number {

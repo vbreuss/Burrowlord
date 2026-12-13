@@ -20,9 +20,9 @@ export interface Style {
 
 export type StyleName = 'piano' | 'strings' | 'musicbox' | 'mix';
 
-const piano: Style = { beat: 0.75, rush: 0, leads: ['piano', 'bell', 'flute'], accompaniments: ['flowing', 'rocking', 'rolled'], pad: 'synth', drone: 0.05, urgency: 'layers' };
-const strings: Style = { beat: 0.8, rush: 0.15, leads: ['piano', 'flute'], accompaniments: ['flowing', 'rocking'], pad: 'strings', drone: 0.03, urgency: 'piano' };
-const musicbox: Style = { beat: 0.7, rush: 0.1, leads: ['bell'], accompaniments: ['rolled', 'flowing'], pad: 'synth', drone: 0.05, urgency: 'layers' };
+const piano: Style = { beat: 0.75, rush: 0, leads: ['piano', 'bell', 'flute'], accompaniments: ['flowing', 'rocking', 'rolled', 'lilting'], pad: 'synth', drone: 0.05, urgency: 'layers' };
+const strings: Style = { beat: 0.8, rush: 0.15, leads: ['piano', 'flute'], accompaniments: ['flowing', 'rocking', 'lilting'], pad: 'strings', drone: 0.03, urgency: 'piano' };
+const musicbox: Style = { beat: 0.7, rush: 0.1, leads: ['bell'], accompaniments: ['rolled', 'flowing', 'lilting'], pad: 'synth', drone: 0.05, urgency: 'layers' };
 
 export const STYLES: Record<StyleName, Style> = {
   piano,

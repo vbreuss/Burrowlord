@@ -706,6 +706,8 @@ export const en = {
     linkCopied: '✓ Link copied',
     restart: 'Restart this map',
     quit: 'End run',
+    credits: 'Credits',
+    creditsText: 'Piano: Salamander Grand Piano by Alexander Holm, licensed CC BY 3.0.',
     clickAgain: 'Click again to confirm',
     walls: 'Walls',
     wallText:

@@ -1,0 +1,3 @@
+Salamander Grand Piano V3 by Alexander Holm (Yamaha C5), as prepared by the Tone.js project (https://github.com/Tonejs/audio).
+Licensed under Creative Commons Attribution 3.0: https://creativecommons.org/licenses/by/3.0/
+Changes: a subset of the notes, each cut to its first 8 seconds.

@@ -4,6 +4,7 @@ import type { ChampionId, GameEffect } from '../sim/types';
 import { arpeggio, BEATS_PER_BAR, Composer, drumBeats, layerGains, midiToFreq, type Bar, type DrumVoice, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
+import { PIANO_SAMPLES, pianoSample } from './piano';
 import { Sfx } from './sfx';
 
 const VOLUME = 0.55;
@@ -14,6 +15,8 @@ const SOFTEST = 0.8;
 const INTENSITY_STEP = 0.2;
 /** Stretches the piano's overtones slightly sharp, as a stiff steel string does; perfectly harmonic partials sound like an organ. */
 const INHARMONICITY = 0.0004;
+/** Gain of a recorded piano note at full velocity, matched by ear to the rest of the mix. */
+const PIANO_LEVEL = 0.3;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -28,6 +31,8 @@ export class Music {
   private wet!: GainNode;
   private noise!: AudioBuffer;
   private droneGain!: GainNode;
+  /** Recorded piano notes by name, filled in as they finish loading; until then the piano is synthesized. */
+  private readonly pianoNotes = new Map<string, AudioBuffer>();
   private nextBarTime = 0;
   /** Seeded per session, so each game gets its own motifs. */
   private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
@@ -54,8 +59,13 @@ export class Music {
     const reverb = ctx.createConvolver();
     reverb.buffer = this.impulse(3.5);
     this.wet = ctx.createGain();
-    this.wet.connect(reverb).connect(this.musicBus);
+    // Low notes stay dry, so bass, drone and drum keep their shape instead of washing into mud.
+    const lowCut = ctx.createBiquadFilter();
+    lowCut.type = 'highpass';
+    lowCut.frequency.value = 250;
+    this.wet.connect(lowCut).connect(reverb).connect(this.musicBus);
     this.noise = this.whiteNoise(0.05);
+    this.loadPiano();
     this.startDrone();
     this.nextBarTime = ctx.currentTime + 0.2;
     window.setInterval(() => this.schedule(), 250);
@@ -114,41 +124,45 @@ export class Music {
       const beat = bar.style.beat * (1 - bar.style.rush * this.intensity);
       this.droneGain.gain.setTargetAtTime(bar.drone ? bar.style.drone : 0, this.nextBarTime, 2);
       this.playBar(bar, this.nextBarTime, this.intensity, beat);
-      this.nextBarTime += beat * BEATS_PER_BAR;
+      this.nextBarTime += beat * BEATS_PER_BAR * (1 + bar.stretch);
     }
   }
 
   private playBar(bar: Bar, t: number, intensity: number, beatLength: number): void {
-    const barLength = beatLength * BEATS_PER_BAR;
-    for (const midi of bar.chord) {
-      if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
-      else this.pad(midiToFreq(midi), t, barLength);
+    // Rubato: the bar slows evenly towards its end, by `stretch` of its length.
+    const at = (beat: number) => t + beatLength * (beat + (bar.stretch * beat * beat) / BEATS_PER_BAR);
+    const barLength = at(BEATS_PER_BAR) - t;
+    if (!bar.quiet) {
+      for (const midi of bar.pad) {
+        if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
+        else this.pad(midiToFreq(midi), t, barLength);
+      }
+      for (const n of bar.bass) {
+        const length = n.length * beatLength * 0.9;
+        this.tone('sine', midiToFreq(n.midi), this.humanize(at(n.beat)), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+      }
+      for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * this.velocity() * (n.velocity ?? 1));
+      for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, this.velocity() * (n.velocity ?? 1));
     }
-    for (const n of bar.bass) {
-      const length = n.length * beatLength * 0.9;
-      this.tone('sine', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
-    }
-    for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.35 * this.velocity());
-    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, this.velocity());
     const layers = layerGains(intensity);
     if (layers.heartbeat > 0) {
       // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.
       for (const beat of [0, 4]) {
-        this.thump(t + beat * beatLength, 0.12 * layers.heartbeat);
-        this.thump(t + (beat + 0.35) * beatLength, 0.07 * layers.heartbeat);
+        this.thump(at(beat), 0.12 * layers.heartbeat);
+        this.thump(at(beat + 0.35), 0.07 * layers.heartbeat);
       }
     }
-    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(t + beat * beatLength), strength, voice);
+    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(at(beat)), strength, voice);
     if (bar.style.urgency === 'piano') {
       // The piano carries the danger too: low octaves strike each half bar, then a second hand starts running the chord.
       if (layers.drums > 0) {
-        for (const beat of [0, 4]) for (const midi of [bar.chord[0] - 12, bar.chord[0] - 24]) this.piano(midiToFreq(midi), this.humanize(t + beat * beatLength), 4 * beatLength, 0.9 * layers.drums);
+        for (const beat of [0, 4]) for (const midi of [bar.chord[0] - 12, bar.chord[0] - 24]) this.piano(midiToFreq(midi), this.humanize(at(beat)), 4 * beatLength, 0.9 * layers.drums);
       }
       if (layers.arpeggio > 0) {
-        for (const n of arpeggio(bar.chord)) this.piano(midiToFreq(n.midi - 12), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.3 * layers.arpeggio * this.velocity());
+        for (const n of arpeggio(bar.chord)) this.piano(midiToFreq(n.midi - 12), this.humanize(at(n.beat)), n.length * beatLength, 0.3 * layers.arpeggio * this.velocity());
       }
     } else if (layers.arpeggio > 0) {
-      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(t + n.beat * beatLength), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
+      for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
     }
     if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, barLength, 0.02 * layers.tremolo);
   }
@@ -261,8 +275,42 @@ export class Music {
     }
   }
 
-  /** Struck-string piano: stretched partials that fade faster the higher they are, so a note starts bright and mellows as it rings, over a short hammer knock. Low notes ring longer, and the damper falls after `length`. */
+  private loadPiano(): void {
+    for (const name of Object.keys(PIANO_SAMPLES)) {
+      fetch(`${import.meta.env.BASE_URL}audio/piano/${name}.mp3`)
+        .then((r) => r.arrayBuffer())
+        .then((data) => this.ctx!.decodeAudioData(data))
+        .then((buffer) => this.pianoNotes.set(name, buffer))
+        // A note that fails to load keeps the synthesized piano, so the music never goes silent.
+        .catch(() => {});
+    }
+  }
+
+  /** A recorded grand piano note, pitched from the nearest sample; softer notes are also darker, as on a real piano. Falls back to synthesis until the samples have loaded. */
   private piano(freq: number, t: number, length: number, velocity: number): void {
+    const { name, rate } = pianoSample(69 + 12 * Math.log2(freq / 440));
+    const buffer = this.pianoNotes.get(name);
+    if (!buffer) return this.synthPiano(freq, t, length, velocity);
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200 + 9000 * velocity ** 2;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(PIANO_LEVEL * velocity, t);
+    env.gain.setTargetAtTime(0, t + length, 0.15);
+    source.connect(filter).connect(env).connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.5;
+    env.connect(send).connect(this.wet);
+    source.start(t);
+    source.stop(t + length + 1);
+  }
+
+  /** Struck-string piano: stretched partials that fade faster the higher they are, so a note starts bright and mellows as it rings, over a short hammer knock. Low notes ring longer, and the damper falls after `length`. */
+  private synthPiano(freq: number, t: number, length: number, velocity: number): void {
     const ctx = this.ctx!;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.09 * velocity, t);
@@ -399,13 +447,25 @@ export class Music {
     return buffer;
   }
 
+  /**
+   * A hall's response: a short pre-delay so notes keep their attack, a few early reflections that differ between the ears,
+   * then a tail that fades and grows darker as it goes, as a real room absorbs the highs first.
+   */
   private impulse(seconds: number): AudioBuffer {
     const ctx = this.ctx!;
-    const length = Math.floor(ctx.sampleRate * seconds);
-    const buffer = ctx.createBuffer(2, length, ctx.sampleRate);
+    const rate = ctx.sampleRate;
+    const length = Math.floor(rate * seconds);
+    const preDelay = Math.floor(rate * 0.02);
+    const buffer = ctx.createBuffer(2, length, rate);
     for (let ch = 0; ch < 2; ch++) {
       const data = buffer.getChannelData(ch);
-      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 3;
+      for (let k = 0; k < 6; k++) data[preDelay + Math.floor(rate * (0.008 + Math.random() * 0.06))] += (Math.random() < 0.5 ? -1 : 1) * 0.6 * (1 - k / 6);
+      let damped = 0;
+      for (let i = preDelay; i < length; i++) {
+        const progress = (i - preDelay) / (length - preDelay);
+        damped += (0.9 - 0.75 * progress) * (Math.random() * 2 - 1 - damped);
+        data[i] += 1.3 * damped * (1 - progress) ** 3;
+      }
     }
     return buffer;
   }
