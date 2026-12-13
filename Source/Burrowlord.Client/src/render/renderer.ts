@@ -129,6 +129,7 @@ const SNARE_COLOR = 0x5a1a8a;
 const UNVEIL_COLOR = 0x80e0ff;
 const RECLAIM_COLOR = 0xffb040;
 const SURGE_COLOR = 0xff9a20;
+const HEARTFIRE_COLOR = 0xff5020;
 /** Embers rising off a tower while an Ember Surge lasts. */
 const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0 };
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
@@ -1182,6 +1183,15 @@ export class GameRenderer {
         } else if (e.spell === 'upheaval') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('upheaval', 'radius'), DUST_COLOR, 0.7);
           this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 48, speed: 2 * this.game.spellStat('upheaval', 'radius'), up: 3, size: 0.2, life: 0.8, gravity: 8 });
+        } else if (e.spell === 'heartfire') {
+          const r = this.game.spellStat('heartfire', 'radius');
+          this.trauma = Math.min(1, this.trauma + 0.8);
+          this.flare.position.set(e.x * TILE_SIZE, 1.6, e.y * TILE_SIZE);
+          this.flare.intensity = 80;
+          this.effects.ripple(e.x, e.y, r, HEARTFIRE_COLOR, 0.8);
+          this.effects.ripple(e.x, e.y, r, 0xffd060, 1.4);
+          this.effects.burst(e.x, 0.3, e.y, HEARTFIRE_COLOR, { count: 120, speed: 1.6 * r, up: 0.5, size: 0.16, life: 0.7, gravity: 0 });
+          this.effects.burst(e.x, 1, e.y, 0xffd060, { count: 60, speed: 1.5, up: 9, size: 0.14, life: 1.2, gravity: 6 });
         } else if (e.spell === 'surge') {
           this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1 });
         } else if (e.spell === 'reclaim') {

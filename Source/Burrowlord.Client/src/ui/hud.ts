@@ -3,7 +3,7 @@ import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
@@ -818,11 +818,13 @@ export class Hud {
       if (!kind) return;
       const total = game.spellStat(kind, 'cooldown');
       const left = game.spellCooldown[kind];
+      const wave = game.spellReadyAt(kind);
+      const share = wave ? (wave - (game.waves?.sent ?? 0)) / SPELLS[kind].cooldownWaves! : total > 0 ? left / total : 0;
       const { x, y } = gemCentre(i, slots.length);
-      setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, total > 0 ? left / total : 0, slots.length));
-      setText(b.querySelector('.cdt')!, left > 0 ? String(Math.ceil(left)) : '');
+      setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, share, slots.length));
+      setText(b.querySelector('.cdt')!, wave ? t().hud.waveShort(wave) : left > 0 ? String(Math.ceil(left)) : '');
       b.querySelectorAll('.pip').forEach((pip, p) => pip.classList.toggle('on', p < game.spellLevel[kind]));
-      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0);
+      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0 || wave > 0);
     });
     const slot = this.input.picker;
     const panel = this.el.grimoire;
@@ -832,7 +834,8 @@ export class Hud {
     const rows = game.knownSpells().map((k) => {
       const at = slots.indexOf(k);
       const locked = at >= 0 && game.spellLocked(k);
-      const where = locked ? `<span class="lock">${icon('lock')} ${tx.spellLocked}</span>` : at >= 0 ? kbd(SPELL_KEYS[at]) : '';
+      const wave = game.spellReadyAt(k);
+      const where = locked ? `<span class="lock">${icon('lock')} ${wave ? tx.readyAtWave(wave) : tx.spellLocked}</span>` : at >= 0 ? kbd(SPELL_KEYS[at]) : '';
       const level = game.spellLevel[k];
       const next = CONFIG.spellEmpowerCost[level - 1];
       const empower = next === undefined ? tx.fullyEmpowered : tx.pickEmpower(formatCost({ souls: next }, game.resources));
@@ -1547,7 +1550,11 @@ export class Hud {
       const level = game.spellLevel[s];
       const next = CONFIG.spellEmpowerCost[level - 1];
       const empower = next === undefined ? `<br><span class="dim">${tx.fullyEmpowered}</span>` : `<br><span class="dim">${tx.empower(level + 1, formatCost({ souls: next }, game.resources), spellText(s, level + 1))}</span>`;
-      return `<b>${t().spells[s]}</b> ${key} ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'))}</div>${empower}<br><span class="dim">${tx.swapSpell}</span>`;
+      const waves = SPELLS[s].cooldownWaves;
+      const cost = waves ? tx.spellCostWaves(game.spellStat(s, 'mana'), waves) : tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'));
+      const wave = game.spellReadyAt(s);
+      const ready = wave ? `<br><span class="lock">${icon('lock')} ${tx.readyAtWave(wave)}</span>` : '';
+      return `<b>${t().spells[s]}</b> ${key} ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${cost}</div>${ready}${empower}<br><span class="dim">${tx.swapSpell}</span>`;
     }
     if (kind === 'c') {
       const b = this.input.selectedBuilding;

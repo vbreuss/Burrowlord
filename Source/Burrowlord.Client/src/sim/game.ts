@@ -1,4 +1,4 @@
-import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
+import { frighten, raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
 import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
@@ -192,9 +192,11 @@ export class Game {
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
-  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1, deluge: 1, surge: 1, upheaval: 1 };
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1, deluge: 1, surge: 1, upheaval: 1, heartfire: 1 };
   /** Seconds until each spell can be cast again. */
-  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0, deluge: 0, surge: 0, upheaval: 0 };
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0, deluge: 0, surge: 0, upheaval: 0, heartfire: 0 };
+  /** For a spell that cools down in waves (`SpellDef.cooldownWaves`), the wave at whose start it is ready again; missing from older saves. */
+  spellReadyWave?: Partial<Record<SpellKind, number>>;
   /** The spells in the slots in key order, null for an empty one; slots not open yet are left out. */
   private spellSlots: (SpellKind | null)[] = [...CONFIG.spellStart];
   private popWarned = false;
@@ -1535,7 +1537,13 @@ export class Game {
 
   /** A locked spell cannot leave its slot. For now that is while it cools down, so a spell is never slotted while on cooldown. */
   spellLocked(kind: SpellKind): boolean {
-    return this.spellCooldown[kind] > 0;
+    return this.spellCooldown[kind] > 0 || this.spellReadyAt(kind) > 0;
+  }
+
+  /** The wave at whose start a spell cooling down in waves is ready again, or 0 once it is. */
+  spellReadyAt(kind: SpellKind): number {
+    const wave = this.spellReadyWave?.[kind] ?? 0;
+    return wave > (this.waves?.sent ?? 0) ? wave : 0;
   }
 
   /** Why the spell cannot go into this open slot, or null. */
@@ -1577,11 +1585,12 @@ export class Game {
     return this.grid.tilesInRect(cx - r, cy - r, cx + r, cy + r).filter((i) => Math.abs(this.grid.x(i) - cx) + Math.abs(this.grid.y(i) - cy) <= r && free(i));
   }
 
-  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a building's id for the Ember Surge, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
+  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a building's id for the Ember Surge, the Core's for Heartfire, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
   spellProblem(kind: SpellKind, target: number): string | null {
     const name = t().spells[kind];
     if (!this.loadout().includes(kind)) return t().problems.spellNotSlotted(name);
     if (this.spellCooldown[kind] > 0) return t().problems.spellNotReady(name, Math.ceil(this.spellCooldown[kind]));
+    if (this.spellReadyAt(kind)) return t().problems.spellNotReadyUntil(name, this.spellReadyAt(kind));
     if (this.mana < this.spellStat(kind, 'mana')) return t().problems.noMana(name);
     if (kind === 'bolt') {
       const u = this.units.find((x) => x.id === target);
@@ -1589,6 +1598,7 @@ export class Game {
     }
     if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : t().problems.caveinTarget;
     if (kind === 'surge') return this.surgeProblem(this.building(target));
+    if (kind === 'heartfire') return target === this.heart.id ? null : t().problems.heartfireTarget(this.coreName());
     return target >= 0 && this.grid.isWalkable(target) ? null : t().problems.groundTarget(name);
   }
 
@@ -1602,6 +1612,8 @@ export class Game {
     this.mana -= this.spellStat(kind, 'mana');
     this.spellsCast++;
     this.spellCooldown[kind] = this.spellStat(kind, 'cooldown');
+    const cooldownWaves = SPELLS[kind].cooldownWaves;
+    if (cooldownWaves) (this.spellReadyWave ??= {})[kind] = (this.waves?.sent ?? 0) + cooldownWaves;
     if (kind === 'bolt') {
       const u = this.units.find((x) => x.id === target)!;
       this.effect({ type: 'spell', spell: kind, x: u.x, y: u.y });
@@ -1612,6 +1624,7 @@ export class Game {
     else if (kind === 'deluge') this.deluge(target);
     else if (kind === 'surge') this.surge(this.building(target)!);
     else if (kind === 'upheaval') this.upheaval(target);
+    else if (kind === 'heartfire') this.heartfire();
     else this.snare(target);
     return true;
   }
@@ -1669,6 +1682,18 @@ export class Game {
     for (const h of this.heroes()) {
       if (this.isFlying(h) || Math.hypot(h.x - x, h.y - y) > r) continue;
       washBack(this, h, UNIT_STATS[h.kind].siege ? Math.floor(tiles / 2) : tiles);
+    }
+  }
+
+  /** The Core erupts: every hero in reach, flyers too, takes magic damage of the power plus a share of its own max HP, and the survivors are Feared. */
+  private heartfire(): void {
+    const c = this.center(this.heart);
+    const r = this.spellStat('heartfire', 'radius');
+    this.effect({ type: 'spell', spell: 'heartfire', x: c.x, y: c.y });
+    for (const h of this.heroes()) {
+      if (Math.hypot(h.x - c.x, h.y - c.y) > r) continue;
+      this.damage(h, this.mitigate(h, this.spellStat('heartfire', 'power') + CONFIG.heartfireHpShare * h.maxHp, true));
+      if (!h.dead) frighten(this, h, this.spellStat('heartfire', 'seconds'));
     }
   }
 
