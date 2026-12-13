@@ -5,7 +5,6 @@ import { arpeggio, BEATS_PER_BAR, Composer, drumBeats, layerGains, midiToFreq, t
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
 import { Sfx } from './sfx';
-import type { Style } from './style';
 
 const VOLUME = 0.55;
 /** Up to 12 ms early or late and up to 20 % softer per note, so melody and bass don't sound quantised. */
@@ -29,8 +28,6 @@ export class Music {
   private wet!: GainNode;
   private noise!: AudioBuffer;
   private droneGain!: GainNode;
-  /** Called with every bar as it is scheduled, for the music lab to show what is playing. */
-  onBar: ((bar: Bar, intensity: number) => void) | null = null;
   private nextBarTime = 0;
   /** Seeded per session, so each game gets its own motifs. */
   private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
@@ -86,23 +83,13 @@ export class Music {
     return this.settings.sfxMuted || this.settings.sfx === 0 ? null : this.sfx;
   }
 
-  /** Changes the direction of the soundtrack from the next bar. */
-  setStyle(style: Style): void {
-    this.composer.setStyle(style);
-  }
-
-  /** A wave was cleared: the next bar leads home. */
-  resolve(): void {
-    this.composer.resolve();
-  }
-
   /** The champions alive right now, whose leitmotifs join the melody. */
   setChampions(ids: readonly ChampionId[]): void {
     this.composer.setChampions(ids);
   }
 
   effect(e: GameEffect, grid: Pick<Grid, 'x' | 'y'>): void {
-    if (e.type === 'waveCleared') this.resolve();
+    if (e.type === 'waveCleared') this.composer.resolve();
     this.sounds()?.effect(e, grid);
   }
 
@@ -127,7 +114,6 @@ export class Music {
       const beat = bar.style.beat * (1 - bar.style.rush * this.intensity);
       this.droneGain.gain.setTargetAtTime(bar.drone ? bar.style.drone : 0, this.nextBarTime, 2);
       this.playBar(bar, this.nextBarTime, this.intensity, beat);
-      this.onBar?.(bar, this.intensity);
       this.nextBarTime += beat * BEATS_PER_BAR;
     }
   }

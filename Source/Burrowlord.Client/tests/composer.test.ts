@@ -41,13 +41,11 @@ describe('note and voicing', () => {
 
 describe('makeMotif', () => {
   it('opens on the downbeat and stays within its two bars', () => {
-    for (const shape of ['lyrical', 'scattered'] as const) {
-      for (let seed = 0; seed < 30; seed++) {
-        const motif = makeMotif(createRng(seed), shape);
-        expect(motif[0].beat).toBe(0);
-        expect(motif.length).toBeGreaterThanOrEqual(3);
-        for (const n of motif) expect(n.beat).toBeLessThan(BEATS_PER_BAR * MOTIF_BARS);
-      }
+    for (let seed = 0; seed < 30; seed++) {
+      const motif = makeMotif(createRng(seed));
+      expect(motif[0].beat).toBe(0);
+      expect(motif.length).toBeGreaterThanOrEqual(3);
+      for (const n of motif) expect(n.beat).toBeLessThan(BEATS_PER_BAR * MOTIF_BARS);
     }
   });
 
@@ -124,11 +122,7 @@ describe('Composer', () => {
     expect(new Set(bars(7, 8 * 40).map((b) => b.accompaniment.length)).size, 'every pattern turns up').toBe(ACCOMPANIMENTS.length);
   });
 
-  it('follows a style without a left hand and with its own leads', () => {
-    for (const bar of bars(2, 8 * 20, () => 0, STYLES.before)) {
-      expect(bar.accompaniment).toEqual([]);
-      expect(STYLES.before.leads).toContain(bar.lead);
-    }
+  it("follows a style's own leads", () => {
     for (const bar of bars(2, 8 * 20, () => 0, STYLES.musicbox)) expect(bar.lead).toBe('bell');
   });
 

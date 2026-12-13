@@ -48,8 +48,8 @@ export interface Note {
 }
 
 /** The instrument carrying the melody; the style's main lead is now and then relieved by another so the motif keeps sounding fresh. */
-export type Lead = 'piano' | 'pluck' | 'bell' | 'flute';
-export const LEADS: readonly Lead[] = ['piano', 'pluck', 'bell', 'flute'];
+export type Lead = 'piano' | 'bell' | 'flute';
+export const LEADS: readonly Lead[] = ['piano', 'bell', 'flute'];
 const OTHER_LEAD = 0.35;
 
 /** How the bass moves under a bar: one held root, root and fifth, a bouncing octave, or walking up the chord towards the next one. */
@@ -189,9 +189,8 @@ const RHYTHMS: [number, number][][] = [
   [[0, 6], [6, 2], [8, 4], [12, 4]],
 ];
 
-/** A short idea that opens on a chord tone on the downbeat. A lyrical one rises once and then mostly falls by step, like a sung phrase sighing back down; a scattered one puts three to five notes on random beats. */
-export function makeMotif(rng: Rng, shape: Style['motif'] = 'lyrical'): MotifNote[] {
-  if (shape === 'scattered') return scatteredMotif(rng);
+/** A lyrical idea that opens on a chord tone on the downbeat, rises once and then mostly falls by step, like a sung phrase sighing back down. */
+export function makeMotif(rng: Rng): MotifNote[] {
   let step = pick(rng, [0, 2, 4]);
   return pick(rng, RHYTHMS).map(([beat, length], i) => {
     if (i === 1) step += pick(rng, [-1, 1, 2, 3]);
@@ -200,26 +199,13 @@ export function makeMotif(rng: Rng, shape: Style['motif'] = 'lyrical'): MotifNot
   });
 }
 
-function scatteredMotif(rng: Rng): MotifNote[] {
-  const count = 3 + Math.floor(rng() * 3);
-  const beats = new Set([0]);
-  while (beats.size < count) beats.add(Math.floor(rng() * BEATS_PER_BAR * MOTIF_BARS));
-  let step = pick(rng, [0, 2, 4]);
-  return [...beats]
-    .sort((a, b) => a - b)
-    .map((beat, i) => {
-      if (i > 0) step += pick(rng, [-2, -1, -1, 1, 1, 2]);
-      return { beat, step, length: 1 + Math.floor(rng() * 2) };
-    });
-}
-
 /** Ways to restate a motif so it is recognisably the same idea without repeating verbatim. */
-const VARIATIONS: ((m: MotifNote[], rng: Rng, shape: Style['motif']) => MotifNote[])[] = [
+const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
   (m) => m,
   (m) => m.map((n) => ({ ...n, step: n.step + 2 })),
   (m) => m.map((n) => ({ ...n, step: 2 * m[0].step - n.step })),
   (m, rng) => m.filter((_, i) => i === 0 || rng() < 0.7),
-  (m, rng, shape) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...makeMotif(rng, shape).filter((n) => n.beat >= BEATS_PER_BAR)],
+  (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...makeMotif(rng).filter((n) => n.beat >= BEATS_PER_BAR)],
 ];
 
 /** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
@@ -302,34 +288,28 @@ export class Composer {
   private phrases = 0;
   private heralded = 0;
   private section: SectionName = 'theme';
-  private lead!: Lead;
+  private lead: Lead;
   private bassPattern: BassPattern = 'held';
-  private accompaniment!: Accompaniment | null;
+  private accompaniment: Accompaniment;
   private motif: MotifNote[];
   private phrase: MotifNote[] = [];
   private champions: ChampionId[] = [];
   private cadence = false;
   private drone = false;
   private drums: DrumStyle = 'war';
-  private parts!: Style[];
+  private readonly parts: Style[];
   private part = 0;
-  private style!: Style;
+  private style: Style;
 
   constructor(
     private readonly rng: Rng,
     style: Style = DEFAULT_STYLE,
   ) {
-    this.motif = makeMotif(rng, style.motif);
-    this.setStyle(style);
-  }
-
-  /** Switches to the style's instruments from the next bar; its motif shape comes with the next fresh motif. */
-  setStyle(style: Style): void {
+    this.motif = makeMotif(rng);
     this.parts = style.parts ?? [style];
-    this.part = 0;
     this.style = this.parts[0];
     this.lead = this.style.leads[0];
-    this.accompaniment = this.style.accompaniments[0] ?? null;
+    this.accompaniment = this.style.accompaniments[0];
   }
 
   /** The champions alive right now; a newly arrived one is announced with its leitmotif from the next phrase, at most a bar away. */
@@ -357,7 +337,7 @@ export class Composer {
     if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
     const next = progression[(this.inSection + 1) % progression.length];
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: this.accompaniment ? brokenChord(this.accompaniment, root) : [], drone: this.drone, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root), drone: this.drone, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -367,7 +347,7 @@ export class Composer {
     this.cadence = false;
     const root = DOMINANT;
     const chord = voicing(root);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: this.accompaniment ? brokenChord('rolled', root) : [], drone: this.drone, drums: this.drums, melody: this.render(CADENCE, 0, root) };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), drone: this.drone, drums: this.drums, melody: this.render(CADENCE, 0, root) };
     this.enterSection('theme');
     return bar;
   }
@@ -381,7 +361,7 @@ export class Composer {
 
   private enterSection(name: SectionName): void {
     // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
-    if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng, this.style.motif);
+    if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
     this.section = name;
     this.inSection = 0;
     this.part = (this.part + 1) % this.parts.length;
@@ -393,14 +373,14 @@ export class Composer {
     this.drone = name === 'hollow' || name === 'pedal' || this.rng() < DRONE_CHANCE;
     this.drums = pick(this.rng, DRUM_STYLES.filter((d) => d !== this.drums));
     const patterns = this.style.accompaniments;
-    this.accompaniment = patterns.length === 0 ? null : name === 'hollow' && patterns.includes('rolled') ? 'rolled' : pick(this.rng, patterns);
+    this.accompaniment = name === 'hollow' && patterns.includes('rolled') ? 'rolled' : pick(this.rng, patterns);
   }
 
   private nextPhrase(density: Section['melody']): MotifNote[] {
     // Leitmotifs play whole and unvaried even in quiet sections, since recognising them is the point; several champions take turns.
     if (this.champions.length > 0 && this.phrases++ % 2 === 0) return LEITMOTIFS[this.champions[this.heralded++ % this.champions.length]];
     if (density === 'none') return [];
-    const line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng, this.style.motif);
+    const line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
     return density === 'sparse' ? line.filter((_, i) => i % 2 === 0) : line;
   }
 
