@@ -510,6 +510,8 @@ export const en = {
       ['<kbd>Space</kbd> · <kbd>H</kbd>', 'pause · goals and help'],
     ],
     begin: 'Begin',
+    continueRun: (seed: number, wave: number): string => `Continue run · map #${seed} · wave ${wave}`,
+    newRun: 'New run',
     unpowered: (n: number): string => `${n} unpowered`,
     cut: (n: number): string => `${n} cut`,
     idle: (n: number): string => `${n} idle`,

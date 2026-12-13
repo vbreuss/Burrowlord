@@ -103,6 +103,8 @@ export class Input {
   menuOpen = false;
   /** The card that starts each run: the game waits behind it until the player begins. */
   introOpen = true;
+  /** What Enter does on that card: begin, or continue a saved run when there is one, so a habitual Enter never discards it. */
+  introPrimary: () => void = () => (this.introOpen = false);
 
   constructor(
     private readonly renderer: GameRenderer,
@@ -469,7 +471,7 @@ export class Input {
     const game = this.getGame();
     if (game.status !== 'playing') return;
     if (this.introOpen) {
-      if (e.code === 'Enter' || e.code === 'NumpadEnter') this.introOpen = false;
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') this.introPrimary();
       return;
     }
     if (e.code === 'Escape') {
