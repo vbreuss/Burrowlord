@@ -815,7 +815,6 @@ export const en = {
     lastWaveText: 'No more waves are coming. Beat the heroes still on their way and the dungeon is yours.',
     wave: (n: number | string): string => `Wave ${n}`,
     tougher: (pct: number): string => `Heroes have +${pct}% HP.`,
-    followArrows: (core: string): string => `They follow the red arrows to your ${core}.`,
     callTitle: 'Call the wave now',
     callText: (gold: number): string =>
       `Send the next wave at once, on top of any heroes still marching, and get ${gold} gold for every hero of the latest wave still alive on the map. Nothing during the break between waves.`,

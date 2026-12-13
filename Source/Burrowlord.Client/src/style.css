@@ -431,6 +431,16 @@ kbd {
   font-size: 13px;
 }
 
+/* Bridges the gap to the status bar, so the pointer can move from the wave into the panel without closing it. */
+#scout::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 12px;
+}
+
 /* Stops above the hub (372 px high, 8 px from the bottom); a champion wave scrolls its heroes instead. */
 #scout [data-el='scoutBody'] {
   min-height: 0;
@@ -1539,18 +1549,6 @@ button {
   }
 }
 
-#status .timer:empty {
-  display: none;
-}
-
-#status .timer {
-  padding-left: 12px;
-  min-width: 3.2em;
-  border-left: 1px solid #8a6a4066;
-  font-size: 16px;
-  color: #ffd890;
-  font-variant-numeric: tabular-nums;
-}
 
 /* ---- Bone & Soulfire: top bars, hub and its panels ---- */
 
