@@ -134,11 +134,11 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
  */
 export const CHAMPION_ORDER: ChampionId[] = ['elune', 'stormcaller', 'kestrel', 'warden', 'aldric', 'beastmaster', 'shadow'];
 
-/** What each difficulty scales: the strength every wave is sized to, how fast heroes come to hit harder, and the resources a run starts with. */
-export const DIFFICULTY: Record<Difficulty, { waves: number; heroDamage: number; resources: number }> = {
-  easy: { waves: 0.75, heroDamage: 0.75, resources: 1.5 },
-  medium: { waves: 1, heroDamage: 1, resources: 1 },
-  hard: { waves: 1.35, heroDamage: 1.25, resources: 0.75 },
+/** What each difficulty scales: every hero's HP (the waves bring the same heroes on every level), how fast heroes come to hit harder, and the resources a run starts with. */
+export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number; resources: number }> = {
+  easy: { heroHp: 0.75, heroDamage: 0.75, resources: 1.5 },
+  medium: { heroHp: 1, heroDamage: 1, resources: 1 },
+  hard: { heroHp: 1.35, heroDamage: 1.25, resources: 0.75 },
 };
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */

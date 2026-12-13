@@ -694,9 +694,9 @@ export const de: Strings = {
     begin: 'Los geht’s',
     difficulty: 'Schwierigkeit',
     difficulties: {
-      easy: { name: 'Leicht', text: `Wellen ${percent(1 - DIFFICULTY.easy.waves)} % schwächer, Helden werden langsamer stärker, ${percent(DIFFICULTY.easy.resources - 1)} % mehr zum Start. Zum Kennenlernen des Spiels.` },
+      easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr. Zum Kennenlernen des Spiels.` },
       medium: { name: 'Mittel', text: 'Wellen und Start so, wie das Spiel abgestimmt ist.' },
-      hard: { name: 'Schwer', text: `Wellen ${percent(DIFFICULTY.hard.waves - 1)} % stärker, Helden werden schneller stärker, ${percent(1 - DIFFICULTY.hard.resources)} % weniger zum Start.` },
+      hard: { name: 'Schwer', text: `Helden haben ${percent(DIFFICULTY.hard.heroHp - 1)} % mehr LP und schlagen schneller härter zu, und du startest mit ${percent(1 - DIFFICULTY.hard.resources)} % weniger.` },
     },
     howTitle: 'So funktioniert’s',
     how: [
@@ -931,7 +931,7 @@ export const de: Strings = {
     upgradeFirst: 'Zuerst ausbauen',
 
     wave: (n) => `Welle ${n}`,
-    tougher: (pct) => `Helden haben +${pct} % LP.`,
+    tougher: (pct) => `Helden haben ${pct > 0 ? '+' : '−'}${Math.abs(pct)} % LP.`,
     callTitle: 'Welle jetzt rufen',
     callText: (gold) =>
       `Schicke die nächste Welle sofort los, zusätzlich zu allen Helden, die noch unterwegs sind, und erhalte ${gold} Gold für jeden lebenden Helden der letzten Welle auf der Karte. In der Pause zwischen den Wellen gibt es nichts.`,

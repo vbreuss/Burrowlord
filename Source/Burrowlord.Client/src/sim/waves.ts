@@ -66,9 +66,9 @@ export function waveBudget(n: number): number {
   return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
 }
 
-/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`), scaled by the difficulty. */
-export function waveTarget(n: number, difficulty: Difficulty = 'medium'): number {
-  return DIFFICULTY[difficulty].waves * CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
+/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`). */
+export function waveTarget(n: number): number {
+  return CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
 }
 
 /**
@@ -83,7 +83,7 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const armor = (modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + champions.reduce((s, c) => s + (CHAMPIONS[c].buff.status === 'bulwark' ? CHAMPIONS[c].buff.strength : 0), 0);
   const absorb = modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0;
   const strength = (kind: UnitKind, mul = 1) => (UNIT_STATS[kind].hp * hpMul * mul * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + absorb;
-  let rest = waveTarget(n, difficulty) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
+  let rest = waveTarget(n) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
   const thieves = n >= CONFIG.thievesFrom ? 1 + Math.floor((n - CONFIG.thievesFrom) / 5) : 0;
   rest -= thieves * strength('thief');
   const groups = new Map<UnitKind, number>();
@@ -100,7 +100,7 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   if (n >= 2) add('archer', Math.min(Math.floor((waveBudget(n) - themed * theme.cost) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
   add('squire', Math.floor(rest / strength('squire')));
   add('thief', thieves);
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul, champions, modifiers };
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMul * DIFFICULTY[difficulty].heroHp, champions, modifiers };
 }
 
 /** How many champions of `CHAMPION_ORDER` wave `n` brings. */
@@ -117,10 +117,10 @@ function championsFor(n: number): ChampionId[] {
 }
 
 /** Heroes the first `waves` waves send, champions included. */
-export function heroesSent(waves: number, difficulty: Difficulty = 'medium'): number {
+export function heroesSent(waves: number): number {
   let n = 0;
   for (let k = 1; k <= waves; k++) {
-    const wave = waveFor(k, difficulty);
+    const wave = waveFor(k);
     n += wave.champions.length + wave.groups.reduce((s, g) => s + g.count, 0);
   }
   return n;

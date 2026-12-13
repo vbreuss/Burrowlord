@@ -90,8 +90,19 @@ describe('difficulty', () => {
     for (const d of DIFFICULTIES)
       for (let n = 2; n <= 80; n++) {
         expect(effectiveHp(n, d), `${d}, wave ${n}`).toBeGreaterThan(effectiveHp(n - 1, d));
-        expect(effectiveHp(n, d) / effectiveHp(n - 1, d), `${d}, wave ${n}`).toBeLessThanOrEqual(1.5);
+        expect(effectiveHp(n, d) / effectiveHp(n - 1, d), `${d}, wave ${n}`).toBeLessThanOrEqual(1.4);
       }
+  });
+
+  it('brings the same heroes on every level, only with less or more HP', () => {
+    for (let n = 1; n <= 80; n++) {
+      const medium = waveFor(n);
+      for (const d of DIFFICULTIES) {
+        const wave = waveFor(n, d);
+        expect({ ...wave, hpMul: 0 }, `${d}, wave ${n}`).toEqual({ ...medium, hpMul: 0 });
+        expect(wave.hpMul).toBeCloseTo(medium.hpMul * DIFFICULTY[d].heroHp);
+      }
+    }
   });
 
   it('makes every wave weaker on Easy and stronger on Hard than on Medium', () => {
@@ -130,6 +141,7 @@ describe('difficulty', () => {
     run(g, CONFIG.waveSpawnInterval * 20);
     const raiders = g.heroes().filter((h) => h.stance === 'aggressive');
     for (const group of waveFor(1, 'hard').groups) expect(raiders.filter((h) => h.kind === group.kind).length).toBe(group.count);
+    expect(raiders.every((h) => h.maxHp === Math.round(UNIT_STATS[h.kind].hp * waveFor(1, 'hard').hpMul))).toBe(true);
   });
 });
 

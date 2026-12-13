@@ -743,9 +743,9 @@ export const en = {
     begin: 'Begin',
     difficulty: 'Difficulty',
     difficulties: {
-      easy: { name: 'Easy', text: `Waves ${percent(1 - DIFFICULTY.easy.waves)}% weaker, heroes slower to hit harder, ${percent(DIFFICULTY.easy.resources - 1)}% more to start with. For learning the game.` },
+      easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more. For learning the game.` },
       medium: { name: 'Medium', text: 'The waves and the start as the game is balanced.' },
-      hard: { name: 'Hard', text: `Waves ${percent(DIFFICULTY.hard.waves - 1)}% stronger, heroes quicker to hit harder, ${percent(1 - DIFFICULTY.hard.resources)}% less to start with.` },
+      hard: { name: 'Hard', text: `Heroes have ${percent(DIFFICULTY.hard.heroHp - 1)}% more HP and are quicker to hit harder, and you start with ${percent(1 - DIFFICULTY.hard.resources)}% less.` },
     },
     howTitle: 'How it works',
     how: [
@@ -974,7 +974,7 @@ export const en = {
     upgradeFirst: 'Upgrade it first',
 
     wave: (n: number | string): string => `Wave ${n}`,
-    tougher: (pct: number): string => `Heroes have +${pct}% HP.`,
+    tougher: (pct: number): string => `Heroes have ${pct > 0 ? '+' : '−'}${Math.abs(pct)}% HP.`,
     callTitle: 'Call the wave now',
     callText: (gold: number): string =>
       `Send the next wave at once, on top of any heroes still marching, and get ${gold} gold for every hero of the latest wave still alive on the map. Nothing during the break between waves.`,

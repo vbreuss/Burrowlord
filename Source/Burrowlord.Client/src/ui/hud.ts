@@ -1040,7 +1040,7 @@ export class Hud {
     const stolen = s.escapes.length + s.shardsRecovered;
     row(tx.shards, `${s.shardsRecovered} / ${stolen}`, groove('amber', fill(s.shardsRecovered, stolen)));
     const slain = Object.values(s.kills).reduce((a, b) => a + b, 0);
-    const sent = heroesSent(game.waves?.sent ?? 0, game.level());
+    const sent = heroesSent(game.waves?.sent ?? 0);
     row(tx.slain, `${slain} / ${sent}`, groove('ember', fill(slain, sent)));
     note(topKills(s, 3).map(([kind, n]) => `${t().units[kind].name} ${n}`).join(' · '));
     row(tx.spells, game.spellsCast);
@@ -1662,7 +1662,8 @@ export class Hud {
     const chips = [...next.modifiers.map(modifierChip), ...next.groups.filter((g) => heroTraits(g.kind).length).map((g) => heroChip(g.kind))];
     const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
     const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${warningText(game, next, x)}</div>`).join('');
-    const tough = next.hpMul > 1 ? `<div class="counter">${tx.tougher(Math.round((next.hpMul - 1) * 100))}</div>` : '';
+    const hp = Math.round((next.hpMul - 1) * 100);
+    const tough = hp !== 0 ? `<div class="counter">${tx.tougher(hp)}</div>` : '';
     setHtml(this.el.scoutBody, `${mods}${warnings}${tough}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
   }
 
