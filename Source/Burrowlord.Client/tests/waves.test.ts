@@ -83,6 +83,13 @@ describe('wave plan', () => {
     expect(effectiveHp(60) - effectiveHp(50)).toBeGreaterThan(effectiveHp(50) - effectiveHp(40));
     expect(effectiveHp(100) / effectiveHp(90)).toBeGreaterThan(1.5);
   });
+
+  it('never sends flyers that could tear out half the Core in the first 30 waves, since early towers barely reach the air', () => {
+    for (let n = 1; n <= 30; n++) {
+      const flyerBreach = waveFor(n).groups.filter((g) => UNIT_STATS[g.kind].flying).reduce((s, g) => s + g.count * (UNIT_STATS[g.kind].breach ?? 0), 0);
+      expect(flyerBreach, `wave ${n}`).toBeLessThan(50);
+    }
+  });
 });
 
 describe('difficulty', () => {
