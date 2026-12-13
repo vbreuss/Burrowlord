@@ -717,14 +717,13 @@ button {
 #mapframe {
   pointer-events: auto;
   padding: 6px;
-  border-radius: 50%;
   line-height: 0;
 }
 
 #minimap {
   width: 150px;
   height: 150px;
-  border-radius: 50%;
+  border-radius: 4px;
   cursor: pointer;
 }
 
