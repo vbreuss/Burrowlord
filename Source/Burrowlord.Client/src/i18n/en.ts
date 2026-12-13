@@ -1,6 +1,6 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
-import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
 export interface BuildingText {
   name: string;
@@ -268,6 +268,8 @@ const modifiers: Record<WaveModifier, { name: string; text: string }> = {
   unslowable: { name: 'Unslowable', text: 'Heroes ignore every slow. Roots still hold them.' },
   regenerating: { name: 'Regenerating', text: `Heroes heal ${Math.round(CONFIG.regeneratingRate * 100)}% of their max HP every second, except while carrying a shard.` },
   hasted: { name: 'Hasted', text: `Heroes march ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)}% faster.` },
+  shielded: { name: 'Shielded', text: `A shield absorbs the first ${CONFIG.shieldedAbsorb} damage each hero takes.` },
+  purified: { name: 'Purified', text: 'Heroes are immune to poison. Poison hits still deal their damage.' },
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
@@ -338,6 +340,7 @@ const objectives: Record<ObjectiveId, string> = {
 export const en = {
   eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
   resisted: 'Resisted',
+  immune: 'Immune',
   buffBroken: 'Buff broken!',
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
@@ -699,6 +702,10 @@ export const en = {
       tunneller: 'Tunneler',
       groups: 'Groups',
     },
+    immunities: { poison: 'poison', stun: 'stun', root: 'root', fire: 'fire', ground: 'ground effects while flying', fear: 'fear' } as Partial<Record<Immunity, string>>,
+    elements: { fire: 'fire', poison: 'poison', lightning: 'lightning' },
+    immuneTo: (what: string): string => `Immune to ${what}`,
+    weakTo: (element: string, mul: number): string => `takes ${mul}× ${element} damage`,
     counters: {
       strong: 'Strong vs',
       weak: 'Weak vs',

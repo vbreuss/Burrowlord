@@ -8,10 +8,11 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
-import { hasStatus } from '../sim/status';
+import { hasStatus, immunities } from '../sim/status';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
+import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Effects, type BurstOptions } from './effects';
 import {
@@ -86,6 +87,9 @@ const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a
 const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
 const DAMAGE_COLORS: Record<DamageKind, number> = { physical: 0xffe0a0, magic: 0xd090ff };
 const RESISTED_TEXT = '#a0a8b8';
+const IMMUNE_TEXT = '#f0e6a0';
+/** Seconds before the same hero shows Immune again, so standing in burning ground does not flood the screen. */
+const IMMUNE_TEXT_EVERY = 1;
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
@@ -124,7 +128,7 @@ const CROWD_GEOMETRY = (() => {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 })();
 const CROWD_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff };
+const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff, shielded: 0xf0e6a0, purified: 0x80f0a0 };
 const MODIFIER_MATERIALS = Object.fromEntries(
   WAVE_MODIFIERS.map((m) => [m, new THREE.MeshBasicMaterial({ color: MODIFIER_COLORS[m], transparent: true, opacity: 0.55, depthWrite: false })]),
 ) as Record<WaveModifier, THREE.MeshBasicMaterial>;
@@ -185,6 +189,8 @@ interface UnitView {
   fear: THREE.Sprite;
   /** One sigil per champion buff the hero carries. */
   buffs: Record<ChampionBuff, THREE.Sprite>;
+  /** A struck-through status icon beside the health bar for each immunity the hero can have. */
+  immune: Map<IconName, THREE.Sprite>;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -378,6 +384,8 @@ export class GameRenderer {
   /** When each building's pop began, by building id. */
   private readonly pops = new Map<number, number>();
   private hitBursts = 0;
+  /** When each hero last showed Immune, by unit id. */
+  private readonly immuneShown = new Map<number, number>();
   /** Camera shake strength 0..1. */
   private trauma = 0;
   private readonly flare = new THREE.PointLight(0xff9050, 0, 10, 1.6);
@@ -974,7 +982,14 @@ export class GameRenderer {
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
       }
+      case 'immune': {
+        if (this.elapsed - (this.immuneShown.get(e.target) ?? -Infinity) < IMMUNE_TEXT_EVERY) return;
+        this.immuneShown.set(e.target, this.elapsed);
+        this.effects.floatText(t().immune, IMMUNE_TEXT, e.x, 1.7, e.y);
+        return;
+      }
       case 'death': {
+        this.immuneShown.delete(e.id);
         const view = this.unitViews.get(e.id) ?? this.buildingViews.get(e.id);
         if (view) {
           this.unflash(view.model.root);
@@ -1357,6 +1372,10 @@ export class GameRenderer {
       view.mark.visible = hasStatus(u, 'mark');
       view.fear.visible = hasStatus(u, 'fear');
       for (const kind of CHAMPION_BUFFS) view.buffs[kind].visible = hasStatus(u, kind);
+      if (view.immune.size) {
+        const now = immunityIcons(immunities(u));
+        for (const [kind, s] of view.immune) s.visible = now.includes(kind);
+      }
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1470,6 +1489,16 @@ export class GameRenderer {
       return s;
     });
     group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, bulwark, mending, swift);
+    const possible = immunityIcons([...(UNIT_STATS[u.kind].immune ?? []), ...(u.modifiers?.includes('purified') ? (['poison'] as const) : [])]);
+    const immune = new Map(possible.map((kind, k) => {
+      const s = new THREE.Sprite(this.effects.immuneMaterial(kind));
+      s.renderOrder = 12;
+      s.scale.setScalar(0.22);
+      s.position.set(0.48 + k * 0.24, bar.group.position.y, 0);
+      s.raycast = () => {};
+      group.add(s);
+      return [kind, s] as const;
+    }));
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1485,6 +1514,6 @@ export class GameRenderer {
     fear.position.set(0.35, poison.position.y, 0);
     acid.position.y = poison.position.y + 0.35;
     [bulwark, mending, swift].forEach((s, k) => s.position.set((k - 1) * 0.3, acid.position.y + 0.35, 0));
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs: { bulwark, mending, swift }, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs: { bulwark, mending, swift }, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

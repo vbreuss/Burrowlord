@@ -47,7 +47,7 @@ describe('poison', () => {
     const mortar = plagueMortar(g);
     mortar.cooldown = 99;
     g.addBuilding('spore', 20, 8, true).hp = 1e6;
-    const u = hero(g, 20, 8, 'paladin');
+    const u = hero(g, 20, 8, 'knight');
     g.step(0.05);
     expect(stacks(u), 'the Spore Pod adds its stacks').toBe(BUILDINGS.spore.trap!.poison);
     run(g, 2);
@@ -62,13 +62,13 @@ describe('poison', () => {
   it('deals 4 damage a second per stack past armor and ward, then wears off after 6 s without a new stack', () => {
     const g = game();
     const knight = hero(g, 14, 8, 'knight');
-    const paladin = hero(g, 14, 12, 'paladin');
-    paladin.modifiers = ['warded'];
-    for (const u of [knight, paladin]) poisonOf(u, 3);
+    const warded = hero(g, 14, 12, 'squire');
+    warded.modifiers = ['warded'];
+    for (const u of [knight, warded]) poisonOf(u, 3);
     const exactStep = 1 / 16;
     run(g, 1, exactStep);
     expect(knight.maxHp - knight.hp, 'armor 7 soaks none of it').toBeCloseTo(3 * CONFIG.poisonDps);
-    expect(paladin.maxHp - paladin.hp, 'ward soaks none of it').toBeCloseTo(3 * CONFIG.poisonDps);
+    expect(warded.maxHp - warded.hp, 'ward soaks none of it').toBeCloseTo(3 * CONFIG.poisonDps);
     run(g, CONFIG.poisonDuration, exactStep);
     expect(hasStatus(knight, 'poison')).toBe(false);
     expect(knight.maxHp - knight.hp, 'six seconds of three stacks, then nothing').toBeCloseTo(3 * CONFIG.poisonDps * CONFIG.poisonDuration);
@@ -213,7 +213,7 @@ describe('Spore Pod', () => {
     const g = game();
     const pod = g.addBuilding('spore', 16, 8, true);
     pod.hp = 1e6;
-    const u = hero(g, 16, 8, 'paladin');
+    const u = hero(g, 16, 8, 'knight');
     g.step(0.05);
     run(g, CONFIG.poisonDuration + 0.5);
     expect(stacks(u), 'the first cloud has worn off').toBe(0);

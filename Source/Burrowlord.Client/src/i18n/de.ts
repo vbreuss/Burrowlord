@@ -45,6 +45,7 @@ const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist ersch
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
   resisted: 'Abgewehrt',
+  immune: 'Immun',
   buffBroken: 'Stärkung gebrochen!',
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
@@ -270,6 +271,8 @@ export const de: Strings = {
     unslowable: { name: 'Unaufhaltsam', text: 'Helden ignorieren jede Verlangsamung. Wurzeln halten sie trotzdem fest.' },
     regenerating: { name: 'Regenerierend', text: `Helden heilen jede Sekunde ${Math.round(CONFIG.regeneratingRate * 100)} % ihrer maximalen LP, außer während sie einen Splitter tragen.` },
     hasted: { name: 'Beschleunigt', text: `Helden marschieren ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)} % schneller.` },
+    shielded: { name: 'Beschirmt', text: `Ein Schild fängt die ersten ${CONFIG.shieldedAbsorb} Schaden jedes Helden ab.` },
+    purified: { name: 'Geläutert', text: 'Helden sind immun gegen Gift. Gifttreffer richten ihren Schaden trotzdem an.' },
   },
   techs: {
     era2: { name: 'Flammenerwachen', text: 'Dein Kern wächst zum Flammenkern heran. Schaltet das Archiv, die Schmiede, das Düstertotem, den Geysirturm, den Schemen, den Hexer und Turmausbauten frei' },
@@ -667,6 +670,10 @@ export const de: Strings = {
       tunneller: 'Tunnelgräber',
       groups: 'Gruppen',
     },
+    immunities: { poison: 'Gift', stun: 'Betäubung', root: 'Wurzeln', fire: 'Feuer', ground: 'Bodeneffekte im Flug', fear: 'Furcht' },
+    elements: { fire: 'Feuer', poison: 'Gift', lightning: 'Blitz' },
+    immuneTo: (what) => `Immun gegen ${what}`,
+    weakTo: (element, mul) => `nimmt ${mul}× ${element}schaden`,
     counters: {
       strong: 'Stark gegen',
       weak: 'Schwach gegen',

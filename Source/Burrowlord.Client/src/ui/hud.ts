@@ -15,7 +15,7 @@ import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, ty
 import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
-import { icon } from './icons';
+import { crossedIcon, icon, immunityIcons } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone } from './health';
 import { Minimap } from './minimap';
@@ -166,14 +166,20 @@ function attackTraits(a: TowerAttack): string[] {
   ].filter(Boolean);
 }
 
-/** A hero kind's traits with their names; armor and ward carry their values. */
+/** A hero kind's traits with their names, then its immunity and weakness; armor and ward carry their values. */
 function traitList(kind: UnitKind): string {
   const s = UNIT_STATS[kind];
-  const names = t().hud.heroTraits;
+  const tx = t().hud;
   const value = (tr: HeroTrait) => (tr === 'armored' ? ` ${s.armor}` : tr === 'warded' ? ` ${Math.round(s.ward! * 100)}%` : '');
-  return heroTraits(kind)
-    .map((tr) => `${TRAIT_ICON[tr]} ${names[tr]}${value(tr)}`)
-    .join(' · ');
+  const traits = heroTraits(kind).map((tr) => `${TRAIT_ICON[tr]} ${tx.heroTraits[tr]}${value(tr)}`);
+  if (s.immune?.length) traits.push(`${immunityMark(kind)} ${tx.immuneTo(s.immune.map((i) => tx.immunities[i] ?? i).join(', '))}`);
+  if (s.weak?.length) traits.push(tx.weakTo(s.weak.map((e) => tx.elements[e]).join(', '), CONFIG.weaknessMul));
+  return traits.join(' · ');
+}
+
+/** The hero kind's immunities as their status icons struck through, or nothing. */
+function immunityMark(kind: UnitKind): string {
+  return immunityIcons(UNIT_STATS[kind].immune ?? []).map(crossedIcon).join('');
 }
 
 function heroChip(kind: UnitKind): string {
@@ -1344,7 +1350,7 @@ export class Hud {
     const heroes = next.groups
       .map((g) => {
         const breach = g.kind === notable && UNIT_STATS[g.kind].breach ? ` · ${icon('core')}-${UNIT_STATS[g.kind].breach}` : '';
-        return `<div class="hero${g.kind === notable ? ' notable' : ''}"><span class="round tiny">${UNIT_ICON[g.kind]}</span>${t().units[g.kind].name}<span class="c">×${g.count}${breach}</span></div>`;
+        return `<div class="hero${g.kind === notable ? ' notable' : ''}"><span class="round tiny">${UNIT_ICON[g.kind]}</span>${t().units[g.kind].name}${UNIT_STATS[g.kind].immune?.length ? ` <span data-tip="hero:${g.kind}">${immunityMark(g.kind)}</span>` : ''}<span class="c">×${g.count}${breach}</span></div>`;
       })
       .join('');
     const banner = next.champions

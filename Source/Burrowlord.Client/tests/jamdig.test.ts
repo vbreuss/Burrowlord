@@ -61,7 +61,7 @@ function raiders(g: Game, kinds: UnitKind[], tile = g.raidRoute()[0]): Unit[] {
 /** A rooted Ram fills the corridor tile at BLOCK_X; the heroes start right behind it. */
 function jam(g: Game, kinds: UnitKind[]): { ram: Unit; heroes: Unit[] } {
   const [ram] = raiders(g, ['ram'], g.grid.idx(BLOCK_X, MID));
-  applyStatus(ram, 'root', 1e6);
+  applyStatus(ram, 'root', 1e6, 1, true);
   return { ram, heroes: raiders(g, kinds, g.grid.idx(BLOCK_X - 1, MID)) };
 }
 
@@ -178,7 +178,7 @@ describe('jammed heroes dig the narrow way wider', () => {
     const outcome = (side: string) => {
       const g = neck(side);
       const [ram] = raiders(g, ['ram'], g.grid.idx(NECK_X + 2, MID));
-      applyStatus(ram, 'root', 1e6);
+      applyStatus(ram, 'root', 1e6, 1, true);
       const first = raiders(g, Array.from({ length: 20 }, () => 'squire'));
       run(g, 15);
       ram.dead = true;
