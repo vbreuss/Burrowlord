@@ -26,6 +26,7 @@ const poisonRule = `Each stack deals ${CONFIG.poisonDps} damage a second past ar
 const volley = BUILDINGS.bonetower.branches![1].attack;
 const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
+const mudBoost = BUILDINGS.mortar.terrainBoost!;
 const pit = BUILDINGS.pitfall.trap!.pit!;
 const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
@@ -98,7 +99,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   mortar: {
     name: 'Spore Mortar',
-    text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it.`,
+    text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it. Next to mud its spores spread ${mudBoost.splash} tile wider and poison with ${mudBoost.poison} more stack.`,
     upgrades: ['Heavy Mortar'],
     branches: [
       {
@@ -122,7 +123,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   geyser: {
     name: 'Geyser Tower',
-    text: `Must stand next to water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
+    text: `Must stand on water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
     upgrades: ['Great Geyser'],
     branches: [
       { name: 'Steam Vent', mastery: `Heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
@@ -131,7 +132,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   magma: {
     name: 'Magma Cannon',
-    text: `Must stand next to lava. Fires molten shells into groups and sets every hero hit on fire: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight, so it is strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.`,
+    text: `Must stand on lava, with open ground beside it for the Diglings who build it. Fires molten shells into groups and sets every hero hit on fire: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight, so it is strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.`,
     upgrades: ['Magma Battery'],
     branches: [
       { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
@@ -140,7 +141,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   prism: {
     name: 'Prism Tower',
-    text: `Must stand next to a crystal vein. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
+    text: `Must stand on crystal floor, which a crystal vein leaves behind once it is dug out. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
     upgrades: ['Focused Prism'],
     branches: [
       { name: 'Refractor', mastery: `Blinds every hero it hits for ${masteredAttack('prism', 0).blind}s.`, text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes, leaping to flyers first.` },
@@ -149,7 +150,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   eye: {
     name: 'Abyssal Eye',
-    text: 'Watches from very far away and blasts heroes with magic, flyers included.',
+    text: 'Must stand at the edge of a chasm. Watches from very far away and blasts heroes with magic, flyers included.',
     upgrades: ['Open Eye'],
     branches: [
       {
@@ -390,11 +391,12 @@ const tiles: Record<Tile, string> = {
   [Tile.Floor]: 'Floor',
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
   [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
-  [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal`,
-  [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles',
-  [Tile.Water]: 'Water · slows walkers; cannot be built on',
-  [Tile.Mud]: 'Mud · slows walkers; cannot be built on',
-  [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it',
+  [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal; leaves crystal floor behind`,
+  [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles; the Magma Cannon stands on it',
+  [Tile.Water]: 'Water · slows walkers; only the Geyser Tower stands on it',
+  [Tile.Mud]: 'Mud · slows walkers; cannot be built on; strengthens a Spore Mortar next to it',
+  [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it; the Abyssal Eye stands at its edge',
+  [Tile.CrystalFloor]: 'Crystal floor · the only ground a Prism Tower stands on',
 };
 
 const objectives: Record<ObjectiveId, string> = {
@@ -456,10 +458,14 @@ export const en = {
     requiresResearch: (tech: string): string => `Requires ${tech} research.`,
     needsFloor: 'Needs free open floor.',
     near: {
-      [Tile.Water]: 'Must stand next to water.',
-      [Tile.Lava]: 'Must stand next to lava.',
-      [Tile.Crystal]: 'Must stand next to a crystal vein.',
+      [Tile.Chasm]: 'Must stand at the edge of a chasm.',
     } as Partial<Record<Tile, string>>,
+    on: {
+      [Tile.Water]: 'Must stand on free water.',
+      [Tile.Lava]: 'Must stand on free lava.',
+      [Tile.CrystalFloor]: 'Must stand on free crystal floor: dig out a crystal vein first.',
+    } as Partial<Record<Tile, string>>,
+    unreachable: 'Needs open ground beside it, so Diglings can reach it.',
     noPower: (core: string): string => `Needs power: build near the ${core} or an Ember Brazier.`,
     noResources: 'Not enough resources.',
     noMoveResources: 'Not enough basic resources to move it.',

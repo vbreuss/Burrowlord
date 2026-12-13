@@ -371,8 +371,18 @@ export class Game {
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
     const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
     const mastered = b.level >= 4 ? branch?.mastery?.attack : undefined;
-    const attack = this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded);
+    const attack = this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded));
     return b.relic ? withRelic(attack, b.relic) : attack;
+  }
+
+  /** What the terrain next to the tower adds to its attack. */
+  private boosted(b: Building, attack: TowerAttack): TowerAttack {
+    const boost = BUILDINGS[b.kind].terrainBoost;
+    if (!boost || !this.borders(b.x, b.y, b.size, boost.near)) return attack;
+    const a = { ...attack };
+    if (a.splash) a.splash += boost.splash;
+    if (a.poison) a.poison += boost.poison;
+    return a;
   }
 
   /** What your research adds to a tower's attack. */
@@ -890,11 +900,13 @@ export class Game {
         if (!this.grid.inBounds(x + dx, y + dy)) return t().problems.needsFloor;
         const i = this.grid.idx(x + dx, y + dy);
         const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
-        if (!this.grid.isGround(i) || taken) return t().problems.needsFloor;
+        const fits = def.on !== undefined ? this.grid.tiles[i] === def.on : this.grid.isGround(i);
+        if (!fits || taken) return def.on !== undefined ? t().problems.on[def.on]! : t().problems.needsFloor;
         if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return t().problems.noPower(this.coreName());
       }
     }
     if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return t().problems.near[def.near]!;
+    if (def.on !== undefined && !this.reachableAt(x, y, def.size)) return t().problems.unreachable;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
     if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower(this.coreName());
     if (moving && !this.canAfford(this.moveCost(moving))) return t().problems.noMoveResources;
@@ -931,6 +943,12 @@ export class Game {
       const inside = this.grid.x(i) >= x && this.grid.x(i) < x + size && this.grid.y(i) >= y && this.grid.y(i) < y + size;
       return !inside && this.grid.tiles[i] === tile;
     });
+  }
+
+  /** Whether a walkable tile touches a side of the footprint, so Diglings can reach it to build. */
+  private reachableAt(x: number, y: number, size: number): boolean {
+    const inside = (n: number) => this.grid.x(n) >= x && this.grid.x(n) < x + size && this.grid.y(n) >= y && this.grid.y(n) < y + size;
+    return this.grid.tilesInRect(x - 1, y - 1, x + size, y + size).some((i) => !inside(i) && this.grid.isWalkable(i) && this.grid.neighbors4(i).some(inside));
   }
 
   // ---- economy commands ----
@@ -1634,10 +1652,10 @@ export class Game {
     }
   }
 
-  /** Digging out a tile turns it into floor and returns what the digger gets for it. */
+  /** Digging out a tile turns it into floor (crystal floor for a crystal vein) and returns what the digger gets for it. */
   digOut(i: number): { resource: Resource; amount: number } {
     const t = this.grid.tiles[i];
-    this.grid.setTile(i, Tile.Floor);
+    this.grid.setTile(i, t === Tile.Crystal ? Tile.CrystalFloor : Tile.Floor);
     this.grid.setWalled(i, false);
     this.effect({ type: 'broke', tile: i, was: t });
     if (t === Tile.Gold) return { resource: 'gold', amount: CONFIG.digYield.gold };

@@ -28,6 +28,7 @@ const TILE_LEGEND: Record<string, Tile> = {
   w: Tile.Water,
   m: Tile.Mud,
   v: Tile.Chasm,
+  q: Tile.CrystalFloor,
 };
 
 /** Upper-case letters mark the top-left tile of a building, which stands on floor. */
@@ -117,10 +118,17 @@ export function generateMap(seed: number): MapData {
     [Tile.Water, 4, 24],
     [Tile.Chasm, 4, 16],
   ];
+  // Retried until every feature lands, since the Geyser Tower, Magma Cannon and Abyssal Eye need their terrain on every map.
   for (const [tile, count, length] of features) {
-    for (let k = 0; k < count; k++) {
+    for (let placed = 0, tries = 0; placed < count && tries < 100; tries++) {
       const p = randomSpot();
-      if (!nearPlayer(p.x, p.y, 18) && !nearHeroes(p.x, p.y, 6)) flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
+      if (nearPlayer(p.x, p.y, 18) || nearHeroes(p.x, p.y, 6)) continue;
+      // A lava flow wells up from a pool wide enough for a Magma Cannon to stand on.
+      if (tile === Tile.Lava) {
+        for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 2; dx++) if (Math.hypot(dx + 0.5, dy + 0.5) <= 2.5) set(p.x + dx, p.y + dy, Tile.Lava);
+      }
+      flood(grid, rng, p.x, p.y, length + Math.floor(rng() * length), tile);
+      placed++;
     }
   }
   const nearWater = (x: number, y: number) =>

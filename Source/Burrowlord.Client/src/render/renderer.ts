@@ -65,6 +65,7 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Water]: 0x2a5a8a,
   [Tile.Mud]: 0x3e3020,
   [Tile.Chasm]: 0x020104,
+  [Tile.CrystalFloor]: 0x6a3a68,
 };
 const WALL_ORDER_HEX = 0xffa040;
 const ROUTE_HEX = 0xff3a2a;
@@ -830,7 +831,8 @@ export class GameRenderer {
         const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
         const yours = this.game.isBuildable(i);
-        c.setHex(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        // Crystal floor keeps its glow inside your domain, so you can see where a Prism Tower fits.
+        c.setHex(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
         if (t === Tile.Lava) {
           if (!(lava(x - 1, y) && lava(x + 1, y) && lava(x, y - 1) && lava(x, y + 1))) this.lavaShore.push(i);
         } else {
