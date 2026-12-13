@@ -793,7 +793,7 @@ function torrent(g: Game, b: Building, at: Unit, splash: number, push: NonNullab
 }
 
 /** Moves the hero `tiles` steps back along the road a fear would walk it, stopping short of anything it would have to dig or smash through. */
-function washBack(g: Game, u: Unit, tiles: number): void {
+export function washBack(g: Game, u: Unit, tiles: number): void {
   let to = -1;
   for (const i of backRoad(g, u, heroCost(g, u)).slice(0, tiles)) {
     if (!g.grid.isWalkable(i)) break;

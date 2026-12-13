@@ -1179,6 +1179,9 @@ export class GameRenderer {
         } else if (e.spell === 'deluge') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('deluge', 'radius'), WET_HEX, 0.9);
           this.effects.burst(e.x, 3, e.y, WET_HEX, { count: 60, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -3, size: 0.07, life: 0.8, gravity: 8 });
+        } else if (e.spell === 'upheaval') {
+          this.effects.ripple(e.x, e.y, this.game.spellStat('upheaval', 'radius'), DUST_COLOR, 0.7);
+          this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 48, speed: 2 * this.game.spellStat('upheaval', 'radius'), up: 3, size: 0.2, life: 0.8, gravity: 8 });
         } else if (e.spell === 'surge') {
           this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1 });
         } else if (e.spell === 'reclaim') {

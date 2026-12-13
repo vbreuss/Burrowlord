@@ -106,7 +106,7 @@ export interface SpellDef {
   era: number;
   mana: number[];
   cooldown: number[];
-  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil, of stun for the Reclaim and of Wet for the Deluge; haste for the Ember Surge. */
+  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil, of stun for the Reclaim and of Wet for the Deluge; haste for the Ember Surge; tiles thrown back for the Upheaval. */
   power?: number[];
   /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the others. */
   radius?: number[];
@@ -122,9 +122,10 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
   reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8] },
   deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4] },
   surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10] },
+  upheaval: { era: 3, mana: [50, 45, 40], cooldown: [35, 32, 28], power: [5, 6, 7], radius: [3, 3.5, 4] },
 };
 
-export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge'];
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge', 'upheaval'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },

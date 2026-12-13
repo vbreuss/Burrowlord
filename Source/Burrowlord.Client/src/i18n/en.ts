@@ -464,7 +464,7 @@ const requiresLine: Record<TowerLine, string> = {
   reap: 'Build a reaping tower first',
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval' };
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -576,6 +576,8 @@ export const en = {
       `Click open ground: every hero within ${radius} tiles, flyers too, is Wet for ${wet}s and slowed by ${percent(CONFIG.delugeSlow)}% for ${slow}s. Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them, a Storm Siphon's mastery deals double damage to them, and they cannot catch fire.`,
     surge: (haste: number, seconds: number): string =>
       `Click one of your attacking towers: for ${seconds}s it fires ${percent(haste)}% faster and earns ${CONFIG.surgeXpMul}× the experience. Not for traps, the Shrine or the Watch Post.`,
+    upheaval: (tiles: number, radius: number): string =>
+      `Click open ground: every hero on foot within ${radius} tiles is thrown ${tiles} tiles back along its road, Battering Rams and Iron Golems half as far. A hero running home with a Core shard or loot is thrown back towards the Core instead. Flyers are not affected.`,
   },
   activities,
   stances,

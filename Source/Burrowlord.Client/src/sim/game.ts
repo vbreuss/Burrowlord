@@ -1,4 +1,4 @@
-import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
+import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
 import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
@@ -192,9 +192,9 @@ export class Game {
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
-  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1, deluge: 1, surge: 1 };
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1, deluge: 1, surge: 1, upheaval: 1 };
   /** Seconds until each spell can be cast again. */
-  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0, deluge: 0, surge: 0 };
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0, deluge: 0, surge: 0, upheaval: 0 };
   /** The spells in the slots in key order, null for an empty one; slots not open yet are left out. */
   private spellSlots: (SpellKind | null)[] = [...CONFIG.spellStart];
   private popWarned = false;
@@ -1609,6 +1609,7 @@ export class Game {
     else if (kind === 'reclaim') this.reclaim(target);
     else if (kind === 'deluge') this.deluge(target);
     else if (kind === 'surge') this.surge(this.building(target)!);
+    else if (kind === 'upheaval') this.upheaval(target);
     else this.snare(target);
     return true;
   }
@@ -1654,6 +1655,19 @@ export class Game {
     const c = this.center(b);
     b.surge = this.spellStat('surge', 'seconds');
     this.effect({ type: 'spell', spell: 'surge', x: c.x, y: c.y });
+  }
+
+  /** Every hero on foot in reach is thrown back along its road, siege engines half as far; a hero running home is thrown back towards the Core. */
+  private upheaval(center: number): void {
+    const x = this.grid.x(center);
+    const y = this.grid.y(center);
+    const r = this.spellStat('upheaval', 'radius');
+    const tiles = this.spellStat('upheaval', 'power');
+    this.effect({ type: 'spell', spell: 'upheaval', x, y });
+    for (const h of this.heroes()) {
+      if (this.isFlying(h) || Math.hypot(h.x - x, h.y - y) > r) continue;
+      washBack(this, h, UNIT_STATS[h.kind].siege ? Math.floor(tiles / 2) : tiles);
+    }
   }
 
   /** Every hero in reach, flyers too, turns Wet and is slowed. */
