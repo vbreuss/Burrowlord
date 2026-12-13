@@ -10,7 +10,7 @@ import { OBJECTIVES } from '../sim/objectives';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
-import { recordBest } from './best';
+import { bestScore, recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
@@ -68,6 +68,24 @@ function setAttr(el: Element, name: string, value: string): void {
 
 function setText(el: Element, text: string): void {
   if (el.textContent !== text) el.textContent = text;
+}
+
+/** A stored amount, in thousands from 10 000 on so that all six resources fit the bar on one line; rounded down so it never promises more than is there. */
+function stock(n: number): string {
+  return n >= 10000 ? `${Math.floor(n / 1000)}k` : String(Math.floor(n));
+}
+
+/** Restarts a one-shot CSS animation, which a class that is already set would not replay. */
+function replay(el: Element, name: string): void {
+  el.classList.remove(name);
+  void (el as HTMLElement).offsetWidth;
+  el.classList.add(name);
+}
+
+/** A resource bar cap groove; soul while there is room and amber from 90% unless a tone is given. */
+function setCap(el: HTMLElement, ratio: number, tone = ratio >= 0.9 ? 'amber' : 'soul'): void {
+  setAttr(el, 'class', `cap ${tone}`);
+  setAttr(el.firstElementChild!, 'style', `width:${Math.round(ratio * 100)}%`);
 }
 
 /** Top-bar tooltips open below their element, all others above it. */
@@ -211,6 +229,10 @@ export class Hud {
   /** The best score as it stood before this run, so an endless run that ends later is still measured against it. */
   private result: { game: Game; status: Status; previous: number | null; best: number } | null = null;
   private scoutOpen = false;
+  /** The refused action the resource bar last flashed for. */
+  private refused: Game['shortage'] = null;
+  /** This map's best score from earlier runs, until this run beats it; null once beaten or if there is none. */
+  private bestBefore: number | null = null;
   private readonly menuArm = new TwoStep<string>(MENU_CONFIRM);
   /** Card slot under the pointer, so its tooltip can name the hotkey. */
   private tipSlot: string | null = null;
@@ -252,14 +274,13 @@ export class Hud {
     root.insertAdjacentHTML(
       'beforeend',
       `<div id="res" class="stone" data-el="res">
-        ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="pill" data-res="${r}" data-tip="r:${r}">${resIcon(r)}<b data-el="res-${r}"></b><small data-el="rate-${r}"></small></span>`).join('')}
+        ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="seg" data-res="${r}" data-tip="r:${r}">${resIcon(r)}<b data-el="res-${r}"></b><span class="rate" data-el="rate-${r}"><i class="up" data-el="up-${r}"></i><i class="dn" data-el="dn-${r}"></i></span></span>`).join('')}
         <span class="sep"></span>
-        <span class="pill" data-tip="r:core">${icon('core')}<b data-el="core"></b><small class="warn" data-el="shards"></small></span>
-        <span class="pill" data-tip="r:score">${icon('score')}<b data-el="score"></b></span>
-        <span class="pill" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b></span>
-        <span class="pill" data-tip="r:power">${icon('power')}<b data-el="power"></b></span>
-        <span class="pill idle" data-tip="r:idle" data-el="idle">${icon('idle')}<b data-el="idleCount"></b></span>
-        <span class="pill" data-tip="r:relics" data-el="relicsPill">${icon('relic')}<b data-el="relics"></b></span>
+        <span class="seg" data-tip="r:core">${icon('core')}<b data-el="core"></b><span class="cap" data-el="coreCap"><i></i></span><span class="badge" data-el="shards"></span></span>
+        <span class="seg" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b><span class="cap" data-el="popCap"><i></i></span></span>
+        <span class="round tiny idle" data-tip="r:idle" data-el="idle">${icon('idle')}<span class="badge" data-el="idleCount"></span></span>
+        <span class="alert" data-tip="r:power" data-el="power"></span>
+        <span class="seg" data-tip="r:relics" data-el="relicsPill">${icon('relic')}<b data-el="relics"></b></span>
         <div id="cost" class="stone" data-el="cost"></div>
       </div>
       <div id="status" class="stone" data-el="status">
@@ -267,6 +288,8 @@ export class Hud {
         ${SPEEDS.map((s) => `<button class="ctl" data-speed="${s}" data-tip="ctl:speed">${s}×</button>`).join('')}
         <span class="bar-sep"></span>
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
+        <span class="score" data-tip="r:score" data-el="scoreBox">${icon('score')}<b data-el="score"></b></span>
+        <span class="timer" data-tip="r:wave" data-el="timer"></span>
       </div>
       <div id="scout" class="stone" data-el="scout">
         <div class="hd"><span data-el="scoutWave"></span><span data-el="scoutTime"></span></div>
@@ -573,6 +596,8 @@ export class Hud {
       this.goalsKey = '';
       this.goalsDoneAt = -1;
       this.goalsClosed = false;
+      this.refused = game.shortage;
+      this.bestBefore = bestScore(localStorage, game.seed);
     }
     this.updateGoals(game);
     this.game = game;
@@ -583,34 +608,51 @@ export class Hud {
     const short = tipCost ? missingResources(game.resources, tipCost) : [];
     const rates = this.rates.update(game.time, game.earned);
     for (const r of RESOURCES) {
-      this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
+      const seg = this.el[`res-${r}`].parentElement!;
+      setText(this.el[`res-${r}`], stock(game.resources[r]));
       const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
-      this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? tx.perMinute(`+${Math.round(rates[r])}`) : '', eaten > 0 ? tx.perMinute(`−${eaten}`) : ''].filter(Boolean).join(' ');
-      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry));
-      this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
+      const up = rates[r] >= 1 ? tx.perMinute(`+${Math.round(rates[r])}`) : '';
+      setText(this.el[`up-${r}`], up);
+      setText(this.el[`dn-${r}`], eaten > 0 ? tx.perMinute(`−${eaten}`) : '');
+      this.el[`rate-${r}`].style.display = up || eaten > 0 ? '' : 'none';
+      seg.classList.toggle('short', short.includes(r));
+      seg.classList.toggle('shrinking', eaten > rates[r]);
+      const locked = game.era() < RESOURCE_ERA[r];
+      const opened = seg.classList.contains('locked') && !locked;
+      seg.classList.toggle('locked', locked);
+      if (opened) replay(seg, 'opened');
+    }
+    if (game.shortage !== this.refused) {
+      this.refused = game.shortage;
+      for (const r of this.refused ? missingResources(game.resources, this.refused.cost) : []) replay(this.el[`res-${r}`].parentElement!, 'flash');
     }
     this.updateCost(tipCost, short);
-    this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
-    const loose = game.shardsAtLarge();
-    setHtml(this.el.shards, loose.count > 0 ? `${icon('shard')}${loose.count} (−${loose.amount})` : '');
-    this.el.score.textContent = String(game.score());
+    const hp = fill(game.heart.hp, game.heart.maxHp);
+    setText(this.el.core, String(Math.max(0, Math.ceil(game.heart.hp))));
+    setCap(this.el.coreCap, hp, hpTone(hp));
+    const loose = game.shardsAtLarge().count;
+    setText(this.el.shards, loose > 0 ? String(loose) : '');
+    const score = game.score();
+    setText(this.el.score, String(score));
+    if (this.bestBefore !== null && score > this.bestBefore) {
+      this.bestBefore = null;
+      replay(this.el.scoreBox, 'best');
+    }
     const link = performance.now() - this.linkCopiedAt < 2000 ? tx.linkCopied : `${icon('map')} ${tx.copyLink(game.seed)}`;
     setHtml(this.el.seed, link);
     setHtml(this.el.introSeed, link);
-    this.el.core.parentElement!.classList.toggle('short', game.heart.hp <= game.heart.maxHp * 0.3);
-    const housed = game.popUsed() >= game.popCap();
-    this.el.pop.textContent = `${game.popUsed()}/${game.popCap()}`;
-    this.el.pop.parentElement!.classList.toggle('short', housed);
+    setHtml(this.el.pop, `${game.popUsed()}<small>/${game.popCap()}</small>`);
+    this.el.pop.parentElement!.classList.toggle('full', game.popUsed() >= game.popCap());
+    setCap(this.el.popCap, fill(game.popUsed(), game.popCap()));
     const dark = game.buildings.filter((b) => b.built && !game.isPowered(b)).length;
     const cut = game.links.filter((l) => l.hp <= 0).length;
-    this.el.power.textContent = [dark ? tx.unpowered(dark) : '', cut ? tx.cut(cut) : ''].filter(Boolean).join(' · ');
-    this.el.power.parentElement!.classList.add('short');
-    this.el.power.parentElement!.style.display = dark + cut > 0 ? '' : 'none';
+    setHtml(this.el.power, `${icon('power')}${[dark ? tx.unpowered(dark) : '', cut ? tx.cut(cut) : ''].filter(Boolean).join(' · ')}`);
+    this.el.power.style.display = dark + cut > 0 ? '' : 'none';
     this.idle = this.idleTracker.update(game.time, game.units, IDLE_AFTER);
     this.el.idle.style.display = this.idle.length ? '' : 'none';
-    this.el.idleCount.textContent = tx.idle(this.idle.length);
+    setText(this.el.idleCount, String(this.idle.length));
     this.el.relicsPill.style.display = game.relics.length ? '' : 'none';
-    this.el.relics.textContent = String(game.relics.length);
+    setText(this.el.relics, String(game.relics.length));
 
     const era = game.era();
     const w = game.waves;
@@ -629,7 +671,8 @@ export class Hud {
       const last = !game.endless && w.sent >= CONFIG.waveCount;
       const timer = marching ? tx.whenCleared : formatTime(left);
       const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
-      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}<span class="timer">${timer}</span>`);
+      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}`);
+      setText(this.el.timer, last ? '' : timer);
       const elapsed = Math.round(100 * fill(interval - left, interval));
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${elapsed}%, #ffffff18 0)`;
       this.updateScout(game, last, elapsed);
