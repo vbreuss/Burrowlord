@@ -137,6 +137,7 @@ export class Hud {
         <span class="pill" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">${icon('power')}<b data-el="power"></b></span>
         <span class="pill idle" data-tip="r:idle" data-el="idle">${icon('idle')}<b data-el="idleCount"></b></span>
+        <div id="cost" class="leather" data-el="cost"></div>
       </div>
       <div id="status" class="leather" data-el="status">
         <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
@@ -324,6 +325,7 @@ export class Hud {
       this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry) || (r === 'stone' && game.resources.stone >= game.stoneCap()));
       this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
+    this.updateCost(tipCost, short);
     this.el.core.textContent = String(Math.max(0, Math.ceil(game.heart.hp)));
     const loose = game.shardsAtLarge();
     setHtml(this.el.shards, loose.count > 0 ? `${icon('shard')}${loose.count} (−${loose.amount})` : '');
@@ -604,6 +606,31 @@ export class Hud {
     if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
     if (kind === 'br') return this.selectedBranch(Number(id))?.cost ?? null;
     return null;
+  }
+
+  /** Lines each cost up under its resource in the bar, so a glance shows what is short. */
+  private updateCost(cost: Cost | null, short: Resource[]): void {
+    const items = cost ? RESOURCES.filter((r) => cost[r]) : [];
+    this.el.cost.style.display = items.length ? '' : 'none';
+    if (!cost || !items.length) return;
+    const centers = items.map((r) => {
+      const pill = this.el[`res-${r}`].parentElement!;
+      return pill.offsetLeft + pill.offsetWidth / 2;
+    });
+    const amounts = items.map((r, k) => `<span class="${short.includes(r) ? 'short' : ''}" style="left:${centers[k]}px">−${cost[r]}</span>`);
+    setHtml(this.el.cost, `<div class="amounts" style="width:${Math.max(...centers) + 30}px">${amounts.join('')}</div><b>${this.tipTitle()}</b>`);
+  }
+
+  private tipTitle(): string {
+    const [kind, id] = (this.tip ?? '').split(':');
+    const tx = t().hud;
+    const b = this.input.selectedBuilding;
+    if (kind === 'b') return tx.buildX(t().buildings[id as BuildingKind].name);
+    if (kind === 'u') return tx.trainX(t().units[id as UnitKind].name);
+    if (kind === 't') return ERA_TECHS.includes(id as TechId) ? t().techs[id as TechId].name : tx.researchX(t().techs[id as TechId].name);
+    if (kind === 'up' && b) return tx.upgradeTo(upgradeName(b.kind, this.selectedUpgrade()!));
+    if (kind === 'br' && b) return tx.specialiseInto(t().buildings[b.kind].branches![Number(id)].name);
+    return '';
   }
 
   private selectedUpgrade() {

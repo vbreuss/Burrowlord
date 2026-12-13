@@ -367,6 +367,10 @@ export const de: Strings = {
 
     heroes: 'Helden',
     upgradeTo: (name) => `Ausbauen zu ${name}`,
+    buildX: (name) => `${name} bauen`,
+    trainX: (name) => `${name} ausbilden`,
+    researchX: (name) => `${name} erforschen`,
+    specialiseInto: (name) => `Zu ${name} spezialisieren`,
     garrison: 'Besatzung',
     train: 'Ausbilden',
     rallyHint: '· Rechtsklick auf Boden oder Turm: Sammelpunkt',
