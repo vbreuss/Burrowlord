@@ -2492,12 +2492,14 @@ button {
 #intro .start {
   position: absolute;
   top: 0;
-  bottom: 0;
-  left: 110px;
+  bottom: 88px;
+  left: 80px;
   width: 560px;
+  padding: 8px 30px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center;
   align-items: flex-start;
   gap: 22px;
 }
@@ -2538,6 +2540,7 @@ button {
 }
 
 #intro .gates {
+  --gate: clamp(96px, calc(100vh / var(--ui-scale, 1) - 400px), 196px);
   display: flex;
   align-items: flex-end;
   gap: 30px;
@@ -2573,34 +2576,26 @@ button {
 }
 
 #intro .gate.easy {
-  height: 128px;
+  height: calc(var(--gate) * 0.65);
 }
 
 #intro .gate.medium {
-  height: 162px;
+  height: calc(var(--gate) * 0.83);
 }
 
 #intro .gate.hard {
-  height: 196px;
+  height: var(--gate);
   border-color: #8a5a4a;
+}
+
+#intro .start.has-saved .gates {
+  --gate: clamp(80px, calc(100vh / var(--ui-scale, 1) - 526px), 152px);
 }
 
 #intro .start.has-saved .gate {
   width: 96px;
   padding-bottom: 11px;
   font-size: 17px;
-}
-
-#intro .start.has-saved .gate.easy {
-  height: 100px;
-}
-
-#intro .start.has-saved .gate.medium {
-  height: 126px;
-}
-
-#intro .start.has-saved .gate.hard {
-  height: 152px;
 }
 
 #intro .gate:hover {
@@ -2737,6 +2732,11 @@ button {
     right: 24px;
     left: 24px;
     width: auto;
+  }
+
+  #intro .start {
+    right: -6px;
+    left: -6px;
   }
 
   #intro h1 {
