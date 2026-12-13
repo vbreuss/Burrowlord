@@ -502,6 +502,8 @@ export const en = {
       first: { name: 'First', text: 'Shoots heroes carrying a shard first, those closest to their portal before the rest, then the heroes closest to the Core.' },
       strongest: { name: 'Strongest', text: 'Shoots the hero with the most HP left.' },
       weakest: { name: 'Weakest', text: 'Shoots the hero with the least HP left, to finish it off.' },
+      champion: { name: 'Champion', text: 'Shoots champions first, then the hero with the most HP left.' },
+      flyers: { name: 'Flyers', text: 'Shoots flying heroes first, then the hero closest to this tower.' },
     },
     targetHint: 'Click or press B to switch. Ties go to the nearest hero.',
     socketRelic: 'Socket relic',
@@ -552,6 +554,27 @@ export const en = {
       minRange: (r: number): string => `not within ${r}`,
       aura: 'affects everyone in range',
       silence: 'stops healing',
+    },
+
+    heroTraits: {
+      armored: 'Armored',
+      warded: 'Warded',
+      flying: 'Flying',
+      healer: 'Healer',
+      siege: 'Siege',
+      fast: 'Fast',
+      thief: 'Thief',
+      tunneller: 'Tunneler',
+      groups: 'Groups',
+    },
+    counters: {
+      strong: 'Strong vs',
+      weak: 'Weak vs',
+      cantHit: "Can't hit",
+    },
+    waveWarnings: {
+      flyersUnguarded: 'Flyers are coming and no anti-air tower covers their road.',
+      slowsWasted: 'This wave is Unslowable: your slowing towers and Tar Pits will do nothing.',
     },
 
     requiresEra: (era: string): string => `Requires the ${era}`,

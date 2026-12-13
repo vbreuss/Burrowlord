@@ -112,7 +112,7 @@ export type Activity =
 export type Stance = 'aggressive' | 'guard';
 
 /** Which hero in range a tower shoots first; ties go to the nearest. */
-export const TARGET_MODES = ['nearest', 'first', 'strongest', 'weakest'] as const;
+export const TARGET_MODES = ['nearest', 'first', 'strongest', 'weakest', 'champion', 'flyers'] as const;
 export type TargetMode = (typeof TARGET_MODES)[number];
 
 export interface Unit {

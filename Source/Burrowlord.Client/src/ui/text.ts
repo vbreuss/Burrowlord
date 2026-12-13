@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { SPELLS } from '../sim/config';
+import type { CounterTarget } from '../sim/counters';
 import { icon } from './icons';
 import type { BuildingKind, Resource, SpellKind, TechId, UnitKind, WaveModifier } from '../sim/types';
 
@@ -30,6 +31,18 @@ export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', ston
 
 /** Matches the rings modified heroes wear on the map. */
 export const MODIFIER_COLORS: Record<WaveModifier, string> = { armored: '#c8d0dc', warded: '#8a7aff', unslowable: '#ffb040', regenerating: '#ff6080', hasted: '#50d8ff' };
+
+export const TRAIT_ICON: Record<CounterTarget, string> = {
+  armored: icon('armored'),
+  warded: icon('warded'),
+  flying: icon('gryphon'),
+  healer: icon('heal'),
+  siege: icon('ram'),
+  fast: icon('hasted'),
+  thief: icon('thief'),
+  tunneller: icon('claws'),
+  groups: icon('pop'),
+};
 
 export const BUILDING_ICON: Record<BuildingKind, string> = {
   heart: icon('core'),

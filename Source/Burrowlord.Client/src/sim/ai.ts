@@ -339,6 +339,10 @@ function targetOrder(g: Game, b: Building): (p: Unit, q: Unit) => number {
       return (p, q) => q.hp - p.hp || nearest(p, q);
     case 'weakest':
       return (p, q) => p.hp - q.hp || nearest(p, q);
+    case 'champion':
+      return (p, q) => Number(!!q.champion) - Number(!!p.champion) || q.hp - p.hp || nearest(p, q);
+    case 'flyers':
+      return (p, q) => Number(g.isFlying(q)) - Number(g.isFlying(p)) || nearest(p, q);
     case 'nearest':
       return nearest;
   }

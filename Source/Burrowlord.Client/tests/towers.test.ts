@@ -327,8 +327,8 @@ describe('targeting modes', () => {
     const g = game();
     const tower = g.addBuilding('bonetower', 12, 6, true);
     expect(tower.target).toBe('nearest');
-    const seen = [1, 2, 3, 4].map(() => (g.cycleTargetMode(tower.id), tower.target));
-    expect(seen).toEqual(['first', 'strongest', 'weakest', 'nearest']);
+    const seen = [1, 2, 3, 4, 5, 6].map(() => (g.cycleTargetMode(tower.id), tower.target));
+    expect(seen).toEqual(['first', 'strongest', 'weakest', 'champion', 'flyers', 'nearest']);
     g.cycleTargetMode(tower.id);
     g.cycleTargetMode(tower.id);
     expect(g.moveBuilding(tower.id, 16, 6)).toBe(true);
