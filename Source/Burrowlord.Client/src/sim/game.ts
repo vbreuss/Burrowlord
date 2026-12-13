@@ -7,6 +7,7 @@ import { generateMap, type MapData } from './map';
 import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
+import { emptyStats, type RunStats } from './stats';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -102,6 +103,7 @@ export class Game {
   /** Earth and ore tiles Diglings have dug out. */
   tilesDug = 0;
   spellsCast = 0;
+  readonly stats: RunStats = emptyStats();
   /** Index into OBJECTIVES of the goal being taught; -1 while goals are off. */
   objective = -1;
   readonly messages: Message[] = [];
@@ -1432,6 +1434,7 @@ export class Game {
         continue;
       }
       this.shards.splice(k, 1);
+      this.stats.shardsRecovered++;
       this.effect({ type: 'harvest', x: s.x, y: s.y });
       this.log(t().log.shardHome(this.coreName()));
     }
@@ -1450,6 +1453,7 @@ export class Game {
     if (u.shard) {
       this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()));
       this.effect({ type: 'shardEscaped', amount: u.shard });
+      this.stats.escapes.push({ wave: u.wave ?? 0, kind: u.kind, amount: u.shard });
       this.damage(this.heart, u.shard);
     }
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
@@ -1511,6 +1515,7 @@ export class Game {
       this.log(target.faction === 'hero' ? t().log.heroBuildingDestroyed(t().buildings[target.kind].name) : t().log.buildingDestroyed(t().buildings[target.kind].name));
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
+      this.stats.kills[target.kind] = (this.stats.kills[target.kind] ?? 0) + 1;
       this.recover(target);
       this.earn('souls', souls);
       this.log(target.champion ? t().log.championFallen(unitName(target), CONFIG.championBounty) : t().log.heroSlain(unitName(target)));
