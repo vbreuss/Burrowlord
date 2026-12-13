@@ -368,6 +368,8 @@ export interface UpgradeDef {
   healMul?: number;
   /** How many times faster a Digling harvests the farm. */
   harvestMul?: number;
+  /** How many times the base `CONFIG.burrowGold` a powered Burrow earns. */
+  goldMul?: number;
   /** Creatures the building can train from this step on. */
   trains?: UnitKind[];
 }
@@ -473,7 +475,11 @@ export interface TowerAwakening {
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   heart: { faction: 'keeper', size: 6, hp: 100, cost: {}, buildTime: 0, era: 1, pop: 5, storage: true, heals: true, trains: ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend'], researches: ['era2', 'era3', 'era4'] },
   burrow: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
-    upgrades: [{ cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 2, healMul: 1.25 }] },
+    upgrades: [
+      { cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 2, healMul: 1.25, goldMul: 1.2 },
+      { cost: { stone: 120, gold: 60, iron: 40 }, time: 25, era: 2, pop: 4, healRadius: 3, healMul: 1.5, goldMul: 1.6 },
+      { cost: { stone: 180, gold: 100, crystal: 50 }, time: 35, era: 3, pop: 5, healRadius: 4, healMul: 1.75, goldMul: 2 },
+    ] },
   storage: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
   farm: { faction: 'keeper', size: 4, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus',
     upgrades: [

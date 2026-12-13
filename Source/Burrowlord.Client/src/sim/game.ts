@@ -1007,7 +1007,12 @@ export class Game {
 
   /** Gold per second from finished, powered Burrows. */
   goldIncome(): number {
-    return this.buildings.filter((b) => b.kind === 'burrow' && b.built && !b.dead && this.isPowered(b)).length * CONFIG.burrowGold;
+    return this.buildings.filter((b) => b.kind === 'burrow' && b.built && !b.dead && this.isPowered(b)).reduce((s, b) => s + this.burrowGold(b), 0);
+  }
+
+  /** Gold per second the Burrow earns while powered. */
+  burrowGold(b: Building): number {
+    return CONFIG.burrowGold * (this.levelBonus(b)?.goldMul ?? 1);
   }
 
   damageOf(u: Unit): number {
@@ -2715,12 +2720,12 @@ export class Game {
   }
 
   private updateIncome(dt: number): void {
-    const chunk = Math.round(CONFIG.burrowGold * CONFIG.burrowPayInterval);
     for (const b of this.buildings) {
       if (b.kind !== 'burrow' || !b.built || b.dead || !this.isPowered(b)) continue;
       b.payTimer = (b.payTimer ?? 0) + dt;
       if (b.payTimer < CONFIG.burrowPayInterval) continue;
       b.payTimer -= CONFIG.burrowPayInterval;
+      const chunk = Math.round(this.burrowGold(b) * CONFIG.burrowPayInterval);
       this.earn('gold', chunk);
       this.effect({ type: 'deliver', ...this.center(b), resource: 'gold', amount: chunk });
     }

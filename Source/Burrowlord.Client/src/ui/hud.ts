@@ -1661,6 +1661,7 @@ export class Hud {
         ...(up.healRadius ? [tx.gains.healReach(up.healRadius)] : []),
         ...(up.healMul ? [tx.gains.healing(Math.round((up.healMul - 1) * 100))] : []),
         ...(up.harvestMul ? [tx.gains.harvest(Math.round((up.harvestMul - 1) * 100))] : []),
+        ...(up.goldMul ? [tx.gains.gold(Math.round((up.goldMul - 1) * 100))] : []),
         tx.gains.hp(Math.round((CONFIG.upgradeHpMul - 1) * 100)),
       ];
       return `<b>${tx.upgradeTo(upgradeName(b.kind, up))}</b><br>${gains.join(', ')}. ${tx.keepsWorking}<div class="cost">${formatCost(up.cost, have)} · ${icon('time')} ${up.time}s</div>${lock}`;

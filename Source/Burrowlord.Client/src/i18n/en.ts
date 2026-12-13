@@ -81,8 +81,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more.`,
-    upgrades: ['Deep Burrow'],
+    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold.`,
+    upgrades: ['Deep Burrow', 'Warren', 'Great Warren'],
   },
   relay: {
     name: 'Ember Brazier',
@@ -1068,6 +1068,7 @@ export const en = {
       healReach: (r: number): string => `+${r} healing reach`,
       healing: (pct: number): string => `+${pct}% healing`,
       harvest: (pct: number): string => `+${pct}% harvest speed`,
+      gold: (pct: number): string => `+${pct}% gold`,
       hp: (pct: number): string => `+${pct}% HP`,
     },
     keepsWorking: 'It keeps working while it upgrades.',
