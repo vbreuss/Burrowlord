@@ -27,6 +27,7 @@ export type Cost = Partial<Record<Resource, number>>;
 export type SpellKind = 'bolt' | 'cavein' | 'snare';
 
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
+export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
 export type UnitKind =
   | 'digling'
@@ -144,6 +145,13 @@ export interface Unit {
   championSpent?: boolean;
   /** Extra walking speed, e.g. for a wave led by a swift champion. */
   speedMul?: number;
+  /** Seconds until a champion's next Shield Wall or Mending Light. */
+  abilityTimer?: number;
+  /** Seconds left of a Shield Wall, and the share of damage it lets through. */
+  shieldTimer?: number;
+  shieldMul?: number;
+  /** Seconds left of a champion's Smoke: untargetable and faster. */
+  smokeTimer?: number;
   /** A hero heading home with its spoils: Core HP in `shard`, stolen resources in `cargo`. */
   escaping?: boolean;
   /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */
@@ -206,7 +214,8 @@ export type GameEffect =
   | { type: 'pickup' | 'drop' | 'breach'; x: number; y: number }
   /** A unit attacked whatever stands at x/y. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number }
-  | { type: 'spell'; spell: SpellKind; x: number; y: number };
+  | { type: 'spell'; spell: SpellKind; x: number; y: number }
+  | { type: 'ability'; ability: ChampionAbility; x: number; y: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
 export interface PowerLink {

@@ -3,7 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BUILDINGS, CONFIG } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
 import { Effects } from './effects';
@@ -695,6 +695,15 @@ export class GameRenderer {
         } else {
           this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0 });
           this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0 });
+        }
+        return;
+      case 'ability':
+        if (e.ability === 'shieldWall') {
+          this.effects.burst(e.x, 0.6, e.y, 0x9fd0ff, { count: 40, speed: 2 * CHAMPIONS.aldric.shieldWall!.radius, up: 0.4, size: 0.1, life: 0.5, gravity: 0 });
+        } else if (e.ability === 'mendingLight') {
+          this.effects.burst(e.x, 0.15, e.y, 0x90ff90, { count: 60, speed: 2 * CHAMPIONS.elune.healRadius!, up: 0.2, size: 0.12, life: 0.5, gravity: 0 });
+        } else {
+          this.effects.burst(e.x, 0.5, e.y, DUST_COLOR, { count: 36, speed: 1, up: 1, size: 0.35, life: 1.2, gravity: 0 });
         }
         return;
     }

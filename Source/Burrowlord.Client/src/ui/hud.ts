@@ -350,7 +350,8 @@ export class Hud {
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
       const timer = marching ? tx.whenCleared : formatTime(left);
-      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b><span class="timer">${timer}</span>`);
+      const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
+      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}<span class="timer">${timer}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
       this.updateScout(game, last);
     }
@@ -673,7 +674,7 @@ export class Hud {
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
-        return `<b>${tx.wave(w.number)}</b>${rows}${tough}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
+        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
       }
       if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
@@ -801,12 +802,12 @@ export class Hud {
     const tx = t().hud;
     const next = w.next;
     const heroes = next.groups.map((g) => `<div class="hero"><span class="ic">${UNIT_ICON[g.kind]}</span>${t().units[g.kind].name} ×${g.count}</div>`).join('');
-    const champ = next.champion && CHAMPIONS[next.champion];
-    const text = next.champion && t().champions[next.champion];
-    const banner =
-      champ && text
-        ? `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[champ.kind]} ${text.name}</b><span>${text.trait}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`
-        : '';
+    const banner = next.champions
+      .map((c) => {
+        const text = t().champions[c];
+        return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b><span>${text.trait}</span><span>${text.ability}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
+      })
+      .join('');
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
     const when = w.sent > 0 && !w.resting(game) ? `<div class="counter">${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}</div>` : '';
@@ -827,7 +828,7 @@ export class Hud {
       const name = unitName(unit);
       const hp = tx.hpShort(Math.ceil(unit.hp), unit.maxHp);
       if (unit.faction === 'hero')
-        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}`;
+        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}`;
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);

@@ -152,9 +152,9 @@ export const de: Strings = {
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
   },
   champions: {
-    aldric: { name: 'Sir Aldric der Mauerbrecher', trait: 'Zerschlägt Wände und Gebäude doppelt so schnell.' },
-    elune: { name: 'Mutter Elune', trait: 'Heilt einmalig bei halber Gesundheit alle Helden um sie herum vollständig.' },
-    kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.' },
+    aldric: { name: 'Sir Aldric der Mauerbrecher', trait: 'Zerschlägt Wände und Gebäude doppelt so schnell.', ability: 'Schildwall: Alle 12 s nehmen er und die Helden im Umkreis von 4 Feldern 4 s lang nur halben Schaden.' },
+    elune: { name: 'Mutter Elune', trait: 'Heilt einmalig bei halber Gesundheit alle Helden um sie herum vollständig.', ability: 'Heilendes Licht: Alle 15 s heilt sie die Helden um sie herum um ein Viertel ihrer Gesundheit.' },
+    kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.', ability: 'Rauch: Fällt sie zum ersten Mal unter halbe Gesundheit, kann sie 3 s lang niemand angreifen und sie läuft 50 % schneller.' },
   },
   techs: {
     era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede, den Schemen und den Hexer frei' },
@@ -291,6 +291,9 @@ export const de: Strings = {
     heroSlain: (hero) => `Erschlagen: ${hero}.`,
     creatureKilled: (creature) => `Deine Kreatur ${creature} wurde getötet!`,
     healingLight: (champion) => `${champion} ruft ein heilendes Licht auf ihre Welle herab!`,
+    shieldWall: (champion) => `${champion} errichtet einen Schildwall!`,
+    mendingLight: (champion) => `${champion} wirkt Heilendes Licht auf die Helden um sie herum!`,
+    smoke: (champion) => `${champion} verschwindet in einer Rauchwolke!`,
     popLimit: 'Bevölkerungsgrenze erreicht. Baue mehr Baue.',
     upgraded: (building, upgrade) => `${building} ausgebaut zu ${upgrade}.`,
     specialised: (building, branch) => `${building} wurde zu ${branch}.`,
@@ -304,6 +307,7 @@ export const de: Strings = {
     calledEarly: (wave, gold) => `Du hast Welle ${wave} früher gerufen: +${gold} Gold.`,
     waveMarching: (wave) => `Welle ${wave} marschiert auf deinen Kerker zu!`,
     championWave: (wave, champion) => `Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champion}!`,
+    finaleWave: (wave, champions) => `Das Finale! Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champions.slice(0, -1).join(', ')} und ${champions.at(-1)}!`,
     linkFailed: (seed, href) => `Der Link konnte nicht kopiert werden. Teile Karte #${seed}: ${href}`,
   },
 
@@ -354,6 +358,7 @@ export const de: Strings = {
     idle: (n) => `${n} untätig`,
     raidersLeft: (n) => `noch ${n}`,
     lastWave: 'Letzte Welle!',
+    finale: 'Finale!',
     selected: (n, guarding) => `${n} ausgewählt${guarding ? ` · ${guarding} wachen` : ''}`,
     retreatWhenHurt: (state) => `Verletzt zurückziehen: ${retreatStates[state]}`,
     holding: (names) => `In der Hand: ${names} · Rechtsklick auf roten Boden zum Absetzen · weitere Kreaturen ziehen, um sie aufzuheben`,

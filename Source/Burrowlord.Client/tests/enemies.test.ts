@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mendable } from '../src/sim/ai';
-import { CONFIG } from '../src/sim/config';
+import { t } from '../src/i18n';
+import { CHAMPIONS, CONFIG } from '../src/sim/config';
 import type { Resource } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
 import { HOME, makeGame, RICH, run, runUntil } from './helpers';
@@ -416,5 +417,70 @@ describe('tower repair', () => {
     g.step(0.05);
     expect(digling.activity, 'a carrier is no reason to run').not.toBe('flee');
     expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
+  });
+});
+
+describe('champion abilities', () => {
+  it('Shield Wall halves the damage Sir Aldric and the heroes near him take while it lasts', () => {
+    const g = game();
+    const wall = CHAMPIONS.aldric.shieldWall!;
+    const aldric = g.spawnUnit('knight', g.grid.idx(16, 4));
+    aldric.champion = 'aldric';
+    const near = g.spawnUnit('squire', g.grid.idx(16 + wall.radius - 1, 4));
+    const far = g.spawnUnit('squire', g.grid.idx(16 + wall.radius + 4, 4));
+    const hurt = (u: typeof near) => {
+      const hp = u.hp;
+      g.damage(u, 40);
+      return hp - u.hp;
+    };
+    expect(hurt(near), 'no shield before the first cast').toBe(40);
+    run(g, wall.every + 0.1);
+    expect(hurt(near)).toBe(40 * wall.damageMul);
+    expect(hurt(aldric)).toBe(40 * wall.damageMul);
+    expect(hurt(far), 'out of reach of the wall').toBe(40);
+    expect(g.messages.some((m) => m.text.includes(t().log.shieldWall(t().champions.aldric.name)))).toBe(true);
+    run(g, wall.duration);
+    expect(hurt(near), 'the wall has worn off').toBe(40);
+  });
+
+  it('Mending Light heals every hero within her radius by a quarter of their max HP, again and again', () => {
+    const g = game();
+    const light = CHAMPIONS.elune.mendingLight!;
+    const elune = g.spawnUnit('priest', g.grid.idx(4, 4));
+    elune.champion = 'elune';
+    elune.rootTimer = elune.cooldown = 99;
+    const near = g.spawnUnit('squire', g.grid.idx(6, 4));
+    const far = g.spawnUnit('squire', g.grid.idx(4 + CHAMPIONS.elune.healRadius! + 4, 4));
+    near.hp = far.hp = 10;
+    run(g, light.every - 0.5);
+    expect(near.hp, 'not cast yet').toBe(10);
+    run(g, 0.6);
+    expect(near.hp).toBeCloseTo(10 + near.maxHp * light.heal);
+    expect(far.hp, 'outside her radius').toBe(10);
+    run(g, light.every);
+    expect(near.hp).toBeCloseTo(10 + 2 * near.maxHp * light.heal);
+    expect(g.messages.some((m) => m.text.includes(t().log.mendingLight(t().champions.elune.name)))).toBe(true);
+  });
+
+  it('Smoke hides Swift Kestrel from towers and creatures for a few seconds, once, when she drops below half health', () => {
+    const g = game();
+    const smoke = CHAMPIONS.kestrel.smoke!;
+    const kestrel = g.spawnUnit('scout', g.grid.idx(28, 4));
+    kestrel.champion = 'kestrel';
+    kestrel.maxHp = kestrel.hp = 400;
+    const tower = g.addBuilding('bonetower', 2, 8, true);
+    const warlock = g.spawnUnit('warlock', g.grid.idx(2, 6));
+    const targetable = () => g.canHit(tower, kestrel) && g.canHit(warlock, kestrel);
+    g.damage(kestrel, 150);
+    expect(targetable(), 'still above half health').toBe(true);
+    g.damage(kestrel, 60);
+    expect(targetable(), 'below half health she vanishes in smoke').toBe(false);
+    expect(g.messages.some((m) => m.text.includes(t().log.smoke(t().champions.kestrel.name)))).toBe(true);
+    run(g, smoke.duration - 0.2);
+    expect(targetable()).toBe(false);
+    run(g, 0.3);
+    expect(targetable(), 'the smoke has cleared').toBe(true);
+    g.damage(kestrel, 20);
+    expect(targetable(), 'only once per life').toBe(true);
   });
 });
