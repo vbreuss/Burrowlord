@@ -1285,6 +1285,7 @@ export class Game {
     if (b.progress >= def.buildTime) {
       b.built = true;
       b.hpTarget = undefined;
+      this.effect({ type: 'built', building: b.id, ...this.center(b) });
       if (b.faction === 'keeper') this.log(t().log.completed(t().buildings[b.kind].name));
       this.refreshPower();
     }
@@ -1342,7 +1343,10 @@ export class Game {
       this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow' });
     }
     if (!isBuilding(attacker)) this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y });
-    this.damage(target, isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, !!UNIT_STATS[attacker.kind].magic));
+    const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
+    const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, magic);
+    this.effect({ type: 'hit', target: target.id, x: to.x, y: to.y, faction: target.faction, amount, magic });
+    this.damage(target, amount);
   }
 
   mitigate(target: Entity, raw: number, magic: boolean): number {
@@ -1438,6 +1442,7 @@ export class Game {
     u.dead = true;
     if (u.shard) {
       this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()));
+      this.effect({ type: 'shardEscaped', amount: u.shard });
       this.damage(this.heart, u.shard);
     }
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
@@ -1482,6 +1487,7 @@ export class Game {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     target.hp -= amount;
+    if (target === this.heart) this.effect({ type: 'coreHit', amount });
     if (target.hp > 0) {
       if (!isBuilding(target)) {
         this.championRally(target);
@@ -1491,14 +1497,15 @@ export class Game {
     }
     if (isBuilding(target) && target.faction === 'keeper' && BUILDINGS[target.kind].attack) return this.ruin(target);
     target.dead = true;
+    const souls = isBuilding(target) ? (BUILDINGS[target.kind].souls ?? 0) : target.faction === 'hero' ? UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0) : 0;
+    this.effect({ type: 'death', id: target.id, ...this.center(target), kind: target.kind, faction: target.faction, souls });
     if (isBuilding(target)) {
-      const def = BUILDINGS[target.kind];
-      this.earn('souls', def.souls ?? 0);
+      this.earn('souls', souls);
       this.log(target.faction === 'hero' ? t().log.heroBuildingDestroyed(t().buildings[target.kind].name) : t().log.buildingDestroyed(t().buildings[target.kind].name));
       this.removeBuilding(target);
     } else if (target.faction === 'hero') {
       this.recover(target);
-      this.earn('souls', UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0));
+      this.earn('souls', souls);
       this.log(target.champion ? t().log.championFallen(unitName(target), CONFIG.championBounty) : t().log.heroSlain(unitName(target)));
       if (target.champion) {
         const kind = RELIC_KINDS[Math.floor(this.rng() * RELIC_KINDS.length)];
@@ -1674,10 +1681,12 @@ export class Game {
       b.level++;
       b.maxHp += extra;
       b.hp += extra;
+      this.effect({ type: 'upgraded', building: b.id, ...this.center(b) });
       this.log(t().log.upgraded(t().buildings[b.kind].name, upgradeName(b.kind, up)));
     } else if (item.type === 'branch') {
       b.level = 3;
       b.branch = item.branch;
+      this.effect({ type: 'upgraded', building: b.id, ...this.center(b) });
       this.log(t().log.specialised(t().buildings[b.kind].name, t().buildings[b.kind].branches![item.branch].name));
     } else {
       this.techs.add(item.tech);

@@ -102,6 +102,8 @@ export class WaveDirector {
   nextAt = CONFIG.waveFirst;
   private queue: Spawn[] = [];
   private spawnTimer = 0;
+  /** How many cleared waves have been announced as effects. */
+  private reported = 0;
 
   get next(): Wave {
     return waveFor(this.sent + 1);
@@ -145,6 +147,8 @@ export class WaveDirector {
   }
 
   update(g: Game, dt: number): void {
+    const cleared = this.cleared(g);
+    while (this.reported < cleared) g.effect({ type: 'waveCleared', number: ++this.reported });
     if (this.resting(g)) this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
     if (g.time >= this.nextAt && this.canCall(g)) this.launch(g);
     if (this.queue.length === 0) return;
@@ -162,6 +166,7 @@ export class WaveDirector {
     for (const c of wave.champions) this.queue.push({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, speedMul });
     for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul });
     this.spawnTimer = 0;
+    g.effect({ type: 'waveStart', number: wave.number, champions: wave.champions });
     const names = wave.champions.map((c) => t().champions[c].name);
     g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names[0]) : t().log.waveMarching(wave.number));
   }

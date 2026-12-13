@@ -228,7 +228,15 @@ export type GameEffect =
   /** A unit attacked whatever stands at x/y. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }
-  | { type: 'ability'; ability: ChampionAbility; x: number; y: number };
+  | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
+  /** An attack landed on the unit or building `target`, for `amount` after armor and ward. */
+  | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean }
+  /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */
+  | { type: 'death'; id: number; x: number; y: number; kind: UnitKind | BuildingKind; faction: Faction; souls: number }
+  | { type: 'waveStart'; number: number; champions: ChampionId[] }
+  | { type: 'waveCleared'; number: number }
+  | { type: 'built' | 'upgraded'; building: number; x: number; y: number }
+  | { type: 'shardEscaped' | 'coreHit'; amount: number };
 
 /** A power line between two nodes (relays or the Heart); while broken (hp 0) it carries no power. */
 export interface PowerLink {
