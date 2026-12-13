@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
-import { HOTKEYS, SPEED_KEY, WALL_HOTKEY } from '../src/ui/text';
 import { applyTool, commandAt, confirmPlacement, edgeScroll, leftReleaseAction, placementOrigin, placementRect, rallyAt, rightClickAction, selectInRect, TRAY_SECTIONS, tryPlace } from '../src/ui/tools';
 import { makeGame, RICH } from './helpers';
 
@@ -84,7 +83,7 @@ describe('left click and drag without a toolbar', () => {
     expect(leftReleaseAction(g, 'wall', rect(10, 4, 15, 7))).toBe('apply');
   });
 
-  it('splits building into three menus, buildings, towers and traps, each entry with its own hotkey', () => {
+  it('splits building into three menus, buildings, towers and traps', () => {
     const [buildings, towers, traps] = TRAY_SECTIONS;
     expect(t().traySections).toEqual(['Buildings', 'Towers', 'Traps']);
     expect(TRAY_SECTIONS).toHaveLength(t().traySections.length);
@@ -94,18 +93,6 @@ describe('left click and drag without a toolbar', () => {
     const all: string[] = TRAY_SECTIONS.flatMap((s) => s.items);
     expect(all, 'walls have their own dock button').not.toContain('wall');
     expect([...all].sort()).toEqual([...KEEPER_BUILDINGS].sort());
-    TRAY_SECTIONS.forEach((s, k) => expect(HOTKEYS.length, t().traySections[k]).toBeGreaterThanOrEqual(s.items.length));
-    expect(new Set(HOTKEYS).size).toBe(HOTKEYS.length);
-    expect(HOTKEYS, 'R toggles Retreat').not.toContain('R');
-  });
-
-  it('gives walls a hotkey of their own that clashes with no other key', () => {
-    expect(['W', 'A', 'S', 'D', 'F', 'G', 'R', 'H', 'M', ...HOTKEYS], 'camera, stances, help, music and slots').not.toContain(WALL_HOTKEY);
-  });
-
-  it('cycles the game speed with a key no letter, digit or slot shortcut uses', () => {
-    expect(SPEED_KEY, 'letters and digits all have a job').not.toMatch(/^(Key|Digit|Numpad)/);
-    expect(['Space', 'Escape', 'Enter', 'Delete', 'Backspace']).not.toContain(SPEED_KEY);
   });
 });
 

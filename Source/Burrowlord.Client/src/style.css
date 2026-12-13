@@ -2192,7 +2192,7 @@ button {
 
 #tray .trow {
   display: grid;
-  grid-template-columns: repeat(4, 80px);
+  grid-template-columns: repeat(5, 80px);
   gap: 8px;
 }
 

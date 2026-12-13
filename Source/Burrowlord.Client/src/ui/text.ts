@@ -15,22 +15,6 @@ export function spellText(kind: SpellKind, level: number): string {
   return t().spellText.snare(s.power![k], s.radius![k]);
 }
 
-/** Keys for build-tray and building-card slots; skips W, A, S and D, which pan the camera, B, F, G, H and M, and the tool keys 1 to 5. Must cover every buildable kind. */
-/** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */
-export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N'];
-
-/** Key codes of the spell slots: Q for the fourth, since 7 to 0 recall control groups. */
-export const SPELL_KEYS = ['Digit4', 'Digit5', 'Digit6', 'KeyQ'];
-
-/** The key printed for a spell slot. */
-export const spellKey = (slot: number): string => SPELL_KEYS[slot].slice(-1);
-
-/** B for barricade: W is taken by the camera, M by music. */
-export const WALL_HOTKEY = 'B';
-
-/** The key code that cycles the game speed: every letter and digit already has a job, and the full stop sits in the same place on English and German keyboards. */
-export const SPEED_KEY = 'Period';
-
 export const UPGRADE_ICON = icon('upgrade');
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };

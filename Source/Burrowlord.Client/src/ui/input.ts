@@ -6,10 +6,11 @@ import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
 import { TwoStep } from './confirm';
 import { GestureTracker, type Gesture } from './gestures';
-import { HOTKEYS, SPEED_KEY, SPELL_KEYS, WALL_HOTKEY } from './text';
+import { GROUP_KEYS, keyCommand } from './keys';
 import {
   applyTool,
-  buildingActions,
+  cardCells,
+  cardPages,
   commandAt,
   confirmPlacement,
   ControlGroups,
@@ -17,7 +18,6 @@ import {
   demolishKey,
   edgeScroll,
   fieldFighters,
-  GROUP_KEYS,
   leftReleaseAction,
   ofKind,
   placementRect,
@@ -25,7 +25,6 @@ import {
   rightClickAction,
   runAction,
   rangeMarks,
-  SELECT_ALL_KEY,
   selectInRect,
   TRAY_SECTIONS,
   tryMove,
@@ -44,13 +43,9 @@ const CARRY_THRESHOLD = 6;
 const DRAG_PAN = 0.03;
 
 const PAN_KEYS: Record<string, [number, number]> = {
-  KeyW: [0, -1],
   ArrowUp: [0, -1],
-  KeyS: [0, 1],
   ArrowDown: [0, 1],
-  KeyA: [-1, 0],
   ArrowLeft: [-1, 0],
-  KeyD: [1, 0],
   ArrowRight: [1, 0],
 };
 
@@ -76,6 +71,10 @@ export class Input {
   spell: SpellKind | null = null;
   /** The spell slot whose picker of known spells is open, or -1. */
   picker = -1;
+  /** The page of training and research the building card shows, for the building it was turned on. */
+  private page = { building: -1, page: 0 };
+  /** Shows the next idle Digling; the HUD, which keeps track of them, sets it. */
+  cycleIdle: () => void = () => {};
   /** Building being relocated while `placing` is set, or -1 for a new one. */
   movingId = -1;
   placementProblem: string | null = null;
@@ -174,6 +173,16 @@ export class Input {
     if (keep !== 'tray') this.tray = -1;
     if (keep !== 'side') this.side = null;
     if (keep !== 'menu') this.menuOpen = false;
+  }
+
+  get cardPage(): number {
+    return this.page.building === this.selectedBuildingId ? this.page.page : 0;
+  }
+
+  /** Turns the building card to its next page of training and research. */
+  nextCardPage(): void {
+    const b = this.selectedBuilding;
+    if (b) this.page = { building: b.id, page: (this.cardPage + 1) % cardPages(this.getGame(), b) };
   }
 
   get selectedBuilding(): Building | null {
@@ -281,9 +290,10 @@ export class Input {
     return this.groups.keys();
   }
 
-  /** Ctrl saves the selection under the key; without it the group is selected, and a quick second press also centres the view on it. */
-  private groupKey(code: string, assign: boolean): void {
-    if (assign) return this.groups.assign(code, [...this.selection]);
+  /** Saves the selection under the key or adds it to the group there; recalling selects the group, and a quick second press also centres the view on it. */
+  private groupKey(code: string, mode: 'recall' | 'save' | 'add'): void {
+    if (mode === 'save') return this.groups.assign(code, [...this.selection]);
+    if (mode === 'add') return this.groups.add(code, [...this.selection]);
     const game = this.getGame();
     const { ids, centre } = this.groups.recall(game, code, performance.now() / 1000);
     if (ids.length === 0) return;
@@ -512,65 +522,82 @@ export class Input {
     if (PAN_KEYS[e.code]) {
       this.keys.add(e.code);
       e.preventDefault();
-    }
-    if (GROUP_KEYS.includes(e.code)) {
-      if (e.ctrlKey) e.preventDefault();
-      if (!e.repeat) this.groupKey(e.code, e.ctrlKey);
       return;
     }
-    if (e.repeat) return;
-    if (e.code === SELECT_ALL_KEY) {
-      this.select(fieldFighters(game));
-      return;
-    }
-    if (e.code === 'KeyH') this.toggleSide('help');
-    if (e.code === SPEED_KEY) {
-      this.onCycleSpeed();
-      return;
-    }
-    const spell = SPELL_KEYS.indexOf(e.code);
-    // Q is also the first slot of the build menu and of the building card, which keep it while they are open.
-    if (spell >= 0 && (e.code !== 'KeyQ' || (!this.trayOpen && !this.selectedBuilding))) {
-      if (spell < game.spellSlotCount()) this.toggleSpell(spell);
-      else game.log(t().problems.spellSlotClosed(t().eras[CONFIG.spellSlots.findIndex((n) => n > spell) + 1]));
-      return;
-    }
-    const menu = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
-    if (menu >= 0) {
-      this.toggleTray(menu);
-      return;
-    }
-    if (e.code === `Key${WALL_HOTKEY}`) {
-      this.chooseTool('wall');
-      return;
-    }
+    if (e.altKey || e.metaKey) return;
     const building = this.selectedBuilding;
-    if (building && demolishKey(game, this.demolishArm, e.code, building, performance.now() / 1000)) {
-      if (!game.building(building.id)) this.selectedBuildingId = -1;
-      return;
+    const command = keyCommand({ tray: this.trayOpen, building: !!building, creatures: this.selection.size > 0 }, e.code, { ctrl: e.ctrlKey, shift: e.shiftKey });
+    if (!command) return;
+    // Ctrl+digit, Tab, Space, Home and F1 all mean something to the browser too.
+    e.preventDefault();
+    if (e.repeat) return;
+    switch (command.type) {
+      case 'spell':
+        if (command.slot < game.spellSlotCount()) this.toggleSpell(command.slot);
+        else game.log(t().problems.spellSlotClosed(t().eras[CONFIG.spellSlots.findIndex((n) => n > command.slot) + 1]));
+        break;
+      case 'group':
+        this.groupKey(GROUP_KEYS[command.index], command.mode);
+        break;
+      case 'menu':
+        this.toggleTray(command.section);
+        break;
+      case 'trayItem': {
+        const item = TRAY_SECTIONS[this.tray].items[command.cell];
+        if (item) this.startPlacing(item);
+        break;
+      }
+      case 'card': {
+        const action = cardCells(game, building!, this.cardPage)[command.cell];
+        if (action && !runAction(game, building!, action)) game.log(actionProblem(game, building!, action));
+        break;
+      }
+      case 'page':
+        if (this.trayOpen) this.toggleTray((this.tray + 1) % TRAY_SECTIONS.length);
+        else this.nextCardPage();
+        break;
+      case 'target':
+        game.cycleTargetMode(building!.id);
+        break;
+      case 'move':
+        if (building!.kind !== 'heart') this.startMoving(building!);
+        break;
+      case 'demolish':
+        if (building && demolishKey(game, this.demolishArm, e.code, building, performance.now() / 1000) && !game.building(building.id)) this.selectedBuildingId = -1;
+        break;
+      case 'stance':
+        this.setStance(command.stance);
+        break;
+      case 'retreat':
+        this.toggleRetreat();
+        break;
+      case 'walls':
+        this.chooseTool('wall');
+        break;
+      case 'idle':
+        this.cycleIdle();
+        break;
+      case 'callWave':
+        game.waves?.callEarly(game);
+        break;
+      case 'core': {
+        const c = game.center(game.heart);
+        this.renderer.focus(c.x, c.y);
+        break;
+      }
+      case 'selectAll':
+        this.select(fieldFighters(game));
+        break;
+      case 'speed':
+        this.onCycleSpeed();
+        break;
+      case 'pause':
+        this.onTogglePause();
+        break;
+      case 'help':
+        this.toggleSide('help');
+        break;
     }
-    if (e.code === 'KeyB' && building) {
-      game.cycleTargetMode(building.id);
-      return;
-    }
-    const slot = HOTKEYS.indexOf(e.key.toUpperCase());
-    if (slot >= 0 && this.trayOpen) {
-      const item = TRAY_SECTIONS[this.tray].items[slot];
-      if (item) this.startPlacing(item);
-      return;
-    }
-    if (slot >= 0 && building) {
-      const action = buildingActions(building)[slot];
-      if (action && !runAction(game, building, action)) game.log(actionProblem(game, building, action));
-      return;
-    }
-    if (e.code === 'Space') {
-      e.preventDefault();
-      this.onTogglePause();
-    }
-    if (e.code === 'KeyF') this.setStance('aggressive');
-    if (e.code === 'KeyG') this.setStance('guard');
-    if (e.code === 'KeyR') this.toggleRetreat();
   }
 
   private dragRect(): Rect {

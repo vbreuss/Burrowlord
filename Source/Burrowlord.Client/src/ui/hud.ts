@@ -21,8 +21,9 @@ import { crossedIcon, icon, immunityIcons } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellKey, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
-import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
+import { BUILDING_ICON, HINT_PRIORITY, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
+import { CALL_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
+import { buildingActions, cardCells, cardPages, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** localStorage key set once a player has finished the first-session goals, so later games skip them. */
@@ -301,8 +302,8 @@ export class Hud {
   /** This map's best score from earlier runs, until this run beats it; null once beaten or if there is none. */
   private bestBefore: number | null = null;
   private readonly menuArm = new TwoStep<string>(MENU_CONFIRM);
-  /** Card slot under the pointer, so its tooltip can name the hotkey. */
-  private tipSlot: string | null = null;
+  /** Code of the hotkey of the card slot under the pointer, so its tooltip can name it. */
+  private tipKey: string | null = null;
   /** Holds every element of the HUD, so a language change can drop it and build a new one. */
   private readonly root = document.createElement('div');
   private readonly touches = new GestureTracker();
@@ -375,9 +376,9 @@ export class Hud {
           <span class="groups" data-el="selGroups"></span>
           <span class="kinds" data-el="selKinds"></span>
           <span class="sep"></span>
-          <button class="btn" data-el="selAggressive">${icon('damage')}${tx.attack}<kbd>F</kbd></button>
-          <button class="btn" data-el="selGuard">${icon('shield')}${tx.guardHere}<kbd>G</kbd></button>
-          <button class="btn" data-el="selRetreat">${icon('flee')}${tx.retreatWhenHurt}<kbd>R</kbd></button>
+          <button class="btn" data-el="selAggressive">${icon('damage')}${tx.attack}${kbd(STANCE_KEYS.aggressive)}</button>
+          <button class="btn" data-el="selGuard">${icon('shield')}${tx.guardHere}${kbd(STANCE_KEYS.guard)}</button>
+          <button class="btn" data-el="selRetreat">${icon('flee')}${tx.retreatWhenHurt}${kbd(RETREAT_KEY)}</button>
         </div>
       </div></div>
       <div id="hub" data-el="hub">
@@ -397,8 +398,8 @@ export class Hud {
         <div id="grimoire" class="stone" data-el="grimoire"></div>
         ${hubMarkup(
           [
-            ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
-            { tip: 'tool:wall', icon: WALL_ICON, key: WALL_HOTKEY, attr: 'data-crest="wall"' },
+            ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: MENU_KEYS[s], attr: `data-crest="${s}"` })),
+            { tip: 'tool:wall', icon: WALL_ICON, key: WALL_KEY, attr: 'data-crest="wall"' },
           ],
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
@@ -422,6 +423,8 @@ export class Hud {
       <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
+    // The help texts were written before the keyboard layout was known.
+    relabelKeys(root);
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
 
     this.el.hub.querySelectorAll<SVGGElement>('[data-crest]').forEach((b) => {
@@ -471,7 +474,7 @@ export class Hud {
         const card = document.createElement('div');
         card.className = 'bcard';
         card.dataset.tip = `b:${item}`;
-        card.innerHTML = `<kbd>${HOTKEYS[k]}</kbd><div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${t().buildings[item].name}</div><div class="ct"></div>`;
+        card.innerHTML = `${kbd(GRID[k])}<div class="ic">${BUILDING_ICON[item]}</div><div class="nm">${t().buildings[item].name}</div><div class="ct"></div>`;
         card.addEventListener('click', () => this.input.startPlacing(item));
         this.trayCards.set(item, card);
         row.appendChild(card);
@@ -495,13 +498,13 @@ export class Hud {
       if (target === this.tipMuted) return;
       this.tipMuted = null;
       this.tip = target?.dataset.tip ?? null;
-      this.tipSlot = target?.dataset.slot ?? null;
+      this.tipKey = target?.dataset.key ?? null;
       this.tipAnchor = target;
     });
     root.addEventListener('pointerout', (e) => {
       if (this.tipMuted && !this.tipMuted.contains(e.relatedTarget as Node | null)) this.tipMuted = null;
       if (e.pointerType !== 'touch' && !root.contains(e.relatedTarget as Node | null)) {
-        this.tip = this.tipSlot = this.tipAnchor = null;
+        this.tip = this.tipKey = this.tipAnchor = null;
         this.scoutHover = false;
       }
     });
@@ -510,7 +513,7 @@ export class Hud {
       const column = (e.target as Element).closest<HTMLElement | SVGElement>(SIDE_COLUMN);
       if (column) {
         this.tipMuted = column;
-        this.tip = this.tipSlot = this.tipAnchor = null;
+        this.tip = this.tipKey = this.tipAnchor = null;
       }
       if (e.pointerType !== 'touch') return;
       this.releaseHeld();
@@ -633,11 +636,12 @@ export class Hud {
       const c = game.center(game.heart);
       this.renderer.focus(c.x, c.y);
     });
-    this.el.idle.addEventListener('click', () => {
+    this.input.cycleIdle = () => {
       if (!this.idle.length) return;
       const u = this.idle[this.idleCursor++ % this.idle.length];
       this.renderer.focus(u.x, u.y);
-    });
+    };
+    this.el.idle.addEventListener('click', () => this.input.cycleIdle());
     this.el.toasts.addEventListener('click', (e) => {
       const at = this.toasts[Number((e.target as HTMLElement).closest<HTMLElement>('.toast')?.dataset.toast)]?.at;
       if (at) this.renderer.focus(at.x, at.y);
@@ -805,7 +809,7 @@ export class Hud {
     const key = slots.join();
     if (key !== this.gemsKey) {
       this.gemsKey = key;
-      const gems = slots.map((kind, i) => ({ tip: `spell:${i}`, icon: kind ? SPELL_ICON[kind] : '', key: spellKey(i), attr: `data-spell="${i}"` }));
+      const gems = slots.map((kind, i) => ({ tip: `spell:${i}`, icon: kind ? SPELL_ICON[kind] : '', key: SPELL_KEYS[i], attr: `data-spell="${i}"` }));
       this.el.gems.innerHTML = gemsMarkup(gems, CONFIG.spellEmpowerCost.length + 1);
     }
     this.el.gems.querySelectorAll<SVGGElement>('[data-spell]').forEach((b, i) => {
@@ -828,17 +832,17 @@ export class Hud {
     const rows = game.knownSpells().map((k) => {
       const at = slots.indexOf(k);
       const locked = at >= 0 && game.spellLocked(k);
-      const where = locked ? `<span class="lock">${icon('lock')} ${tx.spellLocked}</span>` : at >= 0 ? `<kbd>${spellKey(at)}</kbd>` : '';
+      const where = locked ? `<span class="lock">${icon('lock')} ${tx.spellLocked}</span>` : at >= 0 ? kbd(SPELL_KEYS[at]) : '';
       const level = game.spellLevel[k];
       const next = CONFIG.spellEmpowerCost[level - 1];
       const empower = next === undefined ? tx.fullyEmpowered : tx.pickEmpower(formatCost({ souls: next }, game.resources));
       return `<button class="pick${at === slot ? ' on' : ''}" data-pick="${k}"${game.slotProblem(slot, k) ? ' aria-disabled="true"' : ''}>${SPELL_ICON[k]}<b>${t().spells[k]}</b><span class="dim">${tx.level(level)} · ${tx.manaCost(game.spellStat(k, 'mana'))}</span>${where}<small>${spellText(k, level)}<br><span class="dim">${empower}</span></small></button>`;
     });
-    setHtml(panel, `<h4>${tx.spellSlot(spellKey(slot))}</h4>${rows.join('')}`);
+    setHtml(panel, `<h4>${tx.spellSlot(keyLabel(SPELL_KEYS[slot]))}</h4>${rows.join('')}`);
   }
 
   private releaseHeld(): void {
-    if (this.heldTip) this.tip = this.tipSlot = this.tipAnchor = null;
+    if (this.heldTip) this.tip = this.tipKey = this.tipAnchor = null;
     this.held?.querySelector('.hold')?.setAttribute('d', '');
     this.held = null;
     this.heldTip = false;
@@ -853,7 +857,7 @@ export class Hud {
       this.heldTip = true;
       this.swallowClick = true;
       this.tip = held.dataset.tip ?? null;
-      this.tipSlot = held.dataset.slot ?? null;
+      this.tipKey = held.dataset.key ?? null;
       this.tipAnchor = held;
       if (held.dataset.spell) this.empowerAt = now + EMPOWER_HOLD_MS;
     }
@@ -1018,8 +1022,7 @@ export class Hud {
     this.updateStack(game);
 
     const tip = this.describeTip(game);
-    const key = this.tipSlot ? HOTKEYS[Number(this.tipSlot)] : undefined;
-    const info = (tip && key ? tip.replace('</b>', `</b> <kbd>${key}</kbd>`) : tip) ?? (this.input.introOpen || this.input.menuOpen || this.input.overHud ? '' : this.describeHover(game));
+    const info = (tip && this.tipKey ? tip.replace('</b>', `</b> ${kbd(this.tipKey)}`) : tip) ?? (this.input.introOpen || this.input.menuOpen || this.input.overHud ? '' : this.describeHover(game));
     this.placeTip(info);
     this.minimap.draw(performance.now() / 1000);
     const intro = this.input.introOpen && game.status === 'playing';
@@ -1169,21 +1172,27 @@ export class Hud {
     const def = BUILDINGS[b.kind];
     const tx = t().hud;
     const actions = buildingActions(b);
-    const units = actions.filter((a) => a.type === 'unit');
-    const techs = actions.filter((a) => a.type === 'tech');
+    // Only the cells on the command grid's current page are drawn, each with the key of its cell.
+    const cells = cardCells(this.game, b, this.input.cardPage).map((c) => (c ? actionKey(c) : ''));
+    const keyOf = (a: BuildingAction) => GRID[cells.indexOf(actionKey(a))];
+    const onPage = (a: BuildingAction) => cells.includes(actionKey(a));
+    const units = actions.filter((a) => a.type === 'unit' && onPage(a));
+    const techs = actions.filter((a) => a.type === 'tech' && onPage(a));
     const upgrades = actions.filter((a) => a.type === 'upgrade' || a.type === 'advance' || a.type === 'mastery');
     const era = this.game.nextEra();
     const branches = actions.filter((a) => a.type === 'branch');
     const slot = (a: BuildingAction) => {
       const k = actions.indexOf(a);
-      return `<span class="slot"><button class="round small" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}<kbd>${HOTKEYS[k] ?? ''}</kbd></button><span class="cost"></span></span>`;
+      return `<span class="slot"><button class="round small" data-slot="${k}" data-tip="${actionKey(a)}">${iconOf(a)}${kbd(keyOf(a))}</button><span class="cost"></span></span>`;
     };
     const levelUp = (a: BuildingAction) => {
       const k = actions.indexOf(a);
       const tip = a.type === 'advance' ? `t:${era ?? 'era4'}` : actionKey(a);
       const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : icon('upgrade');
-      return `<button class="round tiny" data-slot="${k}" data-tip="${tip}">${label}</button>`;
+      return `<button class="round tiny" data-slot="${k}" data-key="${keyOf(a)}" data-tip="${tip}">${label}</button>`;
     };
+    const pages = cardPages(this.game, b);
+    const pager = pages > 1 ? `<button class="chip on" data-page="1" title="${tx.nextPage}">${Math.min(this.input.cardPage, pages - 1) + 1} / ${pages} ${kbd(PAGE_KEY)}</button>` : '';
     const queue = `<span class="sep" data-c="queueSep"></span><span class="queue" data-c="queue"></span>`;
     const label = (text: string, right = '') => `<div class="q"><span>${text}</span>${right}</div>`;
     this.el.card.innerHTML = `
@@ -1203,19 +1212,24 @@ export class Hud {
       ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
       ${own(b) && def.attack?.swallow ? `${label(`${tx.belly} <span data-c="bellyRoom"></span>`)}<div class="chips" data-c="belly"></div>` : ''}
       ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
-      ${units.length ? `${label(tx.train, `<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
-      ${techs.length ? `${label(tx.research, units.length ? '' : `<span data-c="queueCount"></span>`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
+      ${units.length ? `${label(tx.train, `${techs.length ? '' : pager}<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
+      ${techs.length ? `${label(tx.research, `${pager}${units.length ? '' : '<span data-c="queueCount"></span>'}`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="ft"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
     this.cardFor = b.id;
-    this.cardLevel = `${b.level}/${this.game.nextEra()}`;
+    this.cardLevel = this.cardState(this.game, b);
     this.queueKey = 'unset';
+  }
+
+  /** What the card's slots depend on: its level, the next era, finished research (which leaves the pages) and the page shown. */
+  private cardState(game: Game, b: Building): string {
+    return `${b.level}/${game.nextEra()}/${game.techs.size}/${this.input.cardPage}`;
   }
 
   private updateCard(game: Game): void {
     const b = this.input.selectedBuilding;
     this.el.card.style.display = b ? 'block' : 'none';
     if (!b) return;
-    if (this.cardFor !== b.id || this.cardLevel !== `${b.level}/${game.nextEra()}`) this.buildCard(b);
+    if (this.cardFor !== b.id || this.cardLevel !== this.cardState(game, b)) this.buildCard(b);
     const def = BUILDINGS[b.kind];
     const tx = t().hud;
     const names = t().buildings[b.kind];
@@ -1248,7 +1262,7 @@ export class Hud {
     const counters = part('counters');
     if (counters) setHtml(counters, counterParts(game.towerAttack(b)!).map((c) => `<span class="chip tag">${c}</span>`).join(''));
     const target = part('target');
-    if (target) setHtml(target, `${tx.targetModes[b.target].name} <kbd>B</kbd>`);
+    if (target) setHtml(target, `${tx.targetModes[b.target].name} ${kbd(TARGET_KEY)}`);
     const priority = part('priority');
     if (priority) setHtml(priority, tx.priority(!!b.priority));
     const rankLine = part('rank');
@@ -1432,8 +1446,9 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket, page } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
+    else if (page) this.input.nextCardPage();
     else if (target) this.game.cycleTargetMode(b.id);
     else if (priority) this.game.togglePriority(b.id);
     else if (socket) this.game.socketRelic(b.id, socket as RelicKind);
@@ -1505,14 +1520,14 @@ export class Hud {
     if (kind === 'hand') return tx.handHint;
     if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
-      if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
+      if (id === 'call') return `<b>${tx.callTitle}</b> ${kbd(CALL_KEY)}<br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
       if (id === 'core') {
         const loose = game.shardsAtLarge();
         const atLarge = loose.count > 0 ? `<br><span class="warn">${tx.shardsAtLarge(loose.count, loose.amount)}</span>` : '';
-        return `<b>${game.coreName()}</b><br>${tx.coreText}${atLarge}`;
+        return `<b>${game.coreName()}</b> <kbd>${tx.homeKey}</kbd><br>${tx.coreText}${atLarge}`;
       }
-      if (id === 'idle') return `<b>${tx.idleTitle}</b><br>${tx.idleText}`;
+      if (id === 'idle') return `<b>${tx.idleTitle}</b> ${kbd(IDLE_KEY)}<br>${tx.idleText}`;
       if (id === 'relics') return `<b>${tx.relicsTitle}</b><br>${tx.relicsText}`;
       if (id === 'pop') return `<b>${tx.popTitle}</b><br>${tx.popText}`;
       if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText(game.coreName())}`;
@@ -1527,12 +1542,12 @@ export class Hud {
       if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${game.manaCap()}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;
       const slot = Number(id);
       const s = game.loadout()[slot];
-      const key = spellKey(slot);
-      if (!s) return `<b>${tx.emptySlot}</b> <kbd>${key}</kbd><br>${tx.emptySlotText}`;
+      const key = kbd(SPELL_KEYS[slot]);
+      if (!s) return `<b>${tx.emptySlot}</b> ${key}<br>${tx.emptySlotText}`;
       const level = game.spellLevel[s];
       const next = CONFIG.spellEmpowerCost[level - 1];
       const empower = next === undefined ? `<br><span class="dim">${tx.fullyEmpowered}</span>` : `<br><span class="dim">${tx.empower(level + 1, formatCost({ souls: next }, game.resources), spellText(s, level + 1))}</span>`;
-      return `<b>${t().spells[s]}</b> <kbd>${key}</kbd> ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'))}</div>${empower}<br><span class="dim">${tx.swapSpell}</span>`;
+      return `<b>${t().spells[s]}</b> ${key} ${level > 1 ? tx.level(level) : ''}<br>${spellText(s, level)}<div class="cost">${tx.spellCost(game.spellStat(s, 'mana'), game.spellStat(s, 'cooldown'))}</div>${empower}<br><span class="dim">${tx.swapSpell}</span>`;
     }
     if (kind === 'c') {
       const b = this.input.selectedBuilding;
@@ -1563,7 +1578,7 @@ export class Hud {
         trait: names.trait ? `<b>${names.trait.name}</b><br>${names.trait.text}${game.towerTrait(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>`}` : '',
         awakening: names.awakening ? `<b>${names.awakening.name}</b><br>${names.awakening.text}${game.towerAwakening(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>`}` : '',
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
-        target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
+        target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> ${kbd(TARGET_KEY)}<br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
       };
       return texts[id] ?? null;
@@ -1573,19 +1588,19 @@ export class Hud {
       return `<b>${relic.name}</b><br>${relic.text}<br><span class="dim">${tx.socketHint}</span>`;
     }
     if (kind === 'credits') return `<b>${tx.credits}</b><br>${tx.creditsText}`;
-    if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> <kbd>.</kbd><br>${tx.speedText}`;
+    if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> ${kbd(SPEED_KEY)}<br>${tx.speedText}`;
     if (kind === 'hub') {
       if (id === 'goals') return `<b>${tx.goalsTab}</b>`;
       if (id === 'help') return `<b>${tx.helpTab}</b>`;
-      return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> <kbd>H</kbd>` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
+      return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> ${kbd('KeyH')}` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
     }
     if (kind === 'menu') {
       if (this.input.trayOpen) return null;
       const s = Number(id);
-      return `<b>${t().traySections[s]}</b> <kbd>${s + 1}</kbd><br>${t().trayText[s]} ${t().trayNote}`;
+      return `<b>${t().traySections[s]}</b> ${kbd(MENU_KEYS[s])}<br>${t().trayText[s]} ${t().trayNote}`;
     }
     if (kind === 'tool') {
-      return `<b>${tx.walls}</b> <kbd>${WALL_HOTKEY}</kbd><br>${tx.wallText}<div class="cost">${tx.wallCost(formatCost(CONFIG.fortifyCost, have), formatCost(CONFIG.fillCost, have))}</div>`;
+      return `<b>${tx.walls}</b> ${kbd(WALL_KEY)}<br>${tx.wallText}<div class="cost">${tx.wallCost(formatCost(CONFIG.fortifyCost, have), formatCost(CONFIG.fillCost, have))}</div>`;
     }
     if (kind === 'b') {
       const def = BUILDINGS[id as BuildingKind];
@@ -1646,7 +1661,7 @@ export class Hud {
     if (kind === 'move') {
       const b = this.input.selectedBuilding;
       const cost = b ? `<div class="cost">${formatCost(game.moveCost(b), have)}</div>` : '';
-      return `<b>${tx.move}</b><br>${tx.moveText(Math.round(CONFIG.moveCostShare * 100))}${cost}`;
+      return `<b>${tx.move}</b> ${kbd(MOVE_KEY)}<br>${tx.moveText(Math.round(CONFIG.moveCostShare * 100))}${cost}`;
     }
     if (kind === 'demolish') {
       const b = this.input.selectedBuilding;

@@ -10,6 +10,7 @@ import { Game } from './sim/game';
 import { DIFFICULTIES, type Difficulty } from './sim/types';
 import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
+import { loadKeyboardLayout } from './ui/keys';
 import { initialScale, nextScale, UI_SCALE_KEY } from './ui/scale';
 
 const root = document.getElementById('app')!;
@@ -157,6 +158,7 @@ const hudActions = {
   },
 };
 let hud = new Hud(root, input, renderer, () => game, hudActions);
+void loadKeyboardLayout();
 
 const perf = debug ? new PerfOverlay(root, renderer.info) : null;
 if (import.meta.env.DEV) Object.assign(window, { burrowlord: { game: () => game, input, renderer, perf } });
