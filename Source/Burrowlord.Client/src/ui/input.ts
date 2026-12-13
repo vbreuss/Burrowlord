@@ -352,7 +352,7 @@ export class Input {
     }
     const building = this.selectedBuilding;
     if ((e.code === 'Delete' || e.code === 'Backspace') && building) {
-      if (building.kind === 'heart') game.log(t().problems.coreDemolish);
+      if (building.kind === 'heart') game.log(t().problems.coreDemolish(game.coreName()));
       else if (game.demolish(building.id)) this.selectedBuildingId = -1;
       return;
     }

@@ -411,7 +411,7 @@ export class Hud {
       const waves = game.waves?.cleared(game) ?? 0;
       this.el.overlayPanel.className = `panel leather ${won ? 'won' : game.abandoned ? '' : 'lost'}`;
       this.el.overlayTitle.textContent = won ? tx.victory : game.abandoned ? tx.runEnded : tx.defeat;
-      this.el.overlayText.textContent = won ? tx.wonText(CONFIG.waveCount) : game.abandoned ? tx.abandonedText : tx.lostText;
+      this.el.overlayText.textContent = won ? tx.wonText(CONFIG.waveCount) : game.abandoned ? tx.abandonedText : tx.lostText(game.coreName());
       const stats: [string, string | number][] = [
         [tx.stats.score, game.score()],
         [tx.stats.waves, game.endless ? waves : `${waves}/${CONFIG.waveCount}`],
@@ -491,14 +491,13 @@ export class Hud {
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
     const reachedUpgrade = game.reachedUpgrades(b).at(-1);
-    part('name')!.textContent = b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
+    part('name')!.textContent = b.kind === 'heart' ? game.coreName() : b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
     const trapState = def.trap && b.built ? (b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
     part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {
       const { level, max } = levels(game, b);
-      const diamonds = Array.from({ length: max }, (_, k) => `<i class="${k < level ? 'on' : ''}"></i>`).join('');
-      setHtml(pips, `${diamonds}${b.kind === 'heart' ? ` ${t().eras[level]}` : ''}`);
+      setHtml(pips, Array.from({ length: max }, (_, k) => `<i class="${k < level ? 'on' : ''}"></i>`).join(''));
     }
     const chip = (tip: string, text: string) => `<span class="chip" data-tip="c:${tip}">${text}</span>`;
     const towerLine = part('tower');
@@ -655,10 +654,10 @@ export class Hud {
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
-        return `<b>${tx.wave(w.number)}</b>${rows}${tough}<br><span class="dim">${tx.followArrows}</span>`;
+        return `<b>${tx.wave(w.number)}</b>${rows}${tough}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
       }
       if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerSec, CONFIG.waveInterval)}`;
-      if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText}`;
+      if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
       if (id === 'core') {
         const loose = game.shardsAtLarge();
         const atLarge = loose.count > 0 ? `<br><span class="warn">${tx.shardsAtLarge(loose.count, loose.amount)}</span>` : '';
@@ -666,14 +665,14 @@ export class Hud {
       }
       if (id === 'idle') return `<b>${tx.idleTitle}</b><br>${tx.idleText}`;
       if (id === 'pop') return `<b>${tx.popTitle}</b><br>${tx.popText}`;
-      if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText}`;
+      if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText(game.coreName())}`;
       const r = id as Resource;
-      const tier = RESOURCE_ERA[r] === 1 ? tx.basicResource : tx.rareResource(ROMAN[RESOURCE_ERA[r]], t().eras[RESOURCE_ERA[r]]);
+      const tier = RESOURCE_ERA[r] === 1 ? tx.basicResource : tx.rareResource(t().eras[RESOURCE_ERA[r]]);
       const stored = r === 'stone' ? `<br>${tx.stoneStored(Math.floor(game.resources.stone), game.stoneCap(), CONFIG.stonePerPit)}` : '';
       return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${stored}<br><span class="dim">${tx.incomeNote(r === 'fungus')}</span>`;
     }
     if (kind === 'spell') {
-      if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>${tx.manaText(game.manaRegen())}`;
+      if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;
       const s = id as SpellKind;
       const level = game.spellLevel[s];
       const key = SPELL_KINDS.indexOf(s) + 4;
@@ -691,7 +690,7 @@ export class Hud {
       const cut = lines.filter((l) => l.hp <= 0).length;
       const { level, max } = levels(game, b);
       const texts: Record<string, string> = {
-        about: `<b>${names.name}</b><br>${names.text}`,
+        about: `<b>${b.kind === 'heart' ? game.coreName() : names.name}</b><br>${names.text}`,
         level:
           b.kind === 'heart'
             ? `<b>${ch.eraTitle(ROMAN[level], ROMAN[max], t().eras[level])}</b><br>${ch.eraText}`
@@ -702,7 +701,7 @@ export class Hud {
         houses: `<b>${ch.housingTitle}</b><br>${ch.housingText}`,
         heals: `<b>${ch.healingTitle}</b><br>${ch.healingText(game.healRadius(b))}`,
         power: `<b>${ch.powerTitle}</b><br>${ch.powerText(game.supplyRadius(b), def.relay?.link, lines.length, cut)}`,
-        unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built)}`,
+        unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
       };
       return texts[id] ?? null;
@@ -813,7 +812,7 @@ export class Hud {
         : building.ruined
           ? tx.ruinProgress(Math.floor((100 * building.hp) / building.maxHp))
           : tx.buildingProgress(Math.floor((100 * building.progress) / def.buildTime));
-      return `<b>${t().buildings[building.kind].name}</b>${building.faction === 'hero' ? ` · ${tx.heroes}` : ''} · ${state}`;
+      return `<b>${building.kind === 'heart' ? game.coreName() : t().buildings[building.kind].name}</b>${building.faction === 'hero' ? ` · ${tx.heroes}` : ''} · ${state}`;
     }
     if (tile < 0) return '';
     let text = t().tiles[game.grid.tiles[tile] as Tile];

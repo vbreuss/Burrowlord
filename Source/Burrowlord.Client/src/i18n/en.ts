@@ -15,7 +15,7 @@ const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
     name: 'Ember Core',
-    text: 'The core of your dungeon. Trains Diglings and advances your era. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
+    text: 'The core of your dungeon. Trains Diglings and grows into a stronger Core. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
   },
   burrow: {
     name: 'Burrow',
@@ -24,7 +24,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   relay: {
     name: 'Ember Brazier',
-    text: 'Carries power from the Ember Core. Powers buildings close by and links to every brazier or the Core in reach; extra links keep the grid alive when heroes cut a line.',
+    text: 'Carries power from the Core. Powers buildings close by and links to every brazier or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   },
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.` },
   farm: { name: 'Fungus Farm', text: 'A Digling tends it and brings the fungus home.' },
@@ -156,9 +156,9 @@ const champions: Record<ChampionId, { name: string; trait: string }> = {
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
-  era2: { name: 'Advance to the Warren', text: 'Unlocks the Archive, Forge and the Shadow Spire upgrade of the War Pit' },
-  era3: { name: 'Advance to the Deep Hold', text: 'Unlocks the Beast Den upgrade of the War Pit and stronger tower upgrades' },
-  era4: { name: 'Advance to the Abyss', text: 'Unlocks the Fiend' },
+  era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, Forge and the Shadow Spire upgrade of the War Pit' },
+  era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Beast Den upgrade of the War Pit and stronger tower upgrades' },
+  era4: { name: 'Grow into the Abyssal Core', text: 'Unlocks the Fiend' },
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
   bigPacks: { name: 'Bigger Packs', text: 'Diglings carry 50% more' },
   fungalBloom: { name: 'Fungal Bloom', text: 'Farms yield 50% more fungus' },
@@ -219,7 +219,7 @@ const objectives: Record<ObjectiveId, string> = {
 
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
 export const en = {
-  eras: ['', 'Burrow', 'Warren', 'Deep Hold', 'Abyss'],
+  eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
   resourceText: {
@@ -264,7 +264,7 @@ export const en = {
       [Tile.Lava]: 'Must stand next to lava.',
       [Tile.Crystal]: 'Must stand next to a crystal vein.',
     } as Partial<Record<Tile, string>>,
-    noPower: 'Needs power: build near the Ember Core or an Ember Brazier.',
+    noPower: (core: string): string => `Needs power: build near the ${core} or an Ember Brazier.`,
     noResources: 'Not enough resources.',
     spellNotReady: (spell: string, seconds: number): string => `${spell} is not ready yet (${seconds}s).`,
     noMana: (spell: string): string => `Not enough mana for ${spell}.`,
@@ -277,13 +277,13 @@ export const en = {
     unpowered: 'It has no power.',
     queueFull: 'Its queue is full.',
     researched: 'Already researched.',
-    lastEra: 'You have reached the last era.',
+    lastEra: 'Your Core is fully grown.',
     locked: 'Not unlocked yet, or not enough resources.',
     handFull: 'Your hand is full. Drop someone first.',
     dropFloor: 'You can only drop units on free red floor.',
     dropFloorHint: 'You can only drop units on free red floor. Right-click there to drop them.',
     rallySpot: 'Rally points must be on open ground or one of your towers.',
-    coreDemolish: 'The Ember Core cannot be demolished.',
+    coreDemolish: (core: string): string => `The ${core} cannot be demolished.`,
     towerFull: 'No tower nearby has room for them.',
     cannotGo: 'Your creatures cannot go there.',
   },
@@ -295,18 +295,18 @@ export const en = {
     spellMaxed: (spell: string): string => `${spell} is already at full strength.`,
     empowerCost: (spell: string, souls: number): string => `Empowering ${spell} takes ${souls} souls.`,
     empowered: (spell: string, level: number): string => `${spell} grows stronger (level ${level}).`,
-    coreDestroyed: 'Your Ember Core has been destroyed!',
+    coreDestroyed: (core: string): string => `Your ${core} has been destroyed!`,
     won: 'The last wave is broken. The underworld is yours!',
     abandoned: 'You left your dungeon to the heroes.',
     endless: 'The portal keeps spewing heroes. How long can you hold?',
     completed: (building: string): string => `${building} completed.`,
     stoneFull: 'Stone storage is full: build a Storage Pit to hold more.',
-    shardTorn: (hero: string, amount: number): string => `A ${hero} tore a shard out of the Ember Core! Kill it before it escapes, or the Core loses ${amount}.`,
+    shardTorn: (hero: string, amount: number, core: string): string => `A ${hero} tore a shard out of the ${core}! Kill it before it escapes, or the Core loses ${amount}.`,
     thiefStole: (loot: string[]): string => `A Thief stole ${loot.join(' and ')}! Catch it before it escapes!`,
     thiefEmpty: 'A Thief found your stores empty and slinks off.',
     shardSnatched: (hero: string): string => `A ${hero} snatched up the Core shard and runs for the portal!`,
-    shardHome: 'A shard has drifted safely back into your Ember Core.',
-    shardEscaped: (hero: string, amount: number): string => `A ${hero} escaped with a shard of your Ember Core! (-${amount})`,
+    shardHome: (core: string): string => `A shard has drifted safely back into your ${core}.`,
+    shardEscaped: (hero: string, amount: number, core: string): string => `A ${hero} escaped with a shard of your ${core}! (-${amount})`,
     thiefEscaped: (loot: string[]): string => `A Thief escaped with ${loot.join(' and ')}.`,
     shardDropped: (hero: string): string => `The ${hero} dropped its Core shard! It drifts home slowly; keep other heroes away from it.`,
     heroBuildingDestroyed: (building: string): string => `The heroes' ${building} has been destroyed!`,
@@ -320,9 +320,9 @@ export const en = {
     popLimit: 'Population limit reached. Build more Burrows.',
     upgraded: (building: string, upgrade: string): string => `${building} upgraded to ${upgrade}.`,
     specialised: (building: string, branch: string): string => `${building} became a ${branch}.`,
-    newEra: (era: string): string => `You have entered the ${era}!`,
+    newEra: (era: string): string => `Your Core has grown into the ${era}!`,
     researched: (tech: string): string => `${tech} researched.`,
-    diglingGrown: 'The Ember Core grew a new Digling.',
+    diglingGrown: (core: string): string => `The ${core} grew a new Digling.`,
     goalReached: (goal: string, reward: string): string => `Goal reached: ${goal}. +${reward}`,
     goalsDone: 'Your dungeon stands. Now hold it against every wave!',
     starving: 'Your fighters are starving! Without fungus they hit only half as hard.',
@@ -388,7 +388,7 @@ export const en = {
     defeat: 'Defeat',
     wonText: (waves: number): string => `You survived all ${waves} waves. Keep going for a higher score?`,
     abandonedText: 'You left your dungeon to the heroes.',
-    lostText: 'The heroes destroyed your Ember Core.',
+    lostText: (core: string): string => `The heroes destroyed your ${core}.`,
     stats: { score: 'Score', waves: 'Waves', time: 'Time', map: 'Map' },
 
     heroes: 'heroes',
@@ -416,8 +416,8 @@ export const en = {
     crumbling: ' · crumbling',
 
     chips: {
-      eraTitle: (level: string, max: string, era: string): string => `Era ${level} of ${max} · ${era}`,
-      eraText: 'Upgrading the Ember Core advances your era and unlocks new buildings, towers and creatures.',
+      eraTitle: (level: string, max: string, era: string): string => `Level ${level} of ${max} · ${era}`,
+      eraText: 'Growing the Core unlocks new buildings, towers and creatures.',
       levelTitle: (level: number, max: number): string => `Level ${level} of ${max}`,
       fullyUpgraded: 'Fully upgraded.',
       specialiseToFinish: 'Specialise it into one of two kinds to finish it.',
@@ -436,7 +436,7 @@ export const en = {
       powerText: (supply: number, link: number | undefined, lines: number, cut: number): string =>
         `Powers buildings within ${supply} tiles${link ? ` and links to braziers within ${link}` : ''}. ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
       unpoweredTitle: 'No power',
-      unpoweredText: (built: boolean): string => `Out of reach of the Ember Core and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
+      unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
       seatText: (pct: number): string =>
         `Select creatures and right-click this tower to man it, or select a War Pit and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
@@ -465,11 +465,11 @@ export const en = {
     lastWaveText: 'No more waves are coming. Beat the heroes still on their way and the dungeon is yours.',
     wave: (n: number): string => `Wave ${n}`,
     tougher: (pct: number): string => `Heroes have +${pct}% health.`,
-    followArrows: 'They follow the red arrows to your Ember Core. Click to show or hide the wave details.',
+    followArrows: (core: string): string => `They follow the red arrows to your ${core}. Click to show or hide the wave details.`,
     callTitle: 'Call the wave now',
     callText: (gold: number, max: number): string => `Send the next wave at once and get ${gold} gold for every second left on the timer (up to ${max}).`,
     scoreTitle: 'Score',
-    scoreText: '100 for every wave beaten, plus what is left of your Ember Core. Same map seed, same waves: compare with friends.',
+    scoreText: (core: string): string => `100 for every wave beaten, plus what is left of your ${core}. Same map seed, same waves: compare with friends.`,
     coreText:
       'Every hero that reaches the Core tears out a shard and runs back to its portal. If it gets through, the Core loses that much for good. Kill it and it drops the shard, which drifts slowly home; other heroes can snatch it up on the way. At zero the dungeon falls.',
     shardsAtLarge: (n: number, amount: number): string => `${n} shard${n > 1 ? 's' : ''} at large: the Core loses ${amount} if they reach the portal.`,
@@ -478,15 +478,15 @@ export const en = {
     popTitle: 'Population',
     popText: 'Every creature takes room. Build or upgrade Burrows to house more.',
     powerTitle: 'Power',
-    powerText:
-      'The Ember Core powers everything near it; its reach grows with each era. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.',
+    powerText: (core: string): string =>
+      `The ${core} powers everything near it; its reach grows as the Core grows. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.`,
     basicResource: 'Basic resource: never runs out.',
-    rareResource: (roman: string, era: string): string => `Rare resource: needed from Era ${roman} (${era}) on.`,
+    rareResource: (era: string): string => `Rare resource: needed from the ${era} on.`,
     stoneStored: (stored: number, cap: number, perPit: number): string =>
       `Stored: <b>${stored} / ${cap}</b>. Each Storage Pit holds ${perPit} more; stone beyond that is lost.`,
     incomeNote: (fungus: boolean): string => `Number after the amount: income per minute${fungus ? ', then what your fighters eat per minute' : ''}.`,
     manaTitle: 'Mana',
-    manaText: (regen: number): string => `The Ember Core makes ${regen} mana per second, more in every era. Spend it on spells (keys 4, 5, 6).`,
+    manaText: (regen: number, core: string): string => `The ${core} makes ${regen} mana per second, more as the Core grows. Spend it on spells (keys 4, 5, 6).`,
     fullyEmpowered: 'Fully empowered.',
     empower: (level: number, cost: string, text: string): string => `Right-click: empower to level ${level} for ${cost}: ${text}`,
     level: (n: number): string => `level ${n}`,

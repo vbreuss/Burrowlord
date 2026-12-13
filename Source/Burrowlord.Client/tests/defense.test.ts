@@ -105,7 +105,7 @@ describe('Bone Tower', () => {
     expect(g.creatures().every((u) => g.grid.isWalkable(g.tileOf(u)))).toBe(true);
   });
 
-  it('can be upgraded once the Warren is reached', () => {
+  it('can be upgraded once the Core is the Blaze Core', () => {
     const g = game();
     const t = tower(g, 6, 2);
     expect(g.queueUpgrade(t.id)).toBe(false);

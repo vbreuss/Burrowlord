@@ -275,6 +275,11 @@ export class Game {
     return 1 + ERA_TECHS.filter((t) => this.techs.has(t)).length;
   }
 
+  /** The Core is renamed each time it grows. */
+  coreName(): string {
+    return t().eras[this.era()];
+  }
+
   popUsed(): number {
     const sheltered = this.buildings.flatMap((b) => b.garrison);
     return [...this.units, ...this.hand, ...sheltered].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
@@ -528,7 +533,7 @@ export class Game {
     return RESOURCES.every((r) => this.resources[r] >= (cost[r] ?? 0));
   }
 
-  /** The era advance still to be researched, in order, or undefined once the Abyss is reached. */
+  /** The era advance still to be researched, in order, or undefined once the Core is fully grown. */
   nextEra(): TechId | undefined {
     return ERA_TECHS.find((t) => !this.techs.has(t));
   }
@@ -555,12 +560,12 @@ export class Game {
         const i = this.grid.idx(x + dx, y + dy);
         const taken = this.grid.occupant[i] >= 0 && this.grid.occupant[i] !== moving?.id;
         if (!this.grid.isGround(i) || taken) return t().problems.needsFloor;
-        if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return t().problems.noPower;
+        if (!def.relay && !this.suppliedAt({ x: x + dx, y: y + dy }, moving)) return t().problems.noPower(this.coreName());
       }
     }
     if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return t().problems.near[def.near]!;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
-    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower;
+    if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower(this.coreName());
     if (!moving && !this.canAfford(def.cost)) return t().problems.noResources;
     return null;
   }
@@ -1036,7 +1041,7 @@ export class Game {
 
     if (this.heart.dead) {
       this.status = 'lost';
-      this.log(t().log.coreDestroyed);
+      this.log(t().log.coreDestroyed(this.coreName()));
     } else if (!this.endless && this.waves?.survived(this)) {
       this.status = 'won';
       this.log(t().log.won);
@@ -1208,7 +1213,7 @@ export class Game {
     u.shard = UNIT_STATS[u.kind].breach ?? 0;
     this.flee(u);
     this.effect({ type: 'breach', x: u.x, y: u.y });
-    this.log(t().log.shardTorn(unitName(u), u.shard!));
+    this.log(t().log.shardTorn(unitName(u), u.shard!, this.coreName()));
   }
 
   /** Shards out of the Core right now, carried or dropped, and the Core HP they are worth. */
@@ -1253,7 +1258,7 @@ export class Game {
       }
       this.shards.splice(k, 1);
       this.effect({ type: 'harvest', x: s.x, y: s.y });
-      this.log(t().log.shardHome);
+      this.log(t().log.shardHome(this.coreName()));
     }
   }
 
@@ -1268,7 +1273,7 @@ export class Game {
   escape(u: Unit): void {
     u.dead = true;
     if (u.shard) {
-      this.log(t().log.shardEscaped(unitName(u), u.shard));
+      this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()));
       this.damage(this.heart, u.shard);
     }
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
@@ -1485,7 +1490,7 @@ export class Game {
     if (this.refillTimer > 0 || spot === undefined) return;
     this.refillTimer = CONFIG.diglingRefill;
     this.spawnUnit('digling', spot);
-    this.log(t().log.diglingGrown);
+    this.log(t().log.diglingGrown(this.coreName()));
   }
 
   private updateMana(dt: number): void {

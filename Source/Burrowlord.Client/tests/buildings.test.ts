@@ -7,7 +7,7 @@ describe('placing buildings', () => {
     const game = makeGame(HOME, { resources: RICH });
     expect(game.placementProblem('burrow', 8, 1)).toMatch(/open floor/);
     expect(game.placementProblem('burrow', 2, 2)).toMatch(/open floor/);
-    expect(game.placementProblem('archive', 5, 1)).toMatch(/Warren/);
+    expect(game.placementProblem('archive', 5, 1)).toMatch(/Blaze Core/);
     expect(game.placementProblem('heart', 5, 1)).toMatch(/cannot/);
     expect(game.placementProblem('burrow', 5, 1)).toBeNull();
     const poor = makeGame(HOME, { resources: { stone: 0 } });
