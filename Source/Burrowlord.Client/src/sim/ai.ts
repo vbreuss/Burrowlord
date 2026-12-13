@@ -1,7 +1,7 @@
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAwakening } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { accepts, applyStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
+import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
 import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type StatusKind, type Unit, type UnitKind } from './types';
 
 function boost(g: Game, u: Unit): number {
@@ -26,13 +26,18 @@ function frighten(g: Game, u: Unit, seconds: number): void {
 
 /** Raiders walk back towards their portal, heroes running home back towards the Core; thinking again the moment the fear ends. */
 function cower(g: Game, u: Unit, dt: number, cost: CostFn): void {
-  const goal = u.escaping ? g.heart : g.portal;
   u.activity = 'flee';
   u.thinkTimer = 0;
-  if (!goal) return;
-  const grid = g.grid;
-  if (u.path.length === 0) u.path = findPath(grid, g.tileOf(u), (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, goal) <= 2, cost)?.slice(1) ?? [];
+  if (u.path.length === 0) u.path = backRoad(g, u, cost);
   moveAlongPath(g, u, dt);
+}
+
+/** The road back a feared hero walks: a raider's towards its portal, a hero running home's back towards the Core. */
+function backRoad(g: Game, u: Unit, cost: CostFn): number[] {
+  const goal = u.escaping ? g.heart : g.portal;
+  if (!goal) return [];
+  const grid = g.grid;
+  return findPath(grid, g.tileOf(u), (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, goal) <= 2, cost)?.slice(1) ?? [];
 }
 
 function setIdle(u: Unit): void {
@@ -512,24 +517,44 @@ function targetOrder(g: Game, b: Building, mode = b.target): (p: Unit, q: Unit) 
 
 export function updateTower(g: Game, b: Building, dt: number): void {
   const attack = g.towerAttack(b)!;
+  const awakening = g.towerAwakening(b);
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.rootTimer) b.rootTimer = Math.max(0, b.rootTimer - dt);
+  if (b.awakeningTimer) b.awakeningTimer = Math.max(0, b.awakeningTimer - dt);
   const from = g.center(b);
   const range = g.towerRange(b);
   crewDuties(g, b, dt, range);
-  if (b.cooldown > 0) return;
   const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
-  const targets = g.units
-    .filter((u) => {
-      if (!enemy(u)) return false;
-      if (attack.global) return true;
-      const d = g.distanceTo(u, b);
-      return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
-    })
-    .sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
+  const inReach = (u: Unit) => {
+    if (!enemy(u)) return false;
+    if (attack.global) return true;
+    const d = g.distanceTo(u, b);
+    return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
+  };
+  if (awakening?.pall && !b.awakeningSpent) pall(g, b, g.units.filter(inReach), awakening.pall);
+  if (b.cooldown > 0) return;
+  const targets = g.units.filter(inReach).sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (attack.auraFirst) targets.sort((p, q) => Number(!!UNIT_STATS[q.kind].aura) - Number(!!UNIT_STATS[p.kind].aura));
-  if (targets.length === 0) return;
+  if (targets.length === 0) {
+    if (awakening?.frenzy && b.frenzy) {
+      b.idle = (b.idle ?? 0) + dt;
+      if (b.idle >= awakening.frenzy.idle) b.frenzy = b.idle = 0;
+    }
+    return;
+  }
   b.cooldown = g.towerCooldown(b);
+  if (awakening?.frenzy) spinUp(g, b, awakening.frenzy);
+  const awakens = !!awakening?.every && !b.awakeningTimer;
+  if (awakens) {
+    b.awakeningTimer = awakening.every;
+    g.effect({ type: 'awakening', tower: b.kind, ...from });
+    if (awakening.mark) hexbind(g, b, targets, awakening.mark);
+    for (const u of awakening.blind ? targets : []) {
+      applyStatus(u, 'blind', awakening.blind!);
+      g.claim(u, 'blind', b.id);
+    }
+    if (awakening.burn) g.scorch(from, awakening.burn.radius, awakening.burn.seconds, b);
+  }
   const roots = !!attack.root && !b.rootTimer;
   if (roots) b.rootTimer = attack.rootEvery;
   const afflict = (u: Unit) => {
@@ -570,7 +595,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   };
   b.shots = (b.shots ?? 0) + 1;
   const heavy = g.heavyShotMul(b);
-  for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
+  const volleys = awakens && awakening.shells ? densest(targets, attack.splash ?? 0, awakening.shells) : targets.slice(0, attack.multi ?? 1);
+  for (const [k, target] of volleys.entries()) {
     g.hit(b, target, k === 0, k === 0 ? heavy : 1);
     victims.add(target);
     afflict(target);
@@ -590,7 +616,78 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       last = next;
     }
   }
+  if (awakens && awakening.push) torrent(g, b, volleys[0], attack.splash ?? 0, awakening.push);
   g.creditKills(b, [...victims].filter((u) => u.dead).length);
+}
+
+/** Frenzy: every shot in a row cuts the cooldown further; the moment it reaches full speed shows. */
+function spinUp(g: Game, b: Building, frenzy: NonNullable<TowerAwakening['frenzy']>): void {
+  const full = Math.ceil((1 - 1 / frenzy.max) / frenzy.step - 1e-9);
+  b.idle = 0;
+  if ((b.frenzy ?? 0) >= full) return;
+  b.frenzy = (b.frenzy ?? 0) + 1;
+  if (b.frenzy === full) g.effect({ type: 'awakening', tower: b.kind, ...g.center(b) });
+}
+
+/** Hexbind: Marks the hero with the most HP, and no cleanse lifts that Mark. */
+function hexbind(g: Game, b: Building, targets: Unit[], seconds: number): void {
+  const u = [...targets].sort((p, q) => q.hp - p.hp || p.id - q.id)[0];
+  applyStatus(u, 'mark', seconds);
+  if (!hasStatus(u, 'mark')) return;
+  u.statuses.mark!.bound = true;
+  g.claim(u, 'mark', b.id);
+}
+
+/** Barrage: up to `shells` targets, each the centre of as many heroes within `splash` as possible, apart from the groups already picked while there are others. */
+function densest(targets: Unit[], splash: number, shells: number): Unit[] {
+  const near = (p: Unit, q: Unit) => Math.hypot(p.x - q.x, p.y - q.y) <= splash;
+  const crowd = new Map(targets.map((u) => [u, targets.filter((o) => near(u, o)).length]));
+  const ranked = [...targets].sort((p, q) => crowd.get(q)! - crowd.get(p)!);
+  const picked: Unit[] = [];
+  for (const u of ranked) if (picked.length < shells && !picked.some((p) => near(p, u))) picked.push(u);
+  for (const u of ranked) if (picked.length < shells && !picked.includes(u)) picked.push(u);
+  return picked;
+}
+
+/** Pall of Terror: once a wave, as soon as enough heroes stand in reach, fears them all, even those whose last fear has only just ended. */
+function pall(g: Game, b: Building, heroes: Unit[], pall: NonNullable<TowerAwakening['pall']>): void {
+  if (heroes.length < pall.heroes) return;
+  b.awakeningSpent = true;
+  g.effect({ type: 'awakening', tower: b.kind, ...g.center(b) });
+  for (const u of heroes) {
+    if (!hasStatus(u, 'fear')) clearStatus(u, 'fear');
+    if (immunities(u).includes('fear')) u.shrugged = true;
+    frighten(g, u, pall.seconds);
+    g.claim(u, 'fear', b.id);
+  }
+}
+
+/** Torrent: washes every hero on foot within `splash` of the spot back along its road, siege engines less far; flyers are out of its reach. */
+function torrent(g: Game, b: Building, at: Unit, splash: number, push: NonNullable<TowerAwakening['push']>): void {
+  g.effect({ type: 'awakening', tower: b.kind, x: at.x, y: at.y });
+  for (const u of g.units) {
+    if (u.dead || u.faction === b.faction || Math.hypot(u.x - at.x, u.y - at.y) > splash) continue;
+    if (g.isFlying(u)) {
+      if (immunities(u).includes('ground')) u.shrugged = true;
+      continue;
+    }
+    washBack(g, u, UNIT_STATS[u.kind].siege ? push.siege : push.tiles);
+  }
+}
+
+/** Moves the hero `tiles` steps back along the road a fear would walk it, stopping short of anything it would have to dig or smash through. */
+function washBack(g: Game, u: Unit, tiles: number): void {
+  let to = -1;
+  for (const i of backRoad(g, u, heroCost(g, u)).slice(0, tiles)) {
+    if (!g.grid.isWalkable(i)) break;
+    to = i;
+  }
+  if (to < 0) return;
+  u.x = g.grid.x(to);
+  u.y = g.grid.y(to);
+  u.jam = undefined;
+  u.path = [];
+  u.thinkTimer = 0;
 }
 
 /** Gnashers patch the tower up while no hero is near; Shades leap out after fast heroes and thieves in range, one Shade per hero. */

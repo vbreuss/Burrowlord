@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerTrait, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -400,6 +400,11 @@ export class Game {
     return this.towerRank(b) >= CONFIG.traitRank ? BUILDINGS[b.kind].trait : undefined;
   }
 
+  /** The tower's awakening once it has reached `CONFIG.awakeningRank`, otherwise none. */
+  towerAwakening(b: Building): TowerAwakening | undefined {
+    return this.towerRank(b) >= CONFIG.awakeningRank ? BUILDINGS[b.kind].awakening : undefined;
+  }
+
   /** What the terrain next to the tower adds to its attack. */
   private boosted(b: Building, attack: TowerAttack): TowerAttack {
     const boost = BUILDINGS[b.kind].terrainBoost;
@@ -461,9 +466,11 @@ export class Game {
     return (this.towerAttack(b)?.range ?? 0) + this.crewPerk(b, 'range') + this.shrineBonus(b).reach;
   }
 
-  /** Seconds between the tower's shots, shortened by Shades in the crew and the best Ember Shrine haste around it. */
+  /** Seconds between the tower's shots, shortened by Shades in the crew, the best Ember Shrine haste around it and a Frenzy spun up. */
   towerCooldown(b: Building): number {
-    return (this.towerAttack(b)?.cooldown ?? 0) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste);
+    const frenzy = this.towerAwakening(b)?.frenzy;
+    const spun = frenzy ? Math.max(1 / frenzy.max, 1 - frenzy.step * (b.frenzy ?? 0)) : 1;
+    return ((this.towerAttack(b)?.cooldown ?? 0) * spun) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste);
   }
 
   /** The Shrine's blessing as it stands: a specialisation, then its mastery, replace the stats they name. */
@@ -1826,11 +1833,16 @@ export class Game {
     return Math.min(CONFIG.reapMaxMul, 2 - u.hp / u.maxHp);
   }
 
-  /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. */
+  /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. Reaper's Gaze then finishes off a hero left too low, souls as for a reaping kill. */
   land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element, source?: Building): void {
     const { x, y } = this.center(target);
     this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
     this.damage(target, amount, soulMul, element, source);
+    const execute = source && this.towerAwakening(source)?.execute;
+    if (execute && !isBuilding(target) && target.faction === 'hero' && !target.dead && !target.champion && target.hp < target.maxHp * execute) {
+      this.effect({ type: 'awakening', tower: source.kind, x, y });
+      this.damage(target, Infinity, CONFIG.reapSoulMul, element, source);
+    }
   }
 
   /** `wardIgnored` is the share of ward the hit goes through. */
@@ -2158,7 +2170,7 @@ export class Game {
     this.log(t().log.mendingLight(unitName(u)), 'info', { x: u.x, y: u.y });
   }
 
-  /** A silenced cleanser holds its cleanse until the silence lifts. */
+  /** A silenced cleanser holds its cleanse until the silence lifts; a Mark from a Hexbind stays. */
   private cleanse(u: Unit, dt: number): void {
     const { every, radius, statuses } = UNIT_STATS[u.kind].cleanse!;
     u.abilityTimer = (u.abilityTimer ?? every) - dt;
@@ -2168,9 +2180,10 @@ export class Game {
       return;
     }
     u.abilityTimer += every;
+    const lifted = (h: Unit) => statuses.filter((k) => hasStatus(h, k) && !h.statuses[k]!.bound);
     for (const h of this.heroes()) {
-      if (Math.hypot(h.x - u.x, h.y - u.y) > radius || !statuses.some((k) => hasStatus(h, k))) continue;
-      for (const k of statuses) clearStatus(h, k);
+      if (Math.hypot(h.x - u.x, h.y - u.y) > radius || lifted(h).length === 0) continue;
+      for (const k of lifted(h)) clearStatus(h, k);
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
   }

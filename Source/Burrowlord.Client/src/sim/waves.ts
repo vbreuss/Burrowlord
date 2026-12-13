@@ -221,6 +221,7 @@ export class WaveDirector {
     const middle = Math.floor(escort.length / 2);
     this.queue.push(...escort.slice(0, middle), ...champions, ...escort.slice(middle));
     this.spawnTimer = 0;
+    for (const b of g.buildings) b.awakeningSpent = undefined;
     g.effect({ type: 'waveStart', number: wave.number, champions: wave.champions });
     const names = wave.champions.map((c) => t().champions[c].name);
     const start = g.raidRoute()[0];

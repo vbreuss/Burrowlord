@@ -72,6 +72,15 @@ export class Sfx {
       case 'strike':
         if (e.tower) this.fire(e.tower, e.x, e.y, t);
         return;
+      case 'awakening': {
+        const v = this.voice('awakening', 0.9, e.x, e.y);
+        if (!v) return;
+        this.fire(e.tower, e.x, e.y, t);
+        this.sweep(v, 'sawtooth', 220, 880, t, 0.5, 0.06, 3000);
+        this.sweep(v, 'sine', 110, 55, t + 0.1, 0.7, 0.3, 600);
+        this.burst(v, t, 0.5, 0.2, 'bandpass', 600, 3000, 0.1);
+        return;
+      }
       case 'hit': {
         const v = this.voice('hit', 0.1, e.x, e.y);
         if (!v) return;
