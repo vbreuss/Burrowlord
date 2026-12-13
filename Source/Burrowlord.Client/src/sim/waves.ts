@@ -93,6 +93,16 @@ export function waveFor(n: number): Wave {
   return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMulFor(n), champions, modifiers: waveModifiers(n) };
 }
 
+/** Heroes the first `waves` waves send, champions included. */
+export function heroesSent(waves: number): number {
+  let n = 0;
+  for (let k = 1; k <= waves; k++) {
+    const wave = waveFor(k);
+    n += wave.champions.length + wave.groups.reduce((s, g) => s + g.count, 0);
+  }
+  return n;
+}
+
 function hpMulFor(n: number): number {
   return 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth);
 }

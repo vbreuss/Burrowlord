@@ -8,6 +8,7 @@ import type { Game, Status } from '../sim/game';
 import { heroTraits, towerCounters, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
+import { heroesSent, waveFor } from '../sim/waves';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
@@ -16,7 +17,7 @@ import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { icon } from './icons';
 import { GestureTracker } from './gestures';
-import { hpTone } from './health';
+import { fill, hpTone } from './health';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
@@ -275,10 +276,10 @@ export class Hud {
         </div>
         <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
-      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
+      <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
       <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="begin">${tx.begin} <kbd>Enter</kbd></button></div></div>
-      <div id="paused" class="leather" data-el="paused">${tx.pausedBanner}<small>${tx.spaceToResume}</small></div>`,
+      <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     this.minimap = new Minimap(this.el.mapframe, renderer, getGame);
@@ -518,12 +519,14 @@ export class Hud {
     this.empowerAt = null;
   }
 
-  /** Announces each new wave, and the champions leading it, with a banner across the screen. */
+  /** Announces each new wave, the champions leading it and the heroes it sends, with a banner under the top bars. */
   effect(e: GameEffect): void {
     if (e.type !== 'waveStart') return;
     const banner = this.el.waveBanner;
-    banner.innerHTML = `${t().hud.wave(e.number)}${e.champions.map((c) => `<small>${t().champions[c].name}</small>`).join('')}`;
-    banner.classList.remove('show');
+    const champions = e.champions.map((c) => `<span class="champ">${icon('champion')}${t().champions[c].name}</span>`);
+    const heroes = waveFor(e.number).groups.map((g) => `<span>${UNIT_ICON[g.kind]}×${g.count}</span>`);
+    banner.innerHTML = `<div class="t">${t().hud.wave(`<b>${e.number}</b>`)}</div><div class="rule"><i></i></div><div class="sub">${[...champions, ...heroes].join('')}</div>`;
+    banner.className = e.champions.length ? 'plaque boss' : 'plaque';
     void banner.offsetWidth;
     banner.classList.add('show');
   }
@@ -656,6 +659,7 @@ export class Hud {
     const intro = this.input.introOpen && game.status === 'playing';
     this.el.intro.style.display = intro ? 'flex' : 'none';
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
+    this.el.pausedChip.style.display = this.scoutOpen ? 'none' : '';
     this.el.menu.style.display = this.input.menuOpen && game.status === 'playing' ? 'grid' : 'none';
     if (!this.input.menuOpen) this.menuArm.cancel();
     const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
@@ -670,7 +674,7 @@ export class Hud {
     if (game.status !== 'playing') {
       const won = game.status === 'won';
       const waves = game.waves?.cleared(game) ?? 0;
-      this.el.overlayPanel.className = `panel leather ${won ? 'won' : game.abandoned ? '' : 'lost'}`;
+      setAttr(this.el.overlayPanel, 'class', `stone card ${won ? 'won' : 'lost'}`);
       this.el.overlayTitle.textContent = won ? tx.victory : game.abandoned ? tx.runEnded : tx.defeat;
       this.el.overlayText.textContent = won ? tx.wonText(CONFIG.waveCount) : game.abandoned ? tx.abandonedText : tx.lostText(game.coreName());
       const stats: [string, string | number][] = [
@@ -679,12 +683,12 @@ export class Hud {
         [tx.stats.time, formatTime(game.time)],
         [tx.stats.map, `#${game.seed}`],
       ];
-      setHtml(this.el.overlayStats, stats.map(([label, value]) => `<div><b>${value}</b><small>${label}</small></div>`).join(''));
       if (this.result?.game !== game || this.result.status !== game.status) {
         const { previous, best } = recordBest(localStorage, game.seed, game.score());
         this.result = { game, status: game.status, previous: this.result?.game === game ? this.result.previous : previous, best };
       }
       const newBest = this.result.previous !== null && game.score() > this.result.previous;
+      setHtml(this.el.overlayStats, stats.map(([label, value], k) => `<div class="stat"><span class="round${k === 0 && newBest ? ' on' : ''}">${value}</span><small>${label}</small></div>`).join(''));
       setHtml(this.el.overlayBest, `${tx.report.best(this.result.best)}${newBest ? ` <b>${tx.report.newBest}</b>` : ''}`);
       setHtml(this.el.overlayReport, this.report(game, !won && !game.abandoned));
       setHtml(this.el.copyResult, performance.now() - this.resultCopiedAt < 2000 ? tx.report.copied : `${icon('map')} ${tx.report.copyResult}`);
@@ -699,21 +703,26 @@ export class Hud {
     const tx = t().hud.report;
     const s = game.stats;
     const lines: string[] = [];
+    const row = (label: string, value: string | number, groove = '') => lines.push(`<span>${label}</span>${groove}<span class="v${groove ? '' : ' wide'}">${value}</span>`);
+    const groove = (tone: string, ratio: number) => `<div class="groove ${tone}"><i style="width:${Math.round(100 * ratio)}%"></i></div>`;
+    const note = (text: string) => text && lines.push(`<small>${text}</small>`);
     const deadly = deadliest(s);
     if (defeat && deadly) lines.push(`<p class="reason">${tx.mostLost(t().units[deadly.kind].name, deadly.wave)}</p>`);
+    const core = game.heart;
+    const hp = fill(core.hp, core.maxHp);
+    row(tx.coreHp, hp < 1 ? `${Math.max(0, Math.ceil(core.hp))} / ${core.maxHp}` : tx.noLoss, groove(hpTone(hp), hp));
     const lost = coreLostByWave(s, game.waves?.sent ?? 0);
     const worst = lost.indexOf(Math.max(0, ...lost));
-    if (worst < 0 || lost[worst] === 0) lines.push(`<small>${tx.coreUntouched}</small>`);
-    else {
-      const bars = lost.map((hp, k) => `<i class="${k === worst ? 'worst' : ''}" style="height:${(hp / lost[worst]) * 100}%" title="${k + 1}: −${Math.ceil(hp)}"></i>`).join('');
-      lines.push(`<div class="bars">${bars}</div><small>${tx.coreLost} · ${tx.worstWave(worst + 1, Math.ceil(lost[worst]))}</small>`);
-    }
-    lines.push(`<p>${tx.shards(s.escapes.length, s.shardsRecovered)}</p>`);
+    if (worst >= 0 && lost[worst] > 0) note(tx.worstWave(worst + 1, Math.ceil(lost[worst])));
+    const stolen = s.escapes.length + s.shardsRecovered;
+    row(tx.shards, `${s.shardsRecovered} / ${stolen}`, groove('amber', fill(s.shardsRecovered, stolen)));
     const slain = Object.values(s.kills).reduce((a, b) => a + b, 0);
-    const top = topKills(s, 3).map(([kind, n]) => `${t().units[kind].name} ${n}`);
-    lines.push(`<p>${[tx.slain(slain), ...top].join(' · ')}</p>`);
+    const sent = heroesSent(game.waves?.sent ?? 0);
+    row(tx.slain, `${slain} / ${sent}`, groove('ember', fill(slain, sent)));
+    note(topKills(s, 3).map(([kind, n]) => `${t().units[kind].name} ${n}`).join(' · '));
+    row(tx.spells, game.spellsCast);
     const earned = RESOURCES.filter((r) => game.earned[r] >= 1).map((r) => `${resIcon(r)}${Math.floor(game.earned[r])}`);
-    lines.push(`<p>${earned.length ? `${tx.earned} ${earned.join(' ')} · ` : ''}${tx.spells(game.spellsCast)}</p>`);
+    if (earned.length) row(tx.earned, earned.join(' '));
     return lines.join('');
   }
 
