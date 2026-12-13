@@ -19,7 +19,7 @@ import { GestureTracker } from './gestures';
 import { hpTone } from './health';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
-import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
+import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 /** localStorage key set once a player has finished the first-session goals, so later games skip them. */
@@ -238,15 +238,17 @@ export class Hud {
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
       <div id="card" class="plaque" data-el="card"></div>
-      <div id="stack">
-        <div id="hand" class="leather" data-el="hand"></div>
-        <div id="selection" class="leather" data-el="selection">
-          <span data-el="selCount"></span>
-          <button class="btn" data-el="selAggressive"><kbd>F</kbd>${tx.attack}</button>
-          <button class="btn" data-el="selGuard"><kbd>G</kbd>${tx.guardHere}</button>
-          <button class="btn" data-el="selRetreat"><kbd>R</kbd><span data-el="selRetreatLabel"></span></button>
+      <div id="stack" data-el="stack"><div class="bar stone">
+        <div id="hand" data-el="hand"></div>
+        <div id="selection" data-el="selection">
+          <span class="groups" data-el="selGroups"></span>
+          <span class="kinds" data-el="selKinds"></span>
+          <span class="sep"></span>
+          <button class="btn" data-el="selAggressive">${icon('damage')}${tx.attack}<kbd>F</kbd></button>
+          <button class="btn" data-el="selGuard">${icon('shield')}${tx.guardHere}<kbd>G</kbd></button>
+          <button class="btn" data-el="selRetreat">${icon('flee')}${tx.retreatWhenHurt}<kbd>R</kbd></button>
         </div>
-      </div>
+      </div></div>
       <div id="hub" data-el="hub">
         ${hubMarkup(
           [
@@ -441,6 +443,10 @@ export class Hud {
     this.el.selAggressive.addEventListener('click', () => this.input.setStance('aggressive'));
     this.el.selGuard.addEventListener('click', () => this.input.setStance('guard'));
     this.el.selRetreat.addEventListener('click', () => this.input.toggleRetreat());
+    this.el.selKinds.addEventListener('click', (e) => {
+      const kind = (e.target as Element).closest<HTMLElement>('[data-kind]')?.dataset.kind;
+      if (kind) this.input.selectKind(kind as UnitKind);
+    });
   }
 
   private updateGoals(game: Game): void {
@@ -636,15 +642,7 @@ export class Hud {
     this.updateCard(game);
     this.updateToasts(game);
 
-    const selected = game.commandable([...this.input.selection]);
-    this.el.selection.style.display = selected.length ? 'flex' : 'none';
-    if (selected.length) {
-      const guarding = selected.filter((u) => u.stance === 'guard').length;
-      this.el.selCount.textContent = tx.selected(selected.length, guarding);
-      this.el.selRetreatLabel.textContent = tx.retreatWhenHurt(selected.every((u) => u.retreat) ? 'on' : selected.some((u) => u.retreat) ? 'some' : 'off');
-    }
-    setHtml(this.el.hand, game.hand.length ? `${icon('hand')} ${tx.holding(game.hand.map(unitName).join(', '))}` : '');
-    this.el.hand.style.display = game.hand.length ? 'block' : 'none';
+    this.updateStack(game);
 
     const tip = this.describeTip(game);
     const key = this.tipSlot ? HOTKEYS[Number(this.tipSlot)] : undefined;
@@ -739,15 +737,52 @@ export class Hud {
     el.style.top = `${Math.round(Math.min(height - h - TIP_GAP, Math.max(TIP_GAP, y)))}px`;
   }
 
+  /** One bar for the selection and the hand; the hand is the passing state, so it takes the bar while anything is held. */
+  private updateStack(game: Game): void {
+    const tx = t().hud;
+    const holding = game.hand.length > 0;
+    const selected = holding ? [] : game.commandable([...this.input.selection]);
+    this.el.stack.style.display = holding || selected.length ? 'flex' : 'none';
+    this.el.hand.style.display = holding ? 'flex' : 'none';
+    this.el.selection.style.display = selected.length ? 'flex' : 'none';
+    if (holding) {
+      const names = [...new Set(game.hand.map(unitName))].join(', ');
+      setHtml(this.el.hand, `<span class="round small on">${icon('hand')}<span class="badge">${game.hand.length}</span></span><span class="txt">${tx.holding(names)}</span><span class="hint" data-tip="hand">${tx.handHint}</span>`);
+    }
+    if (!selected.length) return;
+    const kinds = selectionKinds(game, selected.map((u) => u.id));
+    const rest = kinds.slice(3).reduce((s, k) => s + k.count, 0);
+    const wells = kinds.slice(0, 3).map((k) => `<button class="round small" data-kind="${k.kind}" data-tip="sel:${k.kind}">${UNIT_ICON[k.kind]}<span class="badge">${k.count}</span></button>`);
+    const label = kinds.length === 1 ? `<span class="txt">${t().units[kinds[0].kind].name}</span>` : rest ? `<span class="more">+${rest}</span>` : '';
+    setHtml(this.el.selKinds, wells.join('') + label);
+    setHtml(this.el.selGroups, this.input.groupKeys.map((k) => `<b>${k.slice(-1)}</b>`).join(''));
+    const lit = (el: HTMLElement, n: number) => {
+      el.classList.toggle('on', n === selected.length);
+      el.classList.toggle('some', n > 0 && n < selected.length);
+    };
+    const guarding = selected.filter((u) => u.stance === 'guard').length;
+    lit(this.el.selAggressive, selected.length - guarding);
+    lit(this.el.selGuard, guarding);
+    lit(this.el.selRetreat, selected.filter((u) => u.retreat).length);
+  }
+
   private updateToasts(game: Game): void {
     const toasts = (this.toasts = groupMessages(game.messages, game.time, TOAST_TTL, 4));
+    const go = `<span class="go">${icon('range')}${t().hud.go}</span>`;
     setHtml(
       this.el.toasts,
       toasts
-        .map((t, k) => `<div class="toast leather ${t.level}${t.level === 'critical' && t.at ? ' at' : ''}" data-toast="${k}">${t.text}${t.count > 1 ? `<span class="n">×${t.count}</span>` : ''}</div>`)
+        .map((t, k) => {
+          const at = t.level === 'critical' && t.at;
+          return `<div class="toast stone ${t.level}${at ? ' at' : ''}" data-toast="${k}"><span class="lv"></span>${t.text}${t.count > 1 ? `<span class="n">×${t.count}</span>` : ''}${at ? go : ''}<span class="life"></span></div>`;
+        })
         .join(''),
     );
-    this.el.toasts.querySelectorAll<HTMLElement>('.toast').forEach((e, k) => (e.style.opacity = String(Math.min(1, (toastTtl(toasts[k].level, TOAST_TTL) - toasts[k].age) / 2))));
+    this.el.toasts.querySelectorAll<HTMLElement>('.toast').forEach((e, k) => {
+      const ttl = toastTtl(toasts[k].level, TOAST_TTL);
+      e.style.opacity = String(Math.min(1, (ttl - toasts[k].age) / 2));
+      e.style.setProperty('--life', String(Math.max(0, 1 - toasts[k].age / ttl)));
+    });
   }
 
   private buildCard(b: Building): void {
@@ -1035,6 +1070,8 @@ export class Hud {
     const tx = t().hud;
     const warn = (text: string) => `<div class="warn">${text}</div>`;
     if (kind === 'hero') return `<b>${t().units[id as UnitKind].name}</b><br>${traitList(id as UnitKind)}`;
+    if (kind === 'sel') return `<b>${t().units[id as UnitKind].name}</b><br>${tx.selectKind}`;
+    if (kind === 'hand') return tx.handHint;
     if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
       if (id === 'wave' && game.waves) {

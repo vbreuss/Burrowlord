@@ -5,8 +5,6 @@ import type { Strings } from './en';
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
-const retreatStates = { on: 'an', some: 'teils', off: 'aus' };
-
 const percent = (share: number): number => Math.round(share * 100);
 const linkBonus = percent(CONFIG.towerLinkBonus);
 const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
@@ -431,9 +429,11 @@ export const de: Strings = {
     raidersLeft: (n) => `noch ${n}`,
     lastWave: 'Letzte Welle!',
     finale: 'Finale!',
-    selected: (n, guarding) => `${n} ausgewählt${guarding ? ` · ${guarding} wachen` : ''}`,
-    retreatWhenHurt: (state) => `Verletzt zurückziehen: ${retreatStates[state]}`,
-    holding: (names) => `In der Hand: ${names} · Rechtsklick in dein Herrschaftsgebiet zum Absetzen · weitere Kreaturen ziehen, um sie aufzuheben`,
+    selectKind: 'Klick: nur diese auswählen',
+    retreatWhenHurt: 'Verletzt zurückziehen',
+    holding: (names) => `In der Hand: ${names}`,
+    handHint: 'Rechtsklick in dein Herrschaftsgebiet zum Absetzen · weitere Kreaturen ziehen, um sie aufzuheben',
+    go: 'hin',
     victory: 'Sieg!',
     runEnded: 'Spiel beendet',
     defeat: 'Niederlage',

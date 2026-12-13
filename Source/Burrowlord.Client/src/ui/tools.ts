@@ -132,6 +132,20 @@ export class ControlGroups {
     this.last = { key, at: now };
     return { ids: game.commandable(members).map((u) => u.id), centre };
   }
+
+  keys(): string[] {
+    return GROUP_KEYS.filter((k) => this.groups.get(k)?.length);
+  }
+}
+
+export function selectionKinds(game: Game, ids: number[]): { kind: UnitKind; count: number }[] {
+  const counts = new Map<UnitKind, number>();
+  for (const u of game.commandable(ids)) counts.set(u.kind, (counts.get(u.kind) ?? 0) + 1);
+  return [...counts].map(([kind, count]) => ({ kind, count })).sort((a, b) => b.count - a.count);
+}
+
+export function ofKind(game: Game, ids: number[], kind: UnitKind): number[] {
+  return game.commandable(ids).filter((u) => u.kind === kind).map((u) => u.id);
 }
 
 /** Right-click order for the selection: attack a hero, garrison an own tower, otherwise move to and guard the tile; says why when nobody can obey. */
