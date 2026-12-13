@@ -251,6 +251,30 @@ const champions: Record<ChampionId, { name: string; trait?: string; buff: string
     buff: `While she lives, her whole wave marches ${percent(CHAMPIONS.kestrel.buff.strength)}% faster. ${shaken}`,
     ability: `Smoke: the first time she drops below ${percent(smoke.below)}% HP, nothing can target her for ${smoke.duration} s and she runs ${percent(smoke.speedMul - 1)}% faster.`,
   },
+  stormcaller: {
+    name: 'Varro the Stormcaller',
+    trait: `Hurls magic from ${UNIT_STATS.battlemage.range} tiles that ignores armour.`,
+    buff: `While he lives, no hero of his wave can be stunned. ${shaken}`,
+    ability: 'Stormward: the moment he falls, your stuns take hold of his wave again.',
+  },
+  warden: {
+    name: 'Ysolde, the Hallowed Warden',
+    trait: `Shrugs off ${percent(UNIT_STATS.paladin.ward!)}% of magic damage.`,
+    buff: `While she lives, no hero of her wave can be poisoned or set alight. ${shaken}`,
+    ability: 'Hallowed Ground: the moment she falls, poison and fire take hold of her wave again.',
+  },
+  beastmaster: {
+    name: 'Brannoc the Beastmaster',
+    trait: 'Rides a gryphon over walls, traps, lava and chasms.',
+    buff: `While he lives, the flyers of his wave have +${percent(CHAMPIONS.beastmaster.buff.strength)}% max HP and cannot be grounded, and its heroes on foot walk through Tar Pits untouched. ${shaken}`,
+    ability: 'Wild Bond: the moment he falls, his flyers lose the extra HP and can be grounded again.',
+  },
+  shadow: {
+    name: 'Nyx, the Shadow Queen',
+    trait: 'Invisible: nothing can target her unless an Abyssal Eye or a Watch Post reveals her.',
+    buff: `While she lives, every hero of her wave more than ${CHAMPIONS.shadow.buff.strength} tiles from your nearest tower is stealthed: nothing can target it unless an Abyssal Eye or a Watch Post reveals it. ${shaken}`,
+    ability: 'Veil of Night: the moment she falls, her wave can be seen again.',
+  },
 };
 
 const relics: Record<RelicKind, { name: string; text: string }> = {
@@ -457,7 +481,7 @@ export const en = {
     fed: 'Your creatures are fed again.',
     calledEarly: (wave: number, gold: number): string => `You called wave ${wave} early: +${gold} gold.`,
     waveMarching: (wave: number): string => `Wave ${wave} is marching on your dungeon!`,
-    championWave: (wave: number, champion: string): string => `Wave ${wave} is marching on your dungeon, led by ${champion}!`,
+    championWave: (wave: number, champions: string[]): string => `Wave ${wave} is marching on your dungeon, led by ${champions.join(' and ')}!`,
     finaleWave: (wave: number, champions: string[]): string => `The finale! Wave ${wave} is marching on your dungeon, led by ${champions.slice(0, -1).join(', ')} and ${champions.at(-1)}!`,
     modifiedWave: (modifiers: string): string => `This wave is ${modifiers}!`,
     linkFailed: (seed: number, href: string): string => `Could not copy the link. Share map #${seed}: ${href}`,

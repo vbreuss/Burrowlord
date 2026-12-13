@@ -84,8 +84,14 @@ export interface ChampionDef {
   siegeMul?: number;
   /** Once, when it drops to half health, fully heals every hero within this radius. */
   healRadius?: number;
-  /** The status every hero of its wave carries while it lives; its strength is extra armour (bulwark), share of max HP healed a second (mending) or extra speed (swift). */
-  buff: { status: ChampionBuff; strength: number };
+  /**
+   * The status every hero of its wave carries while it lives; its strength is extra armour (bulwark), share of max HP healed a second (mending),
+   * extra speed (swift), extra max HP share of flyers (skyborne) or the distance in tiles from the nearest keeper tower beyond which a hero is stealthed (shroud).
+   * The wave cannot take any status in `immune` meanwhile.
+   */
+  buff: { status: ChampionBuff; strength: number; immune?: StatusKind[] };
+  /** Always stealthed, not only out of reach of keeper towers. */
+  stealth?: boolean;
   /** Every `every` seconds, it and the heroes within `radius` take only `damageMul` of all damage for `duration` seconds. */
   shieldWall?: { every: number; duration: number; radius: number; damageMul: number };
   /** Every `every` seconds, heals the heroes within `healRadius` by this share of their max HP. */
@@ -116,10 +122,17 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
   elune: { kind: 'priest', buff: { status: 'mending', strength: 0.015 }, healRadius: 12, mendingLight: { every: 15, heal: 0.25 } },
   kestrel: { kind: 'scout', buff: { status: 'swift', strength: 0.4 }, smoke: { below: 0.5, duration: 3, speedMul: 1.5 } },
+  stormcaller: { kind: 'battlemage', buff: { status: 'stormward', strength: 1, immune: ['stun'] } },
+  warden: { kind: 'paladin', buff: { status: 'hallowed', strength: 1, immune: ['poison', 'fire'] } },
+  beastmaster: { kind: 'gryphon', buff: { status: 'skyborne', strength: 0.5, immune: ['grounded'] } },
+  shadow: { kind: 'thief', buff: { status: 'shroud', strength: 6 }, stealth: true },
 };
 
-/** Champions lead every `championEvery`-th wave, in this order. */
-export const CHAMPION_ORDER: ChampionId[] = ['aldric', 'elune', 'kestrel'];
+/** Champions lead every `championEvery`-th wave, one at a time, two at a time from `championPairsFrom`, in this order; endless waves go on with one at a time. */
+export const CHAMPION_ORDER: ChampionId[] = ['aldric', 'elune', 'stormcaller', 'kestrel', 'warden', 'beastmaster', 'shadow'];
+
+/** The champions leading the finale: those whose buffs strengthen the wave, so no kind of defence is switched off in the last fight. */
+export const FINALE_CHAMPIONS: ChampionId[] = ['aldric', 'elune', 'kestrel'];
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */
 export const RELICS = {
@@ -165,6 +178,10 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   bulwark: { stacking: 'refresh' },
   mending: { stacking: 'refresh' },
   swift: { stacking: 'refresh' },
+  stormward: { stacking: 'refresh' },
+  hallowed: { stacking: 'refresh' },
+  skyborne: { stacking: 'refresh' },
+  shroud: { stacking: 'refresh' },
   /** Strength is the share of speed lost. */
   shaken: { stacking: 'refresh' },
 };
@@ -678,6 +695,7 @@ export const CONFIG = {
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
   championEvery: 5,
+  championPairsFrom: 10,
   championHpMul: 3,
   championBounty: 60,
   /** When a champion falls, every hero of its wave is Shaken: this much slower for `shakenTime` seconds. */
