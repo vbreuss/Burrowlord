@@ -36,6 +36,9 @@ const TILE_SIZE = 0.5;
 /** Undoes the board's squeeze on a model, so it keeps its own proportions. */
 const UNSQUEEZE = new THREE.Vector3(1 / TILE_SIZE, 1, 1 / TILE_SIZE);
 const WALL_HEIGHT = 1.4;
+/** The top of the tallest wall and the bottom of the deepest floor: the only heights a ray can hit a tile. */
+const TILE_TOP = WALL_HEIGHT + 0.3 + 0.15;
+const TILE_BOTTOM = -1;
 /** Brightness at a wall's foot, rising to full at its top. */
 const WALL_BASE_SHADE = 0.5;
 /** Floor darkening per neighbouring wall, and its cap, as a cheap ambient occlusion. */
@@ -199,6 +202,9 @@ interface UnitView {
   stepTimer: number;
   /** The latest attack: when it began, whether it was ranged and where it was aimed. */
   strike: { at: number; ranged: boolean; x: number; y: number } | null;
+  /** A sphere above the unit's feet holding all its parts in any facing, so picking only raycasts units the ray comes near. */
+  pickY: number;
+  pickRadius: number;
 }
 
 const STRIKE_DURATION = 0.35;
@@ -268,6 +274,36 @@ function hash(i: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+const linearColors = new Map<number, THREE.Color>();
+/** `Color.setHex` converts from sRGB on every call; the tile rebuild colours thousands of tiles, so each colour is converted once. */
+function tileColor(hex: number): THREE.Color {
+  let c = linearColors.get(hex);
+  if (!c) linearColors.set(hex, (c = new THREE.Color(hex)));
+  return c;
+}
+
+/** How far a floor tile sits below the ground: chasms, water and lava are sunk. */
+function floorLevel(t: Tile): number {
+  return t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
+}
+
+/** Where a ray first enters a one-tile-wide box spanning [x, x + 1] × [y0, y1] × [z, z + 1], or -1 if it misses. */
+function rayBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, x: number, y0: number, z: number, y1: number): number {
+  let near = 0;
+  let far = Infinity;
+  for (const [o, d, lo, hi] of [[ox, dx, x, x + 1], [oy, dy, y0, y1], [oz, dz, z, z + 1]]) {
+    if (d === 0) {
+      if (o < lo || o > hi) return -1;
+      continue;
+    }
+    const a = (lo - o) / d;
+    const b = (hi - o) / d;
+    near = Math.max(near, Math.min(a, b));
+    far = Math.min(far, Math.max(a, b));
+  }
+  return near <= far ? near : -1;
+}
+
 function glows(b: Building): boolean {
   return b.built && !b.ruined && !b.dead && !!LIGHT_POOLS[b.kind];
 }
@@ -327,6 +363,7 @@ export class GameRenderer {
   private poolsKey = 0;
   private emberTimer = 0;
   private readonly raycaster = new THREE.Raycaster();
+  private readonly pickSphere = new THREE.Sphere();
   private readonly target = new THREE.Vector3();
   private zoom = 1;
   private elapsed = 0;
@@ -349,7 +386,6 @@ export class GameRenderer {
   private burningTiles!: THREE.InstancedMesh;
   private borders!: THREE.InstancedMesh;
   private routeShown: number[] | null = null;
-  private readonly instanceTiles = new Map<THREE.Object3D, number[]>();
   /** Which wall mesh and instance draws each tile, so single walls can shake. */
   private tileMesh: (THREE.InstancedMesh | null)[] = [];
   private tileSlot = new Int32Array(0);
@@ -398,6 +434,7 @@ export class GameRenderer {
     this.renderer.toneMappingExposure = 1.25;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
     this.vignette.className = 'core-vignette';
     container.appendChild(this.vignette);
@@ -448,6 +485,11 @@ export class GameRenderer {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** Counted over every pass of the last frame (shadows, scene, bloom), not only the last pass. */
+  get info(): THREE.WebGLInfo {
+    return this.renderer.info;
   }
 
   get canvas(): HTMLCanvasElement {
@@ -503,7 +545,6 @@ export class GameRenderer {
       if (o.geometry !== ROUTE_GEOMETRY) o.geometry.dispose();
       (o.material as THREE.Material).dispose();
     });
-    this.instanceTiles.clear();
   }
 
   pan(dx: number, dz: number): void {
@@ -551,7 +592,15 @@ export class GameRenderer {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     let unit: Unit | null = null;
-    for (const hit of this.raycaster.intersectObjects(this.unitGroup.children, true)) {
+    const near: THREE.Object3D[] = [];
+    for (const view of this.unitViews.values()) {
+      if (!view.group.visible) continue;
+      this.pickSphere.center.setFromMatrixPosition(view.group.matrixWorld);
+      this.pickSphere.center.y += view.pickY;
+      this.pickSphere.radius = view.pickRadius;
+      if (this.raycaster.ray.intersectsSphere(this.pickSphere)) near.push(view.group);
+    }
+    for (const hit of this.raycaster.intersectObjects(near, true)) {
       let o: THREE.Object3D | null = hit.object;
       while (o && o.userData.unitId === undefined) o = o.parent;
       const found = o && o.visible && this.game.units.find((u) => u.id === o!.userData.unitId);
@@ -560,8 +609,8 @@ export class GameRenderer {
         break;
       }
     }
-    const tileHit = this.raycaster.intersectObjects(this.tileMeshes(), false)[0];
-    let tile = tileHit?.instanceId !== undefined ? this.instanceTiles.get(tileHit.object)![tileHit.instanceId] : -1;
+    const tileHit = this.pickTile(this.raycaster.ray);
+    let tile = tileHit?.tile ?? -1;
     let building: Building | null = null;
     for (const hit of this.raycaster.intersectObjects(this.buildingGroup.children, true)) {
       if (tileHit && hit.distance > tileHit.distance) break;
@@ -579,6 +628,48 @@ export class GameRenderer {
     }
     if (!building && tile >= 0) building = this.game.buildingAt(tile) ?? null;
     return { tile, unit, building, point: tileHit?.point ?? null };
+  }
+
+  /**
+   * The first tile a ray hits, found by walking the grid cell by cell along it and testing only those tiles' boxes:
+   * the same answer as raycasting every tile instance, without testing thousands of them each frame.
+   */
+  private pickTile(ray: THREE.Ray): { tile: number; distance: number; point: THREE.Vector3 } | null {
+    const g = this.game.grid;
+    // In tile units, shifted half a tile so tile x covers [x, x + 1); the ray parameter stays the world distance.
+    const ox = ray.origin.x / TILE_SIZE + 0.5;
+    const oy = ray.origin.y;
+    const oz = ray.origin.z / TILE_SIZE + 0.5;
+    const dx = ray.direction.x / TILE_SIZE;
+    const dy = ray.direction.y;
+    const dz = ray.direction.z / TILE_SIZE;
+    let t = Math.max(0, (TILE_TOP - oy) / dy);
+    const end = (TILE_BOTTOM - oy) / dy;
+    let cx = Math.floor(ox + dx * t);
+    let cz = Math.floor(oz + dz * t);
+    const stepX = Math.sign(dx);
+    const stepZ = Math.sign(dz);
+    let nextX = dx ? (cx + (dx > 0 ? 1 : 0) - ox) / dx : Infinity;
+    let nextZ = dz ? (cz + (dz > 0 ? 1 : 0) - oz) / dz : Infinity;
+    while (t <= end) {
+      if (g.inBounds(cx, cz)) {
+        const i = g.idx(cx, cz);
+        const open = g.isOpen(i);
+        const floor = floorLevel(g.tiles[i] as Tile);
+        const hit = rayBox(ox, oy, oz, dx, dy, dz, cx, open ? floor - 0.1 : 0, cz, open ? floor : this.wallHeight(i));
+        if (hit >= 0) return { tile: i, distance: hit, point: ray.at(hit, new THREE.Vector3()) };
+      }
+      if (nextX < nextZ) {
+        t = nextX;
+        nextX += Math.abs(1 / dx);
+        cx += stepX;
+      } else {
+        t = nextZ;
+        nextZ += Math.abs(1 / dz);
+        cz += stepZ;
+      }
+    }
+    return null;
   }
 
   /** Range circles on the floor, centred on tile positions; `fill` is the opacity inside the ring. */
@@ -651,6 +742,7 @@ export class GameRenderer {
     this.fog.near = offset.length();
     this.fog.far = this.fog.near + 24;
     this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
+    this.renderer.info.reset();
     this.composer.render(dt);
   }
 
@@ -690,7 +782,6 @@ export class GameRenderer {
       for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
       mesh.receiveShadow = true;
       mesh.castShadow = mesh === this.walls || mesh === this.goldWalls || mesh === this.ironWalls || mesh === this.crystalWalls;
-      this.instanceTiles.set(mesh, []);
     }
     this.marks = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1.06, 1, 1.06),
@@ -785,6 +876,9 @@ export class GameRenderer {
     const m = new THREE.Matrix4();
     const c = new THREE.Color();
     const counts = new Map<THREE.InstancedMesh, number>(this.tileMeshes().map((mesh) => [mesh, 0]));
+    // Grown while placing, which is far cheaper than computeBoundingSphere going back over thousands of instance matrices.
+    const bounds = new Map<THREE.InstancedMesh, THREE.Box3>(this.tileMeshes().map((mesh) => [mesh, new THREE.Box3()]));
+    const at = new THREE.Vector3();
     if (this.tileSlot.length !== g.size) this.tileSlot = new Int32Array(g.size);
     this.tileMesh = new Array(g.size).fill(null);
     this.shaken.clear();
@@ -792,10 +886,10 @@ export class GameRenderer {
       const k = counts.get(mesh)!;
       mesh.setMatrixAt(k, m);
       mesh.setColorAt(k, c);
-      this.instanceTiles.get(mesh)![k] = i;
       this.tileMesh[i] = mesh;
       this.tileSlot[i] = k;
       counts.set(mesh, k + 1);
+      bounds.get(mesh)!.expandByPoint(at.setFromMatrixPosition(m));
     };
     const solid = (x: number, y: number) => (!g.inBounds(x, y) || !g.isOpen(g.idx(x, y)) ? 1 : 0);
     const lava = (x: number, y: number) => !g.inBounds(x, y) || g.tiles[g.idx(x, y)] === Tile.Lava;
@@ -822,17 +916,16 @@ export class GameRenderer {
           this.marks.setMatrixAt(marks++, m);
         }
         this.wallMatrix(i, m);
-        c.setHex(TILE_COLORS[t]).multiplyScalar(0.85 + jitter * 0.3);
+        c.copy(tileColor(TILE_COLORS[t])).multiplyScalar(0.85 + jitter * 0.3);
         if (solid(x - 1, y) + solid(x + 1, y) + solid(x, y - 1) + solid(x, y + 1) === 4) c.multiplyScalar(BURIED_SHADE);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
         const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron ? this.ironWalls : t === Tile.Crystal ? this.crystalWalls : this.walls;
         place(ore, i);
       } else {
-        const sunk = t === Tile.Chasm ? -0.9 : t === Tile.Water ? -0.15 : t === Tile.Lava ? -0.08 : 0;
-        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
+        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, floorLevel(t), y);
         const yours = this.game.isBuildable(i);
         // Crystal floor keeps its glow inside your domain, so you can see where a Prism Tower fits.
-        c.setHex(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        c.copy(tileColor(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t])).multiplyScalar(0.9 + jitter * 0.2);
         if (t === Tile.Lava) {
           if (!(lava(x - 1, y) && lava(x + 1, y) && lava(x, y - 1) && lava(x, y + 1))) this.lavaShore.push(i);
         } else {
@@ -853,7 +946,11 @@ export class GameRenderer {
       mesh.count = count;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
+      // Half a tile around each centre and every height a tile reaches, with room for a shaking wall.
+      const box = bounds.get(mesh)!;
+      box.min.set(box.min.x - 0.6, TILE_BOTTOM, box.min.z - 0.6);
+      box.max.set(box.max.x + 0.6, TILE_TOP, box.max.z + 0.6);
+      mesh.boundingSphere = box.isEmpty() ? new THREE.Sphere() : box.getBoundingSphere(mesh.boundingSphere ?? new THREE.Sphere());
     }
     this.marks.count = marks;
     this.marks.instanceMatrix.needsUpdate = true;
@@ -1437,7 +1534,6 @@ export class GameRenderer {
     const model = buildUnitModel(u.kind, u.id);
     const group = new THREE.Group();
     group.userData.unitId = u.id;
-    group.scale.copy(UNSQUEEZE);
     const body = new THREE.Group();
     body.add(model.root);
     const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);
@@ -1519,6 +1615,10 @@ export class GameRenderer {
     fear.position.set(0.35, poison.position.y, 0);
     acid.position.y = poison.position.y + 0.35;
     for (const s of Object.values(buffs)) s.position.y = acid.position.y + 0.35;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    // Measured before the squeeze-undoing scale, so the box is in world units; the margin covers a strike's lean.
+    const bounds = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
+    const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
+    group.scale.copy(UNSQUEEZE);
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius };
   }
 }

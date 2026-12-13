@@ -1,6 +1,7 @@
 import './style.css';
 import { threatIntensity } from './audio/composer';
 import { Music } from './audio/music';
+import { PerfOverlay, stressScenario } from './debug-perf';
 import { isLanguage, setLanguage, type Language } from './i18n';
 import { fixedSteps, nextSpeed, STEP } from './loop';
 import { GameRenderer } from './render/renderer';
@@ -14,6 +15,9 @@ const root = document.getElementById('app')!;
 const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
 /** `?debug` on the dev server starts every map rich, to try out buildings and upgrades; never in a real build, where it would spoil shared scores. */
 const debug = import.meta.env.DEV && new URLSearchParams(location.search).has('debug');
+/** `?debug&stress` fills the map around the Core with towers and heroes on a fixed seed, to measure rendering. */
+const stress = debug && new URLSearchParams(location.search).has('stress');
+const STRESS_SEED = 424242;
 const DEBUG_RESOURCES = { gold: 99999, stone: 99999, iron: 99999, fungus: 99999, souls: 99999, crystal: 99999 };
 const LANGUAGE_KEY = 'burrowlord.language';
 
@@ -44,7 +48,8 @@ function createGame(seed: number): Game {
 }
 
 const linked = Number(new URLSearchParams(location.search).get('seed'));
-let game = createGame(Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
+let game = createGame(stress ? STRESS_SEED : Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
+if (stress) stressScenario(game);
 let paused = false;
 /** Seconds of game time between autosaves, on top of the one at every wave launch. */
 const AUTOSAVE_EVERY = 60;
@@ -53,7 +58,7 @@ let savedRun = peekSave(localStorage, __BUILD_ID__);
 let lastSave = { time: 0, wave: 0 };
 /** A game still waiting behind the intro card is never saved, so it cannot overwrite the run the card offers to continue. */
 function autosave(): void {
-  if (game.status !== 'playing' || game.time === 0) return;
+  if (stress || game.status !== 'playing' || game.time === 0) return;
   writeSave(localStorage, game, __BUILD_ID__);
   savedRun = null;
   lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
@@ -90,6 +95,7 @@ root.addEventListener('click', (e) => {
 let lastStatus = game.status;
 const input = new Input(renderer, () => game, togglePause, () => setSpeed(nextSpeed(speed)));
 if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
+if (stress) input.introOpen = false;
 const hudActions = {
   newGame: (seed = randomSeed()) => {
     clearSave(localStorage);
@@ -140,11 +146,13 @@ const hudActions = {
 };
 let hud = new Hud(root, input, renderer, () => game, hudActions);
 
-if (import.meta.env.DEV) Object.assign(window, { burrowlord: { game: () => game, input, renderer } });
+const perf = debug ? new PerfOverlay(root, renderer.info) : null;
+if (import.meta.env.DEV) Object.assign(window, { burrowlord: { game: () => game, input, renderer, perf } });
 
 let last = performance.now();
 let acc = 0;
 function frame(now: number): void {
+  const started = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const running = !paused && !input.menuOpen && !input.introOpen;
@@ -169,6 +177,7 @@ function frame(now: number): void {
   input.update(dt);
   renderer.render(running ? dt : 0, input.hover, input.selection, input.selectedBuilding);
   hud.update(game, paused, speed, music.settings);
+  perf?.frame(now, performance.now() - started);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
