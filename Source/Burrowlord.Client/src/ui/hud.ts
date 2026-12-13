@@ -291,7 +291,7 @@ export class Hud {
       `<div id="res" class="stone" data-el="res">
         ${RESOURCES.map((r) => `${r === 'iron' ? '<span class="sep"></span>' : ''}<span class="seg" data-res="${r}" data-tip="r:${r}">${resIcon(r)}<b data-el="res-${r}"></b><span class="rate" data-el="rate-${r}"><i class="up" data-el="up-${r}"></i><i class="dn" data-el="dn-${r}"></i></span></span>`).join('')}
         <span class="sep"></span>
-        <span class="seg" data-tip="r:core">${icon('core')}<b data-el="core"></b><span class="cap" data-el="coreCap"><i></i></span><span class="badge" data-el="shards"></span></span>
+        <span class="seg" data-tip="r:core" data-el="corePill">${icon('core')}<b data-el="core"></b><span class="cap" data-el="coreCap"><i></i></span><span class="badge" data-el="shards"></span></span>
         <span class="seg" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b><span class="cap" data-el="popCap"><i></i></span></span>
         <span class="round tiny idle" data-tip="r:idle" data-el="idle">${icon('idle')}<span class="badge" data-el="idleCount"></span></span>
         <span class="alert" data-tip="r:power" data-el="power"></span>
@@ -527,6 +527,11 @@ export class Hud {
     };
     this.el.seed.addEventListener('click', copyLink);
     this.el.introSeed.addEventListener('click', copyLink);
+    this.el.corePill.addEventListener('click', () => {
+      const game = getGame();
+      const c = game.center(game.heart);
+      this.renderer.focus(c.x, c.y);
+    });
     this.el.idle.addEventListener('click', () => {
       if (!this.idle.length) return;
       const u = this.idle[this.idleCursor++ % this.idle.length];
