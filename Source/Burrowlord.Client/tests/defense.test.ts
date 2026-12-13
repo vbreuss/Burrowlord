@@ -23,9 +23,9 @@ const crew = (kind: keyof typeof UNIT_STATS) => (UNIT_STATS[kind].damage / UNIT_
 describe('Bone Tower', () => {
   it('is available from the first era and shoots heroes in range', () => {
     const g = game();
-    expect(g.placementProblem('bonetower', 6, 2)).toBeNull();
-    const t = tower(g, 6, 2);
-    const hero = g.spawnUnit('squire', g.grid.idx(10, 2));
+    expect(g.placementProblem('bonetower', 12, 4)).toBeNull();
+    const t = tower(g, 12, 4);
+    const hero = g.spawnUnit('squire', g.grid.idx(20, 4));
     run(g, 2);
     expect(hero.hp).toBeLessThan(hero.maxHp);
     expect(g.towerDamage(t)).toBe(unmanned);
@@ -33,10 +33,10 @@ describe('Bone Tower', () => {
 
   it('is weak while empty and fights at full strength, plus its crew, once manned', () => {
     const g = game();
-    const t = tower(g, 6, 2);
+    const t = tower(g, 12, 4);
     expect(g.towerDamage(t), 'an empty tower fires, but well below its strength').toBeCloseTo(unmanned);
     expect(unmanned).toBeLessThan(base.damage);
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
     g.orderGarrison([gnasher.id], t.id);
     run(g, 5);
     expect(t.garrison).toEqual([gnasher]);
@@ -47,15 +47,15 @@ describe('Bone Tower', () => {
 
   it('gets +20% damage per nearby Bone Tower, counting at most three', () => {
     const g = game();
-    const a = tower(g, 6, 1);
+    const a = tower(g, 12, 2);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned);
-    tower(g, 8, 1);
+    tower(g, 16, 2);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
-    g.addBuilding('bonetower', 6, 3, false);
+    g.addBuilding('bonetower', 12, 6, false);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
-    tower(g, 8, 3);
-    tower(g, 10, 1);
-    tower(g, 4, 3);
+    tower(g, 16, 6);
+    tower(g, 20, 2);
+    tower(g, 8, 6);
     expect(g.towerLinks(a)).toHaveLength(CONFIG.towerMaxLinks);
     expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.6);
   });
@@ -64,11 +64,11 @@ describe('Bone Tower', () => {
     const g = game();
     g.techs.add('era2');
     g.techs.add('sporecraft');
-    const a = tower(g, 6, 1);
-    g.addBuilding('hextower', 8, 1, true);
+    const a = tower(g, 12, 2);
+    g.addBuilding('hextower', 16, 2, true);
     expect(g.towerLinks(a), 'a Hex Tower does not reinforce a Bone Tower').toHaveLength(0);
-    const m1 = g.addBuilding('mortar', 6, 3, true);
-    g.addBuilding('mortar', 8, 3, true);
+    const m1 = g.addBuilding('mortar', 12, 6, true);
+    g.addBuilding('mortar', 16, 6, true);
     expect(BUILDINGS.mortar.links).toBeFalsy();
     expect(g.towerLinks(m1), 'mortars never link').toHaveLength(0);
     expect(g.towerDamage(m1)).toBeCloseTo(BUILDINGS.mortar.attack!.damage * CONFIG.unmannedDamageMul);
@@ -76,11 +76,11 @@ describe('Bone Tower', () => {
 
   it('takes creatures inside, who add their strength and stay counted as population', () => {
     const g = game();
-    const t = tower(g, 6, 2);
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
-    const warlock = g.spawnUnit('warlock', g.grid.idx(9, 3));
+    const t = tower(g, 12, 4);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
+    const warlock = g.spawnUnit('warlock', g.grid.idx(18, 6));
     const pop = g.popUsed();
-    expect(commandAt(g, [gnasher.id, warlock.id], g.grid.idx(6, 2), t)).toBe(2);
+    expect(commandAt(g, [gnasher.id, warlock.id], g.grid.idx(12, 4), t)).toBe(2);
     run(g, 5);
     expect(t.garrison).toEqual([gnasher, warlock]);
     expect(g.units.includes(gnasher)).toBe(false);
@@ -91,8 +91,8 @@ describe('Bone Tower', () => {
 
   it('has limited room, releases its garrison on demand and when destroyed', () => {
     const g = game();
-    const t = tower(g, 6, 2);
-    const ids = [8, 9, 10, 11].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 1)).id);
+    const t = tower(g, 12, 4);
+    const ids = [16, 18, 20, 22].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 2)).id);
     expect(g.orderGarrison(ids, t.id)).toBe(BUILDINGS.bonetower.garrison);
     run(g, 6);
     expect(t.garrison).toHaveLength(3);
@@ -107,7 +107,7 @@ describe('Bone Tower', () => {
 
   it('can be upgraded once the Core is the Blaze Core', () => {
     const g = game();
-    const t = tower(g, 6, 2);
+    const t = tower(g, 12, 4);
     expect(g.queueUpgrade(t.id)).toBe(false);
     g.techs.add('era2');
     const iron = g.resources.iron;
@@ -125,7 +125,7 @@ describe('Bone Tower', () => {
   it('refunds a cancelled upgrade', () => {
     const g = game();
     g.techs.add('era2');
-    const t = tower(g, 6, 2);
+    const t = tower(g, 12, 4);
     const stone = g.resources.stone;
     g.queueUpgrade(t.id);
     g.cancelQueued(t.id, 0);
@@ -136,10 +136,10 @@ describe('Bone Tower', () => {
 describe('rallying to a tower', () => {
   it('sends fighters fresh from the War Pit straight into the tower, and next to it once it is full', () => {
     const g = makeGame(['##############', '#Hcccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '##############'], { resources: RICH, heroAI: false });
-    const pit = g.addBuilding('warpit', 9, 1, true);
-    const t = g.addBuilding('hextower', 5, 3, true);
+    const pit = g.addBuilding('warpit', 18, 2, true);
+    const t = g.addBuilding('hextower', 10, 6, true);
     expect(BUILDINGS.hextower.garrison, 'every tower can be manned').toBeGreaterThan(0);
-    expect(g.setRally(pit.id, g.grid.idx(5, 3))).toBe(true);
+    expect(g.setRally(pit.id, g.grid.idx(10, 6))).toBe(true);
     const room = BUILDINGS.hextower.garrison!;
     for (let k = 0; k <= room; k++) {
       expect(g.queueUnit(pit.id, 'gnasher')).toBe(true);
@@ -148,15 +148,15 @@ describe('rallying to a tower', () => {
     run(g, 10);
     expect(t.garrison).toHaveLength(room);
     const extra = g.creatures()[0];
-    expect(g.distanceTo(extra, t)).toBeLessThan(2);
+    expect(g.distanceTo(extra, t)).toBeLessThan(4);
   });
 
   it('sends whoever does not fit to the nearest tower with room, not a farther one', () => {
     const g = makeGame(['################', '#Hcccccccccccc.#', '#ccccccccccccc.#', '#ccccccccccccc.#', '#ccccccccccccc.#', '################'], { resources: RICH, heroAI: false });
-    const target = g.addBuilding('hextower', 6, 1, true);
-    const near = g.addBuilding('hextower', 6, 3, true);
-    const far = g.addBuilding('hextower', 12, 3, true);
-    const ids = [3, 4, 5, 9].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 4)).id);
+    const target = g.addBuilding('hextower', 12, 2, true);
+    const near = g.addBuilding('hextower', 12, 6, true);
+    const far = g.addBuilding('hextower', 24, 6, true);
+    const ids = [6, 8, 10, 18].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 8)).id);
     expect(g.orderGarrison(ids, target.id)).toBe(4);
     run(g, 10);
     expect(target.garrison).toHaveLength(2);
@@ -166,8 +166,8 @@ describe('rallying to a tower', () => {
 
   it('only accepts own towers with room for a crew, not other buildings', () => {
     const g = game();
-    const pit = g.addBuilding('warpit', 9, 1, true);
-    expect(g.setRally(pit.id, g.grid.idx(1, 1)), 'the Ember Core takes no crew').toBe(false);
+    const pit = g.addBuilding('warpit', 18, 2, true);
+    expect(g.setRally(pit.id, g.grid.idx(2, 2)), 'the Ember Core takes no crew').toBe(false);
   });
 });
 
@@ -177,30 +177,30 @@ describe('tower range display', () => {
     const none = { placing: null, moving: null, tile: -1, hovered: null, selected: null };
     expect(rangeMarks(g, none)).toEqual([]);
     const notPower = (marks: { color: number }[]) => marks.filter((m) => m.color !== RANGE_COLORS.power);
-    expect(notPower(rangeMarks(g, { ...none, placing: 'bonetower', tile: g.grid.idx(6, 2) }))).toEqual([{ x: 6, y: 2, r: base.range, color: RANGE_COLORS.keeper }]);
-    expect(notPower(rangeMarks(g, { ...none, placing: 'storage', tile: g.grid.idx(6, 2) }))).toEqual([]);
+    expect(notPower(rangeMarks(g, { ...none, placing: 'bonetower', tile: g.grid.idx(12, 4) }))).toEqual([{ x: 12.5, y: 4.5, r: base.range + 0.5, color: RANGE_COLORS.keeper }]);
+    expect(notPower(rangeMarks(g, { ...none, placing: 'storage', tile: g.grid.idx(12, 4) }))).toEqual([]);
 
-    const t = tower(g, 6, 2);
+    const t = tower(g, 12, 4);
     t.level = 2;
     const marks = rangeMarks(g, { ...none, hovered: t, selected: t });
-    expect(marks).toEqual([{ x: 6, y: 2, r: base.range + CONFIG.upgradeRange, color: RANGE_COLORS.keeper }]);
+    expect(marks).toEqual([{ x: 12.5, y: 4.5, r: base.range + CONFIG.upgradeRange + 0.5, color: RANGE_COLORS.keeper }]);
   });
 });
 
 describe('traps', () => {
   it('are hidden, walkable ground that heroes never attack', () => {
     const g = game();
-    const trap = g.addBuilding('spikes', 8, 2, true);
-    expect(g.grid.isWalkable(g.grid.idx(8, 2))).toBe(true);
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    expect(g.grid.isWalkable(g.grid.idx(16, 4))).toBe(true);
     expect(g.hostiles('hero').includes(trap)).toBe(false);
   });
 
   it('spikes hurt the hero standing on them, then re-arm', () => {
     const g = game();
-    g.addBuilding('spikes', 8, 2, true);
-    g.spawnUnit('gnasher', g.grid.idx(8, 2));
-    const hero = g.spawnUnit('paladin', g.grid.idx(8, 2));
-    hero.anchor = g.grid.idx(8, 2);
+    g.addBuilding('spikes', 16, 4, true);
+    g.spawnUnit('gnasher', g.grid.idx(16, 4));
+    const hero = g.spawnUnit('paladin', g.grid.idx(16, 4));
+    hero.anchor = g.grid.idx(16, 4);
     g.step(0.05);
     const hit = UNIT_STATS.paladin.hp - (BUILDINGS.spikes.trap!.damage - UNIT_STATS.paladin.armor);
     expect(hero.hp).toBeLessThanOrEqual(hit);
@@ -214,8 +214,8 @@ describe('traps', () => {
 
   it('only heroes set traps off', () => {
     const g = game();
-    const trap = g.addBuilding('spikes', 8, 2, true);
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(8, 2));
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(16, 4));
     g.step(0.05);
     expect(gnasher.hp).toBe(gnasher.maxHp);
     expect(trap.cooldown).toBe(0);
@@ -223,26 +223,26 @@ describe('traps', () => {
 
   it('tar slows heroes down', () => {
     const g = game();
-    g.addBuilding('tar', 8, 2, true);
-    const hero = g.spawnUnit('squire', g.grid.idx(8, 2));
+    g.addBuilding('tar', 16, 4, true);
+    const hero = g.spawnUnit('squire', g.grid.idx(16, 4));
     g.step(0.05);
     expect(hero.slowTimer).toBeGreaterThan(0);
     const walk = (slowed: boolean) => {
-      const u = g.spawnUnit('squire', g.grid.idx(4, 1));
+      const u = g.spawnUnit('squire', g.grid.idx(8, 2));
       u.slowTimer = slowed ? 3 : 0;
-      u.path = [5, 6, 7, 8].map((x) => g.grid.idx(x, 1));
+      u.path = [9, 10, 11, 12, 13, 14, 15, 16].map((x) => g.grid.idx(x, 2));
       moveAlongPath(g, u, 1);
-      return u.x - 4;
+      return u.x - 8;
     };
     expect(walk(true)).toBeCloseTo(walk(false) * CONFIG.tarSlowMul);
   });
 
   it('fire vents burn every hero close to the vent', () => {
     const g = game();
-    g.addBuilding('vent', 8, 2, true);
-    const on = g.spawnUnit('squire', g.grid.idx(8, 2));
-    const next = g.spawnUnit('squire', g.grid.idx(9, 2));
-    const far = g.spawnUnit('squire', g.grid.idx(11, 2));
+    g.addBuilding('vent', 16, 4, true);
+    const on = g.spawnUnit('squire', g.grid.idx(16, 4));
+    const next = g.spawnUnit('squire', g.grid.idx(18, 4));
+    const far = g.spawnUnit('squire', g.grid.idx(22, 4));
     g.step(0.05);
     expect(on.hp).toBeLessThan(on.maxHp);
     expect(next.hp).toBeLessThan(next.maxHp);

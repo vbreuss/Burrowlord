@@ -8,16 +8,16 @@ import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 describe('game effects', () => {
   it('reports broken walls and delivered loot as they happen', () => {
     const g = makeGame(HOME, { diglings: 1, resources: { ...RICH, stone: 0 } });
-    g.markDigRect(9, 1, 9, 1);
+    g.markDigRect(18, 2, 18, 2);
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'broke'), 30)).not.toBeNull();
-    expect(g.effects.find((e) => e.type === 'broke')).toMatchObject({ tile: g.grid.idx(9, 1), was: Tile.Rock });
+    expect(g.effects.find((e) => e.type === 'broke')).toMatchObject({ tile: g.grid.idx(18, 2), was: Tile.Rock });
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'deliver'), 30)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'deliver')).toMatchObject({ resource: 'stone', amount: CONFIG.digYield.rock });
   });
 
   it('reports fungus harvests', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
-    g.addBuilding('farm', 5, 1, true);
+    g.addBuilding('farm', 10, 2, true);
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'harvest'), 30)).not.toBeNull();
   });
 
@@ -26,17 +26,17 @@ describe('game effects', () => {
     const u = g.units[0];
     g.slap(u.id);
     g.pickUp(u.id);
-    g.drop(g.grid.idx(5, 3));
+    g.drop(g.grid.idx(10, 6));
     expect(g.effects.map((e) => e.type)).toEqual(['slap', 'pickup', 'drop']);
   });
 
   it('reports who strikes whom, and whether from afar', () => {
     const g = makeGame(HOME, { diglings: 0, resources: RICH });
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(5, 2));
-    const squire = g.spawnUnit('squire', g.grid.idx(6, 2));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    const squire = g.spawnUnit('squire', g.grid.idx(12, 4));
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'strike' && e.unit === gnasher.id), 5)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'strike' && e.unit === gnasher.id)).toMatchObject({ ranged: false, x: squire.x, y: squire.y });
-    const warlock = g.spawnUnit('warlock', g.grid.idx(5, 3));
+    const warlock = g.spawnUnit('warlock', g.grid.idx(10, 6));
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'strike' && e.unit === warlock.id), 5)).not.toBeNull();
     expect(g.effects.find((e) => e.type === 'strike' && e.unit === warlock.id)).toMatchObject({ ranged: true });
   });
@@ -52,10 +52,10 @@ describe('digling work display', () => {
   it('knows when a Digling is at its job, what it works on and how far along it is', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
     const u = g.units[0];
-    g.markDigRect(9, 1, 9, 1);
+    g.markDigRect(18, 2, 18, 2);
     expect(runUntil(g, () => isWorking(u), 30)).not.toBeNull();
     expect(u.activity).toBe('dig');
-    expect(workTarget(g, u)).toEqual({ x: 9, y: 1 });
+    expect(workTarget(g, u)).toEqual({ x: 18, y: 2 });
     const early = workProgress(g, u)!;
     run(g, CONFIG.digWork.rock / 2);
     expect(workProgress(g, u)!).toBeGreaterThan(early);
@@ -72,7 +72,7 @@ describe('digling work display', () => {
 
   it('faces the relay of a power line it repairs, and tracks the repair', () => {
     const g = makeGame(HOME, { diglings: 0, resources: RICH });
-    const relay = g.addBuilding('relay', 7, 3, true);
+    const relay = g.addBuilding('relay', 14, 6, true);
     const line = g.links[0];
     g.damageLink(line, line.maxHp / 2);
     const u = g.spawnUnit('digling', g.tilesAround(relay)[0]);

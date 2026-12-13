@@ -99,25 +99,13 @@ export function createTextures(): Textures {
   const [crystalCanvas, crystalGlowCanvas] = paintVeins('#3a2a38', '#ffc4ec', '#ff3cb8', 5, 6);
 
   const [floorCanvas, floorCtx] = canvas();
-  const half = SIZE / 2;
-  for (let sy = 0; sy < 2; sy++) {
-    for (let sx = 0; sx < 2; sx++) {
-      const v = 175 + Math.floor(Math.random() * 50);
-      floorCtx.fillStyle = `rgb(${v},${v},${v})`;
-      floorCtx.fillRect(sx * half, sy * half, half, half);
-    }
-  }
+  floorCtx.fillStyle = 'rgb(200,200,200)';
+  floorCtx.fillRect(0, 0, SIZE, SIZE);
   blotches(floorCtx, 200, 2, 14, ['#ffffff', '#8a8a8a'], 0.12);
   cracks(floorCtx, 5, 'rgba(40,40,40,0.5)');
   floorCtx.strokeStyle = '#3a3a3a';
   floorCtx.lineWidth = 5;
   floorCtx.strokeRect(0, 0, SIZE, SIZE);
-  floorCtx.beginPath();
-  floorCtx.moveTo(half, 0);
-  floorCtx.lineTo(half, SIZE);
-  floorCtx.moveTo(0, half);
-  floorCtx.lineTo(SIZE, half);
-  floorCtx.stroke();
 
   return {
     rock: texture(rockCanvas),

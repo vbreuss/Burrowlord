@@ -22,24 +22,24 @@ describe('building placement', () => {
     expect(placementOrigin(5, 5, 2)).toEqual({ x: 5, y: 5 });
     expect(placementOrigin(5, 5, 3)).toEqual({ x: 4, y: 4 });
     const g = game();
-    expect(placementRect(g, 'warpit', g.grid.idx(6, 2))).toEqual({ x0: 5, y0: 1, x1: 7, y1: 3 });
+    expect(placementRect(g, 'warpit', g.grid.idx(12, 4))).toEqual({ x0: 10, y0: 2, x1: 15, y1: 7 });
   });
 
   it('places a paid building on free floor in your territory', () => {
     const g = game();
-    expect(tryPlace(g, 'warpit', g.grid.idx(6, 2))).toBe(true);
+    expect(tryPlace(g, 'warpit', g.grid.idx(12, 4))).toBe(true);
     const pit = g.buildings.find((b) => b.kind === 'warpit')!;
-    expect({ x: pit.x, y: pit.y, built: pit.built }).toEqual({ x: 5, y: 1, built: false });
+    expect({ x: pit.x, y: pit.y, built: pit.built }).toEqual({ x: 10, y: 2, built: false });
     expect(g.resources.stone).toBe(RICH.stone - BUILDINGS.warpit.cost.stone!);
   });
 
   it('refuses rock, overlaps and empty purses, and says why', () => {
     const g = game();
-    expect(tryPlace(g, 'burrow', g.grid.idx(9, 4))).toBe(false);
-    expect(tryPlace(g, 'burrow', g.grid.idx(2, 2))).toBe(false);
+    expect(tryPlace(g, 'burrow', g.grid.idx(19, 9))).toBe(false);
+    expect(tryPlace(g, 'burrow', g.grid.idx(5, 5))).toBe(false);
     expect(g.messages.at(-1)?.text).toBe('Needs free open floor.');
     const poor = game({ gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 });
-    expect(tryPlace(poor, 'burrow', poor.grid.idx(5, 2))).toBe(false);
+    expect(tryPlace(poor, 'burrow', poor.grid.idx(11, 5))).toBe(false);
     expect(poor.messages.at(-1)?.text).toBe('Not enough resources.');
   });
 });
@@ -47,9 +47,9 @@ describe('building placement', () => {
 describe('applyTool', () => {
   it('dig marks rock', () => {
     const g = game();
-    applyTool(g, 'dig', { x0: 9, y0: 4, x1: 10, y1: 4 });
-    expect(g.grid.marked[g.grid.idx(9, 4)]).toBe(1);
-    expect(g.grid.marked[g.grid.idx(10, 4)]).toBe(1);
+    applyTool(g, 'dig', { x0: 18, y0: 8, x1: 21, y1: 9 });
+    expect(g.grid.marked[g.grid.idx(18, 8)]).toBe(1);
+    expect(g.grid.marked[g.grid.idx(20, 8)]).toBe(1);
   });
 });
 
@@ -58,14 +58,14 @@ describe('left click and drag without a toolbar', () => {
 
   it('selects a clicked building, selects creatures when dragged from floor, and digs when dragged from earth', () => {
     const g = game();
-    expect(leftReleaseAction(g, 'dig', rect(2, 2))).toBe('selectBuilding');
-    expect(leftReleaseAction(g, 'dig', rect(5, 2, 7, 3))).toBe('selectUnits');
-    expect(leftReleaseAction(g, 'dig', rect(9, 4, 10, 4))).toBe('apply');
+    expect(leftReleaseAction(g, 'dig', rect(4, 4))).toBe('selectBuilding');
+    expect(leftReleaseAction(g, 'dig', rect(10, 4, 15, 7))).toBe('selectUnits');
+    expect(leftReleaseAction(g, 'dig', rect(18, 8, 21, 9))).toBe('apply');
   });
 
   it('applies the wall order picked from the build menu even over open floor', () => {
     const g = game();
-    expect(leftReleaseAction(g, 'wall', rect(5, 2, 7, 3))).toBe('apply');
+    expect(leftReleaseAction(g, 'wall', rect(10, 4, 15, 7))).toBe('apply');
   });
 
   it('splits building into three menus, buildings with walls, towers and traps, each entry with its own hotkey', () => {
@@ -86,24 +86,24 @@ describe('left click and drag without a toolbar', () => {
 describe('selection and orders', () => {
   it('selects only own creatures inside the rectangle', () => {
     const g = game();
-    const inside = g.spawnUnit('gnasher', g.grid.idx(5, 2));
-    g.spawnUnit('gnasher', g.grid.idx(1, 4));
-    g.spawnUnit('digling', g.grid.idx(5, 3));
-    g.spawnUnit('squire', g.grid.idx(6, 2));
-    expect(selectInRect(g, { x0: 4, y0: 2, x1: 6, y1: 3 })).toEqual([inside.id]);
+    const inside = g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    g.spawnUnit('gnasher', g.grid.idx(2, 8));
+    g.spawnUnit('digling', g.grid.idx(10, 6));
+    g.spawnUnit('squire', g.grid.idx(12, 4));
+    expect(selectInRect(g, { x0: 8, y0: 4, x1: 13, y1: 7 })).toEqual([inside.id]);
   });
 
   it('right-click attacks a clicked hero, otherwise moves (also onto the portal)', () => {
     const g = game();
-    const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
-    const hero = g.spawnUnit('squire', g.grid.idx(8, 2));
-    expect(commandAt(g, [c.id], g.grid.idx(8, 2), hero)).toBe(1);
+    const c = g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    const hero = g.spawnUnit('squire', g.grid.idx(16, 4));
+    expect(commandAt(g, [c.id], g.grid.idx(16, 4), hero)).toBe(1);
     expect(c.attackTarget).toBe(hero.id);
-    expect(commandAt(g, [c.id], g.grid.idx(12, 2), g.portal)).toBe(1);
+    expect(commandAt(g, [c.id], g.grid.idx(24, 4), g.portal)).toBe(1);
     expect(c.attackTarget).toBe(-1);
-    expect(commandAt(g, [c.id], g.grid.idx(2, 2), g.heart)).toBe(0);
-    expect(commandAt(g, [c.id], g.grid.idx(5, 4), null)).toBe(1);
-    expect(c.anchor).toBe(g.grid.idx(5, 4));
+    expect(commandAt(g, [c.id], g.grid.idx(4, 4), g.heart)).toBe(0);
+    expect(commandAt(g, [c.id], g.grid.idx(10, 8), null)).toBe(1);
+    expect(c.anchor).toBe(g.grid.idx(10, 8));
     expect(commandAt(g, [c.id], -1, null)).toBe(0);
   });
 });
@@ -113,21 +113,21 @@ describe('rightClickAction', () => {
 
   it('drops held units even while a building is selected or creatures are commanded', () => {
     const g = game();
-    const d = g.spawnUnit('digling', g.grid.idx(5, 2));
+    const d = g.spawnUnit('digling', g.grid.idx(10, 4));
     g.pickUp(d.id);
     expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('drop');
     expect(rightClickAction(g, { ...idle, selected: 2 }, null)).toBe('drop');
     expect(rightClickAction(g, { ...idle, placing: true }, null)).toBe('cancelPlacing');
-    expect(g.drop(g.grid.idx(5, 4))).toBe(true);
+    expect(g.drop(g.grid.idx(10, 8))).toBe(true);
     expect(g.hand.length).toBe(0);
   });
 
   it('otherwise ends a wall order, commands, sets a rally point, or slaps', () => {
     const g = game();
-    const c = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    const c = g.spawnUnit('gnasher', g.grid.idx(10, 4));
     expect(rightClickAction(g, { ...idle, tool: 'wall', selected: 1 }, null)).toBe('cancelTool');
     expect(rightClickAction(g, { ...idle, selected: 1 }, null)).toBe('command');
-    const pit = g.addBuilding('warpit', 9, 1, true);
+    const pit = g.addBuilding('warpit', 18, 2, true);
     expect(rightClickAction(g, { ...idle, building: pit }, null)).toBe('rally');
     expect(rightClickAction(g, { ...idle, building: g.heart }, null), 'Diglings need no rally point').toBe('none');
     expect(rightClickAction(g, { ...idle, building: g.portal }, c)).toBe('slap');

@@ -32,7 +32,7 @@ describe('training units', () => {
     const pit = game.buildings.find((b) => b.kind === 'warpit')!;
     expect(game.queueUnit(pit.id, 'digling')).toBe(false);
     expect(game.queueUnit(pit.id, 'gnasher')).toBe(true);
-    const site = game.placeBuilding('warpit', 7, 4)!;
+    const site = game.placeBuilding('warpit', 14, 8)!;
     expect(game.queueUnit(site.id, 'gnasher')).toBe(false);
   });
 
@@ -52,7 +52,7 @@ describe('training units', () => {
     run(game, UNIT_STATS.digling.trainTime + 2);
     expect(game.diglingCount()).toBe(BUILDINGS.heart.pop);
     expect(game.messages.some((m) => m.text.includes('Population limit'))).toBe(true);
-    game.addBuilding('burrow', 9, 4, true);
+    game.addBuilding('burrow', 18, 8, true);
     run(game, UNIT_STATS.digling.trainTime + 0.5);
     expect(game.diglingCount()).toBe(BUILDINGS.heart.pop! + 1);
   });
@@ -60,7 +60,7 @@ describe('training units', () => {
   it('new fighters walk to the rally point and guard it', () => {
     const game = makeGame(BASE, { resources: RICH });
     const pit = game.buildings.find((b) => b.kind === 'warpit')!;
-    const rally = game.grid.idx(10, 5);
+    const rally = game.grid.idx(20, 10);
     expect(game.setRally(pit.id, rally)).toBe(true);
     game.queueUnit(pit.id, 'gnasher');
     run(game, UNIT_STATS.gnasher.trainTime + 8);
@@ -92,7 +92,7 @@ describe('fungus farms', () => {
       ],
       { diglings: 4, resources: { fungus: 0, stone: 0 } },
     );
-    game.markDigRect(9, 1, 18, 6);
+    game.markDigRect(18, 2, 37, 13);
     let maxFarmers = 0;
     const done = runUntil(game, () => {
       maxFarmers = Math.max(maxFarmers, game.units.filter((u) => u.activity === 'farm').length);
@@ -112,8 +112,8 @@ describe('fungus farms', () => {
 describe('storage pits', () => {
   it('tiles next to finished storage pits accept deliveries', () => {
     const game = makeGame(BASE, { resources: RICH });
-    const pit = game.placeBuilding('storage', 9, 4)!;
-    const beside = game.grid.idx(11, 4);
+    const pit = game.placeBuilding('storage', 18, 8)!;
+    const beside = game.grid.idx(22, 8);
     expect(game.isDropOff(beside)).toBe(false);
     game.advanceConstruction(pit, 100);
     expect(game.isDropOff(beside)).toBe(true);

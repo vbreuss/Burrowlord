@@ -35,54 +35,54 @@ function crossTime(g: Game, y: number, x0: number, x1: number): number {
 describe('terrain', () => {
   it('slows walkers in water and mud', () => {
     const g = game();
-    const floor = crossTime(g, 1, 7, 15);
-    expect(crossTime(g, 2, 7, 15) / floor).toBeCloseTo(1 / TERRAIN_SPEED.water, 0);
-    expect(crossTime(g, 3, 7, 15) / floor).toBeCloseTo(1 / TERRAIN_SPEED.mud, 0);
+    const floor = crossTime(g, 2, 14, 30);
+    expect(crossTime(g, 4, 14, 30) / floor).toBeCloseTo(1 / TERRAIN_SPEED.water, 0);
+    expect(crossTime(g, 6, 14, 30) / floor).toBeCloseTo(1 / TERRAIN_SPEED.mud, 0);
   });
 
   it('blocks walking on lava and chasms, but towers see across chasms and not through granite', () => {
     const g = game();
-    expect(g.grid.isWalkable(g.grid.idx(8, 5))).toBe(false);
-    expect(g.grid.isWalkable(g.grid.idx(8, 4))).toBe(false);
-    expect(g.grid.isWalkable(g.grid.idx(8, 2))).toBe(true);
-    expect(g.hasLineOfSight({ x: 8, y: 3 }, { x: 8, y: 5 })).toBe(true);
-    expect(g.hasLineOfSight({ x: 6, y: 6 }, { x: 8, y: 6 })).toBe(false);
+    expect(g.grid.isWalkable(g.grid.idx(16, 10))).toBe(false);
+    expect(g.grid.isWalkable(g.grid.idx(16, 8))).toBe(false);
+    expect(g.grid.isWalkable(g.grid.idx(16, 4))).toBe(true);
+    expect(g.hasLineOfSight({ x: 16, y: 6 }, { x: 16, y: 10 })).toBe(true);
+    expect(g.hasLineOfSight({ x: 12, y: 12 }, { x: 16, y: 12 })).toBe(false);
   });
 
   it('burns anyone standing next to lava', () => {
     const g = game();
-    const u = g.spawnUnit('gnasher', g.grid.idx(15, 5));
+    const u = g.spawnUnit('gnasher', g.grid.idx(30, 10));
     g.step(1);
     expect(u.hp).toBeCloseTo(u.maxHp - CONFIG.lavaDps, 0);
   });
 
   it('cannot be built on, claimed or walled up when it is water or mud', () => {
     const g = game();
-    expect(g.isWallable(g.grid.idx(8, 2))).toBe(false);
-    expect(g.isWallable(g.grid.idx(8, 3))).toBe(false);
-    expect(g.placementProblem('spikes', 8, 2)).not.toBeNull();
+    expect(g.isWallable(g.grid.idx(16, 4))).toBe(false);
+    expect(g.isWallable(g.grid.idx(16, 6))).toBe(false);
+    expect(g.placementProblem('spikes', 16, 4)).not.toBeNull();
   });
 
   it('takes heroes three times longer to tunnel through granite', () => {
     const g = makeGame(['########', '#H....x#', '#cc...r#', '#cc....#', '########'], { heroAI: false });
     const tunnel = (y: number) => {
-      const hero = g.spawnUnit('squire', g.grid.idx(5, y));
-      hero.path = [g.grid.idx(6, y)];
+      const hero = g.spawnUnit('squire', g.grid.idx(11, y));
+      hero.path = [g.grid.idx(12, y)];
       let steps = 0;
-      while (!g.grid.isOpen(g.grid.idx(6, y)) && steps < 100000) {
+      while (!g.grid.isOpen(g.grid.idx(12, y)) && steps < 100000) {
         moveAlongPath(g, hero, 0.05);
         steps++;
       }
       return steps;
     };
-    const rock = tunnel(2);
-    expect(tunnel(1) / rock).toBeCloseTo(CONFIG.graniteDigMul, 0);
+    const rock = tunnel(4);
+    expect(tunnel(2) / rock).toBeCloseTo(CONFIG.graniteDigMul, 0);
   });
 
   it('yields crystal from crystal veins', () => {
     const g = game();
-    g.markDigRect(7, 6, 7, 6);
-    g.spawnUnit('digling', g.grid.idx(6, 5));
+    g.markDigRect(14, 12, 14, 12);
+    g.spawnUnit('digling', g.grid.idx(12, 10));
     expect(runUntil(g, () => g.resources.crystal >= CONFIG.digYield.crystal, 60)).not.toBeNull();
   });
 

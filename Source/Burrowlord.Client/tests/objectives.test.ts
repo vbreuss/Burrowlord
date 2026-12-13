@@ -33,7 +33,7 @@ describe('first-session goals', () => {
 
   it('are taught in order: a later goal met early only counts once its turn comes', () => {
     const g = dungeon({ gold: 0 });
-    g.addBuilding('burrow', 5, 5, true);
+    g.addBuilding('burrow', 10, 10, true);
     step(g);
     expect(g.objective).toBe(0);
     expect(g.resources.gold).toBe(0);
@@ -46,7 +46,7 @@ describe('first-session goals', () => {
 
   it('counts earth that Diglings dig out and pays stone, never past the stone cap', () => {
     const g = makeGame(DUNGEON, { heroAI: false, objectives: true, diglings: 3, resources: { stone: CONFIG.stoneCap - 10 } });
-    g.markDigRect(7, 8, 20, 8);
+    g.markDigRect(14, 16, 41, 17);
     expect(runUntil(g, () => g.objective === 1, 200)).not.toBeNull();
     expect(g.tilesDug).toBeGreaterThanOrEqual(DIG_GOAL);
     expect(g.resources.stone, 'the reward fills the store but cannot overflow it').toBeLessThanOrEqual(CONFIG.stoneCap);
@@ -56,10 +56,10 @@ describe('first-session goals', () => {
   it('wants the Bone Tower beside the red road, not anywhere', () => {
     const g = dungeon({ gold: 0 });
     g.objective = goal('tower');
-    g.addBuilding('bonetower', 3, 7, true);
+    g.addBuilding('bonetower', 6, 14, true);
     step(g);
     expect(g.objective, 'a tower far from the road guards nothing').toBe(goal('tower'));
-    g.addBuilding('bonetower', 10, 3, true);
+    g.addBuilding('bonetower', 20, 6, true);
     step(g);
     expect(g.objective).toBe(goal('tower') + 1);
     expect(g.resources.gold).toBe(50);
@@ -68,7 +68,7 @@ describe('first-session goals', () => {
   it('pays each reward only once', () => {
     const g = dungeon({ fungus: 0 });
     g.objective = goal('gnasher');
-    g.spawnUnit('gnasher', g.grid.idx(6, 5));
+    g.spawnUnit('gnasher', g.grid.idx(12, 10));
     run(g, 3);
     expect(g.earned.fungus, 'fighters eat fungus, so count what was paid rather than what is left').toBe(OBJECTIVES[goal('gnasher')].reward.amount);
     expect(g.objective).toBe(goal('gnasher') + 1);
@@ -78,7 +78,7 @@ describe('first-session goals', () => {
     const g = dungeon({ souls: 0 });
     g.objective = goal('spell');
     g.mana = CONFIG.manaMax;
-    const hero = g.spawnUnit('paladin', g.grid.idx(10, 4));
+    const hero = g.spawnUnit('paladin', g.grid.idx(20, 8));
     step(g);
     expect(g.objective).toBe(goal('spell'));
     expect(g.castSpell('bolt', hero.id)).toBe(true);

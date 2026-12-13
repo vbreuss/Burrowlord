@@ -317,7 +317,7 @@ export class Game {
   }
 
   towerRange(b: Building): number {
-    const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 2).length;
+    const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 4).length;
     return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange;
   }
 
@@ -347,7 +347,7 @@ export class Game {
   raidRoute(): number[] {
     if (this.routeVersion !== this.grid.version) {
       this.routeVersion = this.grid.version;
-      const start = this.portal ? this.grid.idx(this.portal.x + 1, this.portal.y + 1) : undefined;
+      const start = this.portal ? this.grid.idx(this.portal.x + Math.floor(this.portal.size / 2), this.portal.y + Math.floor(this.portal.size / 2)) : undefined;
       this.route =
         start === undefined || this.heart.dead
           ? []
@@ -1193,7 +1193,7 @@ export class Game {
     if (raw <= 0) return;
     if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
-    const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 2;
+    const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 4;
     const to = this.center(target);
     if (ranged) {
       const from = this.center(attacker);
@@ -1253,7 +1253,7 @@ export class Game {
       }
       const d = Math.hypot(home.x - s.x, home.y - s.y);
       const step = CONFIG.shardReturnSpeed * dt;
-      if (d > 1.5 + step) {
+      if (d > 3 + step) {
         s.x += ((home.x - s.x) / d) * step;
         s.y += ((home.y - s.y) / d) * step;
         continue;
@@ -1313,7 +1313,7 @@ export class Game {
     if (!isBuilding(target) && this.isSheltered(target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
-    return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 2;
+    return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
   }
 
   damage(target: Entity, amount: number): void {

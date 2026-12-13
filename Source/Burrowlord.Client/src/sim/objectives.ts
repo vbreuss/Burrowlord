@@ -11,9 +11,9 @@ export interface Objective {
   focus(g: Game): { x: number; y: number } | null;
 }
 
-export const DIG_GOAL = 12;
+export const DIG_GOAL = 48;
 /** How close to the heroes' road a Bone Tower must stand to count as guarding it. */
-const ROAD_REACH = 3;
+const ROAD_REACH = 6;
 
 const finished = (g: Game, kind: string) => g.buildings.filter((b) => b.kind === kind && b.built && !b.dead);
 
@@ -21,7 +21,7 @@ const finished = (g: Game, kind: string) => g.buildings.filter((b) => b.kind ===
 function roadSpot(g: Game): { x: number; y: number } | null {
   const route = g.raidRoute();
   if (route.length === 0) return null;
-  const i = route[Math.max(0, route.length - 8)];
+  const i = route[Math.max(0, route.length - 16)];
   return { x: g.grid.x(i), y: g.grid.y(i) };
 }
 

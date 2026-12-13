@@ -59,28 +59,44 @@ export function parseAscii(rows: string[]): MapData {
   return { grid, buildings };
 }
 
-export const MAP_SIZE = 48;
-export const HEART_POS = { x: 6, y: 38 };
-export const PORTAL_POS = { x: 38, y: 7 };
+export const MAP_SIZE = 96;
+export const HEART_POS = { x: 12, y: 76 };
+export const PORTAL_POS = { x: 76, y: 14 };
 /** Crystal, the era-III resource, only forms this far from the Core. */
-export const CRYSTAL_MIN_DISTANCE = 18;
+export const CRYSTAL_MIN_DISTANCE = 36;
+/** The map is laid out in cells this many tiles wide, so caverns, veins and the road keep their bulk while buildings snap to single tiles. */
+const CELL = 2;
+const CELLS = MAP_SIZE / CELL;
+
+/** Blows every tile up into a square `factor` tiles wide; buildings keep their corner. */
+export function upscale(map: MapData, factor: number): MapData {
+  const grid = new Grid(map.grid.width * factor, map.grid.height * factor);
+  for (let i = 0; i < grid.size; i++) grid.tiles[i] = map.grid.tiles[map.grid.idx(Math.floor(grid.x(i) / factor), Math.floor(grid.y(i) / factor))];
+  return { grid, buildings: map.buildings.map((b) => ({ kind: b.kind, x: b.x * factor, y: b.y * factor })) };
+}
 
 export function generateMap(seed: number): MapData {
+  return upscale(layOutCells(seed), CELL);
+}
+
+function layOutCells(seed: number): MapData {
   const rng = createRng(seed);
-  const grid = new Grid(MAP_SIZE, MAP_SIZE);
-  const interior = (x: number, y: number) => x > 0 && y > 0 && x < MAP_SIZE - 1 && y < MAP_SIZE - 1;
+  const heartCell = { x: HEART_POS.x / CELL, y: HEART_POS.y / CELL };
+  const portalCell = { x: PORTAL_POS.x / CELL, y: PORTAL_POS.y / CELL };
+  const grid = new Grid(CELLS, CELLS);
+  const interior = (x: number, y: number) => x > 0 && y > 0 && x < CELLS - 1 && y < CELLS - 1;
   const set = (x: number, y: number, t: Tile) => {
     if (interior(x, y)) grid.tiles[grid.idx(x, y)] = t;
   };
-  for (let y = 0; y < MAP_SIZE; y++) {
-    for (let x = 0; x < MAP_SIZE; x++) grid.tiles[grid.idx(x, y)] = interior(x, y) ? Tile.Rock : Tile.Bedrock;
+  for (let y = 0; y < CELLS; y++) {
+    for (let x = 0; x < CELLS; x++) grid.tiles[grid.idx(x, y)] = interior(x, y) ? Tile.Rock : Tile.Bedrock;
   }
 
-  const heartCenter = { x: HEART_POS.x + 1, y: HEART_POS.y + 1 };
+  const heartCenter = { x: heartCell.x + 1, y: heartCell.y + 1 };
   const nearPlayer = (x: number, y: number, r: number) => Math.abs(x - heartCenter.x) <= r && Math.abs(y - heartCenter.y) <= r;
-  const portalCenter = { x: PORTAL_POS.x + 1, y: PORTAL_POS.y + 1 };
+  const portalCenter = { x: portalCell.x + 1, y: portalCell.y + 1 };
   const nearHeroes = (x: number, y: number, r: number) => Math.abs(x - portalCenter.x) <= r + 4 && Math.abs(y - portalCenter.y) <= r + 4;
-  const randomSpot = () => ({ x: 3 + Math.floor(rng() * (MAP_SIZE - 6)), y: 3 + Math.floor(rng() * (MAP_SIZE - 6)) });
+  const randomSpot = () => ({ x: 3 + Math.floor(rng() * (CELLS - 6)), y: 3 + Math.floor(rng() * (CELLS - 6)) });
 
   for (let k = 0; k < 10; k++) {
     const p = randomSpot();
@@ -125,12 +141,12 @@ export function generateMap(seed: number): MapData {
     set(x, y, t);
   });
   // Crystal hugs the far stretch of the heroes' road, so mining it means working where the raids pass.
-  const farLane = lane.filter((p) => Math.hypot(p.x - heartCenter.x, p.y - heartCenter.y) > CRYSTAL_MIN_DISTANCE && !nearHeroes(p.x, p.y, 1));
+  const farLane = lane.filter((p) => Math.hypot(p.x - heartCenter.x, p.y - heartCenter.y) > CRYSTAL_MIN_DISTANCE / CELL && !nearHeroes(p.x, p.y, 1));
   for (let k = 0; k < 7 && farLane.length > 0; k++) {
     const p = farLane[Math.floor(rng() * farLane.length)];
     const angle = rng() * Math.PI * 2;
     const reach = 2 + rng() * 2;
-    randomWalk(grid, rng, Math.round(Math.min(MAP_SIZE - 2, Math.max(1, p.x + Math.cos(angle) * reach))), Math.round(Math.min(MAP_SIZE - 2, Math.max(1, p.y + Math.sin(angle) * reach))), 3 + Math.floor(rng() * 4), Tile.Crystal);
+    randomWalk(grid, rng, Math.round(Math.min(CELLS - 2, Math.max(1, p.x + Math.cos(angle) * reach))), Math.round(Math.min(CELLS - 2, Math.max(1, p.y + Math.sin(angle) * reach))), 3 + Math.floor(rng() * 4), Tile.Crystal);
   }
   for (let dy = -1; dy <= 1; dy++) set(heartCenter.x + 6, heartCenter.y + dy, Tile.Gold);
   for (let dx = -1; dx <= 1; dx++) set(heartCenter.x + dx, heartCenter.y - 11, Tile.Iron);
@@ -145,8 +161,8 @@ export function generateMap(seed: number): MapData {
   return {
     grid,
     buildings: [
-      { kind: 'heart', ...HEART_POS },
-      { kind: 'portal', ...PORTAL_POS },
+      { kind: 'heart', ...heartCell },
+      { kind: 'portal', ...portalCell },
     ],
   };
 }
@@ -185,8 +201,8 @@ function flood(grid: Grid, rng: Rng, x: number, y: number, steps: number, tile: 
     const i = grid.idx(x, y);
     if (grid.tiles[i] === Tile.Rock || grid.tiles[i] === Tile.Floor) grid.tiles[i] = tile;
     const dir = Math.floor(rng() * 4);
-    x = Math.min(MAP_SIZE - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
-    y = Math.min(MAP_SIZE - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
+    x = Math.min(CELLS - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
+    y = Math.min(CELLS - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
   }
 }
 
@@ -195,7 +211,7 @@ function randomWalk(grid: Grid, rng: Rng, x: number, y: number, steps: number, t
     const i = grid.idx(x, y);
     if (grid.tiles[i] === Tile.Rock) grid.tiles[i] = tile;
     const dir = Math.floor(rng() * 4);
-    x = Math.min(MAP_SIZE - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
-    y = Math.min(MAP_SIZE - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
+    x = Math.min(CELLS - 2, Math.max(1, x + (dir === 0 ? 1 : dir === 1 ? -1 : 0)));
+    y = Math.min(CELLS - 2, Math.max(1, y + (dir === 2 ? 1 : dir === 3 ? -1 : 0)));
   }
 }

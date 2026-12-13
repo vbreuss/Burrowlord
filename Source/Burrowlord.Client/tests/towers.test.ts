@@ -32,9 +32,9 @@ function fire(g: Game, b: Building): void {
 describe('tower roster', () => {
   it('lets magic hexes ignore the armor that blunts bone arrows', () => {
     const g = game();
-    const hex = g.addBuilding('hextower', 6, 3, true);
-    const bone = g.addBuilding('bonetower', 6, 4, true);
-    const a = g.spawnUnit('knight', g.grid.idx(8, 3));
+    const hex = g.addBuilding('hextower', 12, 6, true);
+    const bone = g.addBuilding('bonetower', 12, 8, true);
+    const a = g.spawnUnit('knight', g.grid.idx(16, 6));
     fire(g, hex);
     expect(a.maxHp - a.hp).toBeCloseTo(g.towerDamage(hex));
     const before = a.hp;
@@ -44,9 +44,9 @@ describe('tower roster', () => {
 
   it('only lets anti-air towers shoot flyers', () => {
     const g = game();
-    const hex = g.addBuilding('hextower', 6, 3, true);
-    const bone = g.addBuilding('bonetower', 6, 4, true);
-    const gryphon = g.spawnUnit('gryphon', g.grid.idx(8, 3));
+    const hex = g.addBuilding('hextower', 12, 6, true);
+    const bone = g.addBuilding('bonetower', 12, 8, true);
+    const gryphon = g.spawnUnit('gryphon', g.grid.idx(16, 6));
     fire(g, hex);
     expect(gryphon.hp).toBe(gryphon.maxHp);
     fire(g, bone);
@@ -55,10 +55,10 @@ describe('tower roster', () => {
 
   it('sees flyers over rock, but not heroes walking behind it', () => {
     const g = game();
-    const bone = g.addBuilding('bonetower', 3, 3, true);
-    for (let y = 1; y <= 6; y++) g.grid.setTile(g.grid.idx(6, y), Tile.Rock);
-    const gryphon = g.spawnUnit('gryphon', g.grid.idx(7, 3));
-    const squire = g.spawnUnit('squire', g.grid.idx(7, 4));
+    const bone = g.addBuilding('bonetower', 6, 6, true);
+    for (let y = 2; y <= 13; y++) g.grid.setTile(g.grid.idx(12, y), Tile.Rock);
+    const gryphon = g.spawnUnit('gryphon', g.grid.idx(14, 6));
+    const squire = g.spawnUnit('squire', g.grid.idx(14, 8));
     fire(g, bone);
     expect(gryphon.hp).toBeLessThan(gryphon.maxHp);
     expect(squire.hp).toBe(squire.maxHp);
@@ -66,12 +66,12 @@ describe('tower roster', () => {
 
   it('bursts mortar shells over a group but cannot fire point-blank', () => {
     const g = game();
-    const mortar = g.addBuilding('mortar', 4, 3, true);
-    const near = g.spawnUnit('squire', g.grid.idx(6, 3));
+    const mortar = g.addBuilding('mortar', 8, 6, true);
+    const near = g.spawnUnit('squire', g.grid.idx(12, 6));
     fire(g, mortar);
     expect(near.hp).toBe(near.maxHp);
     near.dead = true;
-    const group = [9, 10].map((x) => g.spawnUnit('squire', g.grid.idx(x, 3)));
+    const group = [18, 20].map((x) => g.spawnUnit('squire', g.grid.idx(x, 6)));
     fire(g, mortar);
     expect(group.every((u) => u.hp < u.maxHp)).toBe(true);
   });
@@ -79,27 +79,27 @@ describe('tower roster', () => {
   it('chains prism light between nearby heroes', () => {
     const g = game();
     g.techs.add('runecraft');
-    const prism = g.addBuilding('prism', 13, 5, true);
-    const heroes = [10, 11, 12].map((x) => g.spawnUnit('squire', g.grid.idx(x, 4)));
+    const prism = g.addBuilding('prism', 26, 10, true);
+    const heroes = [20, 22, 24].map((x) => g.spawnUnit('squire', g.grid.idx(x, 8)));
     fire(g, prism);
     expect(heroes.every((u) => u.hp < u.maxHp)).toBe(true);
   });
 
   it('slows every hero near a Gloom Totem without hurting them', () => {
     const g = game();
-    const totem = g.addBuilding('totem', 6, 3, true);
-    const heroes = [7, 8].map((x) => g.spawnUnit('squire', g.grid.idx(x, 3)));
+    const totem = g.addBuilding('totem', 12, 6, true);
+    const heroes = [14, 16].map((x) => g.spawnUnit('squire', g.grid.idx(x, 6)));
     fire(g, totem);
     expect(heroes.every((u) => u.slowTimer > 0 && u.hp === u.maxHp)).toBe(true);
   });
 
   it('stops priests healing near a Hush Totem', () => {
     const g = game();
-    const totem = g.addBuilding('totem', 6, 3, true);
+    const totem = g.addBuilding('totem', 12, 6, true);
     totem.level = 3;
     totem.branch = 1;
-    g.spawnUnit('priest', g.grid.idx(8, 3));
-    const hurt = g.spawnUnit('squire', g.grid.idx(9, 3));
+    g.spawnUnit('priest', g.grid.idx(16, 6));
+    const hurt = g.spawnUnit('squire', g.grid.idx(18, 6));
     hurt.hp = 50;
     g.step(2);
     expect(hurt.hp).toBe(50);
@@ -111,28 +111,28 @@ describe('requirements', () => {
 
   it('needs research for the Spore Mortar and Prism Tower', () => {
     const g = game();
-    expect(problem(g, 'mortar', 5, 2)).toMatch(/Sporecraft/);
+    expect(problem(g, 'mortar', 10, 4)).toMatch(/Sporecraft/);
     g.techs.add('sporecraft');
-    expect(problem(g, 'mortar', 5, 2)).toBeNull();
-    expect(problem(g, 'prism', 13, 5)).toMatch(/Runecraft/);
+    expect(problem(g, 'mortar', 10, 4)).toBeNull();
+    expect(problem(g, 'prism', 26, 10)).toMatch(/Runecraft/);
   });
 
   it('needs water, lava or crystal next to the Geyser, Magma Cannon and Prism', () => {
     const g = game();
     g.techs.add('runecraft');
-    expect(problem(g, 'geyser', 5, 2)).toMatch(/water/);
-    expect(problem(g, 'geyser', 14, 2)).toBeNull();
-    expect(problem(g, 'magma', 5, 2)).toMatch(/lava/);
-    expect(problem(g, 'magma', 13, 3)).toBeNull();
-    expect(problem(g, 'prism', 5, 2)).toMatch(/crystal/);
-    expect(problem(g, 'prism', 14, 5)).toBeNull();
+    expect(problem(g, 'geyser', 10, 4)).toMatch(/water/);
+    expect(problem(g, 'geyser', 28, 4)).toBeNull();
+    expect(problem(g, 'magma', 10, 4)).toMatch(/lava/);
+    expect(problem(g, 'magma', 26, 6)).toBeNull();
+    expect(problem(g, 'prism', 10, 4)).toMatch(/crystal/);
+    expect(problem(g, 'prism', 28, 10)).toBeNull();
   });
 });
 
 describe('specialisation', () => {
   it('picks one of two branches after the upgrade, and only once', () => {
     const g = game();
-    const tower = g.addBuilding('bonetower', 6, 3, true);
+    const tower = g.addBuilding('bonetower', 12, 6, true);
     const pick = (branch: number) => runAction(g, tower, buildingActions(tower).find((a) => a.type === 'branch' && a.branch === branch)!);
     expect(pick(0)).toBe(false);
     tower.level = 2;
@@ -149,7 +149,7 @@ describe('specialisation', () => {
 
   it('upgrades hit harder and further before any specialisation', () => {
     const g = game();
-    const tower = g.addBuilding('hextower', 6, 3, true);
+    const tower = g.addBuilding('hextower', 12, 6, true);
     const base = BUILDINGS.hextower.attack!;
     tower.level = 2;
     expect(g.towerAttack(tower)).toMatchObject({ damage: base.damage * CONFIG.upgradeDamageMul, range: base.range + CONFIG.upgradeRange });
@@ -157,7 +157,7 @@ describe('specialisation', () => {
 
   it('keeps the level-2 bonus on every stat a specialisation does not name', () => {
     const g = game();
-    const mortar = g.addBuilding('mortar', 6, 3, true);
+    const mortar = g.addBuilding('mortar', 12, 6, true);
     const base = BUILDINGS.mortar.attack!;
     mortar.level = 3;
     mortar.branch = 0;

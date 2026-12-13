@@ -46,7 +46,7 @@ export const de: Strings = {
     portal: { name: 'Heldenportal', text: 'Jede Heldenwelle kommt hier durch. Es kann nicht beschädigt werden; überstehe die letzte Welle, um zu siegen.' },
     bonetower: {
       name: 'Knochenturm',
-      text: 'Beschießt Helden in Reichweite. Schicke Kreaturen hinein (auswählen, Rechtsklick auf den Turm), um ihre Kraft hinzuzufügen. Jeder andere Knochenturm im Umkreis von 4 Feldern gibt +20 % Schaden (höchstens +60 %).',
+      text: 'Beschießt Helden in Reichweite. Schicke Kreaturen hinein (auswählen, Rechtsklick auf den Turm), um ihre Kraft hinzuzufügen. Jeder andere Knochenturm im Umkreis von 8 Feldern gibt +20 % Schaden (höchstens +60 %).',
       upgrades: ['Knochenspitze'],
       branches: [
         { name: 'Markschütze', text: 'Langsame Schüsse auf große Entfernung, die Rüstung durchschlagen.' },
@@ -55,7 +55,7 @@ export const de: Strings = {
     },
     hextower: {
       name: 'Fluchturm',
-      text: 'Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von 4 Feldern gibt +20 % Schaden (höchstens +60 %).',
+      text: 'Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von 8 Feldern gibt +20 % Schaden (höchstens +60 %).',
       upgrades: ['Großer Fluch'],
       branches: [
         { name: 'Bannspitze', text: 'Seine Flüche bremsen Helden zusätzlich fast bis zum Stillstand.' },
@@ -149,7 +149,7 @@ export const de: Strings = {
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
     dwarf: 'Zwerge graben sich schnell durch Erde. Befestige Wände nahe der Straße oder bewache ihre Abkürzung.',
     scout: 'Späher sind schnell und zerbrechlich. Teergruben bremsen sie lange genug für deine Türme.',
-    archer: 'Bogenschützen schießen 4,5 Felder weit. Knochentürme reichen 5 und treffen zuerst.',
+    archer: 'Bogenschützen schießen 9 Felder weit. Knochentürme reichen 10 und treffen zuerst.',
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen.',
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
   },
@@ -176,7 +176,7 @@ export const de: Strings = {
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
-      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern daneben'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen, und die Helden müssen sich durch die neue Erde graben.`,
+      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen, und die Helden müssen sich durch die neue Erde graben.`,
     call: 'Klicke auf eine Stelle: Jeder Kämpfer im Feld eilt dorthin und bewacht sie.',
   },
   activities: {

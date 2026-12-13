@@ -13,6 +13,9 @@ export class Grid {
   readonly passable: Uint8Array;
   /** Bumped on every change so the renderer and caches know when to rebuild. */
   version = 0;
+  /** Tiles within burning reach of lava, rebuilt when the grid changes; pathfinding asks this for every step. */
+  private readonly lavaNear: Uint8Array;
+  private lavaVersion = -1;
 
   constructor(
     readonly width: number,
@@ -23,6 +26,7 @@ export class Grid {
     this.walled = new Uint8Array(width * height);
     this.occupant = new Int32Array(width * height).fill(-1);
     this.passable = new Uint8Array(width * height);
+    this.lavaNear = new Uint8Array(width * height);
   }
 
   get size(): number {
@@ -94,9 +98,23 @@ export class Grid {
     return t === Tile.Water ? TERRAIN_SPEED.water : t === Tile.Mud ? TERRAIN_SPEED.mud : 1;
   }
 
-  /** True next to lava, where units get burnt. */
+  /** True within two steps of lava, where units get burnt. */
   nearLava(i: number): boolean {
-    return this.neighbors4(i).some((n) => this.tiles[n] === Tile.Lava);
+    if (this.lavaVersion !== this.version) {
+      this.lavaVersion = this.version;
+      this.lavaNear.fill(0);
+      for (let k = 0; k < this.size; k++) {
+        if (this.tiles[k] !== Tile.Lava) continue;
+        const x = this.x(k);
+        const y = this.y(k);
+        for (let dy = -2; dy <= 2; dy++) {
+          for (let dx = Math.abs(dy) - 2; dx <= 2 - Math.abs(dy); dx++) {
+            if ((dx || dy) && this.inBounds(x + dx, y + dy)) this.lavaNear[this.idx(x + dx, y + dy)] = 1;
+          }
+        }
+      }
+    }
+    return this.lavaNear[i] === 1;
   }
 
   neighbors4(i: number): number[] {

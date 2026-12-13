@@ -35,8 +35,8 @@ describe('generateMap', () => {
       expect(grid.tiles[grid.idx(0, k)]).toBe(Tile.Bedrock);
     }
     expect(buildings.map((b) => b.kind).sort()).toEqual(['heart', 'portal']);
-    expect(count(grid.tiles, Tile.Gold)).toBeGreaterThan(5);
-    expect(count(grid.tiles, Tile.Iron)).toBeGreaterThan(3);
+    expect(count(grid.tiles, Tile.Gold)).toBeGreaterThan(20);
+    expect(count(grid.tiles, Tile.Iron)).toBeGreaterThan(12);
   });
 
   it('puts every building on open floor', () => {
@@ -52,8 +52,8 @@ describe('generateMap', () => {
   it('opens free floor around the heart', () => {
     for (let seed = 1; seed <= 10; seed++) {
       const { grid } = generateMap(seed);
-      for (const i of grid.tilesInRect(HEART_POS.x - 4, HEART_POS.y - 4, HEART_POS.x + 6, HEART_POS.y + 6)) {
-        if (Math.abs(grid.x(i) - HEART_POS.x - 1) + Math.abs(grid.y(i) - HEART_POS.y - 1) > 8) continue;
+      for (const i of grid.tilesInRect(HEART_POS.x - 8, HEART_POS.y - 8, HEART_POS.x + 13, HEART_POS.y + 13)) {
+        if (Math.abs(grid.x(i) - HEART_POS.x - 2.5) + Math.abs(grid.y(i) - HEART_POS.y - 2.5) > 16) continue;
         expect(grid.isOpen(i), `seed ${seed} tile ${grid.x(i)},${grid.y(i)}`).toBe(true);
       }
     }
@@ -65,11 +65,11 @@ describe('generateMap', () => {
       const caverns = grid.tiles.filter((t, i) => {
         const x = grid.x(i);
         const y = grid.y(i);
-        const farFromHeart = Math.max(Math.abs(x - HEART_POS.x - 1), Math.abs(y - HEART_POS.y - 1)) > 6;
-        const farFromPortal = Math.max(Math.abs(x - PORTAL_POS.x - 1), Math.abs(y - PORTAL_POS.y - 1)) > 4;
+        const farFromHeart = Math.max(Math.abs(x - HEART_POS.x - 2.5), Math.abs(y - HEART_POS.y - 2.5)) > 13;
+        const farFromPortal = Math.max(Math.abs(x - PORTAL_POS.x - 2.5), Math.abs(y - PORTAL_POS.y - 2.5)) > 9;
         return t === Tile.Floor && farFromHeart && farFromPortal;
       }).length;
-      expect(caverns, `seed ${seed}`).toBeGreaterThan(40);
+      expect(caverns, `seed ${seed}`).toBeGreaterThan(160);
     }
   });
 
@@ -92,7 +92,7 @@ describe('generateMap', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const game = Game.create(seed);
       const route = game.raidRoute();
-      expect(route.length, `seed ${seed}`).toBeGreaterThan(20);
+      expect(route.length, `seed ${seed}`).toBeGreaterThan(40);
       expect(route.every((i) => game.grid.isWalkable(i)), `seed ${seed}`).toBe(true);
     }
   });
@@ -102,8 +102,8 @@ describe('generateMap', () => {
       const { grid } = generateMap(seed);
       const crystal = [...grid.tiles.keys()].filter((i) => grid.tiles[i] === Tile.Crystal);
       expect(crystal.length, `seed ${seed}`).toBeGreaterThan(0);
-      const nearest = Math.min(...crystal.map((i) => Math.hypot(grid.x(i) - HEART_POS.x - 1, grid.y(i) - HEART_POS.y - 1)));
-      expect(nearest, `seed ${seed}: the era-III resource must be a trek away`).toBeGreaterThan(CRYSTAL_MIN_DISTANCE - 5);
+      const nearest = Math.min(...crystal.map((i) => Math.hypot(grid.x(i) - HEART_POS.x - 2.5, grid.y(i) - HEART_POS.y - 2.5)));
+      expect(nearest, `seed ${seed}: the era-III resource must be a trek away`).toBeGreaterThan(CRYSTAL_MIN_DISTANCE - 10);
     }
   });
 
@@ -118,15 +118,15 @@ describe('generateMap', () => {
   it('plays a whole opening: diglings mine, and the first wave reaches the dungeon', () => {
     const game = Game.create(3);
     const h = game.heart;
-    game.markDigRect(h.x - 6, h.y - 6, h.x + 8, h.y + 8);
+    game.markDigRect(h.x - 12, h.y - 12, h.x + 17, h.y + 17);
     const stone = game.resources.stone;
     let attacked = false;
     for (let t = 0; t < CONFIG.waveFirst + 240; t += 0.05) {
       game.step(0.05);
-      attacked ||= game.heroes().some((u) => u.stance === 'aggressive' && game.distanceTo(u, h) < 6);
+      attacked ||= game.heroes().some((u) => u.stance === 'aggressive' && game.distanceTo(u, h) < 12);
     }
     expect(game.resources.stone).toBeGreaterThan(stone);
     expect(game.waves!.sent).toBeGreaterThan(0);
     expect(attacked).toBe(true);
-  });
+  }, 30000);
 });

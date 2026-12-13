@@ -41,7 +41,8 @@ export class Effects {
   private readonly textures = new Map<string, THREE.CanvasTexture>();
   private readonly matrix = new THREE.Matrix4();
 
-  constructor() {
+  /** `tile` is the world width of a tile, to turn tile positions into world positions. */
+  constructor(private readonly tile: number) {
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MAX_PARTICLES);
     this.mesh.count = 0;
     this.mesh.frustumCulled = false;
@@ -69,9 +70,9 @@ export class Effects {
       const a = Math.random() * Math.PI * 2;
       const s = o.speed * (0.4 + Math.random() * 0.6);
       this.particles.push({
-        x,
+        x: x * this.tile,
         y,
-        z,
+        z: z * this.tile,
         vx: Math.cos(a) * s,
         vy: o.up * (0.5 + Math.random() * 0.5),
         vz: Math.sin(a) * s,
@@ -88,7 +89,7 @@ export class Effects {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(`t:${text}:${color}`, () => drawText(text, color)), depthTest: false, transparent: true }));
     sprite.renderOrder = 11;
     sprite.scale.set(0.9, 0.45, 1);
-    sprite.position.set(x, y, z);
+    sprite.position.set(x * this.tile, y, z * this.tile);
     sprite.raycast = () => {};
     this.group.add(sprite);
     this.texts.push({ sprite, age: 0 });
@@ -103,7 +104,7 @@ export class Effects {
     if (this.ringsUsed === this.rings.length) this.rings.push(this.createRing());
     const { root, fill } = this.rings[this.ringsUsed++];
     root.visible = true;
-    root.position.set(x, y, z);
+    root.position.set(x * this.tile, y, z * this.tile);
     root.quaternion.copy(camera.quaternion);
     fill.geometry.setDrawRange(0, 6 * Math.round(RING_SEGMENTS * Math.min(1, Math.max(0, progress))));
     (fill.material as THREE.MeshBasicMaterial).color.setHex(color);
@@ -118,7 +119,7 @@ export class Effects {
     if (!icon) return;
     const key = `b:${icon}`;
     (this.bubble.material as THREE.SpriteMaterial).map = this.texture(key, () => drawBubble(icon, () => (this.textures.get(key)!.needsUpdate = true)));
-    this.bubble.position.set(x, y, z);
+    this.bubble.position.set(x * this.tile, y, z * this.tile);
   }
 
   update(dt: number): void {
