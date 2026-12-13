@@ -3,7 +3,7 @@ import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
-import { ROSTER, waveBudget, waveFor } from '../src/sim/waves';
+import { heroesSent, ROSTER, waveBudget, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
 const WORLD = [
@@ -250,6 +250,12 @@ describe('champion waves', () => {
     }, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + plan.champions.length + 2));
     return { g, plan, heroes: g.heroes().filter((h) => h.stance === 'aggressive') };
   };
+
+  it('counts every hero sent so far, champions included', () => {
+    const { heroes } = launch(5);
+    expect(heroesSent(0)).toBe(0);
+    expect(heroesSent(5) - heroesSent(4), 'the end screen scales heroes slain against this').toBe(heroes.length);
+  });
 
   it('puts a named champion at the head of every fifth wave, in rotation', () => {
     expect(waveFor(4).champions).toEqual([]);

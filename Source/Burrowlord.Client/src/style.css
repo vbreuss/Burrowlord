@@ -94,13 +94,6 @@ body {
   pointer-events: none;
 }
 
-.leather {
-  background: linear-gradient(#3a1d16f2, #241210f2);
-  border: 1px solid #8a6a40;
-  border-radius: 10px;
-  box-shadow: inset 0 1px 0 #ffffff14, inset 0 0 12px #0008, 0 4px 18px #000b;
-}
-
 .dim {
   opacity: 0.6;
 }
@@ -482,33 +475,95 @@ kbd {
 
 #wave-banner {
   position: absolute;
-  top: 22%;
+  top: 212px;
   left: 50%;
-  transform: translateX(-50%);
+  max-width: 480px;
+  padding: 10px 34px 12px;
   text-align: center;
-  font-size: 46px;
-  font-weight: bold;
-  color: #ffd8a0;
-  text-shadow: 0 0 18px #ff5a20, 0 2px 4px #000;
+  border-radius: 6px 6px 22px 22px;
   pointer-events: none;
   opacity: 0;
+  transform: translateX(-50%);
 }
 
-#wave-banner small {
-  display: block;
-  font-size: 20px;
-  color: #ffc830;
+#wave-banner .t {
+  font-size: 26px;
+  letter-spacing: 6px;
+  font-variant: small-caps;
+  white-space: nowrap;
+  color: #f0e8d0;
+  text-shadow: 0 0 18px #7af0c055;
+}
+
+#wave-banner .t b {
+  font-weight: normal;
+  color: var(--soul);
+}
+
+#wave-banner.boss .t {
+  text-shadow: 0 0 18px #ff5a3c66;
+}
+
+#wave-banner.boss .t b,
+#wave-banner .champ {
+  color: var(--ember);
+}
+
+#wave-banner .rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  color: var(--bone-rim);
+}
+
+#wave-banner .rule::before,
+#wave-banner .rule::after {
+  content: '';
+  width: 60px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--bone-rim));
+}
+
+#wave-banner .rule::after {
+  transform: scaleX(-1);
+}
+
+#wave-banner .rule i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+#wave-banner .sub {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+#wave-banner .sub span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
 }
 
 #wave-banner.show {
   animation: wave-banner 2s ease-out;
 }
 
+/* Drops in below the toast stack, which can hold four rows under the top bars. */
 @keyframes wave-banner {
-  0% { opacity: 0; transform: translateX(-50%) scale(1.3); }
-  12% { opacity: 1; transform: translateX(-50%) scale(1); }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
+  0% { opacity: 0; transform: translate(-50%, -24px); }
+  12% { opacity: 1; transform: translate(-50%, 0); }
+  80% { opacity: 1; transform: translate(-50%, 0); }
+  100% { opacity: 0; transform: translate(-50%, 0); }
 }
 
 .core-vignette {
@@ -1128,157 +1183,107 @@ button {
 
 /* ---- misc ---- */
 
-#overlay {
-  position: absolute;
-  inset: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  background: radial-gradient(#000000a0, #000000e0);
-  backdrop-filter: blur(3px);
-  text-align: center;
+#overlay .won h2 {
+  text-shadow: 0 0 22px #7af0c066;
 }
 
-.panel {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  padding: 26px 34px 28px;
-}
-
-.panel hr {
-  width: 100%;
-  margin: 4px 0;
-  border: none;
-  border-top: 1px solid #8a6a4066;
-}
-
-#overlay .panel {
-  gap: 16px;
-  min-width: 420px;
-}
-
-#overlay h1 {
-  margin: 0;
-  font-size: 52px;
-  font-variant: small-caps;
-  letter-spacing: 2px;
-  color: #ffb066;
-  text-shadow: 0 0 24px #ff6a2a88;
-}
-
-#overlay .won h1 {
-  color: #ffd870;
-  text-shadow: 0 0 24px #ffc04088;
-}
-
-#overlay .lost h1 {
-  color: #ff6a4a;
-  text-shadow: 0 0 24px #ff2a1a88;
+#overlay .lost h2 {
+  text-shadow: 0 0 22px #ff5a3c55;
 }
 
 #overlay p {
   margin: 0;
-  opacity: 0.85;
+  color: var(--text-dim);
 }
 
 #overlay .stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  border-block: 1px solid #8a6a4066;
-  padding: 12px 0;
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: 4px;
 }
 
-#overlay .stats div {
+#overlay .stat {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
+  width: 72px;
 }
 
-#overlay .stats div + div {
-  border-left: 1px solid #8a6a4040;
+#overlay .stat .round {
+  width: 54px;
+  height: 54px;
+  font-size: 15px;
+  color: #f0e8d0;
 }
 
-#overlay .stats b {
-  font-size: 22px;
-  color: #ffe6b0;
-}
-
-#overlay .stats small {
-  font-size: 11px;
-  letter-spacing: 1px;
+#overlay .stat small {
+  font-size: 10px;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
-  opacity: 0.6;
+  color: var(--text-dim);
 }
 
 #overlay .row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
 }
 
 #overlay .best {
-  margin-top: -6px;
-  font-size: 13px;
-  opacity: 0.85;
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 #overlay .best b {
   margin-left: 6px;
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: #ffc04033;
-  color: #ffd870;
-  text-shadow: 0 0 10px #ffc04088;
+  font-weight: normal;
+  color: var(--soul);
+  text-shadow: 0 0 10px var(--soul-halo);
 }
 
 #overlay .report {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  max-width: 460px;
-  margin: 0 auto;
-  font-size: 13px;
+  display: grid;
+  grid-template-columns: max-content 1fr max-content;
+  align-items: center;
+  gap: 8px 10px;
+  width: 100%;
+  margin: 2px 0 6px;
+  font-size: 12px;
+  text-align: left;
+  color: var(--text-dim);
+}
+
+#overlay .report .v {
+  text-align: right;
+  color: #f0e8d0;
+}
+
+#overlay .report .v.wide {
+  grid-column: span 2;
+}
+
+#overlay .report small,
+#overlay .report .reason {
+  grid-column: 1 / -1;
 }
 
 #overlay .report small {
+  margin-top: -5px;
   font-size: 11px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  opacity: 0.6;
+  text-align: right;
 }
 
 #overlay .report .reason {
-  margin-bottom: 4px;
-  color: #ff8a6a;
-  opacity: 1;
+  margin-bottom: 2px;
+  text-align: center;
+  color: var(--ember);
 }
 
 #overlay .report .ri {
   margin-left: 6px;
-}
-
-#overlay .bars {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  height: 36px;
-  width: 100%;
-  border-bottom: 1px solid #8a6a4066;
-}
-
-#overlay .bars i {
-  flex: 1;
-  min-height: 1px;
-  max-width: 14px;
-  background: #ff8a4a88;
-  border-radius: 2px 2px 0 0;
-}
-
-#overlay .bars i.worst {
-  background: #ff5a3a;
-  box-shadow: 0 0 8px #ff2a1a88;
 }
 
 #overlay .share {
@@ -1301,27 +1306,27 @@ button {
 
 #paused {
   position: absolute;
-  top: 38%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 30px 12px 38px;
-  text-align: center;
-  font-size: 34px;
-  letter-spacing: 8px;
-  color: #ffb066;
-  text-shadow: 0 0 16px #ff6a2a88;
+  inset: 0;
   display: none;
+  box-shadow: inset 0 0 0 2px #7af0c033, inset 0 0 60px #7af0c018;
   pointer-events: none;
 }
 
-#paused small {
-  display: block;
-  margin-right: 8px;
-  font-size: 12px;
-  letter-spacing: 1px;
-  color: #ecdcc4;
-  text-shadow: none;
-  opacity: 0.7;
+#paused .stone {
+  position: absolute;
+  top: 60px;
+  right: 22px;
+  padding: 3px 10px;
+  border-radius: 10px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--soul);
+}
+
+#paused kbd {
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 .raid b {
@@ -1368,11 +1373,13 @@ button {
   pointer-events: none;
 }
 
-.plaque.won {
+.plaque.won,
+#overlay .card.won {
   box-shadow: 0 0 0 1px var(--soul), 0 0 0 3px var(--bone-edge), 0 0 26px var(--soul-halo), 0 14px 34px #000e;
 }
 
-.plaque.lost {
+.plaque.lost,
+#overlay .card.lost {
   box-shadow: 0 0 0 1px var(--ember-ring), 0 0 0 3px var(--bone-edge), 0 0 26px var(--ember-halo), 0 14px 34px #000e;
 }
 
@@ -1711,7 +1718,8 @@ button {
 #tray::before,
 #side::before,
 #menu::before,
-#intro .card::before {
+#intro .card::before,
+#overlay .card::before {
   content: '';
   position: absolute;
   inset: 3px;
@@ -1902,7 +1910,8 @@ button {
 
 #menu .btn,
 #side .btn,
-#intro .btn {
+#intro .btn,
+#overlay .btn {
   padding: 6px 8px;
   font-size: 12.5px;
 }
@@ -1921,7 +1930,8 @@ button {
   margin-top: 4px;
 }
 
-#intro {
+#intro,
+#overlay {
   position: absolute;
   inset: 0;
   display: none;
@@ -1930,7 +1940,8 @@ button {
   background: radial-gradient(#0004, #000a);
 }
 
-#intro .card {
+#intro .card,
+#overlay .card {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -1941,7 +1952,12 @@ button {
   text-align: center;
 }
 
-#intro h2 {
+#overlay .card {
+  width: 440px;
+}
+
+#intro h2,
+#overlay h2 {
   margin: 0;
   font-size: 26px;
   font-weight: normal;
@@ -1970,7 +1986,8 @@ button {
   gap: 6px;
 }
 
-#intro .btn.primary {
+#intro .btn.primary,
+#overlay .btn.primary {
   padding: 8px 28px;
   font-size: 15px;
 }

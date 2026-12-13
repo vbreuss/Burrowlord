@@ -4,3 +4,8 @@ export function hpTone(ratio: number): 'bone' | 'soul' | 'amber' | 'ember' {
   if (ratio > 0.6) return 'soul';
   return ratio >= 0.25 ? 'amber' : 'ember';
 }
+
+/** How full a groove is: `part` of `whole`, kept within the groove and empty when there is nothing to measure against. */
+export function fill(part: number, whole: number): number {
+  return whole > 0 ? Math.min(1, Math.max(0, part / whole)) : 0;
+}
