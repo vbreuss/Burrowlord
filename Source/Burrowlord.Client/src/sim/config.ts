@@ -106,10 +106,12 @@ export interface SpellDef {
   era: number;
   mana: number[];
   cooldown: number[];
-  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil and of stun for the Reclaim. */
+  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil, of stun for the Reclaim and of Wet for the Deluge; haste for the Ember Surge. */
   power?: number[];
   /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the others. */
   radius?: number[];
+  /** Seconds of the Deluge's slow and of the Ember Surge. */
+  seconds?: number[];
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
@@ -118,9 +120,11 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
   snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
   unveil: { era: 2, mana: [15, 13, 10], cooldown: [20, 18, 15], power: [15, 18, 22], radius: [8, 9, 10] },
   reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8] },
+  deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4] },
+  surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10] },
 };
 
-export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim'];
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
@@ -998,6 +1002,10 @@ export const CONFIG = {
   spellSlots: [2, 2, 3, 4],
   /** The spells in the slots when a run starts. */
   spellStart: ['bolt', 'snare'] as SpellKind[],
+  /** Share of speed a Deluge's slow takes. */
+  delugeSlow: 0.3,
+  /** Tower XP multiplier while an Ember Surge lasts. */
+  surgeXpMul: 2,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
   thievesFrom: 6,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,

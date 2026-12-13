@@ -4,7 +4,7 @@ import type { CounterTarget } from '../sim/counters';
 import { icon } from './icons';
 import type { BuildingKind, Resource, SpellKind, TechId, UnitKind, WaveModifier } from '../sim/types';
 
-export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare'), unveil: icon('unveil'), reclaim: icon('reclaim') };
+export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare'), unveil: icon('unveil'), reclaim: icon('reclaim'), deluge: icon('deluge'), surge: icon('surge') };
 
 /** What a spell does at a level (1-based). */
 export function spellText(kind: SpellKind, level: number): string {
@@ -14,6 +14,8 @@ export function spellText(kind: SpellKind, level: number): string {
   if (kind === 'cavein') return t().spellText.cavein(s.power![k], s.radius![k] > 1);
   if (kind === 'unveil') return t().spellText.unveil(s.power![k], s.radius![k]);
   if (kind === 'reclaim') return t().spellText.reclaim(s.power![k], s.radius![k]);
+  if (kind === 'deluge') return t().spellText.deluge(s.power![k], s.radius![k], s.seconds![k]);
+  if (kind === 'surge') return t().spellText.surge(s.power![k], s.seconds![k]);
   return t().spellText.snare(s.power![k], s.radius![k]);
 }
 

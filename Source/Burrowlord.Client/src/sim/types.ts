@@ -28,7 +28,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
-export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim';
+export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim' | 'deluge' | 'surge';
 
 export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
 export type RelicKind = (typeof RELIC_KINDS)[number];
@@ -338,6 +338,8 @@ export interface Building {
   payTimer?: number;
   /** Experience the tower earned fighting from its spot, apart from its crew's; it raises the tower's rank (`Game.towerRank`). */
   xp?: number;
+  /** Seconds an Ember Surge has left on the tower: it fires faster and earns more XP meanwhile. */
+  surge?: number;
   dead: boolean;
 }
 
