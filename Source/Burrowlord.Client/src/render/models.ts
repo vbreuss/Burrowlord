@@ -49,9 +49,15 @@ function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
   return mesh;
 }
 
+/** Eyes, gems, lamps and rings: too small for their shadow to show, but each would cost the torch's six shadow passes. */
+function shadowless(mesh: THREE.Mesh): THREE.Mesh {
+  mesh.castShadow = false;
+  return mesh;
+}
+
 function eyes(root: THREE.Group, y: number, z: number, spread: number, size: number, color: number): void {
   const material = basic({ color });
-  for (const side of [-1, 1]) root.add(part(geo(THREE.SphereGeometry, size, 8, 6), material, side * spread, y, z));
+  for (const side of [-1, 1]) root.add(shadowless(part(geo(THREE.SphereGeometry, size, 8, 6), material, side * spread, y, z)));
 }
 
 export interface UnitPose {
@@ -591,7 +597,7 @@ function dome(root: THREE.Object3D, x: number, z: number, y0: number, r: number,
 }
 
 function gem(root: THREE.Object3D, x: number, y: number, z: number, r: number, material: THREE.Material, tall = 1.5): THREE.Mesh {
-  const mesh = add(root, part(geo(THREE.OctahedronGeometry, r), material, x, y, z));
+  const mesh = add(root, shadowless(part(geo(THREE.OctahedronGeometry, r), material, x, y, z)));
   mesh.scale.y = tall;
   return mesh;
 }
@@ -603,7 +609,7 @@ function ring(root: THREE.Object3D, x: number, y: number, z: number, r: number, 
 }
 
 function lamp(root: THREE.Object3D, x: number, y: number, z: number, r: number, color: number, intensity = 2.5): THREE.Mesh {
-  return ball(root, x, y, z, r, glow(color, intensity));
+  return shadowless(ball(root, x, y, z, r, glow(color, intensity)));
 }
 
 /** Mist, smoke and steam: the only parts allowed to drift past the footprint. */
@@ -657,7 +663,7 @@ function base(root: THREE.Group, size: number, color: number): void {
 
 /** Level and specialisation shown on every tower: a ring once upgraded, coloured by the branch taken. */
 function rank(root: THREE.Group, height: number, radius = 0.22): (b: Building) => void {
-  const ring = part(geo(THREE.TorusGeometry, radius, 0.03, 6, 20), rankMaterial(0xffd060), 0, height, 0);
+  const ring = shadowless(part(geo(THREE.TorusGeometry, radius, 0.03, 6, 20), rankMaterial(0xffd060), 0, height, 0));
   ring.rotation.x = Math.PI / 2;
   root.add(ring);
   return (b) => {
