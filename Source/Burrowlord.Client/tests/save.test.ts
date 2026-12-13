@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/sim/game';
 import { restoreGame, serializeGame } from '../src/sim/save';
-import { clearSave, loadSave, peekSave, SAVE_KEY, writeSave, type SaveStorage } from '../src/save-slot';
+import { clearSave, deleteNamedSave, listSaves, loadNamedSave, loadSave, peekSave, SAVE_KEY, SAVES_KEY, snapshot as snapshotOf, writeNamedSave, writeSave, type SaveStorage } from '../src/save-slot';
+import { STEP } from '../src/loop';
 import { RICH, run } from './helpers';
 
 /** A real generated map with digging, a manned tower, training and heroes on the way in. */
@@ -94,17 +95,26 @@ describe('the save slot', () => {
   it('stores one run and gives back its seed, wave and game', () => {
     const storage = memoryStorage();
     const game = playedGame();
-    expect(writeSave(storage, game, 'b1')).toBe(true);
-    expect(peekSave(storage, 'b1')).toEqual({ seed: 4242, wave: game.waves!.sent, difficulty: 'medium' });
-    expect(snapshot(loadSave(storage, 'b1')!)).toBe(snapshot(game));
+    expect(writeSave(storage, game, null)).toBe(true);
+    expect(peekSave(storage)).toEqual({ seed: 4242, wave: game.waves!.sent, difficulty: 'medium' });
+    expect(snapshot(loadSave(storage)!.game)).toBe(snapshot(game));
+  });
+
+  it('keeps the moment the latest wave was sent with the autosave, so a reload can still save the start of that wave', () => {
+    const storage = memoryStorage();
+    const game = playedGame();
+    const start = snapshotOf(game);
+    run(game, 5);
+    writeSave(storage, game, start);
+    expect(loadSave(storage)!.waveStart).toEqual(start);
   });
 
   it('keeps the difficulty of a run, and reads a save from before there were difficulties as medium', () => {
     const storage = memoryStorage();
     const hard = Game.create(77, { difficulty: 'hard' });
-    writeSave(storage, hard, 'b1');
-    expect(peekSave(storage, 'b1')!.difficulty).toBe('hard');
-    const restored = loadSave(storage, 'b1')!;
+    writeSave(storage, hard, null);
+    expect(peekSave(storage)!.difficulty).toBe('hard');
+    const restored = loadSave(storage)!.game;
     expect(restored.level()).toBe('hard');
     expect(restored.waves!.next).toEqual(hard.waves!.next);
 
@@ -114,24 +124,33 @@ describe('the save slot', () => {
     const waves = Object.values(stored.data.root.$o).find((v) => (v as { $c?: string }).$c === 'WaveDirector') as { $o: Record<string, unknown> };
     delete waves.$o.difficulty;
     storage.setItem(SAVE_KEY, JSON.stringify(stored));
-    expect(peekSave(storage, 'b1')!.difficulty).toBe('medium');
-    const old = loadSave(storage, 'b1')!;
+    expect(peekSave(storage)!.difficulty).toBe('medium');
+    const old = loadSave(storage)!.game;
     expect(old.level()).toBe('medium');
     expect(old.waves!.next).toEqual(Game.create(77).waves!.next);
   });
 
-  it('rejects and removes a save from another build, whose game code may no longer fit it', () => {
+  it('keeps a save across builds, so a reload after restarting the dev server or deploying still offers the run', () => {
     const storage = memoryStorage();
-    writeSave(storage, playedGame(), 'old');
-    expect(peekSave(storage, 'new')).toBeNull();
-    expect(loadSave(storage, 'new')).toBeNull();
+    writeSave(storage, playedGame(), null);
+    storage.setItem(SAVE_KEY, storage.getItem(SAVE_KEY)!.replace('{"version":1,', '{"version":1,"build":"mxmd4ak8",'));
+    expect(peekSave(storage), 'a save written while saves were still stamped with a build ID').not.toBeNull();
+    expect(loadSave(storage)!.waveStart, 'such a save has no wave start yet').toBeNull();
+  });
+
+  it('rejects and removes a save from another save version, whose game code may no longer fit it', () => {
+    const storage = memoryStorage();
+    writeSave(storage, playedGame(), null);
+    storage.setItem(SAVE_KEY, storage.getItem(SAVE_KEY)!.replace('{"version":1,', '{"version":0,'));
+    expect(peekSave(storage)).toBeNull();
+    expect(loadSave(storage)).toBeNull();
     expect(storage.items.has(SAVE_KEY), 'a stale save is thrown away').toBe(false);
   });
 
   it('rejects and removes a corrupt save instead of crashing', () => {
     const storage = memoryStorage();
-    storage.setItem(SAVE_KEY, '{"version":1,"build":"b1","seed":1,"wave":1,"data":{"root":{"$r":7}}}');
-    expect(loadSave(storage, 'b1')).toBeNull();
+    storage.setItem(SAVE_KEY, '{"version":1,"seed":1,"wave":1,"data":{"root":{"$r":7}}}');
+    expect(loadSave(storage)).toBeNull();
     expect(storage.items.has(SAVE_KEY)).toBe(false);
   });
 
@@ -140,13 +159,85 @@ describe('the save slot', () => {
     storage.setItem = () => {
       throw new Error('QuotaExceededError');
     };
-    expect(writeSave(storage, playedGame(), 'b1')).toBe(false);
+    expect(writeSave(storage, playedGame(), null)).toBe(false);
   });
 
   it('clears the slot', () => {
     const storage = memoryStorage();
-    writeSave(storage, playedGame(), 'b1');
+    writeSave(storage, playedGame(), null);
     clearSave(storage);
-    expect(peekSave(storage, 'b1')).toBeNull();
+    expect(peekSave(storage)).toBeNull();
+  });
+});
+
+describe('named saves', () => {
+  it('lists every save newest first and loads each back as it was', () => {
+    const storage = memoryStorage();
+    const early = playedGame();
+    const late = playedGame();
+    run(late, 5);
+    expect(writeNamedSave(storage, 'Wall maze try', snapshotOf(early), 1000)).toBe(true);
+    expect(writeNamedSave(storage, 'Before the Paladins', snapshotOf(late), 2000)).toBe(true);
+    expect(listSaves(storage).map((s) => s.name)).toEqual(['Before the Paladins', 'Wall maze try']);
+    expect(listSaves(storage)[0]).toEqual({ name: 'Before the Paladins', seed: 4242, wave: late.waves!.sent, difficulty: 'medium', savedAt: 2000 });
+    expect(snapshot(loadNamedSave(storage, 'Wall maze try')!)).toBe(snapshot(early));
+    expect(snapshot(loadNamedSave(storage, 'Before the Paladins')!)).toBe(snapshot(late));
+  });
+
+  it('replaces a save of the same name instead of listing it twice', () => {
+    const storage = memoryStorage();
+    const first = playedGame();
+    const second = playedGame();
+    run(second, 5);
+    writeNamedSave(storage, 'Try', snapshotOf(first), 1000);
+    writeNamedSave(storage, 'Try', snapshotOf(second), 2000);
+    expect(listSaves(storage).map((s) => s.savedAt)).toEqual([2000]);
+    expect(snapshot(loadNamedSave(storage, 'Try')!)).toBe(snapshot(second));
+  });
+
+  it('are untouched by the autosave and by the end of a run', () => {
+    const storage = memoryStorage();
+    const checkpoint = playedGame();
+    writeNamedSave(storage, 'Checkpoint', snapshotOf(checkpoint), 1000);
+    writeSave(storage, playedGame(), null);
+    clearSave(storage);
+    expect(snapshot(loadNamedSave(storage, 'Checkpoint')!)).toBe(snapshot(checkpoint));
+  });
+
+  it('deletes a save and its entry', () => {
+    const storage = memoryStorage();
+    writeNamedSave(storage, 'Gone', snapshotOf(playedGame()), 1000);
+    deleteNamedSave(storage, 'Gone');
+    expect(listSaves(storage)).toEqual([]);
+    expect(storage.items.has(`${SAVES_KEY}/Gone`)).toBe(false);
+  });
+
+  it('drops a save that cannot be loaded from the list', () => {
+    const storage = memoryStorage();
+    writeNamedSave(storage, 'Broken', snapshotOf(playedGame()), 1000);
+    storage.setItem(`${SAVES_KEY}/Broken`, '{"version":1,"seed":1,"wave":1,"data":{"root":{"$r":7}}}');
+    expect(loadNamedSave(storage, 'Broken')).toBeNull();
+    expect(listSaves(storage)).toEqual([]);
+  });
+
+  it('lists nothing new when the browser refuses to store a save', () => {
+    const storage = memoryStorage();
+    const setItem = storage.setItem;
+    storage.setItem = (k, v) => {
+      if (k !== SAVES_KEY) throw new Error('QuotaExceededError');
+      setItem(k, v);
+    };
+    expect(writeNamedSave(storage, 'Too big', snapshotOf(playedGame()), 1000)).toBe(false);
+    expect(listSaves(storage)).toEqual([]);
+  });
+});
+
+describe('the moment a wave is sent', () => {
+  it('has none of that wave\'s heroes on the map yet, so a save of it starts the wave afresh', () => {
+    const game = Game.create(4242, { objectives: true });
+    while (game.waves!.sent === 0) game.step(STEP);
+    expect(game.heroes().filter((h) => h.wave === 1), 'the step that sends wave 1 must not also bring out its first hero').toHaveLength(0);
+    game.step(STEP);
+    expect(game.heroes().filter((h) => h.wave === 1), 'the first hero comes out on the very next step').toHaveLength(1);
   });
 });

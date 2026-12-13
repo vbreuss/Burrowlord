@@ -2,27 +2,107 @@ import type { Game } from './sim/game';
 import type { Difficulty } from './sim/types';
 import { restoreGame, serializeGame, type SaveData } from './sim/save';
 
+/** The autosave, which the start screen offers to continue and which ends with its run. */
 export const SAVE_KEY = 'burrowlord.save';
-/** Bump when the save format itself changes; a new build invalidates saves anyway, since its game code may not fit them. */
+/** The index of the named saves; each save itself is stored under this key, a slash and its name. */
+export const SAVES_KEY = 'burrowlord.saves';
+/** Bump when a change to the game makes older saves unplayable, e.g. a new field the game cannot do without; every save with another version is thrown away. */
 const SAVE_VERSION = 1;
 
 export type SaveStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
+/** A game frozen at one moment, with what a list of saves shows about it. */
+export interface Snapshot {
+  seed: number;
+  wave: number;
+  difficulty: Difficulty;
+  /** Game time of the moment, so the player can be told how far back a save goes. */
+  time: number;
+  data: SaveData;
+}
+
+export interface SaveInfo {
+  name: string;
+  seed: number;
+  wave: number;
+  difficulty: Difficulty;
+  savedAt: number;
+}
+
 interface Stored {
   version: number;
-  build: string;
   seed: number;
   wave: number;
   /** Missing from saves made before there were difficulties, which were all medium. */
   difficulty?: Difficulty;
   data: SaveData;
+  /** The autosave's run as its latest wave was sent; missing from autosaves made before there were named saves. */
+  waveStart?: Snapshot;
 }
 
-/** Overwrites the one save slot; false if the browser refused to store it, so the game just carries on unsaved. */
-export function writeSave(storage: SaveStorage, game: Game, build: string): boolean {
-  const stored: Stored = { version: SAVE_VERSION, build, seed: game.seed, wave: game.waves?.sent ?? 0, difficulty: game.level(), data: serializeGame(game) };
+export function snapshot(game: Game): Snapshot {
+  return { seed: game.seed, wave: game.waves?.sent ?? 0, difficulty: game.level(), time: game.time, data: serializeGame(game) };
+}
+
+/** Overwrites the autosave; false if the browser refused to store it, so the game just carries on unsaved. */
+export function writeSave(storage: SaveStorage, game: Game, waveStart: Snapshot | null): boolean {
+  const { seed, wave, difficulty, data } = snapshot(game);
+  return put(storage, SAVE_KEY, { version: SAVE_VERSION, seed, wave, difficulty, data, waveStart: waveStart ?? undefined });
+}
+
+/** The saved run's map, wave and difficulty, without restoring it; null if there is none this version can load. */
+export function peekSave(storage: SaveStorage): { seed: number; wave: number; difficulty: Difficulty } | null {
+  const stored = read(storage, SAVE_KEY);
+  return stored && { seed: stored.seed, wave: stored.wave, difficulty: stored.difficulty ?? 'medium' };
+}
+
+/** The autosaved game and the moment its latest wave was sent, or null; a save that cannot be restored is thrown away. */
+export function loadSave(storage: SaveStorage): { game: Game; waveStart: Snapshot | null } | null {
+  const stored = read(storage, SAVE_KEY);
+  const game = stored && restore(storage, SAVE_KEY, stored.data);
+  return game ? { game, waveStart: stored!.waveStart ?? null } : null;
+}
+
+export function clearSave(storage: SaveStorage): void {
+  storage.removeItem(SAVE_KEY);
+}
+
+/** The named saves, newest first. */
+export function listSaves(storage: SaveStorage): SaveInfo[] {
   try {
-    storage.setItem(SAVE_KEY, JSON.stringify(stored));
+    const list = JSON.parse(storage.getItem(SAVES_KEY) ?? '[]') as SaveInfo[];
+    return Array.isArray(list) ? list.sort((a, b) => b.savedAt - a.savedAt) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Stores the snapshot under the name, replacing a save of that name; false if the browser refused it. */
+export function writeNamedSave(storage: SaveStorage, name: string, snap: Snapshot, savedAt: number): boolean {
+  const { seed, wave, difficulty, data } = snap;
+  if (!put(storage, `${SAVES_KEY}/${name}`, { version: SAVE_VERSION, seed, wave, difficulty, data })) return false;
+  const others = listSaves(storage).filter((s) => s.name !== name);
+  if (put(storage, SAVES_KEY, [{ name, seed, wave, difficulty, savedAt }, ...others])) return true;
+  storage.removeItem(`${SAVES_KEY}/${name}`);
+  return false;
+}
+
+/** The named save's game, or null; a save that cannot be loaded is deleted. */
+export function loadNamedSave(storage: SaveStorage, name: string): Game | null {
+  const stored = read(storage, `${SAVES_KEY}/${name}`);
+  const game = stored && restore(storage, `${SAVES_KEY}/${name}`, stored.data);
+  if (!game) deleteNamedSave(storage, name);
+  return game;
+}
+
+export function deleteNamedSave(storage: SaveStorage, name: string): void {
+  storage.removeItem(`${SAVES_KEY}/${name}`);
+  put(storage, SAVES_KEY, listSaves(storage).filter((s) => s.name !== name));
+}
+
+function put(storage: SaveStorage, key: string, value: unknown): boolean {
+  try {
+    storage.setItem(key, JSON.stringify(value));
     return true;
   } catch (e) {
     console.warn('Could not save the run', e);
@@ -30,38 +110,25 @@ export function writeSave(storage: SaveStorage, game: Game, build: string): bool
   }
 }
 
-/** The saved run's map, wave and difficulty, without restoring it; null if there is none this build can load. */
-export function peekSave(storage: SaveStorage, build: string): { seed: number; wave: number; difficulty: Difficulty } | null {
-  const stored = read(storage, build);
-  return stored && { seed: stored.seed, wave: stored.wave, difficulty: stored.difficulty ?? 'medium' };
-}
-
-/** The saved game, or null; a save that cannot be restored is thrown away. */
-export function loadSave(storage: SaveStorage, build: string): Game | null {
-  const stored = read(storage, build);
-  if (!stored) return null;
+function restore(storage: SaveStorage, key: string, data: SaveData): Game | null {
   try {
-    return restoreGame(stored.data);
+    return restoreGame(data);
   } catch (e) {
     console.warn('Discarding a save that cannot be restored', e);
-    clearSave(storage);
+    storage.removeItem(key);
     return null;
   }
 }
 
-export function clearSave(storage: SaveStorage): void {
-  storage.removeItem(SAVE_KEY);
-}
-
-function read(storage: SaveStorage, build: string): Stored | null {
-  const raw = storage.getItem(SAVE_KEY);
+function read(storage: SaveStorage, key: string): Stored | null {
+  const raw = storage.getItem(key);
   if (!raw) return null;
   try {
     const stored = JSON.parse(raw) as Stored;
-    if (stored.version === SAVE_VERSION && stored.build === build && stored.data) return stored;
+    if (stored.version === SAVE_VERSION && stored.data) return stored;
   } catch {
     // An unreadable slot is treated like a stale one.
   }
-  clearSave(storage);
+  storage.removeItem(key);
   return null;
 }

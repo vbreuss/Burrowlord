@@ -13,6 +13,7 @@ import { heroesSent, waveFor } from '../sim/waves';
 import { DIFFICULTIES, RESOURCES, Tile, type Building, type Difficulty, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { bestScore, recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
+import type { SaveInfo } from '../save-slot';
 import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { gemCentre, gemsMarkup, hubMarkup, sweepPath } from './hub';
@@ -75,6 +76,10 @@ function setHtml(el: HTMLElement, html: string): void {
 
 function setAttr(el: Element, name: string, value: string): void {
   if (el.getAttribute(name) !== value) el.setAttribute(name, value);
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function setText(el: Element, text: string): void {
@@ -289,6 +294,18 @@ export class Hud {
   private readonly crestButtons: SVGGElement[] = [];
   private readonly speedButtons: HTMLElement[] = [];
   private linkCopiedAt = -Infinity;
+  /** When the pause menu last saved, in ms of real time, and whether the browser stored it. */
+  private savedAt = { at: -Infinity, ok: true };
+  /** The open saves panel: saving or loading, and the screen it was opened from, which it closes with. */
+  private savesView: { view: 'save' | 'load'; from: 'menu' | 'start' | 'over' } | null = null;
+  /** The saves the panel lists, in the order shown, so a click on a row finds its save. */
+  private savesShown: SaveInfo[] = [];
+  private readonly savesArm = new TwoStep<string>(MENU_CONFIRM);
+  private readonly onSavesKey = (e: KeyboardEvent) => {
+    if (!this.savesView || e.code !== 'Escape') return;
+    e.stopPropagation();
+    this.closeSaves();
+  };
   private resultCopiedAt = -Infinity;
   /** The best score as it stood before this run, recorded once when the run ends. */
   private result: { game: Game; previous: number | null; best: number } | null = null;
@@ -334,6 +351,13 @@ export class Hud {
       /** The saved run the intro card can offer to continue, if any. */
       savedRun: () => { seed: number; wave: number; difficulty: Difficulty } | null;
       continueRun: () => void;
+      /** The wave and game time a save made now goes back to. */
+      savePoint: () => { wave: number; time: number; seed: number };
+      /** Saves under the name, replacing a save of that name; false if the browser refused it. */
+      saveGame: (name: string) => boolean;
+      listSaves: () => SaveInfo[];
+      loadGame: (name: string) => void;
+      deleteSave: (name: string) => void;
     },
   ) {
     const root = this.root;
@@ -404,14 +428,15 @@ export class Hud {
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
       </div>
-      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span>${tx.tips}</span><button class="btn" data-el="menuTips"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
-      <div id="overlay" data-el="overlay"><div class="stone card lost"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
+      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span>${tx.tips}</span><button class="btn" data-el="menuTips"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="saveGame">${tx.saveGame}</button><button class="btn" data-el="loadGame">${tx.loadGame}</button></div><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
+      <div id="overlay" data-el="overlay"><div class="stone card lost"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="overLoad">${tx.loadGame}</button><button class="btn primary" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
       <div id="intro" data-el="intro">
         <div class="start" data-el="start">
           <h1>Burrowlord</h1>
           <p class="lead">${tx.introGoal}</p>
           <div class="saved" data-el="savedRun"><button class="btn primary big" data-el="continueRun">${tx.continueRun} <kbd>Enter</kbd></button><span class="meta" data-el="savedMeta"></span></div>
+          <div class="saved" data-el="savesRow"><button class="btn" data-el="startLoad">${tx.loadGame}</button><span class="meta" data-el="savesCount"></span></div>
           <p class="or" data-el="orNew">${tx.orNewRun}</p>
           <div class="gates">${DIFFICULTIES.map((d) => `<button class="gate ${d}" data-level="${d}">${tx.difficulties[d].name}</button>`).join('')}</div>
           <p class="level-text" data-el="levelText"></p>
@@ -420,7 +445,8 @@ export class Hud {
         <div class="start-foot" data-el="startFoot"><button class="music" data-el="introMusic"></button><span class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</span><button data-el="howOpen">${tx.howTitle}</button></div>
         <div class="stone card how" data-el="how"></div>
       </div>
-      <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
+      <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>
+      <div id="saves" data-el="saves"><div class="stone card" data-el="savesCard"><h2 data-el="savesTitle"></h2><p class="hint" data-el="savesHint"></p><label class="field" data-el="saveField">${tx.saveName}<input maxlength="60" data-el="saveName"></label><div class="row"><button class="btn primary" data-el="saveConfirm"></button><button class="btn" data-el="savesBack">${tx.back} <kbd>Esc</kbd></button></div><p class="sub" data-el="savesSub">${tx.overwriteSub}</p><ul data-el="savesList"></ul><p class="hint" data-el="savesEmpty">${tx.noSaves}</p></div></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     // The help texts were written before the keyboard layout was known.
@@ -616,6 +642,30 @@ export class Hud {
       this.el[name].addEventListener('click', () => {
         if (this.menuArm.press(name, performance.now() / 1000)) run();
       });
+    this.el.saveGame.addEventListener('click', () => this.openSaves('save', 'menu'));
+    this.el.loadGame.addEventListener('click', () => this.openSaves('load', 'menu'));
+    this.el.startLoad.addEventListener('click', () => this.openSaves('load', 'start'));
+    this.el.overLoad.addEventListener('click', () => this.openSaves('load', 'over'));
+    this.el.savesBack.addEventListener('click', () => this.closeSaves());
+    this.el.saveConfirm.addEventListener('click', () => this.commitSave());
+    this.el.saveName.addEventListener('keydown', (e) => {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') this.commitSave();
+    });
+    this.el.savesList.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const act = target.closest<HTMLElement>('[data-act]')?.dataset.act;
+      const save = this.savesShown[Number(target.closest<HTMLElement>('[data-i]')?.dataset.i)];
+      if (!act || !save) return;
+      const now = performance.now() / 1000;
+      if (act === 'pick') (this.el.saveName as HTMLInputElement).value = save.name;
+      else if (act === 'delete') {
+        if (this.savesArm.press(`delete:${save.name}`, now)) this.actions.deleteSave(save.name);
+      } else if (act === 'load' && (this.savesView?.from !== 'menu' || this.savesArm.press(`load:${save.name}`, now))) {
+        this.closeSaves();
+        this.actions.loadGame(save.name);
+      }
+    });
+    window.addEventListener('keydown', this.onSavesKey, true);
     confirmed('restartMap', () => this.actions.newGame(getGame().seed, getGame().level()));
     confirmed('menuNewMap', () => this.actions.newGame());
     confirmed('quit', () => {
@@ -694,7 +744,7 @@ export class Hud {
     this.el.begin.classList.toggle('primary', !saved);
     setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
     setHtml(this.el.introMusic, `${icon(audio.musicMuted ? 'mute' : 'sound')} ${tx.music}: ${audio.musicMuted ? tx.off : tx.on}`);
-    this.input.introPrimary = saved ? () => this.actions.continueRun() : () => this.begin();
+    this.input.introPrimary = this.savesView ? () => {} : saved ? () => this.actions.continueRun() : () => this.begin();
   }
 
   /** Looks at the Core: on the start screen from a little to its left, so it glows beside the column rather than behind it, unless the screen is narrow. */
@@ -795,7 +845,76 @@ export class Hud {
   }
 
   dispose(): void {
+    window.removeEventListener('keydown', this.onSavesKey, true);
     this.root.remove();
+  }
+
+  private openSaves(view: 'save' | 'load', from: 'menu' | 'start' | 'over'): void {
+    this.savesView = { view, from };
+    this.savesArm.cancel();
+    this.el.saves.style.display = 'flex';
+    if (view !== 'save') return;
+    const name = this.el.saveName as HTMLInputElement;
+    const point = this.actions.savePoint();
+    name.value = t().hud.defaultSaveName(point.wave, point.seed);
+    name.focus();
+    name.select();
+  }
+
+  private closeSaves(): void {
+    this.savesView = null;
+    this.savesArm.cancel();
+    this.el.saves.style.display = 'none';
+  }
+
+  /** Saves under the typed name; replacing an existing save takes a second press. */
+  private commitSave(): void {
+    const point = this.actions.savePoint();
+    const name = (this.el.saveName as HTMLInputElement).value.trim() || t().hud.defaultSaveName(point.wave, point.seed);
+    if (this.actions.listSaves().some((s) => s.name === name) && !this.savesArm.press(`overwrite:${name}`, performance.now() / 1000)) return;
+    this.savedAt = { at: performance.now(), ok: this.actions.saveGame(name) };
+    this.closeSaves();
+  }
+
+  /** The saves panel and the buttons that open it, which show only once there is something to load. */
+  private updateSaves(game: Game): void {
+    const tx = t().hud;
+    const saves = this.actions.listSaves();
+    const open = this.savesView;
+    if (open && ((open.from === 'menu' && !this.input.menuOpen) || (open.from === 'start' && !this.input.introOpen) || (open.from === 'over' && game.status === 'playing'))) this.closeSaves();
+    (this.el.loadGame as HTMLButtonElement).disabled = saves.length === 0;
+    this.el.savesRow.style.display = saves.length ? '' : 'none';
+    setText(this.el.savesCount, tx.savedGames(saves.length));
+    this.el.overLoad.style.display = saves.length ? '' : 'none';
+    this.el.retry.classList.toggle('primary', saves.length === 0);
+    if (!this.savesView) return;
+    const { view, from } = this.savesView;
+    const saving = view === 'save';
+    const now = performance.now() / 1000;
+    this.el.savesCard.classList.toggle('loading', !saving);
+    setText(this.el.savesTitle, saving ? tx.saveTitle : tx.loadTitle);
+    const point = this.actions.savePoint();
+    setHtml(this.el.savesHint, saving ? (point.wave > 0 ? tx.savesWaveStart(point.wave, formatTime(game.time - point.time)) : tx.savesNow) : from === 'menu' ? tx.loadReplaces : tx.loadHint);
+    this.el.saveField.style.display = this.el.saveConfirm.style.display = saving ? '' : 'none';
+    this.el.savesSub.style.display = saving && saves.length ? '' : 'none';
+    this.el.savesEmpty.style.display = !saving && !saves.length ? '' : 'none';
+    const typed = (this.el.saveName as HTMLInputElement).value.trim();
+    const overwriting = this.savesArm.armed(`overwrite:${typed}`, now);
+    setText(this.el.saveConfirm, overwriting ? tx.clickAgain : tx.save);
+    this.el.saveConfirm.classList.toggle('danger', overwriting);
+    this.savesShown = saves;
+    const when = (at: number) => new Date(at).toLocaleString(language(), { dateStyle: 'short', timeStyle: 'short' });
+    setHtml(
+      this.el.savesList,
+      saves
+        .map((s, i) => {
+          const loadArmed = this.savesArm.armed(`load:${s.name}`, now);
+          const deleteArmed = this.savesArm.armed(`delete:${s.name}`, now);
+          const load = saving ? '' : `<button class="btn${loadArmed ? ' danger armed' : ''}" data-act="load">${loadArmed ? tx.clickAgain : tx.load}</button>`;
+          return `<li data-i="${i}"${saving ? ' data-act="pick"' : ''}><div><span class="name">${escapeHtml(s.name)}</span><small>${escapeHtml(tx.savedRun(s.seed, Math.max(1, s.wave), tx.difficulties[s.difficulty].name))} · ${when(s.savedAt)}</small></div>${load}<button class="btn x${deleteArmed ? ' danger armed' : ''}" data-act="delete" title="${tx.deleteSave}">${deleteArmed ? tx.clickAgain : '✕'}</button></li>`;
+        })
+        .join(''),
+    );
   }
 
   /** The HUD is scaled as a whole, so screen positions must be divided by this to place things inside it. */
@@ -1035,8 +1154,10 @@ export class Hud {
     if (intro) this.updateStart(game, audio);
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
     this.el.pausedChip.style.display = this.scoutOpen || this.scoutHover ? 'none' : '';
-    this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
+    this.updateSaves(game);
+    this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' && !this.savesView ? 'flex' : 'none';
     if (!this.input.menuOpen) this.menuArm.cancel();
+    setText(this.el.saveGame, performance.now() - this.savedAt.at < 2000 ? (this.savedAt.ok ? tx.gameSaved : tx.saveFailed) : tx.saveGame);
     const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
     for (const [name, label] of Object.entries(menuLabels)) {
       const armed = this.menuArm.armed(name, performance.now() / 1000);
