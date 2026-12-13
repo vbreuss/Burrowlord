@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -106,12 +106,34 @@ describe('Composer', () => {
       let sinceTheme = 0;
       sections.forEach((name, i) => {
         seen.add(name);
-        if (i > 0) expect(SECTIONS[sections[i - 1]].next).toContain(name);
+        if (i > 0 && name !== 'interlude') expect(SECTIONS[sections[i - 1]].next).toContain(name);
         sinceTheme = name === 'theme' ? 0 : sinceTheme + 1;
-        expect(sinceTheme).toBeLessThanOrEqual(4);
+        expect(sinceTheme).toBeLessThanOrEqual(5);
       });
     }
     expect([...seen].sort()).toEqual(Object.keys(SECTIONS).sort());
+  });
+
+  it('rests in a quiet interlude after every few calm sections, then returns to the theme', () => {
+    const sections = bars(2, SECTION_BARS * 30);
+    const starts = sections.filter((_, k) => k % SECTION_BARS === 0);
+    starts.forEach((bar, i) => {
+      if (bar.section !== 'interlude') return;
+      expect(i).toBeGreaterThanOrEqual(INTERLUDE_EVERY);
+      expect(starts.slice(i - INTERLUDE_EVERY, i).map((b) => b.section)).not.toContain('interlude');
+      expect(starts[i + 1]?.section ?? 'theme').toBe('theme');
+    });
+    expect(starts.filter((b) => b.section === 'interlude').length).toBeGreaterThanOrEqual(4);
+    for (const bar of sections) expect(bar.quiet).toBe(bar.section === 'interlude');
+  });
+
+  it('never rests during a wave, and danger ends an interlude at once', () => {
+    expect(bars(2, SECTION_BARS * 30, () => LAYER_START.drums).some((b) => b.section === 'interlude')).toBe(false);
+    const calm = bars(2, SECTION_BARS * 30);
+    const first = calm.findIndex((b) => b.section === 'interlude');
+    const broken = bars(2, first + 3, (k) => (k > first ? 0.5 : 0));
+    expect(broken[first].section).toBe('interlude');
+    expect(broken[first + 1].section, 'the next bar').toBe('theme');
   });
 
   it('leaves the hollow section to the drone, the pad and a slowly rolled chord', () => {

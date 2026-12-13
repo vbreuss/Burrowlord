@@ -128,16 +128,18 @@ export class Music {
     // Rubato: the bar slows evenly towards its end, by `stretch` of its length.
     const at = (beat: number) => t + beatLength * (beat + (bar.stretch * beat * beat) / BEATS_PER_BAR);
     const barLength = at(BEATS_PER_BAR) - t;
-    for (const midi of bar.chord) {
-      if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
-      else this.pad(midiToFreq(midi), t, barLength);
+    if (!bar.quiet) {
+      for (const midi of bar.chord) {
+        if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
+        else this.pad(midiToFreq(midi), t, barLength);
+      }
+      for (const n of bar.bass) {
+        const length = n.length * beatLength * 0.9;
+        this.tone('sine', midiToFreq(n.midi), this.humanize(at(n.beat)), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
+      }
+      for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * this.velocity() * (n.velocity ?? 1));
+      for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, this.velocity() * (n.velocity ?? 1));
     }
-    for (const n of bar.bass) {
-      const length = n.length * beatLength * 0.9;
-      this.tone('sine', midiToFreq(n.midi), this.humanize(at(n.beat)), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
-    }
-    for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * this.velocity() * (n.velocity ?? 1));
-    for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, this.velocity() * (n.velocity ?? 1));
     const layers = layerGains(intensity);
     if (layers.heartbeat > 0) {
       // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.

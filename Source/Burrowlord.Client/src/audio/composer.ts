@@ -7,7 +7,7 @@ export const SCALE = [62, 64, 65, 67, 69, 70, 72];
 const DOMINANT = 4;
 const LEADING = 6;
 
-export type SectionName = 'theme' | 'lift' | 'descent' | 'pedal' | 'hollow';
+export type SectionName = 'theme' | 'lift' | 'descent' | 'pedal' | 'hollow' | 'interlude';
 
 /** A stretch of the piece with its own chords (scale degrees of the roots) and how much melody it carries. */
 export interface Section {
@@ -28,6 +28,8 @@ export const SECTIONS: Record<SectionName, Section> = {
   pedal: { progression: [0, 3, 0, 4], melody: 'sparse', next: ['theme', 'lift'] },
   /** Dm – Dm – Gm – Gm with no melody: a breather that lets the drone carry the room before the theme returns. */
   hollow: { progression: [0, 0, 3, 3], melody: 'none', next: ['theme'] },
+  /** A quiet interlude, only when calm: the drum and perhaps the drone go on alone, so the music never turns into wallpaper. */
+  interlude: { progression: [0, 0, 3, 3], melody: 'none', next: ['theme'] },
 };
 
 /** Bars per section: the progression twice, about 48 seconds. */
@@ -141,6 +143,9 @@ export function drumBeats(intensity: number, style: DrumStyle = 'war'): DrumStro
   return strokes.sort((a, b) => a.beat - b.beat);
 }
 
+/** How many sections play between quiet interludes, about four minutes. */
+export const INTERLUDE_EVERY = 4;
+
 /** How often the dark drone joins a section other than those built on it, so it comes and goes instead of droning all the time. */
 const DRONE_CHANCE = 0.3;
 
@@ -172,6 +177,8 @@ export interface Bar {
   accompaniment: Note[];
   /** How much the bar slows towards its end (rubato), as a fraction of its length. */
   stretch: number;
+  /** A quiet interlude bar: melody, left hand, bass and pad rest. */
+  quiet: boolean;
   drums: DrumStyle;
   /** Whether the dark drone sounds under this bar; it comes and goes with the sections. */
   drone: boolean;
@@ -377,6 +384,8 @@ export class Composer {
   private champions: ChampionId[] = [];
   private cadence = false;
   private drone = false;
+  /** Sections since the last quiet interlude. */
+  private sinceInterlude = 0;
   private drums: DrumStyle = 'war';
   private readonly parts: Style[];
   private part = 0;
@@ -410,7 +419,9 @@ export class Composer {
   /** The next bar; `intensity` (0–1) decides how busy the melody gets. */
   next(intensity: number): Bar {
     if (this.cadence) return this.cadenceBar();
-    if (this.inSection === SECTION_BARS) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
+    // Danger ends an interlude at once.
+    if (this.section === 'interlude' && intensity >= LAYER_START.drums) this.enterSection('theme');
+    if (this.inSection === SECTION_BARS) this.enterSection(this.following(intensity));
     const { progression, melody: density } = SECTIONS[this.section];
     const root = progression[this.inSection % progression.length];
     if (this.inPhrase === 0) {
@@ -428,7 +439,7 @@ export class Composer {
     const chord = voicing(root);
     const next = progression[(this.inSection + 1) % progression.length];
     const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, drone: this.drone, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -438,7 +449,7 @@ export class Composer {
     this.cadence = false;
     const root = DOMINANT;
     const chord = voicing(root);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
     this.motif = THEMES.home;
     return bar;
@@ -491,6 +502,7 @@ export class Composer {
     // The theme may come back as the other theme, so long sessions don't circle a single idea.
     if (name === 'theme' && this.rng() < 0.5) this.motif = this.motif === THEMES.main ? THEMES.dusk : THEMES.main;
     this.section = name;
+    this.sinceInterlude = name === 'interlude' ? 0 : this.sinceInterlude + 1;
     this.inSection = 0;
     this.part = (this.part + 1) % this.parts.length;
     this.style = this.parts[this.part];
@@ -502,6 +514,12 @@ export class Composer {
     this.drums = pick(this.rng, DRUM_STYLES.filter((d) => d !== this.drums));
     const patterns = this.style.accompaniments;
     this.accompaniment = name === 'hollow' && patterns.includes('rolled') ? 'rolled' : pick(this.rng, patterns);
+  }
+
+  /** The section after this one: a quiet interlude once enough calm sections have played, otherwise one of the section's own successors. */
+  private following(intensity: number): SectionName {
+    if (this.sinceInterlude >= INTERLUDE_EVERY && intensity < LAYER_START.drums) return 'interlude';
+    return pick(this.rng, SECTIONS[this.section].next);
   }
 
   private nextPhrase(density: Section['melody']): MotifNote[] {
