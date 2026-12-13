@@ -460,7 +460,7 @@ export const CONFIG = {
   thievesFrom: 6,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,
   /** Tiles per second a dropped Core shard drifts back home, and how close a hero must come to snatch it. */
-  shardReturnSpeed: 0.3,
+  shardReturnSpeed: 0.6,
   shardPickupRange: 1.6,
   /** Speed multiplier for a hero lugging a Core shard home. */
   shardCarrierSpeedMul: 0.7,

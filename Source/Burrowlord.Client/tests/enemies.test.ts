@@ -145,7 +145,7 @@ describe('Ember Core breach', () => {
     expect(g.resources.souls, 'an escaped hero pays no souls').toBe(souls);
   });
 
-  it('drops the shard where the carrier dies, and the shard drifts home very slowly', () => {
+  it('drops the shard where the carrier dies, and the shard drifts home', () => {
     const g = raid();
     const knight = g.spawnUnit('knight', g.grid.idx(10, 6));
     knight.stance = 'aggressive';
@@ -156,10 +156,6 @@ describe('Ember Core breach', () => {
     expect(g.shards).toHaveLength(1);
     const [shard] = g.shards;
     expect({ x: shard.x, y: shard.y }).toEqual({ x: knight.x, y: knight.y });
-    const home = g.center(g.heart);
-    const before = Math.hypot(home.x - shard.x, home.y - shard.y);
-    run(g, 10);
-    expect(before - Math.hypot(home.x - shard.x, home.y - shard.y)).toBeCloseTo(10 * CONFIG.shardReturnSpeed, 1);
     expect(runUntil(g, () => g.shards.length === 0, 200)).not.toBeNull();
     expect(g.heart.hp, 'the shard came home, so nothing was lost').toBe(100);
   });
@@ -205,7 +201,7 @@ describe('Ember Core breach', () => {
 
   it('never lets heroes carry off more of the Core than it has left; latecomers flee empty-handed', () => {
     const g = raid();
-    g.shards.push({ id: 99, x: 10, y: 3, amount: 95 });
+    g.shards.push({ id: 99, x: 10, y: 3, amount: 95, path: [], pathVersion: -1 });
     const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
     g.breach(knight);
     expect(knight.shard, 'only 5 of the Core are still in place').toBe(5);
@@ -221,6 +217,76 @@ describe('Ember Core breach', () => {
     for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(8 + 2 * i, 6)).stance = 'aggressive';
     runUntil(g, () => g.status === 'lost', 30);
     expect(g.status).toBe('lost');
+  });
+});
+
+const BEND = [
+  '##############',
+  '#H..##########',
+  '#...........##',
+  '#...#######.##',
+  '####rrrrrrr.##',
+  '####rrrrrrr.##',
+  '####rrrrrrr.##',
+  '####rrrrrrr.##',
+  '####rrrrrrr.##',
+  '#########G..##',
+  '#########...##',
+  '#########...##',
+  '##############',
+];
+
+describe('dropped Core shards', () => {
+  const dropAt = (x: number, y: number) => {
+    const g = makeGame(BEND, { resources: RICH, heroAI: false });
+    const carrier = g.spawnUnit('knight', g.grid.idx(x, y));
+    carrier.shard = 10;
+    carrier.escaping = true;
+    g.damage(carrier, 9999);
+    expect(g.shards).toHaveLength(1);
+    return { g, shard: g.shards[0] };
+  };
+
+  it('follow the road round the bend to the Core and never cut through earth', () => {
+    const { g, shard } = dropAt(22, 14);
+    let offRoad = false;
+    const took = runUntil(g, () => {
+      offRoad ||= !g.grid.isOpen(g.tileOf(shard));
+      return g.shards.length === 0;
+    }, 60);
+    expect(took, 'the shard makes it home along the road').not.toBeNull();
+    expect(offRoad, 'a shard cannot tunnel through rock').toBe(false);
+    expect(g.heart.hp).toBe(100);
+  });
+
+  it('drift at 0.6 tiles per second', () => {
+    const { g, shard } = dropAt(22, 16);
+    const start = { x: shard.x, y: shard.y };
+    run(g, 5);
+    expect(Math.abs(Math.hypot(shard.x - start.x, shard.y - start.y) - 0.6 * 5), 'within one step of 0.6 tiles/s').toBeLessThanOrEqual(0.6 * 0.05);
+  });
+
+  it('stay on the road where the next hero marching on the Core snatches them up', () => {
+    const { g } = dropAt(22, 10);
+    run(g, 8);
+    const squire = g.spawnUnit('squire', g.grid.idx(22, 17));
+    squire.stance = 'aggressive';
+    expect(runUntil(g, () => squire.shard === 10, 20), 'the shard is still on the hero\'s way').not.toBeNull();
+    expect(g.shards).toHaveLength(0);
+  });
+
+  it('are home once within 3 tiles of the Core centre', () => {
+    const { g, shard } = dropAt(12, 4);
+    const home = g.center(g.heart);
+    let last = Infinity;
+    expect(runUntil(g, () => {
+      if (g.shards.length === 0) return true;
+      last = Math.hypot(home.x - shard.x, home.y - shard.y);
+      return false;
+    }, 20)).not.toBeNull();
+    expect(last, 'it vanishes as it crosses the 3-tile line').toBeLessThanOrEqual(3 + 0.6 * 0.05);
+    expect(last).toBeGreaterThan(3);
+    expect(g.messages.some((m) => m.text.includes('drifted safely back')), 'the player hears it came home').toBe(true);
   });
 });
 
