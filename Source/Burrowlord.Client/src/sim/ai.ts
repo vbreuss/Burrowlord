@@ -8,7 +8,7 @@ function boost(u: Unit): number {
   if (hasStatus(u, 'root')) return 0;
   const smoke = u.smokeTimer ? CHAMPIONS[u.champion!].smoke!.speedMul : 1;
   const hasted = u.modifiers?.includes('hasted') ? CONFIG.hastedSpeedMul : 1;
-  return (1 - statusStrength(u, 'slow')) * (u.speedMul ?? 1) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  return (1 - statusStrength(u, 'slow')) * (1 + statusStrength(u, 'swift')) * (1 - statusStrength(u, 'shaken')) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
 function slowDown(u: Unit, mul: number, seconds: number): void {
@@ -415,8 +415,9 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   const cost = u.faction === 'hero' ? heroCost(g, u) : walkCost(g);
   if (u.faction === 'keeper' && u.activity !== 'fight') {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
-  } else if (u.modifiers?.includes('regenerating') && !u.shard && regenerates(u)) {
-    g.heal(u, u.maxHp * CONFIG.regeneratingRate * dt);
+  } else {
+    const rate = (u.modifiers?.includes('regenerating') ? CONFIG.regeneratingRate : 0) + statusStrength(u, 'mending');
+    if (rate > 0 && !u.shard && regenerates(u)) g.heal(u, u.maxHp * rate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
   if (u.faction === 'hero' && hasStatus(u, 'fear')) return cower(g, u, dt, cost);

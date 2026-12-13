@@ -31,10 +31,12 @@ const doomGaze = BUILDINGS.eye.branches![0].attack;
 const totem = BUILDINGS.totem.attack!;
 const dread = BUILDINGS.totem.branches![0].attack;
 const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
+const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist erschüttert und ${CONFIG.shakenTime} s lang ${percent(CONFIG.shakenSlow)} % langsamer.`;
 
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
   resisted: 'Abgewehrt',
+  buffBroken: 'Stärkung gebrochen!',
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   resourceText: {
@@ -202,16 +204,18 @@ export const de: Strings = {
     aldric: {
       name: 'Sir Aldric der Mauerbrecher',
       trait: `Zerschlägt Wände und Gebäude ${CHAMPIONS.aldric.siegeMul}× so schnell.`,
+      buff: `Solange er lebt, hat jeder Held seiner Welle +${CHAMPIONS.aldric.buff.strength} Rüstung. ${shaken}`,
       ability: `Schildwall: Alle ${shieldWall.every} s nehmen er und die Helden im Umkreis von ${shieldWall.radius} Feldern ${shieldWall.duration} s lang ${percent(1 - shieldWall.damageMul)} % weniger Schaden.`,
     },
     elune: {
       name: 'Mutter Elune',
       trait: 'Heilt einmalig bei halben LP alle Helden um sie herum vollständig.',
+      buff: `Solange sie lebt, regeneriert jeder Held ihrer Welle ${String(Math.round(CHAMPIONS.elune.buff.strength * 1000) / 10).replace('.', ',')} % seiner maximalen LP pro Sekunde. ${shaken}`,
       ability: `Heilendes Licht: Alle ${mendingLight.every} s heilt sie die Helden um sie herum um ${percent(mendingLight.heal)} % ihrer maximalen LP.`,
     },
     kestrel: {
       name: 'Flinke Kestrel',
-      trait: `Ihre ganze Welle marschiert ${percent(CHAMPIONS.kestrel.waveSpeedMul! - 1)} % schneller.`,
+      buff: `Solange sie lebt, marschiert ihre ganze Welle ${percent(CHAMPIONS.kestrel.buff.strength)} % schneller. ${shaken}`,
       ability: `Rauch: Fällt sie zum ersten Mal unter ${percent(smoke.below)} % LP, kann sie ${smoke.duration} s lang niemand angreifen und sie läuft ${percent(smoke.speedMul - 1)} % schneller.`,
     },
   },

@@ -31,10 +31,12 @@ export type RelicKind = (typeof RELIC_KINDS)[number];
 
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
 export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
+/** The status each champion hands every hero of its wave while it lives. */
+export type ChampionBuff = 'bulwark' | 'mending' | 'swift';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
 
-export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken';
 export type DamageKind = 'physical' | 'magic';
 
 /** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */
@@ -170,8 +172,6 @@ export interface Unit {
   champion?: ChampionId;
   /** The champion already used its once-per-life trait. */
   championSpent?: boolean;
-  /** Extra walking speed, e.g. for a wave led by a swift champion. */
-  speedMul?: number;
   /** Seconds until a champion's next Shield Wall or Mending Light. */
   abilityTimer?: number;
   /** Seconds left of a Shield Wall, and the share of damage it lets through. */
@@ -266,6 +266,8 @@ export type GameEffect =
   | { type: 'death'; id: number; x: number; y: number; kind: UnitKind | BuildingKind; faction: Faction; souls: number }
   | { type: 'waveStart'; number: number; champions: ChampionId[] }
   | { type: 'waveCleared'; number: number }
+  /** The champion fell where x/y says, taking its wave buff with it. */
+  | { type: 'buffBroken'; champion: ChampionId; x: number; y: number }
   | { type: 'built' | 'upgraded'; building: number; x: number; y: number }
   | { type: 'shardEscaped' | 'coreHit'; amount: number };
 

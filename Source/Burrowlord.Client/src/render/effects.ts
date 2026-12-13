@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { iconUrl, type IconName } from '../ui/icons';
+import type { ChampionBuff } from '../sim/types';
 
 const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
@@ -358,9 +359,55 @@ function drawFear(): HTMLCanvasElement {
   return c;
 }
 
-type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear';
+/** A gold-rimmed sigil, so a champion's buff reads apart from the harmful marks. */
+function buffCanvas(): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
+  const { c, ctx } = markCanvas('rgba(60, 40, 8, 0.9)', '#ffd060');
+  ctx.fillStyle = '#fff0c0';
+  ctx.beginPath();
+  return { c, ctx };
+}
 
-const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = { grounded: drawGrounded, blind: drawBlind, mark: drawMark, fear: drawFear };
+/** A shield, for Aldric's armour. */
+function drawBulwark(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.moveTo(18, 16);
+  ctx.lineTo(46, 16);
+  ctx.lineTo(46, 30);
+  ctx.quadraticCurveTo(46, 44, 32, 52);
+  ctx.quadraticCurveTo(18, 44, 18, 30);
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
+/** A drop, for Elune's regeneration. */
+function drawMending(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.moveTo(32, 12);
+  ctx.quadraticCurveTo(48, 32, 44, 40);
+  ctx.arc(32, 40, 12, 0, Math.PI);
+  ctx.quadraticCurveTo(16, 32, 32, 12);
+  ctx.fill();
+  return c;
+}
+
+/** A double chevron, for Kestrel's speed. */
+function drawSwift(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  for (const x of [16, 30]) {
+    ctx.moveTo(x, 18);
+    ctx.lineTo(x + 18, 32);
+    ctx.lineTo(x, 46);
+    ctx.lineTo(x + 6, 32);
+    ctx.closePath();
+  }
+  ctx.fill();
+  return c;
+}
+
+type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear' | ChampionBuff;
+
+const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = { grounded: drawGrounded, blind: drawBlind, mark: drawMark, fear: drawFear, bulwark: drawBulwark, mending: drawMending, swift: drawSwift };
 
 function drawSilence(loaded: () => void): HTMLCanvasElement {
   const c = document.createElement('canvas');

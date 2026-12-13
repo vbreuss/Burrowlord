@@ -8,7 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
-import { accepts, applyStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, withStatusViews } from './status';
+import { accepts, applyStatus, clearStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -661,7 +661,7 @@ export class Game {
   }
 
   private heroArmor(u: Unit): number {
-    return UNIT_STATS[u.kind].armor + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0);
+    return UNIT_STATS[u.kind].armor + (u.modifiers?.includes('armored') ? CONFIG.armoredArmor : 0) + statusStrength(u, 'bulwark');
   }
 
   wardOf(u: Unit): number {
@@ -1575,6 +1575,7 @@ export class Game {
   /** The hero made it home: whatever it carried is gone for good. */
   escape(u: Unit): void {
     u.dead = true;
+    if (u.champion) this.endBuff(u);
     if (u.shard) {
       this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()), 'critical', { x: u.x, y: u.y });
       this.effect({ type: 'shardEscaped', amount: u.shard });
@@ -1655,6 +1656,9 @@ export class Game {
       if (target.champion) this.log(t().log.championFallen(unitName(target), CONFIG.championBounty), 'info', { x: target.x, y: target.y });
       else this.log(t().log.heroSlain(unitName(target)), 'routine', { x: target.x, y: target.y });
       if (target.champion) {
+        this.endBuff(target);
+        for (const h of this.heroes()) if (h.wave === target.wave) applyStatus(h, 'shaken', CONFIG.shakenTime, CONFIG.shakenSlow);
+        this.effect({ type: 'buffBroken', champion: target.champion, x: target.x, y: target.y });
         const kind = RELIC_KINDS[Math.floor(this.rng() * RELIC_KINDS.length)];
         this.dropRelic(target, kind);
         this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'info', { x: target.x, y: target.y });
@@ -1682,6 +1686,21 @@ export class Game {
   /** Poison halves every heal the unit receives. */
   heal(u: Unit, amount: number): void {
     u.hp = Math.min(u.maxHp, u.hp + amount * (hasStatus(u, 'poison') ? CONFIG.poisonHealMul : 1));
+  }
+
+  /** A hero joining its wave takes on the buff of every living champion of it; a champion joining hands its own to the whole wave. */
+  joinWave(u: Unit): void {
+    const wave = this.heroes().filter((h) => h.wave === u.wave);
+    for (const c of wave) {
+      if (!c.champion) continue;
+      const { status, strength } = CHAMPIONS[c.champion].buff;
+      for (const h of c === u ? wave : [u]) applyStatus(h, status, Infinity, strength);
+    }
+  }
+
+  /** The champion's buff leaves its wave the moment the champion does. */
+  private endBuff(champion: Unit): void {
+    for (const h of this.heroes()) if (h.wave === champion.wave) clearStatus(h, CHAMPIONS[champion.champion!].buff.status);
   }
 
   /** A healing champion, at half health, heals every hero around her once; silenced, she saves it for a later hit. */

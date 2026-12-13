@@ -596,7 +596,12 @@ export class Hud {
       const marching = w.sent > 0 && !w.resting(game);
       const interval = w.sent === 0 ? CONFIG.waveFirst : marching ? CONFIG.waveMaxInterval : CONFIG.waveBreak;
       const left = w.nextAt - game.time;
-      const now = raiders > 0 ? `<span class="warn">${tx.raidersLeft(raiders)}</span> · ` : '';
+      const champions = game
+        .heroes()
+        .filter((h) => h.champion)
+        .map((h) => `<span class="champ-hp">${icon('champion')}<span class="groove thin ember"><i style="width:${Math.ceil((100 * h.hp) / h.maxHp)}%"></i></span></span>`)
+        .join('');
+      const now = raiders > 0 ? `${champions}<span class="warn">${tx.raidersLeft(raiders)}</span> · ` : '';
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
       const timer = marching ? tx.whenCleared : formatTime(left);
@@ -1266,7 +1271,7 @@ export class Hud {
     const banner = next.champions
       .map((c) => {
         const text = t().champions[c];
-        return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b><span>${text.trait}</span><span>${text.ability}</span><span>${icon('relic')} ${tx.championRelic}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
+        return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b>${text.trait ? `<span>${text.trait}</span>` : ''}<span>${text.buff}</span><span>${text.ability}</span><span>${icon('relic')} ${tx.championRelic}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
       })
       .join('');
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
@@ -1294,8 +1299,9 @@ export class Hud {
     if (unit) {
       const name = unitName(unit);
       const hp = tx.hpShort(Math.ceil(unit.hp), unit.maxHp);
+      const champ = unit.champion && t().champions[unit.champion];
       if (unit.faction === 'hero')
-        return `<b>${name}</b> · ${unit.champion ? `${tx.championTag} · ${t().champions[unit.champion].trait} ${t().champions[unit.champion].ability} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
+        return `<b>${name}</b> · ${champ ? `${tx.championTag} · ${[champ.trait, champ.buff, champ.ability].filter(Boolean).join(' ')} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);

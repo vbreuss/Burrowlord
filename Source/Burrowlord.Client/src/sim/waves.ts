@@ -25,7 +25,6 @@ interface Spawn {
   wave: number;
   hpMul: number;
   champion?: ChampionId;
-  speedMul?: number;
   modifiers: WaveModifier[];
 }
 
@@ -190,10 +189,11 @@ export class WaveDirector {
     const wave = this.next;
     this.sent++;
     this.nextAt = g.time + CONFIG.waveMaxInterval;
-    const speedMul = wave.champions.map((c) => CHAMPIONS[c].waveSpeedMul).find((m) => m !== undefined);
     const modifiers = wave.modifiers;
-    for (const c of wave.champions) this.queue.push({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, speedMul, modifiers });
-    for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul, modifiers });
+    const escort: Spawn[] = wave.groups.flatMap((group) => Array.from({ length: group.count }, () => ({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, modifiers })));
+    const champions = wave.champions.map((c) => ({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, modifiers }));
+    const middle = Math.floor(escort.length / 2);
+    this.queue.push(...escort.slice(0, middle), ...champions, ...escort.slice(middle));
     this.spawnTimer = 0;
     g.effect({ type: 'waveStart', number: wave.number, champions: wave.champions });
     const names = wave.champions.map((c) => t().champions[c].name);
@@ -203,18 +203,18 @@ export class WaveDirector {
     if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
   }
 
-  private spawn(g: Game, { kind, wave, hpMul, champion, speedMul, modifiers }: Spawn): void {
+  private spawn(g: Game, { kind, wave, hpMul, champion, modifiers }: Spawn): void {
     const start = g.raidRoute()[0];
     if (start === undefined) return;
     const u = g.spawnUnit(kind, start);
     u.wave = wave;
     u.champion = champion;
-    u.speedMul = speedMul;
     u.modifiers = modifiers;
     u.maxHp = Math.round(u.maxHp * hpMul);
     u.hp = u.maxHp;
     u.stance = 'aggressive';
     u.anchor = -1;
     u.activity = 'raid';
+    g.joinWave(u);
   }
 }

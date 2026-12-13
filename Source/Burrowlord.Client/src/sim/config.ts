@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -59,8 +59,8 @@ export interface ChampionDef {
   siegeMul?: number;
   /** Once, when it drops to half health, fully heals every hero within this radius. */
   healRadius?: number;
-  /** Speed multiplier for every hero of its wave. */
-  waveSpeedMul?: number;
+  /** The status every hero of its wave carries while it lives; its strength is extra armour (bulwark), share of max HP healed a second (mending) or extra speed (swift). */
+  buff: { status: ChampionBuff; strength: number };
   /** Every `every` seconds, it and the heroes within `radius` take only `damageMul` of all damage for `duration` seconds. */
   shieldWall?: { every: number; duration: number; radius: number; damageMul: number };
   /** Every `every` seconds, heals the heroes within `healRadius` by this share of their max HP. */
@@ -88,9 +88,9 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
-  aldric: { kind: 'knight', siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
-  elune: { kind: 'priest', healRadius: 12, mendingLight: { every: 15, heal: 0.25 } },
-  kestrel: { kind: 'scout', waveSpeedMul: 1.4, smoke: { below: 0.5, duration: 3, speedMul: 1.5 } },
+  aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
+  elune: { kind: 'priest', buff: { status: 'mending', strength: 0.015 }, healRadius: 12, mendingLight: { every: 15, heal: 0.25 } },
+  kestrel: { kind: 'scout', buff: { status: 'swift', strength: 0.4 }, smoke: { below: 0.5, duration: 3, speedMul: 1.5 } },
 };
 
 /** Champions lead every `championEvery`-th wave, in this order. */
@@ -136,6 +136,12 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   fear: { stacking: 'strongest', immunity: 4 },
   /** Strength is the armour eaten away for good. */
   acid: { stacking: 'permanent', cap: 5 },
+  /** Champion buffs last as long as their champion lives, which takes them off again. */
+  bulwark: { stacking: 'refresh' },
+  mending: { stacking: 'refresh' },
+  swift: { stacking: 'refresh' },
+  /** Strength is the share of speed lost. */
+  shaken: { stacking: 'refresh' },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -583,8 +589,11 @@ export const CONFIG = {
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
   championEvery: 5,
-  championHpMul: 4,
+  championHpMul: 3,
   championBounty: 60,
+  /** When a champion falls, every hero of its wave is Shaken: this much slower for `shakenTime` seconds. */
+  shakenSlow: 0.2,
+  shakenTime: 5,
   /** What each champion of the finale takes from its wave's budget: about its kind's cost times `championHpMul`, averaged over the three (12, 8 and 4). */
   championBudgetCost: 8,
   /** Wave from which every wave gets a modifier; endless waves add one more every `endlessModifierEvery` waves. */
