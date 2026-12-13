@@ -126,6 +126,10 @@ kbd {
   color: #ffd890;
 }
 
+.seg[data-tip='r:core'] {
+  cursor: pointer;
+}
+
 .seg[data-tip='r:core'] .i {
   color: #ff8a3a;
 }
