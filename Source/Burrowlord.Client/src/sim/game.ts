@@ -1,6 +1,6 @@
 import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -18,6 +18,7 @@ import {
   type Building,
   type BuildingKind,
   type Cost,
+  type Element,
   type Entity,
   type Faction,
   type GameEffect,
@@ -1378,6 +1379,11 @@ export class Game {
       if (u.kind === 'digling') updateDigling(this, u, dt);
       else updateFighter(this, u, dt);
     }
+    for (const u of this.units) {
+      if (!u.shrugged) continue;
+      u.shrugged = false;
+      this.effect({ type: 'immune', target: u.id, x: u.x, y: u.y });
+    }
     this.updateShards(dt);
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
     while (this.shots.length > 0 && this.time - this.shots[0].time > CONFIG.shotLifetime) this.shots.shift();
@@ -1575,10 +1581,12 @@ export class Game {
     const magic = isBuilding(attacker) ? this.towerShotMagic(attacker, primary) : !!UNIT_STATS[attacker.kind].magic;
     const soaked = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
     const amount = !magic && !isBuilding(target) && this.singleTarget(attacker) ? soaked * (1 - this.aura(target, 'guard')) : soaked;
-    const reaped = isBuilding(attacker) && this.towerAttack(attacker)?.reap && !isBuilding(target) ? target : null;
-    if (!reaped) return this.land(target, raw, amount, magic);
+    const attack = isBuilding(attacker) ? this.towerAttack(attacker) : undefined;
+    const element = attack ? attackElement(attack) : undefined;
+    const reaped = attack?.reap && !isBuilding(target) ? target : null;
+    if (!reaped) return this.land(target, raw, amount, magic, 1, element);
     const mul = this.reapMul(reaped);
-    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1);
+    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element);
   }
 
   /** Every unit's attack strikes one foe; a tower's only without splash, chain or extra volleys. */
@@ -1593,10 +1601,10 @@ export class Game {
   }
 
   /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. */
-  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1): void {
+  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element): void {
     const { x, y } = this.center(target);
     this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
-    this.damage(target, amount, soulMul);
+    this.damage(target, amount, soulMul, element);
   }
 
   mitigate(target: Entity, raw: number, magic: boolean): number {
@@ -1743,10 +1751,17 @@ export class Game {
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
   }
 
-  damage(target: Entity, amount: number, soulMul = 1): void {
+  /** A Shielded hero's barrier soaks what is left after every multiplier, until it is spent. */
+  damage(target: Entity, amount: number, soulMul = 1, element?: Element): void {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
+    if (!isBuilding(target) && element) amount *= weakness(target, element);
+    if (!isBuilding(target) && target.barrier) {
+      const soaked = Math.min(target.barrier, amount);
+      target.barrier -= soaked;
+      amount -= soaked;
+    }
     target.hp -= amount;
     if (target === this.heart) this.effect({ type: 'coreHit', amount });
     if (target.hp > 0) {

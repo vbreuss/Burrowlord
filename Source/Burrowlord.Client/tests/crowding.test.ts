@@ -152,7 +152,7 @@ describe('crowding', () => {
   it('counts as crowded on Unslowable heroes, without slowing anyone', () => {
     const g = hall(1);
     const [blocker] = raiders(g, ['ram'], g.grid.idx(CORRIDOR_START + 2, MID));
-    applyStatus(blocker, 'root', 60);
+    applyStatus(blocker, 'root', 60, 1, true);
     const behind = raiders(g, squires(3), g.grid.idx(CORRIDOR_START, MID));
     for (const s of behind) s.modifiers = ['unslowable'];
     run(g, 2);

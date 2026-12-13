@@ -1,9 +1,15 @@
 import { CONFIG, STATUSES, UNIT_STATS } from './config';
-import type { Status, StatusKind, Unit } from './types';
+import type { Element, Immunity, Status, StatusKind, Unit } from './types';
 
-/** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. A running fear is not extended, so overlapping Totems cannot chain it. */
-export function accepts(u: Unit, kind: StatusKind): boolean {
-  if (UNIT_STATS[u.kind].immune?.includes(kind)) return false;
+/** What the unit shrugs off right now: its kind's immunities, a grounded flyer losing `ground`, and a Purified wave's poison. */
+export function immunities(u: Unit): Immunity[] {
+  const own = (UNIT_STATS[u.kind].immune ?? []).filter((i) => i !== 'ground' || !hasStatus(u, 'grounded'));
+  return u.modifiers?.includes('purified') && !own.includes('poison') ? [...own, 'poison'] : own;
+}
+
+/** The one place a unit can refuse a status, so hero immunities and champion buffs join here rather than at every source. A running fear is not extended, so overlapping Totems cannot chain it. A `piercing` source ignores the hero's immunities. */
+export function accepts(u: Unit, kind: StatusKind, piercing = false): boolean {
+  if (!piercing && immunities(u).includes(kind)) return false;
   if (kind === 'slow' && u.modifiers?.includes('unslowable')) return false;
   if (kind === 'fire' && isWet(u)) return false;
   if (kind === 'grounded' && (!UNIT_STATS[u.kind].flying || hasStatus(u, 'grounded'))) return false;
@@ -11,9 +17,16 @@ export function accepts(u: Unit, kind: StatusKind): boolean {
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 
-/** Damage multiplier on the burn or poison the unit takes. */
-export function weakness(u: Unit, kind: 'fire' | 'poison'): number {
-  return UNIT_STATS[u.kind].weak?.includes(kind) ? CONFIG.weaknessMul : 1;
+/** Damage multiplier on what the unit takes from this element. */
+export function weakness(u: Unit, element: Element): number {
+  return UNIT_STATS[u.kind].weak?.includes(element) ? CONFIG.weaknessMul : 1;
+}
+
+/** Whether the unit turns the status away, marking it for the Immune feedback when its immunities are the reason. */
+function refuses(u: Unit, kind: StatusKind, piercing = false): boolean {
+  if (accepts(u, kind, piercing)) return false;
+  if (!piercing && immunities(u).includes(kind)) u.shrugged = true;
+  return true;
 }
 
 /** Wet heroes cannot catch fire. */
@@ -23,7 +36,7 @@ function isWet(u: Unit): boolean {
 
 /** Sets the unit on fire; tar on it burns away into a fire that burns hotter. */
 export function ignite(u: Unit): void {
-  if (!accepts(u, 'fire')) return;
+  if (refuses(u, 'fire')) return;
   const mul = hasStatus(u, 'tarred') ? CONFIG.tarredFireMul : 1;
   clearStatus(u, 'tarred');
   applyStatus(u, 'fire', CONFIG.burnTime, Math.max(mul, statusStrength(u, 'fire')));
@@ -34,9 +47,9 @@ export function regenerates(u: Unit): boolean {
   return !hasStatus(u, 'fire');
 }
 
-/** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says. */
-export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength = 1): void {
-  if (!accepts(u, kind)) return;
+/** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says; a `piercing` source ignores the hero's immunity. */
+export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength = 1, piercing = false): void {
+  if (refuses(u, kind, piercing)) return;
   const rule = STATUSES[kind];
   const s = u.statuses[kind];
   if (!s || s.time <= 0) {

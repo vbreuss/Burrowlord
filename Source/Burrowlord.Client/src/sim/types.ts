@@ -34,10 +34,14 @@ export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 /** The status each champion hands every hero of its wave while it lives. */
 export type ChampionBuff = 'bulwark' | 'mending' | 'swift';
 
-export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
+export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted' | 'shielded' | 'purified';
 
 export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet' | 'poison' | 'grounded' | 'blind' | 'mark' | 'fear' | 'acid' | ChampionBuff | 'shaken';
 export type DamageKind = 'physical' | 'magic';
+/** What a hit or a burn is made of; a hero weak to it takes `CONFIG.weaknessMul` times the damage. */
+export type Element = 'fire' | 'poison' | 'lightning';
+/** A status a hero shrugs off, or `ground`: the traps and burning ground below a flyer that is not grounded. */
+export type Immunity = StatusKind | 'ground';
 
 /** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */
 export interface Status {
@@ -189,6 +193,10 @@ export interface Unit {
   smokeTimer?: number;
   /** What sets this hero's wave apart from a plain one. */
   modifiers?: WaveModifier[];
+  /** Damage a Shielded hero still absorbs before it loses HP. */
+  barrier?: number;
+  /** Its immunity kept an effect off it since the last step, for the Immune feedback. */
+  shrugged?: boolean;
   /** A hero heading home with its spoils: Core HP in `shard`, stolen resources in `cargo`. */
   escaping?: boolean;
   /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */
@@ -276,6 +284,8 @@ export type GameEffect =
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
   /** An attack landed on the unit or building `target`, for `amount` after armor and ward; `resisted` when those took more than half of it. */
   | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean }
+  /** The unit `target` shrugged off an effect it is immune to. */
+  | { type: 'immune'; target: number; x: number; y: number }
   /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */
   | { type: 'death'; id: number; x: number; y: number; kind: UnitKind | BuildingKind; faction: Faction; souls: number }
   | { type: 'waveStart'; number: number; champions: ChampionId[] }

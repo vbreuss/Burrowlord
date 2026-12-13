@@ -41,6 +41,7 @@ export class Effects {
   private readonly poison = new Map<number, THREE.SpriteMaterial>();
   private readonly acid = new Map<number, THREE.SpriteMaterial>();
   private readonly marks = new Map<MarkKind, THREE.SpriteMaterial>();
+  private readonly immune = new Map<IconName, THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -100,10 +101,21 @@ export class Effects {
   /** One material for every silenced unit's icon: healing crossed out. */
   silenceMaterial(): THREE.SpriteMaterial {
     return (this.silence ??= new THREE.SpriteMaterial({
-      map: this.texture('silence', () => drawSilence(() => (this.textures.get('silence')!.needsUpdate = true))),
+      map: this.texture('silence', () => drawCrossed('heal', () => (this.textures.get('silence')!.needsUpdate = true))),
       depthTest: false,
       transparent: true,
     }));
+  }
+
+  /** One material per struck-through status icon, shared by every hero immune to it. */
+  immuneMaterial(icon: IconName): THREE.SpriteMaterial {
+    let m = this.immune.get(icon);
+    if (!m) {
+      const key = `immune:${icon}`;
+      m = new THREE.SpriteMaterial({ map: this.texture(key, () => drawCrossed(icon, () => (this.textures.get(key)!.needsUpdate = true))), depthTest: false, transparent: true });
+      this.immune.set(icon, m);
+    }
+    return m;
   }
 
   /** One material per stack count, shared by every poisoned unit's marker. */
@@ -409,7 +421,8 @@ type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear' | ChampionBuff;
 
 const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = { grounded: drawGrounded, blind: drawBlind, mark: drawMark, fear: drawFear, bulwark: drawBulwark, mending: drawMending, swift: drawSwift };
 
-function drawSilence(loaded: () => void): HTMLCanvasElement {
+/** The icon on a dark disc, ringed and struck through in red: something the unit cannot do or cannot suffer. */
+function drawCrossed(icon: IconName, loaded: () => void): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = 64;
   const ctx = c.getContext('2d')!;
@@ -429,7 +442,7 @@ function drawSilence(loaded: () => void): HTMLCanvasElement {
     ctx.stroke();
     loaded();
   };
-  image.src = iconUrl('heal', '#c8f0d0');
+  image.src = iconUrl(icon, '#c8f0d0');
   return c;
 }
 

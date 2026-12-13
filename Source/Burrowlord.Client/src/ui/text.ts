@@ -30,7 +30,7 @@ export const UPGRADE_ICON = icon('upgrade');
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };
 
 /** Matches the rings modified heroes wear on the map. */
-export const MODIFIER_COLORS: Record<WaveModifier, string> = { armored: '#c8d0dc', warded: '#8a7aff', unslowable: '#ffb040', regenerating: '#ff6080', hasted: '#50d8ff' };
+export const MODIFIER_COLORS: Record<WaveModifier, string> = { armored: '#c8d0dc', warded: '#8a7aff', unslowable: '#ffb040', regenerating: '#ff6080', hasted: '#50d8ff', shielded: '#f0e6a0', purified: '#80f0a0' };
 
 export const TRAIT_ICON: Record<CounterTarget, string> = {
   armored: icon('armored'),

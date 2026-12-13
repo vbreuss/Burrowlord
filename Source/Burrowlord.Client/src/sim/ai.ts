@@ -1,7 +1,7 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { accepts, applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
+import { accepts, applyStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
 import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(g: Game, u: Unit): number {
@@ -547,7 +547,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.mark) applyStatus(u, 'mark', attack.mark);
     if (attack.fear) frighten(g, u, attack.fear);
     if (attack.acid) applyStatus(u, 'acid', Infinity, attack.acid);
-    if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun);
+    if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun, 1, UNIT_STATS[u.kind].siegeCountered);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
@@ -557,7 +557,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const victims = new Set<Unit>();
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic);
+    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic, 1, attackElement(attack));
     victims.add(u);
     afflict(u);
   };
@@ -652,7 +652,9 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const onTrap = heroes.filter((u) => tiles.includes(g.tileOf(u)));
   if (onTrap.length === 0) return;
   const c = g.center(b);
-  const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius) : onTrap;
+  const reaches = (u: Unit) => (trap.radius > 0 ? Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius : tiles.includes(g.tileOf(u)));
+  const victims = trap.radius > 0 ? heroes.filter(reaches) : onTrap;
+  if (trap.slow || trap.tar || trap.ignite || trap.poison) for (const u of g.units) if (!u.dead && u.faction !== b.faction && immunities(u).includes('ground') && reaches(u)) u.shrugged = true;
   for (const u of victims) {
     if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
     if (trap.tar) applyStatus(u, 'tarred', CONFIG.tarredTime);
@@ -660,7 +662,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
     if (trap.poison) poison(u, trap.poison);
     if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
     if (trap.pit) {
-      applyStatus(u, 'root', trap.pit.root);
+      applyStatus(u, 'root', trap.pit.root, 1, UNIT_STATS[u.kind].siegeCountered);
       g.land(u, u.maxHp * trap.pit.hpShare, u.maxHp * trap.pit.hpShare, false);
     }
   }

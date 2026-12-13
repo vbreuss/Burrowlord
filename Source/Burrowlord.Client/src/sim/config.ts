@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Element, type Faction, type Immunity, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -28,10 +28,12 @@ export interface UnitStats {
   breach?: number;
   /** How much of a tile's `CONFIG.crowdCapacity` this hero fills; 1 if unset. */
   crowd?: number;
-  /** Statuses that never take hold on it. */
-  immune?: StatusKind[];
-  /** Burns or poison it takes `CONFIG.weaknessMul` times the damage from. */
-  weak?: ('fire' | 'poison')[];
+  /** Statuses that never take hold on it; `ground` keeps a flyer that is not grounded clear of traps and burning ground. */
+  immune?: Immunity[];
+  /** Elements it takes `CONFIG.weaknessMul` times the damage from. */
+  weak?: Element[];
+  /** The Boulder Thrower's siege stun and the Pitfall's root get past its immunities, as the counters built against it. */
+  siegeCountered?: boolean;
   /**
    * What it lends every hero within `radius`, itself included; a hero takes the best of each from the auras around it, never their sum.
    * `guard` is the share taken off single-target physical hits, `speed` the share of speed added, `armor` extra armour.
@@ -55,13 +57,13 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 3.2, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
   archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 3.6, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
   priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 3.2, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
-  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 4, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8 },
-  paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15 },
+  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 4, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, immune: ['fire'], weak: ['poison'] },
+  paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
   knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 2.5, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
   scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 6.8, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
-  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 4.8, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
+  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 4.8, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10, immune: ['ground'], weak: ['lightning'] },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 6, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
-  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2 },
+  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
   shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
   standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 5.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
   battlemage: {
@@ -130,7 +132,7 @@ export const RELICS = {
   skyhook: {},
 } satisfies Record<RelicKind, object>;
 
-export const WAVE_MODIFIERS: WaveModifier[] = ['armored', 'warded', 'unslowable', 'regenerating', 'hasted'];
+export const WAVE_MODIFIERS: WaveModifier[] = ['armored', 'warded', 'unslowable', 'regenerating', 'hasted', 'shielded', 'purified'];
 
 /**
  * How a new application of a status meets one already running.
@@ -496,6 +498,14 @@ export const TECHS: Record<TechId, TechDef> = {
   hide2: { cost: { gold: 150, crystal: 70 }, time: 45, era: 3, requires: 'hide1' },
 };
 
+/** The element a tower's hits are made of: fire if they set heroes or ground alight, poison if they poison, lightning if they stun. */
+export function attackElement(a: TowerAttack): Element | undefined {
+  if (a.ignite || a.burningGround) return 'fire';
+  if (a.poison) return 'poison';
+  if (a.stun) return 'lightning';
+  return undefined;
+}
+
 /** Seconds a Digling needs to dig out a tile of this kind. */
 export function digWorkFor(t: Tile): number {
   return t === Tile.Gold
@@ -691,6 +701,8 @@ export const CONFIG = {
   tarredTime: 4,
   tarredFireMul: 2,
   hastedSpeedMul: 1.2,
+  /** Damage each Shielded hero absorbs before it loses HP. */
+  shieldedAbsorb: 60,
   /** Damage per second each poison stack deals, past armor and ward; every new stack restarts `poisonDuration`. */
   poisonDps: 4,
   poisonDuration: 6,

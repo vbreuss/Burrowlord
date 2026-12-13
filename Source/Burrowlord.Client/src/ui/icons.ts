@@ -3,6 +3,8 @@
  * weight, all in currentColor so each icon takes the colour of where it sits.
  */
 
+import type { Immunity } from '../sim/types';
+
 const line = (d: string) => `<path d="${d}"/>`;
 const fill = (d: string) => `<path d="${d}" fill="currentColor" fill-opacity=".3"/>`;
 const solid = (d: string) => `<path d="${d}" fill="currentColor" stroke="none"/>`;
@@ -126,6 +128,8 @@ const ICONS = {
   unslowable: line('M10 14l-2.5 2.5a3 3 0 0 1-4.2-4.2L5.8 10M14 10l2.5-2.5a3 3 0 0 1 4.2 4.2L18.2 14M9 9 6.5 6.5M15 15l2.5 2.5M12 6V3M12 21v-3'),
   regenerating: line('M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 3.5v4h-4') + solid('M11 8.5h2v2.5h2.5v2H13v2.5h-2V13H8.5v-2H11z'),
   hasted: fill('M3.5 5.5 10 12l-6.5 6.5zM11.5 5.5 18 12l-6.5 6.5z') + line('M21 5.5v13'),
+  shielded: ring(12, 12, 9.5) + fill('M12 6.5l4.5 1.8v3.7c0 2.7-1.9 4.7-4.5 5.4-2.6-.7-4.5-2.7-4.5-5.4V8.3z'),
+  purified: fill('M12 3c3 4 6 7.5 6 11a6 6 0 0 1-12 0c0-3.5 3-7 6-11z') + line('M9.5 14.5l2 2 3.5-4'),
 
   // research
   era2: ring(12, 12, 8) + solid('M12 4a8 8 0 0 1 0 16 3 8 0 0 0 0-16z'),
@@ -156,11 +160,24 @@ const ICONS = {
 
 export type IconName = keyof typeof ICONS;
 
+/** The status glyph shown struck through for each immunity, on the scout panel and above the hero. */
+const IMMUNITY_ICON: Partial<Record<Immunity, IconName>> = { poison: 'spores', stun: 'snare', root: 'snare', fire: 'vent', ground: 'tar', fear: 'totem' };
+
+/** One glyph per kind of immunity, so stun and root show as one. */
+export function immunityIcons(immunities: Immunity[]): IconName[] {
+  return [...new Set(immunities.flatMap((i) => IMMUNITY_ICON[i] ?? []))];
+}
+
 const ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
 
 /** Inline markup for an icon; it is sized by the font size around it. */
 export function icon(name: IconName): string {
   return `<svg class="i" ${ATTRS} aria-hidden="true">${ICONS[name]}</svg>`;
+}
+
+/** The icon struck through, for a status effect a hero is immune to. */
+export function crossedIcon(name: IconName): string {
+  return `<svg class="i" ${ATTRS} aria-hidden="true">${ICONS[name]}<path d="M4 4l16 16" stroke="#ff4a4a" stroke-width="2.4"/></svg>`;
 }
 
 /** The icon as an image source in a fixed colour, for drawing onto a canvas. */

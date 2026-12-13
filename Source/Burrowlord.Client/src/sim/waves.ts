@@ -216,6 +216,7 @@ export class WaveDirector {
     u.wave = wave;
     u.champion = champion;
     u.modifiers = modifiers;
+    if (modifiers.includes('shielded')) u.barrier = CONFIG.shieldedAbsorb;
     u.maxHp = Math.round(u.maxHp * hpMul);
     u.hp = u.maxHp;
     u.stance = 'aggressive';
