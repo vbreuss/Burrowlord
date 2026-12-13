@@ -404,6 +404,9 @@ export const de: Strings = {
       powerTitle: 'Kraft',
       powerText: (supply, link, lines, cut) =>
         `Versorgt Gebäude im Umkreis von ${supply} Feldern${link ? ` und verbindet sich mit Glutbecken im Umkreis von ${link}` : ''}. ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.`,
+      domainTitle: 'Herrschaftsgebiet',
+      domainText: (r, lines, cut) =>
+        `Im Umkreis von ${r} Feldern kannst du bauen, Gebäude erhalten Kraft und Kämpfer heilen langsam.${lines ? ` ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.` : ''}`,
       unpoweredTitle: 'Keine Kraft',
       unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',

@@ -430,6 +430,9 @@ export const en = {
       powerTitle: 'Power',
       powerText: (supply: number, link: number | undefined, lines: number, cut: number): string =>
         `Powers buildings within ${supply} tiles${link ? ` and links to braziers within ${link}` : ''}. ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
+      domainTitle: 'Domain',
+      domainText: (r: number, lines: number, cut: number): string =>
+        `Within ${r} tiles you can build, buildings get power and fighters slowly heal.${lines ? ` ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.` : ''}`,
       unpoweredTitle: 'No power',
       unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
