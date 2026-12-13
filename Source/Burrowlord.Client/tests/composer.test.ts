@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -214,6 +214,33 @@ describe('Composer', () => {
       }
     }
     expect(quick, 'eighths and sixteenths are heard').toBeGreaterThan(100);
+  });
+
+  it('shapes each phrase: soft at the start, fuller in the middle, fading at the end, and the section swells towards its middle', () => {
+    expect(swell(8, 0)).toBeGreaterThan(swell(0, 0));
+    expect(swell(8, 0)).toBeGreaterThan(swell(15, 0));
+    expect(swell(8, 4)).toBeGreaterThan(swell(8, 0));
+    for (const bar of bars(4, SECTION_BARS)) for (const n of [...bar.melody, ...bar.accompaniment]) expect(n.velocity).toBeGreaterThan(0.6);
+  });
+
+  it('lets the melody breathe between phrases and sometimes rest for a whole bar', () => {
+    let phrases = 0;
+    let breaths = 0;
+    let rests = 0;
+    for (let seed = 0; seed < 20; seed++) {
+      const all = bars(seed, SECTION_BARS * 4);
+      for (let p = 0; p < all.length; p += MOTIF_BARS) {
+        if (SECTIONS[all[p].section].melody !== 'full') continue;
+        phrases++;
+        const answer = all[p + 1].melody;
+        if (answer.length === 0) rests++;
+        const lastEnd = Math.max(...[...all[p].melody, ...answer.map((n) => ({ ...n, beat: n.beat + BEATS_PER_BAR }))].map((n) => n.beat + n.length));
+        if (lastEnd <= 2 * BEATS_PER_BAR - 1) breaths++;
+      }
+    }
+    expect(breaths / phrases, 'a beat or more of silence before the next phrase').toBeGreaterThan(0.25);
+    expect(rests / phrases, 'an answer left out now and then').toBeGreaterThan(0.05);
+    expect(rests / phrases).toBeLessThan(0.3);
   });
 
   it('breathes: slows at the end of each phrase, more at the end of a section, and is back in tempo after', () => {

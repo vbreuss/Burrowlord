@@ -45,6 +45,17 @@ export interface Note {
   beat: number;
   midi: number;
   length: number;
+  /** How hard the note is played relative to its part, from the phrase's and section's swell; 1 when unshaped. */
+  velocity?: number;
+}
+
+const PHRASE_BEATS = BEATS_PER_BAR * MOTIF_BARS;
+
+/** How loud a note is at `phraseBeat` (0–16) of a phrase starting at bar `inSection`: each phrase starts soft, swells to its middle and fades, and the section swells a little towards its middle, as a player shapes a line. */
+export function swell(phraseBeat: number, inSection: number): number {
+  const phrase = 0.8 + 0.3 * Math.sin((Math.PI * phraseBeat) / PHRASE_BEATS);
+  const section = 0.9 + 0.15 * Math.sin((Math.PI * (inSection + 0.5)) / SECTION_BARS);
+  return phrase * section;
 }
 
 /** The instrument carrying the melody; the style's main lead is now and then relieved by another so the motif keeps sounding fresh. */
@@ -194,6 +205,10 @@ const RHYTHM_CHANCE = 0.6;
 const RUN_CHANCE = 0.5;
 const TURN_CHANCE = 0.3;
 const BRIDGE_CHANCE = 0.6;
+/** How often a restated phrase leaves out its answer, so the melody rests for a bar and phrases don't all run two bars. */
+const REST_CHANCE = 0.2;
+/** How much earlier a phrase that does not run into the next one lets go of its last note, so the line takes a breath. */
+const BREATH = 1;
 
 /** A melody note placed on its chord: `degree` is the absolute scale degree (0 is D4), `beat` counts across the phrase's two bars. */
 interface Placed {
@@ -408,12 +423,12 @@ export class Composer {
         this.phrase = this.ornament(this.phrase, after);
       }
     }
-    const melody = this.render(this.phrase, this.inPhrase, root);
+    const melody = this.render(this.phrase, this.inPhrase, root, this.inSection - this.inPhrase);
     if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
     const next = progression[(this.inSection + 1) % progression.length];
     const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root), stretch, drone: this.drone, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, drone: this.drone, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -423,20 +438,23 @@ export class Composer {
     this.cadence = false;
     const root = DOMINANT;
     const chord = voicing(root);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root) };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
     this.motif = THEMES.home;
     return bar;
   }
 
-  private render(phrase: Placed[], half: number, root: number): Note[] {
+  private render(phrase: Placed[], half: number, root: number, phraseStart: number): Note[] {
     const from = half * BEATS_PER_BAR;
-    return phrase.filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR).map((n) => ({ beat: n.beat - from, midi: note(n.degree, root), length: n.length }));
+    return phrase
+      .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
+      .map((n) => ({ beat: n.beat - from, midi: note(n.degree, root), length: n.length, velocity: swell(n.beat, phraseStart) }));
   }
 
   /**
    * Decorates a phrase the way a pianist would, with quick notes between its main ones: a run of eighths or sixteenths across a leap, a turn on a long note,
-   * and a short run at the end that leads into the chord after it (`after`). Quick notes only take time from the end of the note before them and never fall on a strong beat.
+   * and a short run at the end that leads into the chord after it (`after`); a phrase that does not run on takes a breath instead.
+   * Quick notes only take time from the end of the note before them and never fall on a strong beat.
    */
   private ornament(notes: Placed[], after: number): Placed[] {
     const out: Placed[] = [];
@@ -454,7 +472,8 @@ export class Composer {
         const b = n.beat + 1;
         return out.push({ ...n, length: 1 }, { beat: b, degree: n.degree + 1, length: 0.25 }, { beat: b + 0.25, degree: n.degree, length: 0.25 }, { beat: b + 0.5, degree: n.degree - 1, length: 0.25 }, { beat: b + 0.75, degree: n.degree, length: n.length - 1.75 });
       }
-      if (!o && n.length >= 2 && this.rng() < BRIDGE_CHANCE) {
+      const last = !o;
+      if (last && n.length >= 2 && n.beat + n.length === PHRASE_BEATS && this.rng() < BRIDGE_CHANCE) {
         const target = nearestChordTone(n.degree, after);
         const steps = Math.min(Math.abs(target - n.degree), 3);
         const end = n.beat + n.length;
@@ -463,7 +482,7 @@ export class Composer {
           if (fill.every(offBeat)) return out.push({ ...n, length: fill[0].beat - n.beat }, ...fill);
         }
       }
-      out.push(n);
+      out.push(last && n.length > BREATH ? { ...n, length: n.length - BREATH } : n);
     });
     return out;
   }
@@ -491,6 +510,7 @@ export class Composer {
     if (density === 'none') return [];
     let line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
     if (this.inSection > 0 && this.rng() < RHYTHM_CHANCE) line = pick(this.rng, RHYTHM_VARIATIONS)(line, this.rng);
+    if (this.inSection > 0 && this.rng() < REST_CHANCE) line = line.filter((n) => n.beat < BEATS_PER_BAR);
     return density === 'sparse' ? line.filter((_, i) => i % 2 === 0) : line;
   }
 
