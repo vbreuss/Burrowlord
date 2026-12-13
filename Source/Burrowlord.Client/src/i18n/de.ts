@@ -452,7 +452,7 @@ export const de: Strings = {
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
@@ -463,6 +463,10 @@ export const de: Strings = {
       `Klicke auf offenen Boden: Jeder getarnte Held im Umkreis von ${radius} Feldern ist ${seconds} s lang enthüllt, wohin er auch geht, sodass deine Türme und Zauber ihn treffen können, als stünde ein Wachposten daneben.`,
     reclaim: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, der einen Kernsplitter oder Beute trägt, wird ${seconds} s lang betäubt und lässt alles fallen; Beute geht sofort zurück in deine Lager. Danach fliegt jeder Kernsplitter, der in Reichweite liegt, sofort heim zum Kern. Rammböcke und Eisengolems schütteln die Betäubung ab, lassen aber trotzdem fallen, was sie tragen.`,
+    deluge: (wet, radius, slow) =>
+      `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, ist ${wet} s lang nass und ${slow} s lang um ${percent(CONFIG.delugeSlow)} % gebremst. Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter, die Meisterschaft des Sturmsaugers macht ihnen doppelten Schaden, und sie fangen kein Feuer.`,
+    surge: (haste, seconds) =>
+      `Klicke auf einen deiner angreifenden Türme: ${seconds} s lang feuert er ${percent(haste)} % schneller und sammelt ${CONFIG.surgeXpMul}× so viel Erfahrung. Nicht für Fallen, den Glutschrein oder den Wachposten.`,
   },
   activities: {
     idle: 'untätig',
@@ -566,6 +570,7 @@ export const de: Strings = {
     boltTarget: 'Der Glutblitz muss einen Helden treffen.',
     caveinTarget: 'Ein Einsturz braucht freien Boden ohne Gebäude.',
     groundTarget: (spell) => `Die ${spell} muss auf offenen Boden gewirkt werden.`,
+    surgeTarget: 'Die Glutwoge muss auf einen deiner angreifenden Türme gewirkt werden.',
     underConstruction: 'Es ist noch im Bau.',
     ruined: 'Es liegt in Trümmern, bis Gräberlinge es reparieren.',
     unpowered: 'Es hat keine Kraft.',

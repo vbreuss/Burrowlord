@@ -464,7 +464,7 @@ const requiresLine: Record<TowerLine, string> = {
   reap: 'Build a reaping tower first',
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge' };
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -572,6 +572,10 @@ export const en = {
       `Click open ground: every stealthed hero within ${radius} tiles is revealed for ${seconds}s, wherever it walks, so your towers and spells can strike it as if a Watch Post stood by.`,
     reclaim: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles carrying a Core shard or stolen loot is stunned for ${seconds}s and drops it, the loot straight back into your stores. Then every Core shard lying within reach flies home to the Core at once. Battering Rams and Iron Golems shrug off the stun but still drop what they carry.`,
+    deluge: (wet: number, radius: number, slow: number): string =>
+      `Click open ground: every hero within ${radius} tiles, flyers too, is Wet for ${wet}s and slowed by ${percent(CONFIG.delugeSlow)}% for ${slow}s. Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them, a Storm Siphon's mastery deals double damage to them, and they cannot catch fire.`,
+    surge: (haste: number, seconds: number): string =>
+      `Click one of your attacking towers: for ${seconds}s it fires ${percent(haste)}% faster and earns ${CONFIG.surgeXpMul}× the experience. Not for traps, the Shrine or the Watch Post.`,
   },
   activities,
   stances,
@@ -615,6 +619,7 @@ export const en = {
     boltTarget: 'The Ember Bolt must strike a hero.',
     caveinTarget: 'A Cave-in needs open floor with no building on it.',
     groundTarget: (spell: string): string => `The ${spell} must be cast on open ground.`,
+    surgeTarget: 'The Ember Surge must be cast on one of your attacking towers.',
     underConstruction: 'It is still under construction.',
     ruined: 'It lies in ruins until Diglings repair it.',
     unpowered: 'It has no power.',

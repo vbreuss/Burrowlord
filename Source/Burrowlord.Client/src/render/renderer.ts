@@ -128,6 +128,9 @@ const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transpa
 const SNARE_COLOR = 0x5a1a8a;
 const UNVEIL_COLOR = 0x80e0ff;
 const RECLAIM_COLOR = 0xffb040;
+const SURGE_COLOR = 0xff9a20;
+/** Embers rising off a tower while an Ember Surge lasts. */
+const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0 };
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
 const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
 /** Two wedges pressing in on a jammed hero from either side. */
@@ -1173,6 +1176,11 @@ export class GameRenderer {
         } else if (e.spell === 'unveil') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('unveil', 'radius'), UNVEIL_COLOR, 1.2);
           this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0 });
+        } else if (e.spell === 'deluge') {
+          this.effects.ripple(e.x, e.y, this.game.spellStat('deluge', 'radius'), WET_HEX, 0.9);
+          this.effects.burst(e.x, 3, e.y, WET_HEX, { count: 60, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -3, size: 0.07, life: 0.8, gravity: 8 });
+        } else if (e.spell === 'surge') {
+          this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1 });
         } else if (e.spell === 'reclaim') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('reclaim', 'radius'), RECLAIM_COLOR, 0.8);
           this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2 });
@@ -1307,6 +1315,7 @@ export class GameRenderer {
       if (dark || view.dark) view.model.root.traverse(dark ? dimPart : litPart);
       view.dark = dark;
       if (dark && Math.random() < dt * 0.7) this.effects.burst(c.x, view.model.height * 0.8, c.y, 0xffe080, SPARK);
+      if (b.surge && Math.random() < dt * 14) this.effects.burst(c.x + (Math.random() - 0.5) * b.size * 0.6, view.model.height * 0.6, c.y + (Math.random() - 0.5) * b.size * 0.6, SURGE_COLOR, SURGE_EMBER);
       if (b.relic && !view.gem) {
         view.gem = new THREE.Mesh(SHARD_GEOMETRY, RELIC_MATERIAL);
         view.gem.scale.setScalar(0.7);

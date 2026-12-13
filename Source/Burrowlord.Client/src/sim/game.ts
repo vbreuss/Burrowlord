@@ -192,9 +192,9 @@ export class Game {
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
-  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1 };
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1, deluge: 1, surge: 1 };
   /** Seconds until each spell can be cast again. */
-  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0 };
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0, deluge: 0, surge: 0 };
   /** The spells in the slots in key order, null for an empty one; slots not open yet are left out. */
   private spellSlots: (SpellKind | null)[] = [...CONFIG.spellStart];
   private popWarned = false;
@@ -584,11 +584,12 @@ export class Game {
     return (this.towerAttack(b)?.range ?? 0) + this.crewPerk(b, 'range') + this.shrineBonus(b).reach;
   }
 
-  /** Seconds between the tower's shots, shortened by Shades in the crew, the best Ember Shrine haste around it and a Frenzy spun up. */
+  /** Seconds between the tower's shots, shortened by Shades in the crew, the best Ember Shrine haste around it, an Ember Surge and a Frenzy spun up. */
   towerCooldown(b: Building): number {
     const frenzy = this.towerAwakening(b)?.frenzy;
     const spun = frenzy ? Math.max(1 / frenzy.max, 1 - frenzy.step * (b.frenzy ?? 0)) : 1;
-    return ((this.towerAttack(b)?.cooldown ?? 0) * spun) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste);
+    const surge = b.surge ? this.spellStat('surge', 'power') : 0;
+    return ((this.towerAttack(b)?.cooldown ?? 0) * spun) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste + surge);
   }
 
   /** The Shrine's blessing as it stands: a specialisation, then its mastery, replace the stats they name. */
@@ -656,11 +657,12 @@ export class Game {
     return Math.min(this.era() + 1, CONFIG.towerRankXp.length);
   }
 
-  /** Adds tower XP, half as much again with Battle Lore; only towers that attack earn it. */
+  /** Adds tower XP, half as much again with Battle Lore and more during an Ember Surge; only towers that attack earn it. */
   gainTowerXp(b: Building, xp: number): void {
     if (!BUILDINGS[b.kind].attack) return;
     const rank = this.towerRank(b);
-    b.xp = (b.xp ?? 0) + xp * (this.techs.has('battleLore') ? TECH_EFFECTS.battleLore.xpMul : 1);
+    const surge = b.surge ? CONFIG.surgeXpMul : 1;
+    b.xp = (b.xp ?? 0) + xp * surge * (this.techs.has('battleLore') ? TECH_EFFECTS.battleLore.xpMul : 1);
     this.rankChanged(b, rank);
   }
 
@@ -1559,7 +1561,7 @@ export class Game {
   }
 
   /** A spell's value at its current level. */
-  spellStat(kind: SpellKind, stat: 'mana' | 'cooldown' | 'power' | 'radius'): number {
+  spellStat(kind: SpellKind, stat: 'mana' | 'cooldown' | 'power' | 'radius' | 'seconds'): number {
     return SPELLS[kind][stat]?.[this.spellLevel[kind] - 1] ?? 0;
   }
 
@@ -1573,7 +1575,7 @@ export class Game {
     return this.grid.tilesInRect(cx - r, cy - r, cx + r, cy + r).filter((i) => Math.abs(this.grid.x(i) - cx) + Math.abs(this.grid.y(i) - cy) <= r && free(i));
   }
 
-  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
+  /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a building's id for the Ember Surge, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
   spellProblem(kind: SpellKind, target: number): string | null {
     const name = t().spells[kind];
     if (!this.loadout().includes(kind)) return t().problems.spellNotSlotted(name);
@@ -1584,6 +1586,7 @@ export class Game {
       return u && !u.dead && u.faction === 'hero' ? null : t().problems.boltTarget;
     }
     if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : t().problems.caveinTarget;
+    if (kind === 'surge') return this.surgeProblem(this.building(target));
     return target >= 0 && this.grid.isWalkable(target) ? null : t().problems.groundTarget(name);
   }
 
@@ -1604,6 +1607,8 @@ export class Game {
     } else if (kind === 'cavein') this.caveIn(target);
     else if (kind === 'unveil') this.unveil(target);
     else if (kind === 'reclaim') this.reclaim(target);
+    else if (kind === 'deluge') this.deluge(target);
+    else if (kind === 'surge') this.surge(this.building(target)!);
     else this.snare(target);
     return true;
   }
@@ -1633,6 +1638,34 @@ export class Game {
     this.effect({ type: 'spell', spell: 'snare', x, y });
     for (const u of this.units) {
       if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', this.rootTime(seconds));
+    }
+  }
+
+  /** An Ember Surge needs a finished, standing and powered tower of yours that attacks. */
+  private surgeProblem(b: Building | undefined): string | null {
+    if (!b || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack) return t().problems.surgeTarget;
+    if (b.ruined) return t().problems.ruined;
+    if (!b.built) return t().problems.underConstruction;
+    return this.isPowered(b) ? null : t().problems.unpowered;
+  }
+
+  /** The tower fires faster and earns more XP for the spell's seconds; a new Surge restarts the time. */
+  private surge(b: Building): void {
+    const c = this.center(b);
+    b.surge = this.spellStat('surge', 'seconds');
+    this.effect({ type: 'spell', spell: 'surge', x: c.x, y: c.y });
+  }
+
+  /** Every hero in reach, flyers too, turns Wet and is slowed. */
+  private deluge(center: number): void {
+    const x = this.grid.x(center);
+    const y = this.grid.y(center);
+    const r = this.spellStat('deluge', 'radius');
+    this.effect({ type: 'spell', spell: 'deluge', x, y });
+    for (const h of this.heroes()) {
+      if (Math.hypot(h.x - x, h.y - y) > r) continue;
+      applyStatus(h, 'wet', this.spellStat('deluge', 'power'));
+      applyStatus(h, 'slow', this.spellStat('deluge', 'seconds'), CONFIG.delugeSlow);
     }
   }
 
@@ -2491,6 +2524,7 @@ export class Game {
     b.ruined = true;
     b.rebuildPaid = false;
     b.cooldown = 0;
+    b.surge = 0;
     for (const i of this.footprint(b)) this.grid.setOccupant(i, b.id, true);
     this.refreshPower();
     this.log(t().log.towerRuined(t().buildings[b.kind].name), 'critical', this.center(b));

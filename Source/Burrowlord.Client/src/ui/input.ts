@@ -50,7 +50,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
-const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0, unveil: 0x80e0ff, reclaim: 0xffb040 };
+const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0, unveil: 0x80e0ff, reclaim: 0xffb040, deluge: 0x3a8ad8, surge: 0xff9a20 };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
@@ -432,7 +432,7 @@ export class Input {
       this.middleDrag = { x, y };
     } else if (button === 0) {
       if (this.spell) {
-        const target = this.spell === 'bolt' ? (unit?.id ?? -1) : tile;
+        const target = this.spell === 'bolt' ? (unit?.id ?? -1) : this.spell === 'surge' ? (building?.id ?? -1) : tile;
         if (game.castSpell(this.spell, target)) this.setTool('dig');
       } else if (this.placing) {
         const moving = this.moving;

@@ -521,6 +521,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.rootTimer) b.rootTimer = Math.max(0, b.rootTimer - dt);
   if (b.awakeningTimer) b.awakeningTimer = Math.max(0, b.awakeningTimer - dt);
+  if (b.surge) b.surge = Math.max(0, b.surge - dt);
   const from = g.center(b);
   const range = g.towerRange(b);
   crewDuties(g, b, dt, range);
