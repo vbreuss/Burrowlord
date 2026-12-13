@@ -1,4 +1,5 @@
 import type { Rng } from '../sim/rng';
+import type { ChampionId } from '../sim/types';
 
 /** D natural minor, D4 upwards (MIDI note numbers). Over the dominant A the C is raised to C♯, as in harmonic minor, so A stays major and pulls home. */
 export const SCALE = [62, 64, 65, 67, 69, 70, 72];
@@ -136,48 +137,158 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
 ];
 
 /** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
+/** Each champion's own two-bar tune, which takes over the melody while the champion lives, so the player hears who has come. */
+export const LEITMOTIFS: Record<ChampionId, MotifNote[]> = {
+  /** Aldric: a knight's fanfare rising by fourths and fifths. */
+  aldric: [
+    { beat: 0, step: 0, length: 2 },
+    { beat: 2, step: 4, length: 1 },
+    { beat: 3, step: 4, length: 1 },
+    { beat: 4, step: 7, length: 3 },
+    { beat: 8, step: 4, length: 2 },
+    { beat: 10, step: 7, length: 4 },
+  ],
+  /** Elune: a gentle stepwise arch. */
+  elune: [
+    { beat: 0, step: 2, length: 2 },
+    { beat: 2, step: 3, length: 1 },
+    { beat: 3, step: 4, length: 3 },
+    { beat: 8, step: 3, length: 2 },
+    { beat: 10, step: 2, length: 4 },
+  ],
+  /** Kestrel: quick repeated notes, like wingbeats. */
+  kestrel: [
+    { beat: 0, step: 4, length: 1 },
+    { beat: 1, step: 4, length: 1 },
+    { beat: 2, step: 5, length: 1 },
+    { beat: 3, step: 4, length: 1 },
+    { beat: 4, step: 2, length: 2 },
+    { beat: 8, step: 0, length: 2 },
+  ],
+  /** Varro the Stormcaller: wide leaps, like lightning. */
+  stormcaller: [
+    { beat: 0, step: 0, length: 1 },
+    { beat: 1, step: 7, length: 2 },
+    { beat: 4, step: 4, length: 2 },
+    { beat: 6, step: -1, length: 2 },
+    { beat: 8, step: 0, length: 4 },
+  ],
+  /** Ysolde the Hallowed Warden: slow and solemn, like a hymn. */
+  warden: [
+    { beat: 0, step: 0, length: 4 },
+    { beat: 4, step: 2, length: 4 },
+    { beat: 8, step: 2, length: 2 },
+    { beat: 10, step: 1, length: 2 },
+    { beat: 12, step: 0, length: 4 },
+  ],
+  /** Brannoc the Beastmaster: a low, stomping rhythm. */
+  beastmaster: [
+    { beat: 0, step: -3, length: 1 },
+    { beat: 1, step: -3, length: 1 },
+    { beat: 2, step: 0, length: 2 },
+    { beat: 6, step: -3, length: 1 },
+    { beat: 8, step: -3, length: 1 },
+    { beat: 9, step: 0, length: 3 },
+  ],
+  /** Nyx the Shadow Queen: sparse notes off the beat, never landing where expected. */
+  shadow: [
+    { beat: 1, step: 4, length: 2 },
+    { beat: 5, step: 3, length: 1 },
+    { beat: 7, step: 4, length: 2 },
+    { beat: 11, step: 1, length: 3 },
+    { beat: 14, step: 0, length: 2 },
+  ],
+};
+
+/** The bar that leads home after a wave is cleared: a falling line onto C♯ over A, so the theme's D minor arrives as a resolution. */
+const CADENCE: MotifNote[] = [
+  { beat: 0, step: 4, length: 2 },
+  { beat: 2, step: 3, length: 1 },
+  { beat: 3, step: 4, length: 1 },
+  { beat: 4, step: 2, length: 4 },
+];
+
+/** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
 export class Composer {
-  private bar = 0;
+  private inSection = 0;
+  private inPhrase = 0;
+  /** Phrases since the last champion arrived, so its leitmotif opens and then alternates with the soundtrack's own motif. */
+  private phrases = 0;
+  private heralded = 0;
   private section: SectionName = 'theme';
   private lead: Lead = 'pluck';
   private bassPattern: BassPattern = 'held';
   private motif: MotifNote[];
   private phrase: MotifNote[] = [];
+  private champions: ChampionId[] = [];
+  private cadence = false;
 
   constructor(private readonly rng: Rng) {
     this.motif = makeMotif(rng);
   }
 
+  /** The champions alive right now; a newly arrived one is announced with its leitmotif from the next phrase, at most a bar away. */
+  setChampions(ids: readonly ChampionId[]): void {
+    const newcomer = ids.find((id) => !this.champions.includes(id));
+    this.champions = [...new Set(ids)];
+    if (!newcomer) return;
+    this.phrases = 0;
+    this.heralded = this.champions.indexOf(newcomer);
+  }
+
+  /** A wave was cleared: the next bar is a cadence that leads back into the theme. */
+  resolve(): void {
+    this.cadence = true;
+  }
+
   /** The next bar; `intensity` (0–1) decides how busy the melody gets. */
   next(intensity: number): Bar {
-    const index = this.bar++;
-    const inSection = index % SECTION_BARS;
-    if (index > 0 && inSection === 0) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
+    if (this.cadence) return this.cadenceBar();
+    if (this.inSection === SECTION_BARS) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
     const { progression, melody: density } = SECTIONS[this.section];
-    const root = progression[inSection % progression.length];
-    const half = index % MOTIF_BARS;
-    if (half === 0) this.phrase = this.nextPhrase(inSection / MOTIF_BARS, density);
-    const from = half * BEATS_PER_BAR;
-    const melody = this.phrase
-      .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
-      .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
+    const root = progression[this.inSection % progression.length];
+    if (this.inPhrase === 0) this.phrase = this.nextPhrase(density);
+    const melody = this.render(this.phrase, this.inPhrase, root);
     if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
-    const next = progression[(inSection + 1) % progression.length];
-    return { section: this.section, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), melody };
+    const next = progression[(this.inSection + 1) % progression.length];
+    const bar = { section: this.section, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), melody };
+    this.inSection++;
+    this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
+    return bar;
+  }
+
+  private cadenceBar(): Bar {
+    this.cadence = false;
+    const root = DOMINANT;
+    const chord = voicing(root);
+    const bar = { section: this.section, lead: this.lead, chord, bass: bassLine('held', chord, 0), melody: this.render(CADENCE, 0, root) };
+    this.enterSection('theme');
+    return bar;
+  }
+
+  private render(phrase: MotifNote[], half: number, root: number): Note[] {
+    const from = half * BEATS_PER_BAR;
+    return phrase
+      .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
+      .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
   }
 
   private enterSection(name: SectionName): void {
     // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
     if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
     this.section = name;
+    this.inSection = 0;
+    this.inPhrase = 0;
     this.lead = pick(this.rng, LEADS.filter((l) => l !== this.lead));
     this.bassPattern = name === 'hollow' ? 'held' : pick(this.rng, BASS_PATTERNS);
   }
 
-  private nextPhrase(phrase: number, density: Section['melody']): MotifNote[] {
+  private nextPhrase(density: Section['melody']): MotifNote[] {
+    // Leitmotifs play whole and unvaried even in quiet sections, since recognising them is the point; several champions take turns.
+    if (this.champions.length > 0 && this.phrases++ % 2 === 0) return LEITMOTIFS[this.champions[this.heralded++ % this.champions.length]];
     if (density === 'none') return [];
-    const line = phrase === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
+    const line = this.inSection === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
     return density === 'sparse' ? line.filter((_, i) => i % 2 === 0) : line;
   }
 

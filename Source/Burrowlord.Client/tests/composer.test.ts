@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arpeggio, BASS_PATTERNS, BEATS_PER_BAR, Composer, LAYER_FADE, LAYER_START, layerGains, LEADS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { arpeggio, BASS_PATTERNS, BEATS_PER_BAR, Composer, LAYER_FADE, LAYER_START, layerGains, LEADS, LEITMOTIFS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { createRng } from '../src/sim/rng';
 
 function bars(seed: number, count: number, intensity = (_: number) => 0): Bar[] {
@@ -135,6 +135,63 @@ describe('Composer', () => {
     expect(count(1)).toBeGreaterThan(count(0.4));
     for (const bar of bars(5, 16, () => 1)) expect(bar.melody.length).toBeGreaterThanOrEqual(5);
     expect(bars(9, 12)).toEqual(bars(9, 12));
+  });
+});
+
+describe('champion leitmotifs', () => {
+  const rhythm = (bars: Bar[]) => bars.flatMap((b, k) => b.melody.map((n) => n.beat + k * BEATS_PER_BAR));
+  const beatsOf = (id: keyof typeof LEITMOTIFS) => LEITMOTIFS[id].map((n) => n.beat);
+  const play = (composer: Composer, count: number) => Array.from({ length: count }, () => composer.next(0));
+
+  it('each have their own rhythm within two bars', () => {
+    const rhythms = Object.values(LEITMOTIFS).map((m) => JSON.stringify(m.map((n) => n.beat)));
+    expect(new Set(rhythms).size).toBe(rhythms.length);
+    for (const m of Object.values(LEITMOTIFS)) for (const n of m) expect(n.beat + n.length).toBeLessThanOrEqual(BEATS_PER_BAR * MOTIF_BARS);
+  });
+
+  it('announce a champion from the next phrase, then alternate with the own motif', () => {
+    const composer = new Composer(createRng(3));
+    play(composer, 3);
+    composer.setChampions(['aldric']);
+    const heard = play(composer, 9);
+    expect(rhythm(heard.slice(1, 3)), 'the phrase under way finishes first').toEqual(beatsOf('aldric'));
+    expect(rhythm(heard.slice(5, 7))).toEqual(beatsOf('aldric'));
+    expect(rhythm(heard.slice(3, 5))).not.toEqual(beatsOf('aldric'));
+  });
+
+  it('do not restart while the same champions live, and take turns when there are several', () => {
+    const composer = new Composer(createRng(4));
+    composer.setChampions(['elune']);
+    play(composer, 1);
+    composer.setChampions(['elune']);
+    expect(rhythm(play(composer, 1))).toEqual(beatsOf('elune').filter((b) => b >= BEATS_PER_BAR).map((b) => b - BEATS_PER_BAR));
+    play(composer, 2);
+    composer.setChampions(['elune', 'kestrel']);
+    const heard = play(composer, 8);
+    expect(rhythm(heard.slice(0, 2)), 'the newcomer first').toEqual(beatsOf('kestrel'));
+    expect(rhythm(heard.slice(4, 6))).toEqual(beatsOf('elune'));
+  });
+
+  it('keep chord tones on strong beats over every section', () => {
+    const composer = new Composer(createRng(6));
+    composer.setChampions(Object.keys(LEITMOTIFS) as (keyof typeof LEITMOTIFS)[]);
+    for (const bar of play(composer, 8 * 20)) {
+      for (const n of bar.melody.filter((n) => n.beat % 4 === 0)) expect(bar.chord.map(pitchClass)).toContain(pitchClass(n.midi));
+    }
+  });
+});
+
+describe('wave cleared', () => {
+  it('plays a cadence onto C♯ over A, then starts the theme on D minor', () => {
+    const composer = new Composer(createRng(8));
+    for (let k = 0; k < 13; k++) composer.next(0);
+    composer.resolve();
+    const [cadence, home, after] = [composer.next(0), composer.next(0), composer.next(0)];
+    expect(cadence.chord).toEqual([45, 49, 52]);
+    expect(cadence.melody.at(-1)!.midi).toBe(73);
+    expect(home.section).toBe('theme');
+    expect(home.chord).toEqual(voicing(0));
+    expect(after.chord).toEqual(voicing(SECTIONS.theme.progression[1]));
   });
 });
 

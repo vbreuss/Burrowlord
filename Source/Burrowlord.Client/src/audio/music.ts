@@ -1,6 +1,6 @@
 import { createRng } from '../sim/rng';
 import type { Grid } from '../sim/grid';
-import type { GameEffect } from '../sim/types';
+import type { ChampionId, GameEffect } from '../sim/types';
 import { arpeggio, BEATS_PER_BAR, Composer, layerGains, midiToFreq, type Bar, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
@@ -80,7 +80,13 @@ export class Music {
     return this.settings.sfxMuted || this.settings.sfx === 0 ? null : this.sfx;
   }
 
+  /** The champions alive right now, whose leitmotifs join the melody. */
+  setChampions(ids: readonly ChampionId[]): void {
+    this.composer.setChampions(ids);
+  }
+
   effect(e: GameEffect, grid: Pick<Grid, 'x' | 'y'>): void {
+    if (e.type === 'waveCleared') this.composer.resolve();
     this.sounds()?.effect(e, grid);
   }
 

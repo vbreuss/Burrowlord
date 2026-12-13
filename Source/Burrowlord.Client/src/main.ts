@@ -164,6 +164,7 @@ function frame(now: number): void {
   }
   if (game.status === 'playing' && ((game.waves?.sent ?? 0) !== lastSave.wave || game.time - lastSave.time >= AUTOSAVE_EVERY)) autosave();
   lastStatus = game.status;
+  music.setChampions(game.heroes().flatMap((h) => (h.champion ? [h.champion] : [])));
   music.setThreat(threatIntensity(game.heroes().filter((h) => h.stance === 'aggressive').map((h) => game.distanceTo(h, game.heart))));
   input.update(dt);
   renderer.render(running ? dt : 0, input.hover, input.selection, input.selectedBuilding);
