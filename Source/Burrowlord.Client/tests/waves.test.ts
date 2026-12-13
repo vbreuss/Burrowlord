@@ -339,3 +339,41 @@ describe('champion waves', () => {
     expect(g.messages.some((m) => m.text.includes(t().champions.aldric.name))).toBe(true);
   });
 });
+
+describe('wave modifiers', () => {
+  it('begin at wave 12 with one, and add one more every five endless waves', () => {
+    for (let n = 1; n < CONFIG.modifiersFrom; n++) expect(waveFor(n).modifiers, `wave ${n}`).toEqual([]);
+    for (let n = CONFIG.modifiersFrom; n <= CONFIG.waveCount; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
+    expect(waveFor(29).modifiers).toHaveLength(1);
+    expect(waveFor(30).modifiers).toHaveLength(2);
+    expect(waveFor(35).modifiers).toHaveLength(3);
+  });
+
+  it('are the same every time a wave is asked for', () => {
+    for (let n = 1; n <= 60; n++) expect(waveFor(n), `wave ${n}`).toEqual(waveFor(n));
+  });
+
+  it('never repeat within a wave, and a lone modifier never comes twice in a row', () => {
+    for (let n = CONFIG.modifiersFrom; n <= 60; n++) {
+      const mods = waveFor(n).modifiers;
+      expect(new Set(mods).size, `wave ${n}`).toBe(mods.length);
+      const before = waveFor(n - 1).modifiers;
+      if (mods.length === 1 && before.length === 1) expect(mods[0], `waves ${n - 1} and ${n}`).not.toBe(before[0]);
+    }
+  });
+
+  it('go onto every hero of the wave, its champion too, and are announced when it launches', () => {
+    const g = world();
+    const w = g.waves!;
+    w.sent = 14;
+    const plan = w.next;
+    expect(plan.champions).toHaveLength(1);
+    expect(plan.modifiers).toHaveLength(1);
+    w.callEarly(g);
+    run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 3));
+    const heroes = g.heroes().filter((h) => h.wave === 15);
+    expect(heroes.some((h) => h.champion)).toBe(true);
+    for (const h of heroes) expect(h.modifiers).toEqual(plan.modifiers);
+    expect(g.messages.some((m) => m.text.includes(t().modifiers[plan.modifiers[0]].name.toLowerCase()))).toBe(true);
+  });
+});

@@ -32,6 +32,8 @@ export type RelicKind = (typeof RELIC_KINDS)[number];
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
 export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
+export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
+
 export type UnitKind =
   | 'digling'
   | 'gnasher'
@@ -160,6 +162,8 @@ export interface Unit {
   shieldMul?: number;
   /** Seconds left of a champion's Smoke: untargetable and faster. */
   smokeTimer?: number;
+  /** What sets this hero's wave apart from a plain one. */
+  modifiers?: WaveModifier[];
   /** A hero heading home with its spoils: Core HP in `shard`, stolen resources in `cargo`. */
   escaping?: boolean;
   /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */

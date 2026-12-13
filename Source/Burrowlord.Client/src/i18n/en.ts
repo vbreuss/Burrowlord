@@ -1,6 +1,6 @@
 import { CONFIG, RELICS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
-import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
 export interface BuildingText {
   name: string;
@@ -162,6 +162,14 @@ const relics: Record<RelicKind, { name: string; text: string }> = {
   skyhook: { name: 'Skyhook', text: 'It can hit flyers.' },
 };
 
+const modifiers: Record<WaveModifier, { name: string; text: string }> = {
+  armored: { name: 'Armored', text: `Every hero has ${CONFIG.armoredArmor} more armor.` },
+  warded: { name: 'Warded', text: `Every hero shrugs off at least ${Math.round(CONFIG.wardedWard * 100)}% of magic damage.` },
+  unslowable: { name: 'Unslowable', text: 'Heroes ignore every slow. Roots still hold them.' },
+  regenerating: { name: 'Regenerating', text: `Heroes heal ${Math.round(CONFIG.regeneratingRate * 100)}% of their health every second, except while carrying a shard.` },
+  hasted: { name: 'Hasted', text: `Heroes march ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)}% faster.` },
+};
+
 const techs: Record<TechId, { name: string; text: string }> = {
   era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, the Forge, the Shade and the Warlock' },
   era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Horror and stronger tower upgrades' },
@@ -243,6 +251,7 @@ export const en = {
   counterHints,
   champions,
   relics,
+  modifiers,
   techs,
   spells,
   spellText: {
@@ -345,6 +354,7 @@ export const en = {
     waveMarching: (wave: number): string => `Wave ${wave} is marching on your dungeon!`,
     championWave: (wave: number, champion: string): string => `Wave ${wave} is marching on your dungeon, led by ${champion}!`,
     finaleWave: (wave: number, champions: string[]): string => `The finale! Wave ${wave} is marching on your dungeon, led by ${champions.slice(0, -1).join(', ')} and ${champions.at(-1)}!`,
+    modifiedWave: (modifiers: string): string => `This wave is ${modifiers}!`,
     linkFailed: (seed: number, href: string): string => `Could not copy the link. Share map #${seed}: ${href}`,
     relicDropped: (champion: string, relic: string): string => `${champion} dropped a relic: the ${relic}! A Digling carries it home once no hero is near.`,
     relicFetched: (relic: string, core: string): string => `A Digling brought the relic ${relic} into your ${core}. Select a tower to socket it.`,

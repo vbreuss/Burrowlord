@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type TechId, type UnitKind } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type TechId, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -102,6 +102,8 @@ export const RELICS = {
   piercer: { armor: 5 },
   skyhook: {},
 } satisfies Record<RelicKind, object>;
+
+export const WAVE_MODIFIERS: WaveModifier[] = ['armored', 'warded', 'unslowable', 'regenerating', 'hasted'];
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
 export interface TowerAttack {
@@ -508,6 +510,14 @@ export const CONFIG = {
   championBounty: 60,
   /** What each champion of the finale takes from its wave's budget: about its kind's cost times `championHpMul`, averaged over the three (12, 8 and 4). */
   championBudgetCost: 8,
+  /** Wave from which every wave gets a modifier; endless waves add one more every `endlessModifierEvery` waves. */
+  modifiersFrom: 12,
+  endlessModifierEvery: 5,
+  armoredArmor: 3,
+  wardedWard: 0.3,
+  /** Share of max HP a regenerating hero heals per second. */
+  regeneratingRate: 0.01,
+  hastedSpeedMul: 1.2,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,

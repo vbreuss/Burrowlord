@@ -5,10 +5,10 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BUILDINGS, CHAMPIONS, CONFIG } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, WAVE_MODIFIERS } from '../sim/config';
 import type { Hearing } from '../audio/mix';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Shot, type Unit, type WaveModifier } from '../sim/types';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Effects, type BurstOptions } from './effects';
 import { buildBuildingModel, buildingStage, buildUnitModel, type BuildingModel, type UnitModel } from './models';
@@ -76,6 +76,12 @@ const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent
 const SNARE_COLOR = 0x5a1a8a;
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
 const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
+const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff };
+const MODIFIER_MATERIALS = Object.fromEntries(
+  WAVE_MODIFIERS.map((m) => [m, new THREE.MeshBasicMaterial({ color: MODIFIER_COLORS[m], transparent: true, opacity: 0.55, depthWrite: false })]),
+) as Record<WaveModifier, THREE.MeshBasicMaterial>;
+/** Thin rings nested just outside the selection ring, one per modifier a hero carries. */
+const MODIFIER_GEOMETRIES = WAVE_MODIFIERS.map((_, k) => new THREE.RingGeometry(0.45 + k * 0.05, 0.48 + k * 0.05, 28).rotateX(-Math.PI / 2));
 const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
@@ -120,6 +126,7 @@ interface UnitView {
   cargo: THREE.Mesh;
   ring: THREE.Mesh;
   snare: THREE.Mesh;
+  marks: THREE.Group;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -1219,6 +1226,7 @@ export class GameRenderer {
       view.ring.position.y = 0.03 - view.group.position.y;
       view.snare.visible = u.rootTimer > 0;
       view.snare.position.y = 0.04 - view.group.position.y;
+      view.marks.position.y = 0.025 - view.group.position.y;
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1290,13 +1298,19 @@ export class GameRenderer {
     const snare = new THREE.Mesh(SNARE_GEOMETRY, SNARE_MATERIAL);
     snare.visible = false;
     snare.raycast = () => {};
-    group.add(body, bar.group, cargo, ring, snare);
+    const marks = new THREE.Group();
+    (u.modifiers ?? []).forEach((m, k) => {
+      const mark = new THREE.Mesh(MODIFIER_GEOMETRIES[k], MODIFIER_MATERIALS[m]);
+      mark.raycast = () => {};
+      marks.add(mark);
+    });
+    group.add(body, bar.group, cargo, ring, snare, marks);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
       crown.position.y = model.height * 1.3 + 0.12;
       group.add(crown);
     }
-    return { group, body, model, bar, cargo, ring, snare, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    return { group, body, model, bar, cargo, ring, snare, marks, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

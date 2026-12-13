@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { SPELLS } from '../sim/config';
 import { icon } from './icons';
-import type { BuildingKind, Resource, SpellKind, TechId, UnitKind } from '../sim/types';
+import type { BuildingKind, Resource, SpellKind, TechId, UnitKind, WaveModifier } from '../sim/types';
 
 export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare') };
 
@@ -24,6 +24,9 @@ export const WALL_HOTKEY = 'B';
 export const UPGRADE_ICON = icon('upgrade');
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };
+
+/** Matches the rings modified heroes wear on the map. */
+export const MODIFIER_COLORS: Record<WaveModifier, string> = { armored: '#c8d0dc', warded: '#8a7aff', unslowable: '#ffb040', regenerating: '#ff6080', hasted: '#50d8ff' };
 
 export const BUILDING_ICON: Record<BuildingKind, string> = {
   heart: icon('core'),

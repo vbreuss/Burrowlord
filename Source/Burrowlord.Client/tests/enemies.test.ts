@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { mendable } from '../src/sim/ai';
+import { mendable, moveAlongPath } from '../src/sim/ai';
 import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG } from '../src/sim/config';
-import type { Resource } from '../src/sim/types';
+import type { Game } from '../src/sim/game';
+import type { Resource, Unit, UnitKind, WaveModifier } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
 import { HOME, makeGame, RICH, run, runUntil } from './helpers';
 
@@ -482,5 +483,68 @@ describe('champion abilities', () => {
     expect(targetable(), 'the smoke has cleared').toBe(true);
     g.damage(kestrel, 20);
     expect(targetable(), 'only once per life').toBe(true);
+  });
+});
+
+describe('wave modifiers on a hero', () => {
+  const modified = (g: Game, kind: UnitKind, modifiers: WaveModifier[], x = 20) => {
+    const u = g.spawnUnit(kind, g.grid.idx(x, 4));
+    u.modifiers = modifiers;
+    return u;
+  };
+  /** Tiles the unit covers in one second along an open row. */
+  const walk = (g: Game, u: Unit) => {
+    u.x = 8;
+    u.y = 2;
+    u.path = [9, 10, 11, 12, 13, 14, 15, 16].map((x) => g.grid.idx(x, 2));
+    moveAlongPath(g, u, 1);
+    return u.x - 8;
+  };
+
+  it('armored: +3 armour', () => {
+    const g = game();
+    const plain = g.spawnUnit('knight', g.grid.idx(18, 4));
+    const armored = modified(g, 'knight', ['armored']);
+    expect(g.armorOf(armored)).toBe(g.armorOf(plain) + 3);
+    expect(g.mitigate(armored, 20, false)).toBe(20 - 7 - 3);
+  });
+
+  it('warded: at least 0.3 ward, while the Paladin keeps its higher one', () => {
+    const g = game();
+    expect(g.mitigate(modified(g, 'squire', ['warded']), 20, true)).toBeCloseTo(20 * 0.7);
+    expect(g.mitigate(modified(g, 'paladin', ['warded'], 22), 20, true)).toBeCloseTo(10);
+  });
+
+  it('unslowable: ignores slows, but a root still holds it', () => {
+    const g = game();
+    g.addBuilding('tar', 16, 4, true);
+    const plain = g.spawnUnit('squire', g.grid.idx(16, 4));
+    const free = modified(g, 'squire', ['unslowable'], 16);
+    g.step(0.05);
+    expect(plain.slowTimer).toBeGreaterThan(0);
+    expect(free.slowTimer).toBe(0);
+    const fresh = g.spawnUnit('squire', g.grid.idx(4, 2));
+    expect(walk(g, free)).toBeCloseTo(walk(g, fresh));
+    free.rootTimer = 2;
+    expect(walk(g, free)).toBe(0);
+  });
+
+  it('regenerating: heals 1% of max health a second, but not while carrying a shard', () => {
+    const g = game();
+    const u = modified(g, 'squire', ['regenerating']);
+    u.hp = u.maxHp / 2;
+    run(g, 1);
+    expect(u.hp).toBeCloseTo(u.maxHp * 0.51);
+    u.shard = 5;
+    const hp = u.hp;
+    run(g, 1);
+    expect(u.hp).toBe(hp);
+  });
+
+  it('hasted: walks 1.2 times as fast', () => {
+    const g = game();
+    const plain = g.spawnUnit('squire', g.grid.idx(4, 2));
+    const hasted = modified(g, 'squire', ['hasted']);
+    expect(walk(g, hasted)).toBeCloseTo(walk(g, plain) * 1.2);
   });
 });

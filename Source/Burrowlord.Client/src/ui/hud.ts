@@ -4,12 +4,12 @@ import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { icon } from './icons';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
+import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -28,6 +28,10 @@ function formatTime(s: number): string {
 
 function resIcon(r: Resource): string {
   return `<i class="ri" style="color:${RESOURCE_COLORS[r]}">${icon(r)}</i>`;
+}
+
+function modifierChip(m: WaveModifier): string {
+  return `<span class="mod" data-tip="mod:${m}"><i class="ri" style="color:${MODIFIER_COLORS[m]}">${icon(m)}</i> ${t().modifiers[m].name}</span>`;
 }
 
 function formatCost(cost: Cost, have?: Record<Resource, number>): string {
@@ -375,7 +379,7 @@ export class Hud {
       const last = !game.endless && w.sent >= CONFIG.waveCount;
       const timer = marching ? tx.whenCleared : formatTime(left);
       const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
-      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}<span class="timer">${timer}</span>`);
+      setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}<span class="timer">${timer}</span>`);
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${Math.round(100 * Math.min(1, Math.max(0, 1 - left / interval)))}%, #ffffff18 0)`;
       this.updateScout(game, last);
     }
@@ -714,13 +718,15 @@ export class Hud {
     const have = game.resources;
     const tx = t().hud;
     const warn = (text: string) => `<div class="warn">${text}</div>`;
+    if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
       if (id === 'wave' && game.waves) {
         if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>${tx.lastWaveTitle}</b><br>${tx.lastWaveText}`;
         const w = game.waves.next;
         const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""}`).join('');
         const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
-        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
+        const mods = w.modifiers.map((m) => `<br>${icon(m)} <b>${t().modifiers[m].name}</b> · ${t().modifiers[m].text}`).join('');
+        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}${mods}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
       }
       if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
@@ -864,7 +870,8 @@ export class Hud {
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const hint = notable && t().counterHints[notable] ? `<div class="counter">${icon('hint')} ${t().counterHints[notable]}</div>` : '';
     const when = w.sent > 0 && !w.resting(game) ? `<div class="counter">${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}</div>` : '';
-    setHtml(this.el.scoutBody, `${banner}<div class="heroes">${heroes}</div>${hint}${when}`);
+    const mods = next.modifiers.length ? `<div class="mods">${next.modifiers.map(modifierChip).join('')}</div>` : '';
+    setHtml(this.el.scoutBody, `${banner}${mods}<div class="heroes">${heroes}</div>${hint}${when}`);
     setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 
