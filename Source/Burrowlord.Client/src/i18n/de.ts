@@ -605,6 +605,8 @@ export const de: Strings = {
     linkCopied: '✓ Link kopiert',
     restart: 'Diese Karte neu starten',
     quit: 'Spiel beenden',
+    credits: 'Mitwirkende',
+    creditsText: 'Klavier: Salamander Grand Piano von Alexander Holm, lizenziert unter CC BY 3.0.',
     clickAgain: 'Zum Bestätigen erneut klicken',
     walls: 'Wände',
     wallText:

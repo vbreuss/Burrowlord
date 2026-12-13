@@ -4,6 +4,7 @@ import type { ChampionId, GameEffect } from '../sim/types';
 import { arpeggio, BEATS_PER_BAR, Composer, drumBeats, layerGains, midiToFreq, type Bar, type DrumVoice, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
+import { PIANO_SAMPLES, pianoSample } from './piano';
 import { Sfx } from './sfx';
 
 const VOLUME = 0.55;
@@ -14,6 +15,8 @@ const SOFTEST = 0.8;
 const INTENSITY_STEP = 0.2;
 /** Stretches the piano's overtones slightly sharp, as a stiff steel string does; perfectly harmonic partials sound like an organ. */
 const INHARMONICITY = 0.0004;
+/** Gain of a recorded piano note at full velocity, matched by ear to the rest of the mix. */
+const PIANO_LEVEL = 0.35;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -28,6 +31,8 @@ export class Music {
   private wet!: GainNode;
   private noise!: AudioBuffer;
   private droneGain!: GainNode;
+  /** Recorded piano notes by name, filled in as they finish loading; until then the piano is synthesized. */
+  private readonly pianoNotes = new Map<string, AudioBuffer>();
   private nextBarTime = 0;
   /** Seeded per session, so each game gets its own motifs. */
   private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
@@ -56,6 +61,7 @@ export class Music {
     this.wet = ctx.createGain();
     this.wet.connect(reverb).connect(this.musicBus);
     this.noise = this.whiteNoise(0.05);
+    this.loadPiano();
     this.startDrone();
     this.nextBarTime = ctx.currentTime + 0.2;
     window.setInterval(() => this.schedule(), 250);
@@ -261,8 +267,42 @@ export class Music {
     }
   }
 
-  /** Struck-string piano: stretched partials that fade faster the higher they are, so a note starts bright and mellows as it rings, over a short hammer knock. Low notes ring longer, and the damper falls after `length`. */
+  private loadPiano(): void {
+    for (const name of Object.keys(PIANO_SAMPLES)) {
+      fetch(`${import.meta.env.BASE_URL}audio/piano/${name}.mp3`)
+        .then((r) => r.arrayBuffer())
+        .then((data) => this.ctx!.decodeAudioData(data))
+        .then((buffer) => this.pianoNotes.set(name, buffer))
+        // A note that fails to load keeps the synthesized piano, so the music never goes silent.
+        .catch(() => {});
+    }
+  }
+
+  /** A recorded grand piano note, pitched from the nearest sample; softer notes are also darker, as on a real piano. Falls back to synthesis until the samples have loaded. */
   private piano(freq: number, t: number, length: number, velocity: number): void {
+    const { name, rate } = pianoSample(69 + 12 * Math.log2(freq / 440));
+    const buffer = this.pianoNotes.get(name);
+    if (!buffer) return this.synthPiano(freq, t, length, velocity);
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 1200 + 9000 * velocity ** 2;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(PIANO_LEVEL * velocity, t);
+    env.gain.setTargetAtTime(0, t + length, 0.15);
+    source.connect(filter).connect(env).connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.5;
+    env.connect(send).connect(this.wet);
+    source.start(t);
+    source.stop(t + length + 1);
+  }
+
+  /** Struck-string piano: stretched partials that fade faster the higher they are, so a note starts bright and mellows as it rings, over a short hammer knock. Low notes ring longer, and the damper falls after `length`. */
+  private synthPiano(freq: number, t: number, length: number, velocity: number): void {
     const ctx = this.ctx!;
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.09 * velocity, t);

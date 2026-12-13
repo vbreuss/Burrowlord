@@ -2176,6 +2176,19 @@ button {
   border-top: 1px solid var(--stone-border);
 }
 
+#menu .credits {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: 0;
+  font-size: 11px;
+  color: #a8b8a0;
+  cursor: default;
+}
+
+#menu .credits:hover {
+  color: #fff0d8;
+}
+
 #menu .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;
