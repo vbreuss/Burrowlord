@@ -41,6 +41,17 @@ export function tryPlace(game: Game, kind: BuildingKind, tile: number): boolean 
   return game.placeBuilding(kind, r.x0, r.y0) !== null;
 }
 
+export type PlaceResult = 'failed' | 'placed' | 'again';
+
+/** Places a building; with Shift held (`keep`) the placement goes on while another one is affordable, otherwise it ends and says why. */
+export function confirmPlacement(game: Game, kind: BuildingKind, tile: number, keep: boolean): PlaceResult {
+  if (!tryPlace(game, kind, tile)) return 'failed';
+  if (!keep) return 'placed';
+  if (game.canAfford(BUILDINGS[kind].cost)) return 'again';
+  game.log(t().problems.noResources);
+  return 'placed';
+}
+
 export function tryMove(game: Game, b: Building, tile: number): boolean {
   const r = placementRect(game, b.kind, tile);
   return game.moveBuilding(b.id, r.x0, r.y0);
@@ -91,6 +102,36 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .commandable(game.units.map((u) => u.id))
     .filter((u) => u.x >= minX && u.x <= maxX && u.y >= minY && u.y <= maxY)
     .map((u) => u.id);
+}
+
+/** Backquote: every letter is already bound, and the digits open menus, cast spells or recall control groups. */
+export const SELECT_ALL_KEY = 'Backquote';
+export const GROUP_KEYS = ['Digit7', 'Digit8', 'Digit9', 'Digit0'];
+/** Seconds within which a second press on a group key also centres the view on it. */
+export const GROUP_DOUBLE_PRESS = 0.3;
+
+/** Own fighters in the field; held and garrisoned creatures are not in `game.units`. */
+export function fieldFighters(game: Game): number[] {
+  return game.commandable(game.units.map((u) => u.id)).map((u) => u.id);
+}
+
+/** Creatures saved under a key. Only the dead leave a group; one resting in a tower or the hand returns to it once back in the field. */
+export class ControlGroups {
+  private readonly groups = new Map<string, number[]>();
+  private last = { key: '', at: -Infinity };
+
+  assign(key: string, ids: number[]): void {
+    this.groups.set(key, [...ids]);
+  }
+
+  recall(game: Game, key: string, now: number): { ids: number[]; centre: boolean } {
+    const alive = new Set([...game.units, ...game.hand, ...game.buildings.flatMap((b) => b.garrison)].filter((u) => !u.dead).map((u) => u.id));
+    const members = (this.groups.get(key) ?? []).filter((id) => alive.has(id));
+    this.groups.set(key, members);
+    const centre = this.last.key === key && now - this.last.at < GROUP_DOUBLE_PRESS;
+    this.last = { key, at: now };
+    return { ids: game.commandable(members).map((u) => u.id), centre };
+  }
 }
 
 /** Right-click order for the selection: attack a hero, garrison an own tower, otherwise move to and guard the tile; says why when nobody can obey. */
@@ -203,6 +244,12 @@ export function rightClickAction(
   if (state.selected > 0) return 'command';
   if (state.building && trainsFighters(state.building)) return 'rally';
   return 'none';
+}
+
+/** Right-clicking the building itself clears its rally point; anywhere else sets it. */
+export function rallyAt(game: Game, b: Building, tile: number): void {
+  if (game.buildingAt(tile) === b) game.clearRally(b.id);
+  else if (!game.setRally(b.id, tile)) game.log(t().problems.rallySpot);
 }
 
 export function trainsFighters(b: Building): boolean {

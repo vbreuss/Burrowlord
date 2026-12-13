@@ -10,18 +10,23 @@ import {
   applyTool,
   buildingActions,
   commandAt,
+  confirmPlacement,
+  ControlGroups,
   DEMOLISH_CONFIRM,
   demolishKey,
   edgeScroll,
+  fieldFighters,
+  GROUP_KEYS,
   leftReleaseAction,
   placementRect,
+  rallyAt,
   rightClickAction,
   runAction,
   rangeMarks,
+  SELECT_ALL_KEY,
   selectInRect,
   TRAY_SECTIONS,
   tryMove,
-  tryPlace,
   type BuildingAction,
   type Rect,
   type Tool,
@@ -75,6 +80,7 @@ export class Input {
   readonly demolishArm = new TwoStep<number>(DEMOLISH_CONFIRM);
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
   readonly selection = new Set<number>();
+  private groups = new ControlGroups();
   private dragStart = -1;
   /** The last tile the pointer was over during a drag, so releasing it off the map still uses the drag. */
   private dragEnd = -1;
@@ -185,6 +191,31 @@ export class Input {
     this.setTool('dig');
   }
 
+  /** Unlike Esc, a new run also forgets the control groups. */
+  newGame(): void {
+    this.reset();
+    this.groups = new ControlGroups();
+  }
+
+  /** Replaces the creature selection, as a click on a creature does. */
+  private select(ids: number[]): void {
+    this.selection.clear();
+    for (const id of ids) this.selection.add(id);
+    this.selectedBuildingId = -1;
+  }
+
+  /** Ctrl saves the selection under the key; without it the group is selected, and a quick second press also centres the view on it. */
+  private groupKey(code: string, assign: boolean): void {
+    if (assign) return this.groups.assign(code, [...this.selection]);
+    const game = this.getGame();
+    const { ids, centre } = this.groups.recall(game, code, performance.now() / 1000);
+    if (ids.length === 0) return;
+    this.select(ids);
+    if (!centre) return;
+    const units = game.commandable(ids);
+    this.renderer.focus(units.reduce((s, u) => s + u.x, 0) / units.length, units.reduce((s, u) => s + u.y, 0) / units.length);
+  }
+
   update(dt: number): void {
     if (this.menuOpen) return;
     const game = this.getGame();
@@ -258,7 +289,7 @@ export class Input {
         if (game.castSpell(this.spell, target)) this.spell = null;
       } else if (this.placing) {
         const moving = this.moving;
-        if (tile >= 0 && (moving ? tryMove(game, moving, tile) : tryPlace(game, this.placing, tile))) this.setTool('dig');
+        if (tile >= 0 && (moving ? tryMove(game, moving, tile) : confirmPlacement(game, this.placing, tile, e.shiftKey) === 'placed')) this.setTool('dig');
       } else if (this.tool === 'dig' && unit && unit.faction === 'keeper') {
         this.press = { id: unit.id, x: e.clientX, y: e.clientY, carrying: false };
       } else if (tile >= 0) {
@@ -284,7 +315,7 @@ export class Input {
           commandAt(game, [...this.selection], tile, unit ?? building);
           break;
         case 'rally':
-          if (!game.setRally(selected!.id, tile)) game.log(t().problems.rallySpot);
+          rallyAt(game, selected!, tile);
           break;
       }
     }
@@ -341,7 +372,16 @@ export class Input {
       this.keys.add(e.code);
       e.preventDefault();
     }
+    if (GROUP_KEYS.includes(e.code)) {
+      if (e.ctrlKey) e.preventDefault();
+      if (!e.repeat) this.groupKey(e.code, e.ctrlKey);
+      return;
+    }
     if (e.repeat) return;
+    if (e.code === SELECT_ALL_KEY) {
+      this.select(fieldFighters(game));
+      return;
+    }
     if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
     const spell = ['Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
     if (spell >= 0) {

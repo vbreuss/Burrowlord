@@ -57,7 +57,7 @@ const hudActions = {
   newGame: (seed = randomSeed()) => {
     game = createGame(seed);
     renderer.setGame(game);
-    input.reset();
+    input.newGame();
     paused = false;
   },
   toggleMusic: () => {

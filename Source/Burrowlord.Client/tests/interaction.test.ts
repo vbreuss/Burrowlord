@@ -2,8 +2,63 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/sim/config';
 import { RESOURCES, Tile } from '../src/sim/types';
 import { TwoStep } from '../src/ui/confirm';
-import { DEMOLISH_CONFIRM, demolishKey } from '../src/ui/tools';
+import { HOTKEYS, WALL_HOTKEY } from '../src/ui/text';
+import { ControlGroups, DEMOLISH_CONFIRM, demolishKey, fieldFighters, GROUP_KEYS, SELECT_ALL_KEY } from '../src/ui/tools';
 import { HOME, makeGame, RICH, run } from './helpers';
+
+describe('selecting all fighters', () => {
+  it('picks only own fighters in the field', () => {
+    const game = makeGame(HOME, { resources: RICH, heroAI: false });
+    const field = game.spawnUnit('gnasher', game.grid.idx(10, 4));
+    game.spawnUnit('digling', game.grid.idx(10, 6));
+    game.spawnUnit('squire', game.grid.idx(12, 6));
+    const held = game.spawnUnit('gnasher', game.grid.idx(10, 2));
+    game.pickUp(held.id);
+    const tower = game.addBuilding('bonetower', 12, 4, true);
+    const manning = game.spawnUnit('gnasher', game.grid.idx(10, 6));
+    expect(game.enterTower(manning, tower)).toBe(true);
+    expect(fieldFighters(game), 'no Diglings, heroes, held or garrisoned creatures').toEqual([field.id]);
+  });
+
+  it('uses keys that clash with no other binding', () => {
+    const taken = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyR', 'KeyH', 'KeyM', `Key${WALL_HOTKEY}`, 'Space', 'Escape', 'Delete', ...HOTKEYS.map((k) => `Key${k}`)];
+    for (let d = 1; d <= 6; d++) taken.push(`Digit${d}`);
+    expect(taken, 'camera, stances, help, music, menus, spells and slots').not.toContain(SELECT_ALL_KEY);
+    for (const key of GROUP_KEYS) expect(taken).not.toContain(key);
+  });
+});
+
+describe('control groups', () => {
+  const setup = () => {
+    const game = makeGame(HOME, { resources: RICH, heroAI: false });
+    const a = game.spawnUnit('gnasher', game.grid.idx(10, 4));
+    const b = game.spawnUnit('gnasher', game.grid.idx(10, 6));
+    return { game, a, b, groups: new ControlGroups() };
+  };
+
+  it('recalls the assigned creatures, and asks to centre the view on a quick second press', () => {
+    const { game, a, b, groups } = setup();
+    groups.assign('Digit7', [a.id, b.id]);
+    expect(groups.recall(game, 'Digit7', 10)).toEqual({ ids: [a.id, b.id], centre: false });
+    expect(groups.recall(game, 'Digit7', 10.2), 'a second press within 300 ms centres the view').toEqual({ ids: [a.id, b.id], centre: true });
+    expect(groups.recall(game, 'Digit7', 10.6).centre, 'presses 400 ms apart only select').toBe(false);
+    expect(groups.recall(game, 'Digit8', 10.7).ids, 'an unassigned group is empty').toEqual([]);
+    groups.assign('Digit7', [b.id]);
+    expect(groups.recall(game, 'Digit7', 20).ids, 'assigning again replaces the group').toEqual([b.id]);
+  });
+
+  it('drops dead creatures for good but keeps those resting in a tower', () => {
+    const { game, a, b, groups } = setup();
+    groups.assign('Digit9', [a.id, b.id]);
+    game.damage(a, 1e6);
+    run(game, 0.1);
+    const tower = game.addBuilding('bonetower', 12, 2, true);
+    expect(game.enterTower(b, tower)).toBe(true);
+    expect(groups.recall(game, 'Digit9', 10).ids, 'only creatures in the field are selected').toEqual([]);
+    game.releaseGarrison(tower.id);
+    expect(groups.recall(game, 'Digit9', 20).ids, 'the dead one is gone, the one back from the tower returns').toEqual([b.id]);
+  });
+});
 
 describe('demolishing with the keyboard', () => {
   const setup = () => {
