@@ -227,6 +227,9 @@ export interface Shard {
   x: number;
   y: number;
   amount: number;
+  /** Tiles still to cross on the heroes' road home, planned for `pathVersion` of the grid. */
+  path: number[];
+  pathVersion: number;
 }
 
 export interface Shot {

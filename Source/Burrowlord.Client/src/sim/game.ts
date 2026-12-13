@@ -1304,9 +1304,10 @@ export class Game {
     this.log(loot.length > 0 ? t().log.thiefStole(loot) : t().log.thiefEmpty);
   }
 
-/** Dropped shards creep back to the Core, safe once they arrive; any hero not already carrying one snatches it up on the way. */
+/** Dropped shards creep back to the Core along the heroes' road, so heroes keep passing them, and are safe once they arrive; any hero not already carrying one snatches it up on the way. With no road home they drift straight back. */
   private updateShards(dt: number): void {
     const home = this.center(this.heart);
+    const grid = this.grid;
     for (let k = this.shards.length - 1; k >= 0; k--) {
       const s = this.shards[k];
       const thief = this.heroes().find((h) => !h.shard && Math.hypot(h.x - s.x, h.y - s.y) <= CONFIG.shardPickupRange);
@@ -1317,8 +1318,27 @@ export class Game {
         this.log(t().log.shardSnatched(unitName(thief)));
         continue;
       }
+      if (s.pathVersion !== grid.version) {
+        s.pathVersion = grid.version;
+        s.path = findPath(grid, this.tileOf(s), (i) => grid.neighbors4(i).some((n) => grid.occupant[n] === this.heart.id), raidCost(this)) ?? [];
+      }
+      let step = CONFIG.shardReturnSpeed * dt;
+      while (step > 0 && s.path.length > 0) {
+        const dx = grid.x(s.path[0]) - s.x;
+        const dy = grid.y(s.path[0]) - s.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= step) {
+          s.x += dx;
+          s.y += dy;
+          s.path.shift();
+          step -= d;
+        } else {
+          s.x += (dx / d) * step;
+          s.y += (dy / d) * step;
+          step = 0;
+        }
+      }
       const d = Math.hypot(home.x - s.x, home.y - s.y);
-      const step = CONFIG.shardReturnSpeed * dt;
       if (d > 3 + step) {
         s.x += ((home.x - s.x) / d) * step;
         s.y += ((home.y - s.y) / d) * step;
@@ -1351,7 +1371,7 @@ export class Game {
   /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
   private recover(u: Unit): void {
     if (u.shard) {
-      this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard });
+      this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard, path: [], pathVersion: -1 });
       this.log(t().log.shardDropped(unitName(u)));
     }
     for (const r of RESOURCES) {
