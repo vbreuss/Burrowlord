@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BUILDINGS, CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
-import { Effects } from './effects';
+import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
+import { Atmosphere, GRADE_SHADER } from './atmosphere';
+import { Effects, type BurstOptions } from './effects';
 import { buildBuildingModel, buildingStage, buildUnitModel, type BuildingModel, type UnitModel } from './models';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
@@ -16,6 +19,13 @@ const TILE_SIZE = 0.5;
 /** Undoes the board's squeeze on a model, so it keeps its own proportions. */
 const UNSQUEEZE = new THREE.Vector3(1 / TILE_SIZE, 1, 1 / TILE_SIZE);
 const WALL_HEIGHT = 1.4;
+/** Brightness at a wall's foot, rising to full at its top. */
+const WALL_BASE_SHADE = 0.5;
+/** Floor darkening per neighbouring wall, and its cap, as a cheap ambient occlusion. */
+const FLOOR_AO_STEP = 0.06;
+const FLOOR_AO_MAX = 0.35;
+/** Rock walled in on all four sides is dimmed, so the diggable frontier stands out. */
+const BURIED_SHADE = 0.55;
 /** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
 const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
 export const MARK_HEX = 0x3ec5ff;
@@ -125,6 +135,23 @@ const ROAD_HEX = 0xa8702c;
 /** The glowing seam where your territory meets wild floor. */
 const EMBER_HEX = 0xff6a20;
 const DUST_COLOR = 0x8a7060;
+/** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
+const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
+  heart: [0xff4a2a, 8, 0.55],
+  relay: [0xffa040, 4.5, 0.45],
+  magma: [0xff6a20, 4, 0.4],
+  forge: [0xff8a30, 5, 0.3],
+  portal: [0x4a90ff, 7, 0.5],
+};
+const LAVA_POOL = [0xff5a10, 2.6, 0.16] as const;
+const LAVA_EMBER_HEX = 0xffa040;
+const LAVA_EMBER: BurstOptions = { count: 1, speed: 0.15, up: 1.1, size: 0.045, life: 1.8, gravity: 0 };
+/** Seconds between attempts to light an ember, and random tiles tried per attempt within EMBER_RADIUS of the view centre: at most 20 a second. */
+const EMBER_INTERVAL = 0.1;
+const EMBER_TRIES = 2;
+const EMBER_RADIUS = 10;
+/** Embers stop spawning while the shared particle pool is this full, leaving room for combat bursts. */
+const EMBER_MAX_LOAD = 0.6;
 
 interface BuildingView {
   group: THREE.Group;
@@ -145,6 +172,10 @@ function hash(i: number): number {
   let h = Math.imul(i + 1, 374761393);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+function glows(b: Building): boolean {
+  return b.built && !b.ruined && !b.dead && !!LIGHT_POOLS[b.kind];
 }
 
 function createBar(width: number, hero: boolean, y: number): HpBar {
@@ -170,11 +201,18 @@ function updateBar(bar: HpBar, ratio: number, parent: THREE.Object3D, camera: TH
 
 export class GameRenderer {
   readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
-  private readonly renderer = new THREE.WebGLRenderer({ antialias: true });
+  /** The composer's multisampled target does the anti-aliasing; the canvas only receives the finished image. */
+  private readonly renderer = new THREE.WebGLRenderer({ antialias: false });
   private readonly scene = new THREE.Scene();
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
+  private readonly grade = new ShaderPass(GRADE_SHADER);
   private readonly textures: Textures = createTextures();
+  private atmosphere: Atmosphere | null = null;
+  /** Lava tiles next to other ground, where a glow on the floor shows; gathered by the tile rebuild. */
+  private readonly lavaShore: number[] = [];
+  private poolsKey = 0;
+  private emberTimer = 0;
   private readonly raycaster = new THREE.Raycaster();
   private readonly target = new THREE.Vector3();
   private zoom = 1;
@@ -271,11 +309,14 @@ export class GameRenderer {
     this.board.add(this.cursor, this.outline, this.selection, this.rallyMarker);
     this.scene.add(this.dust, this.effects.group);
 
-    this.composer = new EffectComposer(this.renderer);
+    const samples = Math.min(4, this.renderer.capabilities.maxSamples);
+    this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.65, 0.5, 0.82);
     this.composer.addPass(this.bloom);
+    this.composer.addPass(this.grade);
     this.composer.addPass(new OutputPass());
+    if (samples === 0) this.composer.addPass(new FXAAPass());
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -283,6 +324,11 @@ export class GameRenderer {
 
   get canvas(): HTMLCanvasElement {
     return this.renderer.domElement;
+  }
+
+  /** Reddens the screen edge, 0..1; for flashing when the Core is hurt. */
+  set vignetteBoost(value: number) {
+    this.grade.uniforms.vignetteBoost.value = value;
   }
 
   setGame(game: Game): void {
@@ -299,8 +345,15 @@ export class GameRenderer {
     this.buildingViews.clear();
     this.effects.clear();
     this.shaken.clear();
+    if (this.atmosphere) {
+      this.board.remove(this.atmosphere.group);
+      this.atmosphere.dispose();
+    }
+    this.atmosphere = new Atmosphere(game.grid.size);
+    this.board.add(this.atmosphere.group);
     this.buildTileMeshes();
     this.tilesKey = '';
+    this.poolsKey = Number.NaN;
     const c = game.center(game.heart);
     this.focus(c.x, c.y);
   }
@@ -425,6 +478,13 @@ export class GameRenderer {
       this.tilesKey = key;
       this.updateTiles();
     }
+    const poolsKey = this.lightPoolsKey();
+    if (this.poolsKey !== poolsKey) {
+      this.poolsKey = poolsKey;
+      this.updateLightPools();
+    }
+    this.atmosphere!.update(this.elapsed);
+    this.spawnEmbers(dt);
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
     (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.2 + Math.sin(this.elapsed * 3) * 0.06;
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
@@ -462,13 +522,16 @@ export class GameRenderer {
     const n = this.game.grid.size;
     const t = this.textures;
     const box = new THREE.BoxGeometry(1, 1, 1);
+    const ys = box.getAttribute('position');
+    const shade = new Float32Array(ys.count * 3).map((_, k) => WALL_BASE_SHADE + (1 - WALL_BASE_SHADE) * (ys.getY(Math.floor(k / 3)) + 0.5));
+    box.setAttribute('color', new THREE.BufferAttribute(shade, 3));
     const ore = (map: THREE.Texture, glowMap: THREE.Texture, metalness: number) =>
       new THREE.InstancedMesh(
         box,
-        new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, emissive: 0xffffff, emissiveMap: glowMap, emissiveIntensity: 0.9, metalness, roughness: 0.55 }),
+        new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, emissive: 0xffffff, emissiveMap: glowMap, emissiveIntensity: 0.9, metalness, roughness: 0.55, vertexColors: true }),
         n,
       );
-    this.walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: t.rock, bumpMap: t.rock, bumpScale: 2, roughness: 0.95 }), n);
+    this.walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: t.rock, bumpMap: t.rock, bumpScale: 2, roughness: 0.95, vertexColors: true }), n);
     this.goldWalls = ore(t.gold, t.goldGlow, 0.35);
     this.ironWalls = ore(t.iron, t.ironGlow, 0.6);
     this.crystalWalls = ore(t.crystal, t.crystalGlow, 0.2);
@@ -562,6 +625,9 @@ export class GameRenderer {
       this.tileSlot[i] = k;
       counts.set(mesh, k + 1);
     };
+    const solid = (x: number, y: number) => (!g.inBounds(x, y) || !g.isOpen(g.idx(x, y)) ? 1 : 0);
+    const lava = (x: number, y: number) => !g.inBounds(x, y) || g.tiles[g.idx(x, y)] === Tile.Lava;
+    this.lavaShore.length = 0;
     let marks = 0;
     let wallMarks = 0;
     let borders = 0;
@@ -585,6 +651,7 @@ export class GameRenderer {
         }
         this.wallMatrix(i, m);
         c.setHex(TILE_COLORS[t]).multiplyScalar(0.85 + jitter * 0.3);
+        if (solid(x - 1, y) + solid(x + 1, y) + solid(x, y - 1) + solid(x, y + 1) === 4) c.multiplyScalar(BURIED_SHADE);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
         const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron ? this.ironWalls : t === Tile.Crystal ? this.crystalWalls : this.walls;
         place(ore, i);
@@ -593,6 +660,13 @@ export class GameRenderer {
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, sunk, y);
         const yours = this.game.isBuildable(i);
         c.setHex(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours ? TERRITORY_HEX : TILE_COLORS[t]).multiplyScalar(0.9 + jitter * 0.2);
+        if (t === Tile.Lava) {
+          if (!(lava(x - 1, y) && lava(x + 1, y) && lava(x, y - 1) && lava(x, y + 1))) this.lavaShore.push(i);
+        } else {
+          let walls = 0;
+          for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) walls += solid(x + dx, y + dy);
+          c.multiplyScalar(1 - Math.min(FLOOR_AO_MAX, walls * FLOOR_AO_STEP));
+        }
         place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : this.floors, i);
         if (!yours) continue;
         for (const nb of g.neighbors4(i)) {
@@ -617,6 +691,48 @@ export class GameRenderer {
     this.borders.count = borders;
     this.borders.instanceMatrix.needsUpdate = true;
     this.borders.computeBoundingSphere();
+  }
+
+  /** Changes whenever the tiles change or a glowing building appears, moves, lights up or goes out. */
+  private lightPoolsKey(): number {
+    let h = this.game.grid.version;
+    for (const b of this.game.buildings) {
+      if (glows(b)) h = (Math.imul(h, 31) + b.id * 7 + b.x * 131 + b.y) | 0;
+    }
+    return h;
+  }
+
+  private updateLightPools(): void {
+    const a = this.atmosphere!;
+    const g = this.game.grid;
+    a.beginPools();
+    for (const b of this.game.buildings) {
+      if (!glows(b)) continue;
+      const [color, size, intensity] = LIGHT_POOLS[b.kind]!;
+      const c = this.game.center(b);
+      a.addPool(c.x, c.y, size, color, intensity);
+    }
+    for (const i of this.lavaShore) a.addPool(g.x(i), g.y(i), LAVA_POOL[1], LAVA_POOL[0], LAVA_POOL[2]);
+    a.endPools();
+    const portal = this.game.portal;
+    const c = portal ? this.game.center(portal) : { x: 0, y: 0 };
+    a.showSwirl(c.x, 1.45, c.y + 0.06 / TILE_SIZE, 1.9 / TILE_SIZE, 2.5, !!portal && !portal.dead);
+  }
+
+  /** Now and then lights an ember over a lava tile near the view centre. */
+  private spawnEmbers(dt: number): void {
+    this.emberTimer -= dt;
+    if (this.emberTimer > 0) return;
+    this.emberTimer = EMBER_INTERVAL;
+    if (this.effects.load > EMBER_MAX_LOAD) return;
+    const g = this.game.grid;
+    const r = EMBER_RADIUS * this.zoom;
+    for (let k = 0; k < EMBER_TRIES; k++) {
+      const x = Math.round(this.target.x / TILE_SIZE + (Math.random() * 2 - 1) * r);
+      const y = Math.round(this.target.z / TILE_SIZE + (Math.random() * 2 - 1) * r);
+      if (!g.inBounds(x, y) || g.tiles[g.idx(x, y)] !== Tile.Lava) continue;
+      this.effects.burst(x + Math.random() - 0.5, 0, y + Math.random() - 0.5, LAVA_EMBER_HEX, LAVA_EMBER);
+    }
   }
 
   private wallHeight(i: number): number {

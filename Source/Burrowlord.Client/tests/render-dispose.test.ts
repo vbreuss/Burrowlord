@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../src/sim/config';
 import type { Building, BuildingKind, UnitKind } from '../src/sim/types';
+import { Atmosphere } from '../src/render/atmosphere';
 import { buildBuildingModel, buildingStage, buildUnitModel } from '../src/render/models';
 
 function resources(root: THREE.Object3D): Set<THREE.BufferGeometry | THREE.Material> {
@@ -68,6 +69,24 @@ describe('models', () => {
     expect(buildingStage('archive', 1, -1, 2)).toBe(0);
     expect(buildingStage('archive', 1, -1, 4)).toBe(2);
     expect(buildingStage('spikes', 1, -1, 4)).toBe(0);
+  });
+
+  it('free every geometry, material and texture of the floor glow and portal swirl', () => {
+    const atmosphere = new Atmosphere(16);
+    atmosphere.beginPools();
+    atmosphere.addPool(1, 1, 3, 0xff8000, 0.4);
+    atmosphere.endPools();
+    const owned = new Set<THREE.EventDispatcher<{ dispose: object }>>();
+    atmosphere.group.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const material = o.material as THREE.MeshBasicMaterial;
+      owned.add(o.geometry).add(material).add(material.map!);
+    });
+    const freed = new Set<unknown>();
+    for (const r of owned) r.addEventListener('dispose', () => freed.add(r));
+    atmosphere.dispose();
+    expect(owned.size).toBe(6);
+    expect(freed).toEqual(owned);
   });
 
   it('show the bone tower rank ring once upgraded, coloured by branch', () => {
