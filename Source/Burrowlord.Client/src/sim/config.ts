@@ -384,7 +384,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       'venomBolts', 'virulence', 'contagion', 'pitch', 'wildfire', 'inferno', 'stormRods', 'conductors', 'overcharge', 'corrodedSpikes', 'deepRot', 'soulHarvest', 'graveCall',
       'deeperTar', 'resonance', 'quicksand', 'bedrock', 'earthMastery',
     ] },
-  forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2', 'drilledCrews', 'veterans', 'bondedCrews'] },
+  forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2', 'drilledCrews', 'veterans', 'bondedCrews', 'battleLore'] },
   sanctum: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, gold: 60, iron: 40 }, buildTime: 20, era: 2, researches: ['serratedBolts', 'heavyShells', 'skyBarbs', 'boneMastery'] },
   portal: { faction: 'hero', size: 6, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
@@ -574,6 +574,7 @@ export const TECHS: Record<TechId, TechDef> = {
   drilledCrews: { cost: { iron: 120, gold: 100 }, time: 35, era: 2 },
   veterans: { cost: { gold: 180, crystal: 50 }, time: 45, era: 3, requires: 'drilledCrews' },
   bondedCrews: { cost: { souls: 60, gold: 150 }, time: 50, era: 4, requires: 'veterans' },
+  battleLore: { cost: { iron: 100, gold: 120 }, time: 35, era: 2 },
   serratedBolts: { cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
   heavyShells: { cost: { iron: 120, stone: 100 }, time: 35, era: 2, requires: 'serratedBolts' },
   skyBarbs: { cost: { gold: 150, crystal: 50 }, time: 45, era: 3, requires: 'heavyShells' },
@@ -610,6 +611,8 @@ export const TECH_EFFECTS = {
   veterans: { rank: 1 },
   /** Multiplier on every crew perk. */
   bondedCrews: { perkMul: 1.5 },
+  /** Multiplier on all tower XP gained. */
+  battleLore: { xpMul: 1.5 },
   /** Armour the hits of physical towers ignore. */
   serratedBolts: { armor: 2 },
   /** Tiles added to the splash of physical towers. */
@@ -769,6 +772,18 @@ export const CONFIG = {
   crewRankMul: [1, 1.25, 1.5, 2],
   /** Every this many main shots, a Fiend's tower hits harder by its heavy share. */
   fiendEvery: 4,
+  /** Tower XP for rank 1 to 5; a tower ranks at most one above the Core's era, but keeps gaining XP past that. */
+  towerRankXp: [5, 15, 35, 70, 120],
+  /** Share of damage every tower rank adds. */
+  towerRankDamage: 0.08,
+  /** Share of max HP each of the `towerRankHpAt` ranks adds. */
+  towerRankHp: 0.1,
+  towerRankHpAt: [2, 4],
+  /** Tower XP for every second a hero carries one of these statuses from the tower, or stands silenced in its range; several at once count once. */
+  towerStatusXp: 0.05,
+  towerXpStatuses: ['slow', 'root', 'blind', 'grounded', 'mark', 'fear'] as StatusKind[],
+  /** Tower XP every tower that damaged a champion earns when it falls. */
+  championTowerXp: 5,
   /** A Gnasher only patches up its tower while no hero is this close. */
   crewRepairSafeRange: 6,
   upgradeDamageMul: 1.5,

@@ -71,6 +71,18 @@ describe('saving a game', () => {
     expect(copy.portal === null || copy.buildings.includes(copy.portal)).toBe(true);
   });
 
+  it('keeps tower XP and which tower owns a hero’s status', () => {
+    const game = playedGame();
+    const tower = game.buildings.find((b) => b.kind === 'bonetower')!;
+    const hero = game.heroes()[0];
+    tower.xp = 12.5;
+    hero.statuses.slow = { time: 3, stacks: 1, strength: 0.5, immune: 0, source: tower.id };
+    const copy = restoreGame(JSON.parse(JSON.stringify(serializeGame(game))));
+    expect(copy.building(tower.id)!.xp).toBe(12.5);
+    expect(copy.towerRank(copy.building(tower.id)!)).toBe(game.towerRank(tower));
+    expect(copy.units.find((u) => u.id === hero.id)!.statuses.slow!.source).toBe(tower.id);
+  });
+
   it('drops pending render effects, so a restored game does not replay old explosions', () => {
     const game = playedGame();
     game.effects.push({ type: 'harvest', x: 1, y: 1 });

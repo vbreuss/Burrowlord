@@ -9,7 +9,7 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
-import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { immunityIcons, type IconName } from '../ui/icons';
@@ -98,6 +98,8 @@ const IMMUNE_TEXT_EVERY = 1;
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
+const PIP_GEOMETRY = new THREE.CircleGeometry(0.045, 10);
+const PIP_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffd060, depthTest: false });
 /** Hero bars sit in a dark frame, so they stay apart from your own once both turn orange and red. */
 const BAR_FRAME = new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false });
 const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasicMaterial({ color, depthTest: false }));
@@ -255,6 +257,8 @@ interface BuildingView {
   stage: number;
   /** Floats above a tower with a socketed relic. */
   gem?: THREE.Mesh;
+  /** One gold pip per rank the tower has earned, just above its HP bar. */
+  pips?: THREE.Group;
   /** Drawn with its glow dimmed, for lack of power. */
   dark: boolean;
 }
@@ -1273,6 +1277,25 @@ export class GameRenderer {
         view.gem.visible = b.built;
         view.gem.position.set(0, view.model.height + 0.1 + Math.sin(this.elapsed * 3 + b.id) * 0.05, 0);
         view.gem.rotation.y = this.elapsed * 1.5;
+      }
+      const rank = b.built ? this.game.towerRank(b) : 0;
+      if (rank && !view.pips) {
+        view.pips = new THREE.Group();
+        for (let k = 0; k < CONFIG.towerRankXp.length; k++) {
+          const pip = new THREE.Mesh(PIP_GEOMETRY, PIP_MATERIAL);
+          pip.renderOrder = 12;
+          view.pips.add(pip);
+        }
+        view.group.add(view.pips);
+      }
+      if (view.pips) {
+        view.pips.visible = rank > 0;
+        view.pips.children.forEach((pip, k) => {
+          pip.visible = k < rank;
+          pip.position.x = (k - (rank - 1) / 2) * 0.12;
+        });
+        view.pips.position.y = view.model.height + 0.47;
+        view.pips.quaternion.copy(view.group.quaternion).invert().multiply(this.camera.quaternion);
       }
       updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera, b.built || !!b.ruined);
     }

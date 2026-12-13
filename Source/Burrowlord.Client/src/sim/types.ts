@@ -54,6 +54,8 @@ export interface Status {
   /** How hard it bites; higher is always stronger. For slow, the share of speed taken away. */
   strength: number;
   immune: number;
+  /** Id of the keeper tower that last put it on: its fire and poison damage and its hold on the hero earn that tower XP. */
+  source?: number;
 }
 
 export type UnitKind =
@@ -125,6 +127,7 @@ export type TechId =
   | 'drilledCrews'
   | 'veterans'
   | 'bondedCrews'
+  | 'battleLore'
   | 'serratedBolts'
   | 'heavyShells'
   | 'skyBarbs'
@@ -240,6 +243,8 @@ export interface Unit {
   raised?: { damage: number; time: number };
   /** Kills this creature shared in from inside a tower; they raise its rank there. */
   xp?: number;
+  /** Ids of the towers that damaged this champion, each owed `CONFIG.championTowerXp` when it falls. */
+  damagedBy?: Set<number>;
   /** The tower a Shade leapt out of to chase a hero; it goes back inside once the chase is over. */
   sortie?: number;
   /** A relic this Digling is carrying to the Core. */
@@ -304,6 +309,8 @@ export interface Building {
   rootTimer?: number;
   /** Seconds a Burrow has been powered since its last gold payout. */
   payTimer?: number;
+  /** Experience the tower earned fighting from its spot, apart from its crew's; it raises the tower's rank (`Game.towerRank`). */
+  xp?: number;
   dead: boolean;
 }
 
