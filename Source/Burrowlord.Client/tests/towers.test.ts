@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
-import { BUILDINGS, CONFIG, type TowerAttack } from '../src/sim/config';
+import { BUILDINGS, CONFIG, UNIT_STATS, type TowerAttack } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { Tile, type Building, type BuildingKind } from '../src/sim/types';
+import { Tile, type Building, type BuildingKind, type UnitKind } from '../src/sim/types';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, runUntil } from './helpers';
 
@@ -29,6 +29,16 @@ function fire(g: Game, b: Building): void {
   updateTower(g, b, 0);
 }
 
+function man(g: Game, b: Building, ...kinds: UnitKind[]): void {
+  for (const kind of kinds) g.enterTower(g.spawnUnit(kind, g.grid.idx(4, 4)), b);
+}
+
+/** One physical creature's share of a tower shot against this much armor: its own armored hit rate over the tower's firing interval. */
+function crewShare(tower: BuildingKind, kind: UnitKind, armor: number): number {
+  const u = UNIT_STATS[kind];
+  return (Math.max(1, u.damage - armor) / u.cooldown) * BUILDINGS[tower].attack!.cooldown * CONFIG.garrisonDamageShare;
+}
+
 describe('tower roster', () => {
   it('lets magic hexes ignore the armor that blunts bone arrows', () => {
     const g = game();
@@ -40,6 +50,38 @@ describe('tower roster', () => {
     const before = a.hp;
     fire(g, bone);
     expect(before - a.hp).toBeCloseTo(Math.max(1, g.towerDamage(bone) - UNIT_ARMOR_KNIGHT));
+  });
+
+  it('lets armor blunt a Bone Tower crew of Gnashers as it would on foot', () => {
+    const g = game();
+    const bone = g.addBuilding('bonetower', 12, 6, true);
+    man(g, bone, 'gnasher', 'gnasher', 'gnasher');
+    const knight = g.spawnUnit('knight', g.grid.idx(16, 6));
+    fire(g, bone);
+    const shot = Math.max(1, BUILDINGS.bonetower.attack!.damage - UNIT_STATS.knight.armor) + 3 * crewShare('bonetower', 'gnasher', UNIT_STATS.knight.armor);
+    expect(knight.maxHp - knight.hp, 'armor soaks each Gnasher hit, not one big volley').toBeCloseTo(shot);
+  });
+
+  it('keeps a Hex Tower crew of Gnashers physical, so armor soaks their share', () => {
+    const g = game();
+    const hex = g.addBuilding('hextower', 12, 6, true);
+    man(g, hex, 'gnasher', 'gnasher');
+    const knight = g.spawnUnit('knight', g.grid.idx(16, 6));
+    fire(g, hex);
+    const shot = BUILDINGS.hextower.attack!.damage + 2 * crewShare('hextower', 'gnasher', UNIT_STATS.knight.armor);
+    expect(knight.maxHp - knight.hp, 'only the hex itself is magic').toBeCloseTo(shot);
+  });
+
+  it('lets ward soak a Warlock crew share but leaves Bone Tower arrows to armor', () => {
+    const g = game();
+    const bone = g.addBuilding('bonetower', 12, 6, true);
+    man(g, bone, 'warlock');
+    const paladin = g.spawnUnit('paladin', g.grid.idx(16, 6));
+    fire(g, bone);
+    const warlock = UNIT_STATS.warlock;
+    const share = (warlock.damage * (1 - UNIT_STATS.paladin.ward!) / warlock.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;
+    const shot = Math.max(1, BUILDINGS.bonetower.attack!.damage - UNIT_STATS.paladin.armor) + share;
+    expect(paladin.maxHp - paladin.hp, 'the Warlock stays magic inside the tower').toBeCloseTo(shot);
   });
 
   it('only lets anti-air towers shoot flyers', () => {

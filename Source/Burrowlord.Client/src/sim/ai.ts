@@ -343,7 +343,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     slow(u);
   };
   for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
-    g.hit(b, target, g.towerDamage(b, k === 0));
+    g.hit(b, target, k === 0);
     slow(target);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;
