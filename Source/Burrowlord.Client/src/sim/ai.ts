@@ -364,7 +364,7 @@ function silenced(g: Game, u: Unit): boolean {
   return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && g.isPowered(b) && !!g.towerAttack(b)?.silence && g.distanceTo(u, b) <= g.towerRange(b));
 }
 
-/** Fires when a hero stands on the trap, then waits to re-arm. */
+/** Fires when a hero stands on the trap, which gives it away, then waits to re-arm. */
 export function updateTrap(g: Game, b: Building, dt: number): void {
   const trap = BUILDINGS[b.kind].trap!;
   b.cooldown = Math.max(0, b.cooldown - dt);
@@ -380,6 +380,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
     if (trap.damage > 0) g.damage(u, Math.max(1, trap.damage - g.armorOf(u)));
   }
   b.cooldown = trap.rearm;
+  b.revealed = true;
 }
 
 function enterTower(g: Game, u: Unit, dt: number): void {

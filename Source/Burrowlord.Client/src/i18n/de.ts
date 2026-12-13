@@ -111,9 +111,9 @@ export const de: Strings = {
         { name: 'Sturmauge', text: 'Blitze, die durch eine ganze Welle springen.' },
       ],
     },
-    spikes: { name: 'Stachelfalle', text: 'Versteckt. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
-    tar: { name: 'Teergrube', text: 'Versteckt. Helden, die hindurchwaten, sind für ein paar Sekunden stark gebremst.' },
-    vent: { name: 'Feuerschlot', text: 'Versteckt. Bricht in Flammen aus und verbrennt jeden Helden daneben. Spannt sich langsam neu.' },
+    spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
+    tar: { name: 'Teergrube', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, sind für ein paar Sekunden stark gebremst.' },
+    vent: { name: 'Feuerschlot', text: 'Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und verbrennt jeden Helden daneben. Spannt sich langsam neu.' },
   },
   units: {
     digling: { name: 'Gräberling', text: 'Gräbt, baut, erntet, repariert und schleppt. Kann nicht kämpfen.' },

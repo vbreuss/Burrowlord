@@ -520,6 +520,14 @@ function justFired(b: Building, window: number): boolean {
   return !!trap && trap.rearm > 0 && b.cooldown > trap.rearm - window;
 }
 
+/** A red ring on the floor once heroes know where the trap is. */
+function revealMark(root: THREE.Group): (b: Building) => void {
+  const ring = part(geo(THREE.TorusGeometry, 0.46, 0.025, 6, 24), glow(0xff3020), 0, 0.03, 0);
+  ring.rotation.x = Math.PI / 2;
+  root.add(ring);
+  return (b) => (ring.visible = !!b.revealed);
+}
+
 // ---- Ember Core: grows with each era ----
 
 /** The Core itself: pulses faster as it is hurt, with rings turning around it. */
@@ -1775,7 +1783,15 @@ function spikes(root: THREE.Group): BuildingModel {
   const steel = mat(0xc8ccd4, { metalness: 0.9, roughness: 0.25 });
   for (const x of [-0.25, 0, 0.25]) for (const z of [-0.25, 0, 0.25]) set.add(part(geo(THREE.ConeGeometry, 0.05, 0.4, 6), steel, x, 0.2, z));
   root.add(set);
-  return { root, height: 0.5, update: (_t, b) => (set.position.y = justFired(b, 0.6) ? 0 : -0.3) };
+  const mark = revealMark(root);
+  return {
+    root,
+    height: 0.5,
+    update(_t, b) {
+      set.position.y = justFired(b, 0.6) ? 0 : -0.3;
+      mark(b);
+    },
+  };
 }
 
 function tar(root: THREE.Group): BuildingModel {
@@ -1784,7 +1800,15 @@ function tar(root: THREE.Group): BuildingModel {
   root.add(pool);
   const bubbles = [0, 1, 2].map((k) => part(geo(THREE.SphereGeometry, 0.05, 8, 6), mat(0x1a1410, { roughness: 0.1 }), -0.15 + k * 0.15, 0.02, 0.1 - k * 0.1));
   root.add(...bubbles);
-  return { root, height: 0.2, update: (t) => bubbles.forEach((s, k) => s.scale.setScalar(0.4 + ((t * 0.7 + k * 0.33) % 1))) };
+  const mark = revealMark(root);
+  return {
+    root,
+    height: 0.2,
+    update(t, b) {
+      bubbles.forEach((s, k) => s.scale.setScalar(0.4 + ((t * 0.7 + k * 0.33) % 1)));
+      mark(b);
+    },
+  };
 }
 
 function vent(root: THREE.Group): BuildingModel {
@@ -1797,10 +1821,12 @@ function vent(root: THREE.Group): BuildingModel {
   );
   flame.position.y = 0.6;
   root.add(flame);
+  const mark = revealMark(root);
   return {
     root,
     height: 0.2,
     update(t, b) {
+      mark(b);
       flame.visible = justFired(b, 0.8);
       flame.scale.set(1 + Math.sin(t * 30) * 0.1, 1, 1 + Math.cos(t * 27) * 0.1);
     },

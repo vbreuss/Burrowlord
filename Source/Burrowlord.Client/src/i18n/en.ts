@@ -104,9 +104,9 @@ const buildings: Record<BuildingKind, BuildingText> = {
       { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave.' },
     ],
   },
-  spikes: { name: 'Spike Trap', text: 'Hidden. Impales the hero who steps on it, then re-arms.' },
-  tar: { name: 'Tar Pit', text: 'Hidden. Heroes wading through it are badly slowed for a few seconds.' },
-  vent: { name: 'Fire Vent', text: 'Hidden. Bursts into flame, burning every hero next to it. Slow to re-arm.' },
+  spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
+  tar: { name: 'Tar Pit', text: 'Hidden until it goes off, then heroes attack it. Heroes wading through it are badly slowed for a few seconds.' },
+  vent: { name: 'Fire Vent', text: 'Hidden until it goes off, then heroes attack it. Bursts into flame, burning every hero next to it. Slow to re-arm.' },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
