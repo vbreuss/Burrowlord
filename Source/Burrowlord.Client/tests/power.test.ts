@@ -210,6 +210,33 @@ describe('Burrow upgrade', () => {
     expect(g.healPower(justOutside)).toBeCloseTo(up.healMul!);
   });
 
+  it('deepens three times to level 4, one step per era, each adding housing, stronger healing and more gold', () => {
+    const g = hall();
+    g.addBuilding('relay', 24, 6, true);
+    const burrow = g.addBuilding('burrow', 28, 2, true);
+    const ups = BUILDINGS.burrow.upgrades!;
+    const cap = g.popCap();
+    expect(ups.map((u) => u.era)).toEqual([1, 2, 3]);
+    let gold = g.goldIncome();
+    for (const [i, up] of ups.entries()) {
+      if (up.era > 1) {
+        expect(g.queueUpgrade(burrow.id), `step ${i + 1} waits for era ${up.era}`).toBe(false);
+        g.techs.add(`era${up.era}` as 'era2' | 'era3');
+      }
+      expect(g.queueUpgrade(burrow.id)).toBe(true);
+      run(g, up.time + 0.5);
+      expect(burrow.level).toBe(i + 2);
+      expect(g.healRadius(burrow)).toBe(CONFIG.regenRadius + up.healRadius!);
+      expect(g.goldIncome()).toBeGreaterThan(gold);
+      gold = g.goldIncome();
+    }
+    expect(burrow.level).toBe(4);
+    expect(g.burrowGold(burrow)).toBeCloseTo(CONFIG.burrowGold * ups.at(-1)!.goldMul!);
+    expect(g.popCap()).toBe(cap + ups.reduce((s, u) => s + u.pop!, 0));
+    expect(g.nextUpgrade(burrow)).toBeUndefined();
+    expect(g.queueUpgrade(burrow.id)).toBe(false);
+  });
+
   it('houses creatures a bit more cheaply as extra Burrows than as an upgrade', () => {
     const total = (c: Cost) => Object.values(c).reduce((s, v) => s + (v ?? 0), 0);
     const def = BUILDINGS.burrow;

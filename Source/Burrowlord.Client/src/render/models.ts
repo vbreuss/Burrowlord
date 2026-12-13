@@ -809,6 +809,72 @@ function deepBurrow(root: THREE.Group): BuildingModel {
   };
 }
 
+function warren(root: THREE.Group): BuildingModel {
+  base(root, 2, 0x3a2a20);
+  cyl(root, 0, 0, 0.06, 0.16, 0.92, 0.9, stone(0x7a6048), 20);
+  dome(root, -0.12, -0.1, 0.22, 0.78, 0.9, stone(0x5a4030));
+  dome(root, 0.55, -0.45, 0.2, 0.36, 0.42, stone(0x644834));
+  dome(root, -0.6, 0.35, 0.2, 0.3, 0.34, stone(0x644834));
+  for (const x of [-1, 1]) box(root, -0.12 + x * 0.24, 0.6, 0.22, 0.07, 0.44, 0.07, mat(WOOD));
+  box(root, -0.12, 0.6, 0.64, 0.6, 0.07, 0.09, mat(WOOD));
+  box(root, -0.12, 0.61, 0.22, 0.4, 0.42, 0.04, mat(0x050203));
+  box(root, 0.55, -0.12, 0.22, 0.2, 0.2, 0.03, mat(0x050203));
+  cyl(root, 0.35, 0.48, 0.06, 0.12, 0.2, 0.14, goldPile(), 8);
+  cyl(root, 0.2, -0.55, 0.7, 0.6, 0.11, 0.1, stone(0x6a5a50), 8);
+  const smoke = [0, 1, 2].map((k) => haze(root, 0.2, 1.4, -0.55, 0.12 + k * 0.03, 0xa09080, 0.35));
+  for (const [x, z] of [[-0.68, 0.7], [0.7, 0.7]]) {
+    cyl(root, x, z, 0.06, 0.6, 0.03, 0.03, mat(0x3a2a1a), 6);
+    lamp(root, x, 0.7, z, 0.065, 0xff9030);
+  }
+  return {
+    root,
+    height: 1.45,
+    update(t) {
+      smoke.forEach((s, k) => {
+        const rise = (t * 0.25 + k / 3) % 1;
+        s.position.set(0.2 - rise * 0.1, 1.35 + rise * 0.6, -0.55);
+        s.scale.setScalar(0.6 + rise);
+      });
+    },
+  };
+}
+
+function greatWarren(root: THREE.Group): BuildingModel {
+  base(root, 2, 0x2e221a);
+  const wall = stone(0x6a5a50);
+  cyl(root, 0, 0, 0.06, 0.24, 0.95, 0.92, wall, 24);
+  for (const [x, z] of CORNERS) cyl(root, x * 0.78, z * 0.78, 0.06, 0.5, 0.13, 0.11, stone(0x4a4048), 8);
+  dome(root, 0, -0.05, 0.3, 0.8, 1.05, stone(0x5a4030));
+  dome(root, 0, -0.05, 1.05, 0.42, 0.32, stone(0x6a4c36));
+  for (const [x, z, yaw] of [[0, 0.68, 0], [-0.68, 0, -Math.PI / 2], [0.68, 0, Math.PI / 2]]) {
+    const door = new THREE.Group();
+    door.position.set(x, 0, z);
+    door.rotation.y = yaw;
+    root.add(door);
+    for (const side of [-1, 1]) box(door, side * 0.22, 0, 0.3, 0.07, 0.42, 0.07, mat(WOOD));
+    box(door, 0, 0, 0.7, 0.54, 0.07, 0.09, mat(WOOD));
+    box(door, 0, 0.01, 0.3, 0.36, 0.4, 0.04, mat(0x050203));
+  }
+  cyl(root, -0.42, 0.62, 0.3, 0.14, 0.18, 0.12, goldPile(), 8);
+  cyl(root, 0.45, 0.6, 0.3, 0.12, 0.15, 0.1, goldPile(), 8);
+  cyl(root, 0, -0.05, 1.3, 0.35, 0.12, 0.1, stone(0x4a4048), 8);
+  const ember = lamp(root, 0, 1.72, -0.05, 0.1, 0xff7020, 3);
+  const smoke = [0, 1, 2].map((k) => haze(root, 0, 1.9, -0.05, 0.14 + k * 0.03, 0x908070, 0.35));
+  for (const [x, z] of CORNERS) lamp(root, x * 0.78, 0.62, z * 0.78, 0.06, 0xff9030);
+  return {
+    root,
+    height: 1.9,
+    update(t) {
+      ember.scale.setScalar(1 + Math.sin(t * 3) * 0.15);
+      smoke.forEach((s, k) => {
+        const rise = (t * 0.25 + k / 3) % 1;
+        s.position.set(rise * 0.1, 1.8 + rise * 0.7, -0.05);
+        s.scale.setScalar(0.6 + rise);
+      });
+    },
+  };
+}
+
 // ---- Economy buildings: grow with each era ----
 
 function stockpile(root: THREE.Group): BuildingModel {
@@ -2399,7 +2465,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   pitfall: [pitfall],
   relay: [brazierPole, relay, ironBrazier, abyssBeacon],
   heart: [emberCradle, heart, chainedCore, abyssalHeart],
-  burrow: [burrow, deepBurrow],
+  burrow: [burrow, deepBurrow, warren, greatWarren],
   storage: [stockpile, storage, hoardYard, abyssalVault],
   farm: [wildPatch, farm, terracedGrove, canopyGrove],
   quarry: [quarry, quarryYard, cutFace, runeQuarry],

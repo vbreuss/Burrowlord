@@ -67,6 +67,16 @@ describe('burrow gold', () => {
     expect(paid, 'every chunk floats up from the burrow').toEqual(Array(4).fill({ type: 'deliver', ...game.center(burrow), resource: 'gold', amount: chunk }));
   });
 
+  it('pays more gold at each level of the burrow', () => {
+    const minuteAt = (level: number) => {
+      const game = makeGame(BASE, { diglings: 0, resources: { gold: 0 } });
+      game.addBuilding('burrow', 10, 4, true).level = level;
+      run(game, 60.1);
+      return game.resources.gold;
+    };
+    expect([1, 2, 3, 4].map(minuteAt)).toEqual([20, 24, 32, 40]);
+  });
+
   it('an unpowered burrow earns nothing', () => {
     const hall = ['################################', ...Array.from({ length: 5 }, (_, k) => (k === 0 ? '#H' : '#c') + 'c'.repeat(29) + '#'), '################################'];
     const game = makeGame(hall, { diglings: 0, resources: { gold: 0 }, heroAI: false });
