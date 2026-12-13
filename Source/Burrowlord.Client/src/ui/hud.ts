@@ -13,6 +13,7 @@ import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
 import { icon } from './icons';
+import { GestureTracker } from './gestures';
 import { Minimap } from './minimap';
 import { BUILDING_ICON, HINT_PRIORITY, HOTKEYS, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, UNIT_ICON, UPGRADE_ICON, WALL_HOTKEY, WALL_ICON } from './text';
 import { buildingActions, confirmDemolish, MENU_CONFIRM, runAction, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
@@ -27,6 +28,8 @@ const GOALS_LINGER = 6;
 /** Seconds without a job before a Digling counts as idle. */
 const IDLE_AFTER = 3;
 const TOAST_TTL = 8;
+/** How much longer than a long-press a spell button must be held on a touch screen to empower the spell. */
+const EMPOWER_HOLD_MS = 1000;
 
 function formatTime(s: number): string {
   const t = Math.max(0, Math.ceil(s));
@@ -151,6 +154,15 @@ export class Hud {
   private tipSlot: string | null = null;
   /** Holds every element of the HUD, so a language change can drop it and build a new one. */
   private readonly root = document.createElement('div');
+  private readonly touches = new GestureTracker();
+  /** The HUD element with a tooltip that a finger rests on. */
+  private held: HTMLElement | SVGElement | null = null;
+  /** Whether the finger has rested long enough to show the held element's tooltip beside it. */
+  private heldTip = false;
+  /** When a held spell button empowers its spell, or null. */
+  private empowerAt: number | null = null;
+  /** A long-press already did its job, so the click the browser sends on lifting must not also press the button. */
+  private swallowClick = false;
 
   constructor(
     parent: HTMLElement,
@@ -165,11 +177,12 @@ export class Hud {
       toggleSfx: () => void;
       setVolume: (bus: 'music' | 'sfx', volume: number) => void;
       setLanguage: (lang: Language) => void;
+      cycleUiScale: () => void;
     },
   ) {
     const root = this.root;
     const tx = t().hud;
-    root.style.display = 'contents';
+    root.id = 'hud';
     parent.appendChild(root);
     root.insertAdjacentHTML(
       'beforeend',
@@ -222,9 +235,11 @@ export class Hud {
           <div class="goals" data-el="goals"></div>
           <div class="keys" data-el="help">
             ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n            ')}
+            <h5 class="touch">${tx.touchHelpTitle}</h5>
+            ${tx.touchHelp.map(([gesture, what]) => `<b class="touch">${gesture}</b><span class="touch">${what}</span>`).join('\n            ')}
           </div>
         </div>
-        <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn wide" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
+        <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
       <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
@@ -244,7 +259,8 @@ export class Hud {
       b.addEventListener('click', () => this.input.toggleSpell(kind));
       b.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        getGame().empowerSpell(kind);
+        // A held finger also raises a context menu; touch empowers through the longer hold instead.
+        if (!this.held) getGame().empowerSpell(kind);
       });
       this.spellButtons.set(kind, b);
     });
@@ -281,15 +297,43 @@ export class Hud {
     this.el.status.addEventListener('click', (e) => {
       if (!(e.target as Element).closest('.ctl')) this.scoutOpen = !this.scoutOpen;
     });
+    // Touch shows tooltips only on a long-press, so a tap does not flash one.
     root.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;
       const target = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
       this.tip = target?.dataset.tip ?? null;
       this.tipSlot = target?.dataset.slot ?? null;
       this.tipAnchor = target;
     });
     root.addEventListener('pointerout', (e) => {
-      if (!root.contains(e.relatedTarget as Node | null)) this.tip = this.tipSlot = this.tipAnchor = null;
+      if (e.pointerType !== 'touch' && !root.contains(e.relatedTarget as Node | null)) this.tip = this.tipSlot = this.tipAnchor = null;
     });
+    root.addEventListener('pointerdown', (e) => {
+      this.swallowClick = false;
+      if (e.pointerType !== 'touch') return;
+      this.releaseHeld();
+      this.held = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
+      this.touches.down(e.pointerId, e.clientX, e.clientY, performance.now());
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch' && this.touches.move(e.pointerId, e.clientX, e.clientY).some((g) => g.type === 'dragStart')) this.releaseHeld();
+    });
+    for (const type of ['pointerup', 'pointercancel'] as const)
+      window.addEventListener(type, (e) => {
+        if (e.pointerType !== 'touch') return;
+        this.touches.cancel(e.pointerId);
+        this.releaseHeld();
+      });
+    root.addEventListener(
+      'click',
+      (e) => {
+        if (!this.swallowClick) return;
+        this.swallowClick = false;
+        e.stopPropagation();
+        e.preventDefault();
+      },
+      true,
+    );
     this.el.card.addEventListener('click', (e) => this.onCardClick(e));
     this.el.endless.addEventListener('click', () => getGame().continueEndless());
     this.el.retry.addEventListener('click', () => this.actions.newGame(getGame().seed));
@@ -317,6 +361,7 @@ export class Hud {
     this.el.menuSfx.addEventListener('click', () => this.actions.toggleSfx());
     this.el.musicVolume.addEventListener('input', () => this.actions.setVolume('music', Number((this.el.musicVolume as HTMLInputElement).value) / 100));
     this.el.sfxVolume.addEventListener('input', () => this.actions.setVolume('sfx', Number((this.el.sfxVolume as HTMLInputElement).value) / 100));
+    this.el.menuScale.addEventListener('click', () => this.actions.cycleUiScale());
     this.el.menuLanguage.addEventListener('click', () => {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
@@ -399,6 +444,41 @@ export class Hud {
     this.root.remove();
   }
 
+  /** The HUD is scaled as a whole, so screen positions must be divided by this to place things inside it. */
+  private uiScale(): number {
+    return this.root.getBoundingClientRect().width / this.root.clientWidth || 1;
+  }
+
+  private releaseHeld(): void {
+    if (this.heldTip) this.tip = this.tipSlot = this.tipAnchor = null;
+    this.held?.querySelector('.hold')?.setAttribute('d', '');
+    this.held = null;
+    this.heldTip = false;
+    this.empowerAt = null;
+  }
+
+  /** A long-pressed HUD element shows its tooltip beside it, and a spell gem held on past that empowers its spell. */
+  private updateHeld(game: Game): void {
+    const now = performance.now();
+    const held = this.held;
+    if (held && this.touches.tick(now).some((g) => g.type === 'longPress')) {
+      this.heldTip = true;
+      this.swallowClick = true;
+      this.tip = held.dataset.tip ?? null;
+      this.tipSlot = held.dataset.slot ?? null;
+      this.tipAnchor = held;
+      if (held.dataset.spell) this.empowerAt = now + EMPOWER_HOLD_MS;
+    }
+    const kind = held?.dataset.spell as SpellKind | undefined;
+    if (!held || !kind || this.empowerAt === null) return;
+    const left = this.empowerAt - now;
+    const { x, y } = gemCentre(SPELL_KINDS.indexOf(kind), SPELL_KINDS.length);
+    setAttr(held.querySelector('.hold')!, 'd', left > 0 ? sweepPath(x, y, 1 - left / EMPOWER_HOLD_MS) : '');
+    if (left > 0) return;
+    game.empowerSpell(kind);
+    this.empowerAt = null;
+  }
+
   /** Announces each new wave, and the champions leading it, with a banner across the screen. */
   effect(e: GameEffect): void {
     if (e.type !== 'waveStart') return;
@@ -419,6 +499,7 @@ export class Hud {
     this.updateGoals(game);
     this.game = game;
     this.paused = paused;
+    this.updateHeld(game);
     const tx = t().hud;
     const tipCost = this.tipCost();
     const short = tipCost ? missingResources(game.resources, tipCost) : [];
@@ -506,6 +587,7 @@ export class Hud {
     this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
     setHtml(this.el.menuMusic, `${tx.music(!audio.musicMuted)} <kbd>M</kbd>`);
     setHtml(this.el.menuSfx, `${tx.sounds(!audio.sfxMuted)} <kbd>⇧M</kbd>`);
+    setHtml(this.el.menuScale, tx.uiScale(Math.round(100 * this.uiScale())));
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
       const value = String(Math.round(audio[bus] * 100));
@@ -612,16 +694,20 @@ export class Hud {
     if (!html) return;
     const w = el.offsetWidth;
     const h = el.offsetHeight;
+    const s = this.uiScale();
     const anchor = this.tipAnchor?.isConnected ? this.tipAnchor.getBoundingClientRect() : null;
     const p = this.input.pointer;
-    const box = anchor ?? { left: p.x - 12, right: p.x + 12, top: p.y - 12, bottom: p.y + 18, width: 24 };
+    const screen = anchor ?? { left: p.x - 12, right: p.x + 12, top: p.y - 12, bottom: p.y + 18, width: 24 };
+    const box = { left: screen.left / s, top: screen.top / s, bottom: screen.bottom / s, width: screen.width / s };
+    const width = this.root.clientWidth;
+    const height = this.root.clientHeight;
     const below = !!this.tipAnchor?.closest(TOP_BAR);
     const above = box.top - h - TIP_GAP;
     const under = box.bottom + TIP_GAP;
-    const y = below ? (under + h > innerHeight ? above : under) : above < TIP_GAP ? under : above;
+    const y = below ? (under + h > height ? above : under) : above < TIP_GAP ? under : above;
     const x = box.left + box.width / 2 - w / 2;
-    el.style.left = `${Math.round(Math.min(innerWidth - w - TIP_GAP, Math.max(TIP_GAP, x)))}px`;
-    el.style.top = `${Math.round(Math.min(innerHeight - h - TIP_GAP, Math.max(TIP_GAP, y)))}px`;
+    el.style.left = `${Math.round(Math.min(width - w - TIP_GAP, Math.max(TIP_GAP, x)))}px`;
+    el.style.top = `${Math.round(Math.min(height - h - TIP_GAP, Math.max(TIP_GAP, y)))}px`;
   }
 
   private updateToasts(game: Game): void {
@@ -808,10 +894,11 @@ export class Hud {
 
     const c = game.center(b);
     const p = this.renderer.worldToScreen(c.x + b.size / 2, 1.5, c.y);
+    const scale = this.uiScale();
     const w = this.el.card.offsetWidth;
     const h = this.el.card.offsetHeight;
-    this.el.card.style.left = `${Math.min(window.innerWidth - w - 8, Math.max(8, p.x + 30))}px`;
-    this.el.card.style.top = `${Math.min(window.innerHeight - h - 90, Math.max(64, p.y - h / 2))}px`;
+    this.el.card.style.left = `${Math.min(this.root.clientWidth - w - 8, Math.max(8, p.x / scale + 30))}px`;
+    this.el.card.style.top = `${Math.min(this.root.clientHeight - h - 90, Math.max(64, p.y / scale - h / 2))}px`;
   }
 
   private onCardClick(e: MouseEvent): void {

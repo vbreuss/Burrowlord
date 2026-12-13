@@ -5,6 +5,7 @@ import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
 import { TwoStep } from './confirm';
+import { GestureTracker, type Gesture } from './gestures';
 import { HOTKEYS, SPEED_KEY, WALL_HOTKEY } from './text';
 import {
   applyTool,
@@ -38,6 +39,8 @@ const EDGE_MARGIN = 40;
 const HUD_EDGE_MARGIN = 10;
 /** How far the pointer must travel with a creature held down before it counts as carrying rather than clicking. */
 const CARRY_THRESHOLD = 6;
+/** View movement per pixel of a middle-button or two-finger drag. */
+const DRAG_PAN = 0.03;
 
 const PAN_KEYS: Record<string, [number, number]> = {
   KeyW: [0, -1],
@@ -92,6 +95,9 @@ export class Input {
   pointer = { x: 0, y: 0 };
   private pointerInside = false;
   overHud = false;
+  private readonly gestures = new GestureTracker();
+  /** Fills up under a resting finger until the long-press fires. */
+  private readonly pressRing = document.createElement('div');
   /** The pause menu: while it is open the game stands still and only Esc and its buttons work. */
   menuOpen = false;
   /** The card that starts each run: the game waits behind it until the player begins. */
@@ -105,9 +111,16 @@ export class Input {
   ) {
     const canvas = renderer.canvas;
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-    canvas.addEventListener('pointerdown', (e) => this.onDown(e));
-    window.addEventListener('pointermove', (e) => this.onMove(e));
-    window.addEventListener('pointerup', (e) => this.onUp(e));
+    canvas.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') return this.onGestures(this.gestures.down(e.pointerId, e.clientX, e.clientY, performance.now()));
+      if (e.button === 1) e.preventDefault();
+      this.onDown(e.button, e.clientX, e.clientY, e.shiftKey);
+    });
+    window.addEventListener('pointermove', (e) => (e.pointerType === 'touch' ? this.onGestures(this.gestures.move(e.pointerId, e.clientX, e.clientY)) : this.onMove(e)));
+    window.addEventListener('pointerup', (e) => (e.pointerType === 'touch' ? this.onGestures(this.gestures.up(e.pointerId, e.clientX, e.clientY, performance.now())) : this.onUp(e.button, e.shiftKey)));
+    window.addEventListener('pointercancel', (e) => e.pointerType === 'touch' && this.onGestures(this.gestures.cancel(e.pointerId)));
+    this.pressRing.className = 'press-ring';
+    document.body.appendChild(this.pressRing);
     // In fullscreen the browser reports a leave once the cursor hits the screen edge, which is exactly where edge scrolling must keep going.
     document.documentElement.addEventListener('pointerleave', () => {
       if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) this.pointerInside = false;
@@ -244,6 +257,16 @@ export class Input {
   }
 
   update(dt: number): void {
+    const now = performance.now();
+    this.onGestures(this.gestures.tick(now));
+    const press = this.gestures.progress(now);
+    // A quick tap should not flash the ring, so it only shows once the finger has clearly stayed.
+    this.pressRing.style.display = press && press.progress > 0.25 ? 'block' : 'none';
+    if (press) {
+      this.pressRing.style.left = `${press.x}px`;
+      this.pressRing.style.top = `${press.y}px`;
+      this.pressRing.style.setProperty('--p', `${Math.round(press.progress * 100)}%`);
+    }
     if (this.menuOpen || this.introOpen) return;
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
@@ -287,11 +310,62 @@ export class Input {
     this.pointerInside = true;
     this.overHud = e.target !== this.renderer.canvas;
     if (this.middleDrag) {
-      this.renderer.pan(-(e.clientX - this.middleDrag.x) * 0.03, -(e.clientY - this.middleDrag.y) * 0.03);
+      this.renderer.pan(-(e.clientX - this.middleDrag.x) * DRAG_PAN, -(e.clientY - this.middleDrag.y) * DRAG_PAN);
       this.middleDrag = { x: e.clientX, y: e.clientY };
     }
+    this.checkCarry(e.clientX, e.clientY);
+  }
+
+  /** Touch maps onto the mouse handlers: one finger acts as the left button, a long-press as the right. */
+  private onGestures(gestures: Gesture[]): void {
+    for (const g of gestures) {
+      switch (g.type) {
+        case 'tap':
+          this.touchAt(g.x, g.y);
+          this.onDown(0, g.x, g.y);
+          this.onUp(0, false);
+          break;
+        case 'dragStart':
+          this.touchAt(g.x, g.y);
+          this.onDown(0, g.x, g.y);
+          break;
+        case 'dragMove':
+          this.touchAt(g.x, g.y);
+          this.checkCarry(g.x, g.y);
+          break;
+        case 'dragEnd':
+          this.touchAt(g.x, g.y);
+          this.onUp(0, false);
+          break;
+        case 'longPress':
+          this.touchAt(g.x, g.y);
+          this.onDown(2, g.x, g.y);
+          break;
+        case 'cancel':
+          this.dragStart = -1;
+          this.press = null;
+          break;
+        case 'pan':
+          this.renderer.pan(-g.dx * DRAG_PAN, -g.dy * DRAG_PAN);
+          break;
+        case 'pinch':
+          this.renderer.zoomBy(1 / g.scale);
+          break;
+      }
+    }
+  }
+
+  /** Points at where a finger is without counting it as inside the window, which would start edge scrolling. */
+  private touchAt(x: number, y: number): void {
+    this.pointer = { x, y };
+    this.pointerInside = false;
+    this.hover = this.renderer.pick(x, y);
+    if (this.dragStart >= 0 && this.hover.tile >= 0) this.dragEnd = this.hover.tile;
+  }
+
+  private checkCarry(x: number, y: number): void {
     const press = this.press;
-    if (press && !press.carrying && Math.hypot(e.clientX - press.x, e.clientY - press.y) > CARRY_THRESHOLD) {
+    if (press && !press.carrying && Math.hypot(x - press.x, y - press.y) > CARRY_THRESHOLD) {
       const game = this.getGame();
       if (game.pickUp(press.id)) press.carrying = true;
       else {
@@ -301,31 +375,30 @@ export class Input {
     }
   }
 
-  private onDown(e: PointerEvent): void {
+  private onDown(button: number, x: number, y: number, shiftKey = false): void {
     const game = this.getGame();
     if (this.menuOpen || this.introOpen || game.status !== 'playing') return;
-    this.pointer = { x: e.clientX, y: e.clientY };
-    this.hover = this.renderer.pick(e.clientX, e.clientY);
+    this.pointer = { x, y };
+    this.hover = this.renderer.pick(x, y);
     const { tile, unit, building } = this.hover;
-    if (e.button === 1) {
-      this.middleDrag = { x: e.clientX, y: e.clientY };
-      e.preventDefault();
-    } else if (e.button === 0) {
+    if (button === 1) {
+      this.middleDrag = { x, y };
+    } else if (button === 0) {
       if (this.spell) {
         const target = this.spell === 'bolt' ? (unit?.id ?? -1) : tile;
         if (game.castSpell(this.spell, target)) this.spell = null;
       } else if (this.placing) {
         const moving = this.moving;
-        if (tile >= 0 && (moving ? tryMove(game, moving, tile) : confirmPlacement(game, this.placing, tile, e.shiftKey) === 'placed')) this.setTool('dig');
+        if (tile >= 0 && (moving ? tryMove(game, moving, tile) : confirmPlacement(game, this.placing, tile, shiftKey) === 'placed')) this.setTool('dig');
       } else if (this.tool === 'dig' && unit && unit.faction === 'keeper') {
-        this.press = { id: unit.id, x: e.clientX, y: e.clientY, carrying: false };
+        this.press = { id: unit.id, x, y, carrying: false };
       } else if (tile >= 0) {
         this.dragStart = tile;
         this.dragEnd = tile;
       }
-    } else if (e.button === 2 && this.spell) {
+    } else if (button === 2 && this.spell) {
       this.spell = null;
-    } else if (e.button === 2) {
+    } else if (button === 2) {
       const selected = this.selectedBuilding;
       const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
       switch (rightClickAction(game, state)) {
@@ -348,9 +421,9 @@ export class Input {
     }
   }
 
-  private onUp(e: PointerEvent): void {
-    if (e.button === 1) this.middleDrag = null;
-    if (e.button !== 0) return;
+  private onUp(button: number, shiftKey: boolean): void {
+    if (button === 1) this.middleDrag = null;
+    if (button !== 0) return;
     const game = this.getGame();
     const press = this.press;
     this.press = null;
@@ -358,7 +431,7 @@ export class Input {
       if (press.carrying) {
         if (!game.drop(this.hover.tile)) game.log(t().problems.dropFloorHint);
       } else if (game.commandable([press.id]).length > 0) {
-        if (!e.shiftKey) this.selection.clear();
+        if (!shiftKey) this.selection.clear();
         this.selection.add(press.id);
         this.selectedBuildingId = -1;
       }
@@ -373,7 +446,7 @@ export class Input {
         this.selection.clear();
         break;
       case 'selectUnits':
-        if (!e.shiftKey) this.selection.clear();
+        if (!shiftKey) this.selection.clear();
         for (const id of selectInRect(game, rect)) this.selection.add(id);
         this.selectedBuildingId = -1;
         break;

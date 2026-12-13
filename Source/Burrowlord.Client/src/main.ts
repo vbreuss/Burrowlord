@@ -6,6 +6,7 @@ import { GameRenderer } from './render/renderer';
 import { Game } from './sim/game';
 import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
+import { initialScale, nextScale, UI_SCALE_KEY } from './ui/scale';
 
 const root = document.getElementById('app')!;
 const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
@@ -21,6 +22,12 @@ function applyLanguage(lang: Language): void {
 
 const storedLanguage = localStorage.getItem(LANGUAGE_KEY);
 if (isLanguage(storedLanguage)) applyLanguage(storedLanguage);
+
+let uiScale = initialScale(localStorage.getItem(UI_SCALE_KEY), matchMedia('(pointer: coarse)').matches);
+const applyUiScale = () => document.documentElement.style.setProperty('--ui-scale', String(uiScale));
+applyUiScale();
+// A long-press on a touch screen raises the context menu anywhere in the game, not only on the map.
+document.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /** Puts the seed into the address bar, so the URL is always a link to the map being played. */
 function createGame(seed: number): Game {
@@ -80,6 +87,11 @@ const hudActions = {
     localStorage.setItem(LANGUAGE_KEY, lang);
     hud.dispose();
     hud = new Hud(root, input, renderer, () => game, hudActions);
+  },
+  cycleUiScale: () => {
+    uiScale = nextScale(uiScale);
+    localStorage.setItem(UI_SCALE_KEY, String(uiScale));
+    applyUiScale();
   },
 };
 let hud = new Hud(root, input, renderer, () => game, hudActions);

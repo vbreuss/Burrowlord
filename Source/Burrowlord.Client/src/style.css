@@ -27,6 +27,10 @@ body {
   color: #ecdcc4;
   font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
   user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: pan-x pan-y;
 }
 
 #app {
@@ -36,6 +40,50 @@ body {
 
 #app canvas {
   display: block;
+  touch-action: none;
+}
+
+#hud {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: calc(100% / var(--ui-scale, 1));
+  height: calc(100% / var(--ui-scale, 1));
+  transform: scale(var(--ui-scale, 1));
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+#hud > * {
+  pointer-events: auto;
+}
+
+@media not all and (pointer: coarse) {
+  #side .touch {
+    display: none;
+  }
+}
+
+/* Too short for the menu above the hub (768 px at 125% UI scale leaves 614), so it opens beside it. */
+@media (max-height: 820px) {
+  #hud #menu {
+    right: 352px;
+    bottom: 0;
+  }
+}
+
+.press-ring {
+  position: fixed;
+  z-index: 10;
+  display: none;
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-radius: 50%;
+  background: conic-gradient(#ffd890 var(--p, 0%), #ffffff30 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 5px), #000 calc(100% - 5px));
+  pointer-events: none;
 }
 
 .leather {
@@ -1191,6 +1239,13 @@ button {
   pointer-events: none;
 }
 
+/* Fills while a finger holds a spell gem towards empowering it. */
+.gem .hold {
+  fill: var(--mana);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
 .gem .cdt {
   font: 11px Georgia, serif;
   fill: #fff;
@@ -1321,7 +1376,7 @@ button {
   right: 282px;
   bottom: 112px;
   width: 420px;
-  max-height: calc(100vh - 200px);
+  max-height: calc(100vh / var(--ui-scale, 1) - 200px);
   overflow-y: auto;
   box-sizing: border-box;
   scrollbar-color: var(--bone-rim) transparent;
@@ -1414,6 +1469,16 @@ button {
   font-weight: normal;
   text-align: right;
   color: #ffcf98;
+}
+
+#side .keys > h5 {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+  font-size: 11px;
+  font-weight: normal;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #a8b8a0;
 }
 
 #menu {
