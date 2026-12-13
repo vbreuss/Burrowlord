@@ -3,7 +3,7 @@ import { MARK_HEX, SOULFIRE_HEX } from '../render/renderer';
 import { t } from '../i18n';
 import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
-import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
+import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
 import { TwoStep } from './confirm';
 import { GestureTracker, type Gesture } from './gestures';
 import { HOTKEYS, SPEED_KEY, WALL_HOTKEY } from './text';
@@ -19,6 +19,7 @@ import {
   fieldFighters,
   GROUP_KEYS,
   leftReleaseAction,
+  ofKind,
   placementRect,
   rallyAt,
   rightClickAction,
@@ -242,6 +243,14 @@ export class Input {
     this.selection.clear();
     for (const id of ids) this.selection.add(id);
     this.selectedBuildingId = -1;
+  }
+
+  selectKind(kind: UnitKind): void {
+    this.select(ofKind(this.getGame(), [...this.selection], kind));
+  }
+
+  get groupKeys(): string[] {
+    return this.groups.keys();
   }
 
   /** Ctrl saves the selection under the key; without it the group is selected, and a quick second press also centres the view on it. */

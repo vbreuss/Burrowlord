@@ -405,22 +405,79 @@ kbd {
   pointer-events: none;
 }
 
-.toast {
-  padding: 5px 14px;
-  border-radius: 16px;
+#toasts .toast {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px 4px 6px;
+  border-radius: 15px;
   font-size: 13px;
+  color: var(--text);
   white-space: nowrap;
 }
 
-.toast.critical {
-  border-color: #ff4a3a;
-  box-shadow: inset 0 0 12px #ff4a3a44, 0 0 12px #ff4a3a88;
-  color: #ffd2c8;
+#toasts .toast.critical {
+  box-shadow: inset 0 0 14px #ff3a2a22, 0 0 0 1px var(--ember-ring), 0 0 16px var(--ember-halo), 0 10px 30px #000d;
 }
 
 .toast.at {
   pointer-events: auto;
   cursor: pointer;
+}
+
+.toast .lv {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: bold;
+  color: var(--bone-rim-hi);
+  background: var(--bone-edge);
+  box-shadow: 0 0 0 1px var(--bone-rim);
+}
+
+.toast .lv::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.toast.critical .lv {
+  color: var(--ember);
+  box-shadow: 0 0 0 1px var(--ember);
+}
+
+.toast.critical .lv::after {
+  content: '!';
+  width: auto;
+  height: auto;
+  background: none;
+}
+
+.toast .go {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--ember);
+}
+
+.toast .life {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: -1px;
+  height: 1px;
+  background: var(--bone-rim);
+  opacity: 0.6;
+  transform: scaleX(var(--life, 1));
+  transform-origin: left;
 }
 
 #wave-banner {
@@ -472,11 +529,8 @@ kbd {
 }
 
 .toast .n {
-  margin-left: 8px;
-  padding: 0 6px;
-  border-radius: 8px;
-  background: #ffffff22;
   font-size: 11px;
+  color: var(--text-dim);
 }
 
 /* ---- bottom ---- */
@@ -484,7 +538,7 @@ kbd {
 .sep {
   width: 1px;
   height: 34px;
-  background: #8a6a4066;
+  background: linear-gradient(transparent, #4a4a40, transparent);
   margin: 0 3px;
 }
 
@@ -615,17 +669,119 @@ button {
   box-shadow: 0 0 0 2px var(--bone-edge);
 }
 
+/* The spacers centre the bar on screen while it fits; the right one never gets narrower than the hub, so a wide bar moves left instead of under it. */
 #stack {
   position: absolute;
+  left: 10px;
+  right: 10px;
   bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
+  display: none;
+  pointer-events: none;
+}
+
+#stack::before,
+#stack::after {
+  content: '';
+  flex: 1 1 0;
+}
+
+#stack::after {
+  min-width: 352px;
+}
+
+#stack .bar {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 6px;
-  width: max-content;
-  max-width: calc(100% - 20px);
+  min-width: 0;
+  padding: 6px 10px 6px 6px;
+  border-radius: 24px;
+  font-size: 13px;
+  color: var(--text);
+  pointer-events: auto;
+}
+
+#selection,
+#hand {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+#stack .groups {
+  display: flex;
+  gap: 3px;
+}
+
+#stack .groups:empty {
+  display: none;
+}
+
+#stack .groups b {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  font-size: 9px;
+  font-weight: normal;
+  color: var(--text-dim);
+  background: var(--bone-edge);
+  box-shadow: 0 0 0 0.8px var(--bone-rim);
+}
+
+#stack .kinds {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#stack .txt {
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  white-space: nowrap;
+}
+
+#stack .more {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+#stack .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+#stack .btn kbd {
+  margin-left: 2px;
+}
+
+#stack .btn.on {
+  color: #e8fff4;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+}
+
+#stack .btn.some {
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #7af0c055;
+}
+
+/* Narrow enough to stay centred clear of the hub, so a long hint truncates instead of moving the bar. */
+#hand {
+  max-width: max(240px, calc(100vw / var(--ui-scale, 1) - 740px));
+}
+
+#hand .hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 .bcard {
@@ -688,14 +844,6 @@ button {
   color: #ff9a8a;
 }
 
-#selection {
-  display: none;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  font-size: 13px;
-}
-
 .btn {
   padding: 8px 18px;
   font-size: 15px;
@@ -746,19 +894,8 @@ button {
   vertical-align: 1px;
 }
 
-#selection .btn,
 #card .btn {
   padding: 4px 10px;
-  font-size: 13px;
-}
-
-#selection .btn kbd {
-  margin: 0 5px 0 0;
-}
-
-#hand {
-  display: none;
-  padding: 5px 12px;
   font-size: 13px;
 }
 
@@ -1842,5 +1979,13 @@ button {
   #hub {
     transform: scale(1.15);
     transform-origin: right bottom;
+  }
+
+  #stack::after {
+    min-width: 403px;
+  }
+
+  #hand {
+    max-width: max(240px, calc(100vw / var(--ui-scale, 1) - 842px));
   }
 }

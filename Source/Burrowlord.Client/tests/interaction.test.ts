@@ -3,7 +3,7 @@ import { CONFIG } from '../src/sim/config';
 import { RESOURCES, Tile } from '../src/sim/types';
 import { TwoStep } from '../src/ui/confirm';
 import { HOTKEYS, WALL_HOTKEY } from '../src/ui/text';
-import { ControlGroups, DEMOLISH_CONFIRM, demolishKey, fieldFighters, GROUP_KEYS, SELECT_ALL_KEY } from '../src/ui/tools';
+import { ControlGroups, DEMOLISH_CONFIRM, demolishKey, fieldFighters, GROUP_KEYS, ofKind, SELECT_ALL_KEY, selectionKinds } from '../src/ui/tools';
 import { HOME, makeGame, RICH, run } from './helpers';
 
 describe('selecting all fighters', () => {
@@ -57,6 +57,39 @@ describe('control groups', () => {
     expect(groups.recall(game, 'Digit9', 10).ids, 'only creatures in the field are selected').toEqual([]);
     game.releaseGarrison(tower.id);
     expect(groups.recall(game, 'Digit9', 20).ids, 'the dead one is gone, the one back from the tower returns').toEqual([b.id]);
+  });
+
+  it('lists the keys that hold creatures, in key order', () => {
+    const { a, b, groups } = setup();
+    expect(groups.keys(), 'no group yet').toEqual([]);
+    groups.assign('Digit9', [a.id]);
+    groups.assign('Digit7', [b.id]);
+    groups.assign('Digit8', []);
+    expect(groups.keys(), 'an empty assignment is no group').toEqual(['Digit7', 'Digit9']);
+  });
+});
+
+describe('selection by kind', () => {
+  const setup = () => {
+    const game = makeGame(HOME, { resources: RICH, heroAI: false });
+    const g1 = game.spawnUnit('gnasher', game.grid.idx(10, 4));
+    const s = game.spawnUnit('shade', game.grid.idx(10, 6));
+    const g2 = game.spawnUnit('gnasher', game.grid.idx(12, 6));
+    const d = game.spawnUnit('digling', game.grid.idx(12, 4));
+    return { game, ids: [s.id, g1.id, d.id, g2.id], g1, g2 };
+  };
+
+  it('counts each commandable kind, largest first', () => {
+    const { game, ids } = setup();
+    expect(selectionKinds(game, ids), 'Diglings take no orders').toEqual([
+      { kind: 'gnasher', count: 2 },
+      { kind: 'shade', count: 1 },
+    ]);
+  });
+
+  it('narrows the selection to one kind', () => {
+    const { game, ids, g1, g2 } = setup();
+    expect(ofKind(game, ids, 'gnasher')).toEqual([g1.id, g2.id]);
   });
 });
 
