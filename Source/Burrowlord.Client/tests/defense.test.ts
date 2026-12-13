@@ -258,12 +258,35 @@ describe('traps', () => {
     expect(hero.slowTimer).toBeGreaterThan(0);
     const walk = (slowed: boolean) => {
       const u = g.spawnUnit('squire', g.grid.idx(8, 2));
-      u.slowTimer = slowed ? 3 : 0;
+      if (slowed) Object.assign(u, { slowMul: hero.slowMul, slowTimer: hero.slowTimer });
       u.path = [9, 10, 11, 12, 13, 14, 15, 16].map((x) => g.grid.idx(x, 2));
       moveAlongPath(g, u, 1);
       return u.x - 8;
     };
-    expect(walk(true)).toBeCloseTo(walk(false) * CONFIG.tarSlowMul);
+    expect(walk(true)).toBeCloseTo(walk(false) * BUILDINGS.tar.trap!.slowMul!);
+  });
+
+  it('applies only the strongest slow, falling back to the Gloom Totem once the tar wears off', () => {
+    const g = game();
+    g.addBuilding('totem', 12, 4, true);
+    g.addBuilding('tar', 16, 4, true);
+    const hero = g.spawnUnit('squire', g.grid.idx(16, 4));
+    const walk = (slowMul: number, slowTimer: number) => {
+      const u = g.spawnUnit('squire', g.grid.idx(8, 2));
+      Object.assign(u, { slowMul, slowTimer });
+      u.path = [9, 10, 11, 12, 13, 14, 15, 16].map((x) => g.grid.idx(x, 2));
+      moveAlongPath(g, u, 1);
+      u.dead = true;
+      return u.x - 8;
+    };
+    const free = walk(1, 0);
+    g.step(1.5);
+    expect(walk(hero.slowMul, hero.slowTimer)).toBeCloseTo(free * BUILDINGS.tar.trap!.slowMul!);
+    hero.x = 13;
+    hero.y = 4;
+    for (let k = 0; k < 100; k++) g.step(0.05);
+    expect(g.tileOf(hero)).toBe(g.grid.idx(13, 4));
+    expect(walk(hero.slowMul, hero.slowTimer)).toBeCloseTo(free * BUILDINGS.totem.attack!.slowMul!);
   });
 
   it('fire vents burn every hero close to the vent', () => {

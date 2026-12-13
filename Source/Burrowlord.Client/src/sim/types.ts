@@ -122,8 +122,10 @@ export interface Unit {
   thinkTimer: number;
   cargo: Record<Resource, number>;
   slapTimer: number;
-  /** Seconds left of being slowed by a Tar Pit. */
+  /** Seconds left of being slowed. */
   slowTimer: number;
+  /** Speed multiplier of the current slow. */
+  slowMul: number;
   digProgress: number;
   stance: Stance;
   /** Tile a guarding unit holds, or -1. */
