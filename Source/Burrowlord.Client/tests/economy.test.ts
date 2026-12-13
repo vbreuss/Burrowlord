@@ -24,31 +24,19 @@ describe('stone quarries', () => {
 });
 
 describe('stone storage', () => {
-  it('the Core holds a capped amount of stone and every storage pit adds more', () => {
-    const game = makeGame(BASE, { diglings: 0 });
-    expect(game.stoneCap()).toBe(CONFIG.stoneCap);
-    game.addBuilding('storage', 12, 4, true);
-    expect(game.stoneCap()).toBe(CONFIG.stoneCap + CONFIG.stonePerPit);
-  });
-
-  it('stone delivered beyond the cap is lost, and the player is told once', () => {
-    const game = makeGame(BASE, { diglings: 1, resources: { stone: CONFIG.stoneCap - 5 } });
+  it('keeps every bit of stone delivered, however much there already is, without any Storage Pit', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { stone: 2000 } });
     const [u] = game.units;
     u.cargo.stone = 20;
     game.deliver(u);
-    u.cargo.stone = 20;
-    game.deliver(u);
-    expect(game.resources.stone, 'the excess spills away').toBe(CONFIG.stoneCap);
+    expect(game.resources.stone, 'stone has no storage limit').toBe(2020);
     expect(u.cargo.stone).toBe(0);
-    expect(game.messages.filter((m) => m.text.includes('Stone storage is full')), 'the warning is throttled').toHaveLength(1);
   });
 
-  it('diglings leave the quarry alone while stone is full', () => {
-    const game = makeGame(BASE, { diglings: 1, resources: { stone: CONFIG.stoneCap } });
+  it('diglings keep working a quarry however much stone is stored', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { stone: 2000 } });
     game.addBuilding('quarry', 12, 4, true);
-    run(game, 20);
-    expect(game.units[0].activity, 'quarrying into a full store would only waste the stone').not.toBe('farm');
-    expect(game.resources.stone).toBe(CONFIG.stoneCap);
+    expect(runUntil(game, () => game.resources.stone > 2000, 60), 'a large stockpile must not stop quarrying').not.toBeNull();
   });
 });
 

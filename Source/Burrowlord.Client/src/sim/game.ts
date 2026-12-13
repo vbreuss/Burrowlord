@@ -147,7 +147,6 @@ export class Game {
   abandoned = false;
   private nextId = 1;
   private upkeepDebt = 0;
-  private stoneFullAt = -Infinity;
   private rebuildWarnedAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
@@ -1434,22 +1433,9 @@ export class Game {
     return { resource: 'stone', amount: CONFIG.digYield.rock };
   }
 
-  /** Stone you can hold: the Core's store plus every finished, powered Storage Pit. */
-  stoneCap(): number {
-    const pits = this.buildings.filter((b) => b.kind === 'storage' && b.built && !b.dead && this.isPowered(b)).length;
-    return CONFIG.stoneCap + pits * CONFIG.stonePerPit;
-  }
-
   deliver(u: Unit): void {
     for (const r of RESOURCES) {
-      let amount = u.cargo[r];
-      if (r === 'stone' && amount > 0) {
-        amount = Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone));
-        if (amount < u.cargo[r] && this.time - this.stoneFullAt > 20) {
-          this.stoneFullAt = this.time;
-          this.log(t().log.stoneFull);
-        }
-      }
+      const amount = u.cargo[r];
       if (amount > 0) this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount });
       this.earn(r, amount);
       u.cargo[r] = 0;
@@ -1932,9 +1918,8 @@ export class Game {
     const goal = OBJECTIVES[this.objective];
     if (!goal || !goal.done(this)) return;
     const { resource, amount } = goal.reward;
-    const paid = resource === 'stone' ? Math.max(0, Math.min(amount, this.stoneCap() - this.resources.stone)) : amount;
-    this.earn(resource, paid);
-    this.log(t().log.goalReached(t().objectives[goal.id], t().resourceAmount(paid, resource)));
+    this.earn(resource, amount);
+    this.log(t().log.goalReached(t().objectives[goal.id], t().resourceAmount(amount, resource)));
     this.objective++;
     if (this.objective === OBJECTIVES.length) this.log(t().log.goalsDone);
   }
