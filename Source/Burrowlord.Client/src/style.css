@@ -136,8 +136,7 @@ kbd {
 }
 
 .pill .i,
-.bcard .ic .i,
-#card h3 .i {
+.bcard .ic .i {
   color: #ffd890;
 }
 
@@ -536,6 +535,86 @@ button {
   font-size: 16px;
 }
 
+.round.tiny {
+  width: 26px;
+  height: 26px;
+  font-size: 13px;
+}
+
+/* An empty seat: a dashed outline where a creature can go. */
+.round.seat {
+  background: none;
+  box-shadow: none;
+  border: 1px dashed #4a4a40;
+  cursor: help;
+}
+
+.round.seat.warn {
+  border-color: var(--amber-ring);
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 10px var(--amber-halo);
+  }
+}
+
+.round .sweep {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.round .sweep path {
+  fill: #000;
+  opacity: 0.55;
+}
+
+.round .arc {
+  position: absolute;
+  inset: -4px;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  pointer-events: none;
+}
+
+.round .arc circle {
+  fill: none;
+  stroke: var(--bone-rim-hi);
+  stroke-width: 1.5;
+}
+
+.round .arc.soul circle {
+  stroke: var(--soul);
+}
+
+.round .arc.amber circle {
+  stroke: var(--amber);
+}
+
+.round .arc.ember circle {
+  stroke: var(--ember);
+}
+
+.round .badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  color: #111;
+  background: var(--bone-rim-hi);
+  box-shadow: 0 0 0 2px var(--bone-edge);
+}
+
 #stack {
   position: absolute;
   bottom: 12px;
@@ -688,100 +767,226 @@ button {
 #card {
   position: absolute;
   display: none;
-  width: 236px;
-  padding: 10px 12px;
+  width: 280px;
+  padding: 12px 14px 14px;
   font-size: 13px;
+  color: var(--text);
 }
 
-#card h3 {
-  margin: 0 0 6px;
+/* Points at the building; sits behind the card so only its tip shows past the rim. */
+#card.notched::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: -9px;
+  top: calc(var(--notch) - 7px);
+  width: 14px;
+  height: 14px;
+  transform: rotate(45deg);
+  background: var(--bone-face2);
+  box-shadow: -1px 1px 0 0 var(--bone-rim);
+}
+
+#card .hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#card .hd .name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 16px;
-  color: #ffd890;
+  letter-spacing: 1px;
+  font-variant: small-caps;
+  color: #f0e8d0;
 }
 
-#card h3[data-tip] {
+#card [data-tip^='c:'] {
   cursor: help;
 }
 
+#card .hd [data-c='upgrade'],
+#card .hd [data-c='branch'] {
+  display: flex;
+  gap: 8px;
+}
+
+#card .close {
+  width: 22px;
+  height: 22px;
+  margin-left: 2px;
+  font-size: 15px;
+  line-height: 1;
+}
+
 #card .hp {
-  position: relative;
-  height: 15px;
-  margin-bottom: 8px;
-  background: #000a;
-  border: 1px solid #ffffff14;
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-#card .hp span {
-  display: block;
-  height: 100%;
-  background: linear-gradient(#6ac46a, #2e7a2e);
-}
-
-#card .hp b {
-  position: absolute;
-  inset: 0;
-  font-size: 11px;
-  font-weight: normal;
-  line-height: 15px;
-  text-align: center;
-  color: #fff;
-  text-shadow: 0 1px 2px #000;
+  margin: 22px 0 6px;
 }
 
 #card .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
-  margin-bottom: 6px;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+#card .stats {
+  display: contents;
+}
+
+#card .chips:empty {
+  display: none;
 }
 
 .chip {
-  padding: 1px 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 9px;
   font-size: 12px;
   white-space: nowrap;
-  background: #ffffff0d;
-  border: 1px solid #8a6a4055;
-  border-radius: 10px;
+  color: #c8c0a8;
+  background: #0a0b0a;
+  border: none;
+  border-radius: 11px;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2c302a;
   cursor: help;
 }
 
 .chip.tag {
-  color: #d8c8b0;
-  border-color: transparent;
   cursor: inherit;
 }
 
 .chip.warn {
-  border-color: #ff7a5a88;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember-ring);
 }
 
-#card .seat {
-  border: 1px dashed #4a4a40;
-  background: none;
-  box-shadow: none;
-  opacity: 0.6;
-  cursor: help;
+.chip.on {
+  margin-left: auto;
+  color: #e8fff4;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+  cursor: pointer;
 }
 
 #card .q {
-  margin: 9px 0 5px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 8px;
   font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 1px;
-  opacity: 0.7;
+  letter-spacing: 1.5px;
+  color: var(--text-dim);
+}
+
+#card .q span {
+  white-space: nowrap;
+}
+
+#card .hint {
+  margin: -4px 0 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+#card .unmanned {
+  color: var(--amber);
+  letter-spacing: 0.5px;
+  text-transform: none;
+  white-space: nowrap;
 }
 
 #card .row {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
 }
 
-#card [data-move],
-#card [data-demolish] {
-  margin-top: 10px;
+#card .seats {
+  gap: 14px;
+  padding-left: 3px;
+}
+
+#card .seats .btn {
+  margin-left: auto;
+}
+
+#card .slots {
+  align-items: flex-start;
+  gap: 10px 14px;
+  padding: 0 3px;
+}
+
+/* One resource per line, so a three-resource price stays as narrow as its well. */
+#card .slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 34px;
+}
+
+#card .slot .cost {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 10px;
+  line-height: 12px;
+  white-space: nowrap;
+  color: var(--text-dim);
+}
+
+#card .slot .cost .short {
+  color: var(--ember);
+}
+
+#card .slot .cost .ri {
+  margin: 0 2px 0 0;
+}
+
+#card .sep {
+  background: linear-gradient(transparent, #4a4a40, transparent);
+  margin: 0;
+}
+
+#card .queue {
+  display: flex;
+  gap: 14px;
+}
+
+#card .ft {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff0c;
+}
+
+#card .ft .btn {
+  white-space: nowrap;
+}
+
+/* The confirm text needs the whole row, and moving is moot while demolishing is armed. */
+#card .ft:has(.armed) [data-move] {
+  display: none;
+}
+
+#card .ft .armed {
+  margin-left: auto;
+  padding: 4px 8px;
+  font-size: 11.5px;
+}
+
+#card .ft .armed .ri {
+  margin: 0 1px 0 0;
 }
 
 /* ---- misc ---- */
@@ -1001,83 +1206,6 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-#card .lvl {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 26px;
-  margin-bottom: 8px;
-}
-
-#card .pips {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 2px;
-  font-size: 11px;
-  letter-spacing: 1px;
-  text-transform: uppercase;
-  color: #d8b878;
-  cursor: help;
-}
-
-#card .pips i {
-  width: 8px;
-  height: 8px;
-  transform: rotate(45deg);
-  border: 1px solid #d8a040;
-}
-
-#card .pips i.on {
-  background: linear-gradient(#ffe08a, #d88a2a);
-  box-shadow: 0 0 6px #ffb84099;
-}
-
-#card .lvl .btn {
-  padding: 2px 10px;
-  font-size: 16px;
-  color: #ffe6b0;
-}
-
-#card .lvl .btn:not(:disabled) {
-  animation: upgrade-ready 1.6s ease-in-out infinite;
-}
-
-#card .lvl .btn:disabled {
-  opacity: 0.45;
-  cursor: default;
-  animation: none;
-  box-shadow: none;
-}
-
-@keyframes upgrade-ready {
-  50% {
-    box-shadow: 0 0 10px #ffb84088;
-  }
-}
-#card .close {
-  position: absolute;
-  top: 4px;
-  right: 6px;
-  width: 22px;
-  height: 22px;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: #0006;
-  color: #e8d8c0;
-  font-size: 16px;
-  line-height: 22px;
-  cursor: pointer;
-}
-
-#card .close:hover {
-  background: #a3322a;
-  color: #fff;
-}
-
 /* ---- Bone & Soulfire: top bars, hub and its panels ---- */
 
 .stone {
@@ -1124,6 +1252,7 @@ button {
   left: 2px;
   top: 2.5px;
   bottom: 2.5px;
+  max-width: calc(100% - 4px);
   border-radius: 3px;
   background: var(--soul);
   box-shadow: 0 0 8px var(--soul);
@@ -1139,6 +1268,11 @@ button {
   box-shadow: 0 0 8px var(--ember);
 }
 
+.groove.bone i {
+  background: var(--bone-rim-hi);
+  box-shadow: 0 0 6px #d8d0b844;
+}
+
 .groove.mana i {
   background: var(--mana);
   box-shadow: 0 0 8px var(--mana-glow);
@@ -1151,6 +1285,15 @@ button {
 .groove.thin i {
   top: 1.5px;
   bottom: 1.5px;
+}
+
+.groove .lbl {
+  position: absolute;
+  right: 4px;
+  bottom: calc(100% + 3px);
+  font-size: 10px;
+  white-space: nowrap;
+  color: var(--text-dim);
 }
 
 .pips {
