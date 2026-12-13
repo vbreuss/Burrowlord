@@ -145,6 +145,9 @@ function finale(n: number): Wave {
 export class WaveDirector {
   sent = 0;
   nextAt = CONFIG.waveFirst;
+  /** When the latest wave was sent and cleared, so the HUD can split the wait into march and break. */
+  launchedAt = 0;
+  clearedAt?: number;
   private queue: Spawn[] = [];
   private spawnTimer = 0;
   /** How many cleared waves have been announced as effects. */
@@ -194,7 +197,10 @@ export class WaveDirector {
   update(g: Game, dt: number): void {
     const cleared = this.cleared(g);
     while (this.reported < cleared) g.effect({ type: 'waveCleared', number: ++this.reported });
-    if (this.resting(g)) this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
+    if (this.resting(g)) {
+      this.clearedAt ??= g.time;
+      this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
+    }
     if (g.time >= this.nextAt && this.canCall(g)) this.launch(g);
     if (this.queue.length === 0) return;
     this.spawnTimer -= dt;
@@ -206,6 +212,8 @@ export class WaveDirector {
   private launch(g: Game): void {
     const wave = this.next;
     this.sent++;
+    this.launchedAt = g.time;
+    this.clearedAt = undefined;
     this.nextAt = g.time + CONFIG.waveMaxInterval;
     const modifiers = wave.modifiers;
     const escort: Spawn[] = wave.groups.flatMap((group) => Array.from({ length: group.count }, () => ({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, modifiers })));

@@ -691,9 +691,6 @@ export class Hud {
     const w = game.waves;
     if (w) {
       const raiders = game.heroes().filter((h) => h.stance === 'aggressive').length;
-      const marching = w.sent > 0 && !w.resting(game);
-      const interval = w.sent === 0 ? CONFIG.waveFirst : marching ? CONFIG.waveMaxInterval : CONFIG.waveBreak;
-      const left = w.nextAt - game.time;
       const champions = game
         .heroes()
         .filter((h) => h.champion)
@@ -704,8 +701,12 @@ export class Hud {
       const last = !game.endless && w.sent >= CONFIG.waveCount;
       const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
       setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}`);
-      const elapsed = Math.round(100 * fill(interval - left, interval));
-      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${elapsed}%, #ffffff18 0)`;
+      const breakAt = w.sent === 0 ? 0 : w.clearedAt;
+      const march = w.sent === 0 ? 0 : fill((w.clearedAt ?? game.time) - w.launchedAt, CONFIG.waveMaxInterval);
+      const breakFrom = w.clearedAt === undefined ? march : Math.max(march, 1 - CONFIG.waveBreak / CONFIG.waveMaxInterval);
+      const done = breakAt === undefined ? march : breakFrom + (1 - breakFrom) * fill(game.time - breakAt, w.nextAt - breakAt);
+      const [m, b, elapsed] = [march, breakFrom, done].map((x) => Math.round(100 * x));
+      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${m}%, #555 0 ${b}%, ${w.sent === 0 ? '#5aa8ff' : 'var(--soul)'} 0 ${elapsed}%, #ffffff18 0)`;
       this.updateScout(game, last, elapsed);
     }
 

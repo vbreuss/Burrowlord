@@ -820,7 +820,7 @@ export const CONFIG = {
   breachReach: melee,
   waveFirst: 300,
   /** Seconds of calm between a cleared wave and the next. */
-  waveBreak: 30,
+  waveBreak: 60,
   /** The next wave comes at the latest this many seconds after the previous one, so a straggler cannot stall the game. */
   waveMaxInterval: 120,
   waveBudget: 4,
