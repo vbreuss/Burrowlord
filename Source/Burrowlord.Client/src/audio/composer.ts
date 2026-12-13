@@ -1,10 +1,35 @@
 import type { Rng } from '../sim/rng';
 
-/** D harmonic minor, D4 upwards (MIDI note numbers). */
-export const SCALE = [62, 64, 65, 67, 69, 70, 73];
+/** D natural minor, D4 upwards (MIDI note numbers). Over the dominant A the C is raised to C♯, as in harmonic minor, so A stays major and pulls home. */
+export const SCALE = [62, 64, 65, 67, 69, 70, 72];
+const DOMINANT = 4;
+const LEADING = 6;
 
-/** Dm – B♭ – Gm – A as the scale degrees of the chord roots: a brooding loop that resolves back to D minor through the dominant. */
-export const PROGRESSION = [0, 5, 3, 4];
+export type SectionName = 'theme' | 'lift' | 'descent' | 'pedal' | 'hollow';
+
+/** A stretch of the piece with its own chords (scale degrees of the roots) and how much melody it carries. */
+export interface Section {
+  progression: number[];
+  melody: 'full' | 'sparse' | 'none';
+  /** Sections that may follow, so the piece wanders but always finds its way back to the theme. */
+  next: SectionName[];
+}
+
+export const SECTIONS: Record<SectionName, Section> = {
+  /** Dm – B♭ – Gm – A: the brooding home loop. */
+  theme: { progression: [0, 5, 3, 4], melody: 'full', next: ['lift', 'descent', 'pedal', 'hollow'] },
+  /** F – C – Dm – A: a brief turn to the relative major. */
+  lift: { progression: [2, 6, 0, 4], melody: 'full', next: ['theme', 'descent'] },
+  /** Dm – C – B♭ – A: the falling Andalusian cadence. */
+  descent: { progression: [0, 6, 5, 4], melody: 'full', next: ['theme', 'hollow'] },
+  /** Dm – Gm – Dm – A: a slow rocking between tonic and subdominant with only fragments of the motif. */
+  pedal: { progression: [0, 3, 0, 4], melody: 'sparse', next: ['theme', 'lift'] },
+  /** Dm – Dm – Gm – Gm with no melody: a breather that lets the drone carry the room before the theme returns. */
+  hollow: { progression: [0, 0, 3, 3], melody: 'none', next: ['theme'] },
+};
+
+/** Bars per section: the progression twice, about 48 seconds. */
+export const SECTION_BARS = 8;
 
 export const BEATS_PER_BAR = 8;
 /** A motif spans two bars, so it states an idea over one chord and answers it over the next. */
@@ -21,6 +46,7 @@ export interface Note {
 }
 
 export interface Bar {
+  section: SectionName;
   chord: number[];
   bass: number;
   melody: Note[];
@@ -33,15 +59,17 @@ export interface MotifNote {
   length: number;
 }
 
-/** The MIDI note of a scale degree; 0 is D4, 7 is D5, negative degrees go below D4. */
-export function note(degree: number): number {
+/** The MIDI note of a scale degree over the chord on `root`; 0 is D4, 7 is D5, negative degrees go below D4. */
+export function note(degree: number, root = 0): number {
   const octave = Math.floor(degree / SCALE.length);
-  return SCALE[degree - octave * SCALE.length] + 12 * octave;
+  const within = degree - octave * SCALE.length;
+  const raised = within === LEADING && mod7(root) === DOMINANT ? 1 : 0;
+  return SCALE[within] + raised + 12 * octave;
 }
 
 /** Root, third and fifth of the triad on `root`, voiced low (lowest note G2 to F♯3) for the pad. */
 export function voicing(root: number): number[] {
-  const chord = [0, 2, 4].map((i) => note(root + i) - 24);
+  const chord = [0, 2, 4].map((i) => note(root + i, root) - 24);
   return chord[0] < 43 ? chord.map((m) => m + 12) : chord;
 }
 
@@ -68,9 +96,10 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
   (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...makeMotif(rng).filter((n) => n.beat >= BEATS_PER_BAR)],
 ];
 
-/** Writes the soundtrack one bar at a time, developing a motif over the chord loop instead of scattering random notes. */
+/** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
 export class Composer {
   private bar = 0;
+  private section: SectionName = 'theme';
   private motif: MotifNote[];
   private phrase: MotifNote[] = [];
 
@@ -80,23 +109,31 @@ export class Composer {
 
   next(tension: boolean): Bar {
     const index = this.bar++;
-    const root = PROGRESSION[index % PROGRESSION.length];
+    const inSection = index % SECTION_BARS;
+    if (index > 0 && inSection === 0) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
+    const { progression, melody: density } = SECTIONS[this.section];
+    const root = progression[inSection % progression.length];
     const half = index % MOTIF_BARS;
-    if (half === 0) this.phrase = this.nextPhrase(index / MOTIF_BARS);
+    if (half === 0) this.phrase = this.nextPhrase(inSection / MOTIF_BARS, density);
     const from = half * BEATS_PER_BAR;
     const melody = this.phrase
       .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
-      .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat))), length: n.length }));
+      .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
     if (tension) this.fill(melody, root);
     const chord = voicing(root);
-    return { chord, bass: chord[0] - 12, melody };
+    return { section: this.section, chord, bass: chord[0] - 12, melody };
   }
 
-  private nextPhrase(phrase: number): MotifNote[] {
-    // Every eight bars the motif may give way to a fresh one, so long sessions don't circle a single idea.
-    if (phrase > 0 && phrase % 4 === 0 && this.rng() < 0.5) this.motif = makeMotif(this.rng);
-    if (phrase % 4 === 0) return this.motif;
-    return pick(this.rng, VARIATIONS)(this.motif, this.rng);
+  private enterSection(name: SectionName): void {
+    // The theme may come back with a fresh motif, so long sessions don't circle a single idea.
+    if (name === 'theme' && this.rng() < 0.5) this.motif = makeMotif(this.rng);
+    this.section = name;
+  }
+
+  private nextPhrase(phrase: number, density: Section['melody']): MotifNote[] {
+    if (density === 'none') return [];
+    const line = phrase === 0 ? this.motif : pick(this.rng, VARIATIONS)(this.motif, this.rng);
+    return density === 'sparse' ? line.filter((_, i) => i % 2 === 0) : line;
   }
 
   /** Adds chord tones on free beats, so tension sounds busier while the motif still leads. */
@@ -105,7 +142,7 @@ export class Composer {
     while (melody.length < target) {
       const beat = Math.floor(this.rng() * BEATS_PER_BAR);
       if (melody.some((n) => n.beat === beat)) continue;
-      melody.push({ beat, midi: note(fold(root + pick(this.rng, [0, 2, 4, 7]))), length: 1 });
+      melody.push({ beat, midi: note(fold(root + pick(this.rng, [0, 2, 4, 7])), root), length: 1 });
     }
     melody.sort((a, b) => a.beat - b.beat);
   }
@@ -114,8 +151,11 @@ export class Composer {
 /** Pulls a step on a strong beat onto the nearest chord tone, so the melody agrees with the harmony where the ear listens hardest. */
 function harmonise(step: number, beat: number): number {
   if (beat % STRONG_BEAT !== 0) return step;
-  const within = ((step % 7) + 7) % 7;
-  return step + [0, -1, 0, -1, 0, -1, 1][within];
+  return step + [0, -1, 0, -1, 0, -1, 1][mod7(step)];
+}
+
+function mod7(n: number): number {
+  return ((n % 7) + 7) % 7;
 }
 
 function fold(degree: number): number {
