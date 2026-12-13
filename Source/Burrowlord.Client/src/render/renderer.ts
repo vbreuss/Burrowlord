@@ -216,7 +216,7 @@ const ROAD_HEX = 0x8a5a2c;
 const DUST_COLOR = 0x8a7060;
 const BUFF_COLOR = 0xffd060;
 const BUFF_TEXT = '#ffd060';
-const CHAMPION_BUFFS = ['bulwark', 'mending', 'swift'] as const satisfies readonly ChampionBuff[];
+const CHAMPION_BUFFS = ['bulwark', 'mending', 'swift', 'stormward', 'hallowed', 'skyborne', 'shroud'] as const satisfies readonly ChampionBuff[];
 /** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
 const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   heart: [0xff4a2a, 8, 0.55],
@@ -1371,7 +1371,8 @@ export class GameRenderer {
       view.blind.visible = hasStatus(u, 'blind');
       view.mark.visible = hasStatus(u, 'mark');
       view.fear.visible = hasStatus(u, 'fear');
-      for (const kind of CHAMPION_BUFFS) view.buffs[kind].visible = hasStatus(u, kind);
+      const shown = CHAMPION_BUFFS.filter((kind) => (view.buffs[kind].visible = hasStatus(u, kind)));
+      shown.forEach((kind, k) => (view.buffs[kind].position.x = (k - (shown.length - 1) / 2) * 0.3));
       if (view.immune.size) {
         const now = immunityIcons(immunities(u));
         for (const [kind, s] of view.immune) s.visible = now.includes(kind);
@@ -1480,15 +1481,17 @@ export class GameRenderer {
     acid.renderOrder = 12;
     acid.scale.setScalar(0.3);
     acid.raycast = () => {};
-    const [grounded, blind, mark, fear, bulwark, mending, swift] = (['grounded', 'blind', 'mark', 'fear', ...CHAMPION_BUFFS] as const).map((kind) => {
+    const sprite = (kind: 'grounded' | 'blind' | 'mark' | 'fear' | ChampionBuff) => {
       const s = new THREE.Sprite(this.effects.markMaterial(kind));
       s.visible = false;
       s.renderOrder = 12;
       s.scale.setScalar(0.3);
       s.raycast = () => {};
       return s;
-    });
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, bulwark, mending, swift);
+    };
+    const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map(sprite);
+    const buffs = Object.fromEntries(CHAMPION_BUFFS.map((kind) => [kind, sprite(kind)])) as Record<ChampionBuff, THREE.Sprite>;
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, ...Object.values(buffs));
     const possible = immunityIcons([...(UNIT_STATS[u.kind].immune ?? []), ...(u.modifiers?.includes('purified') ? (['poison'] as const) : [])]);
     const immune = new Map(possible.map((kind, k) => {
       const s = new THREE.Sprite(this.effects.immuneMaterial(kind));
@@ -1513,7 +1516,7 @@ export class GameRenderer {
     mark.position.set(-0.35, poison.position.y, 0);
     fear.position.set(0.35, poison.position.y, 0);
     acid.position.y = poison.position.y + 0.35;
-    [bulwark, mending, swift].forEach((s, k) => s.position.set((k - 1) * 0.3, acid.position.y + 0.35, 0));
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs: { bulwark, mending, swift }, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    for (const s of Object.values(buffs)) s.position.y = acid.position.y + 0.35;
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

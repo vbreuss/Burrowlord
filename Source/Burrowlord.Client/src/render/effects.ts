@@ -417,9 +417,67 @@ function drawSwift(): HTMLCanvasElement {
   return c;
 }
 
+/** A lightning bolt, for the Stormcaller's stun immunity. */
+function drawStormward(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.moveTo(36, 10);
+  ctx.lineTo(20, 34);
+  ctx.lineTo(30, 34);
+  ctx.lineTo(26, 54);
+  ctx.lineTo(44, 28);
+  ctx.lineTo(34, 28);
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
+/** A cross, for the Hallowed Warden's poison and fire immunity. */
+function drawHallowed(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.rect(28, 12, 8, 40);
+  ctx.rect(18, 22, 28, 8);
+  ctx.fill();
+  return c;
+}
+
+/** A wing, for the Beastmaster's flyers. */
+function drawSkyborne(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.moveTo(14, 44);
+  ctx.quadraticCurveTo(22, 14, 50, 14);
+  ctx.quadraticCurveTo(44, 24, 46, 26);
+  ctx.quadraticCurveTo(38, 30, 40, 34);
+  ctx.quadraticCurveTo(30, 38, 32, 42);
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
+/** A crescent moon, for the Shadow Queen's stealth. */
+function drawShroud(): HTMLCanvasElement {
+  const { c, ctx } = buffCanvas();
+  ctx.arc(32, 32, 18, Math.PI * 0.3, Math.PI * 1.7);
+  ctx.arc(40, 32, 14, Math.PI * 1.6, Math.PI * 0.4, true);
+  ctx.closePath();
+  ctx.fill();
+  return c;
+}
+
 type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear' | ChampionBuff;
 
-const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = { grounded: drawGrounded, blind: drawBlind, mark: drawMark, fear: drawFear, bulwark: drawBulwark, mending: drawMending, swift: drawSwift };
+const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = {
+  grounded: drawGrounded,
+  blind: drawBlind,
+  mark: drawMark,
+  fear: drawFear,
+  bulwark: drawBulwark,
+  mending: drawMending,
+  swift: drawSwift,
+  stormward: drawStormward,
+  hallowed: drawHallowed,
+  skyborne: drawSkyborne,
+  shroud: drawShroud,
+};
 
 /** The icon on a dark disc, ringed and struck through in red: something the unit cannot do or cannot suffer. */
 function drawCrossed(icon: IconName, loaded: () => void): HTMLCanvasElement {

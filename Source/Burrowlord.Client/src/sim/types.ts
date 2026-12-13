@@ -29,10 +29,10 @@ export type SpellKind = 'bolt' | 'cavein' | 'snare';
 export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
 export type RelicKind = (typeof RELIC_KINDS)[number];
 
-export type ChampionId = 'aldric' | 'elune' | 'kestrel';
+export type ChampionId = 'aldric' | 'elune' | 'kestrel' | 'stormcaller' | 'warden' | 'beastmaster' | 'shadow';
 export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 /** The status each champion hands every hero of its wave while it lives. */
-export type ChampionBuff = 'bulwark' | 'mending' | 'swift';
+export type ChampionBuff = 'bulwark' | 'mending' | 'swift' | 'stormward' | 'hallowed' | 'skyborne' | 'shroud';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted' | 'shielded' | 'purified';
 

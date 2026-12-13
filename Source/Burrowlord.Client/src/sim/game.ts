@@ -1,4 +1,4 @@
-import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
+import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
 import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
@@ -80,6 +80,12 @@ function basicShare(costs: Cost[], share: number): Cost {
     if (RESOURCE_ERA[r] === 1 && total > 0) out[r] = Math.ceil(total * share - 1e-9);
   }
   return out;
+}
+
+/** Scales max HP and HP alike, so the unit keeps its share of health. */
+function scaleHp(u: Unit, mul: number): void {
+  u.maxHp *= mul;
+  u.hp *= mul;
 }
 
 /** A socketed relic's effect on the tower's attack; piercer works on the damage dealt instead, in `towerDamage`. */
@@ -1741,11 +1747,20 @@ export class Game {
     return this.grid.neighbors4(this.tileOf(u)).some((n) => this.grid.occupant[n] === this.heart.id);
   }
 
+  /** Under a Shadow Queen's shroud a hero is stealthed while no keeper tower stands within the shroud's reach; the Queen herself always is. */
+  isStealthed(u: Unit): boolean {
+    if (!hasStatus(u, 'shroud')) return false;
+    if (u.champion && CHAMPIONS[u.champion].stealth) return true;
+    const reach = statusStrength(u, 'shroud');
+    return !this.buildings.some((b) => b.faction === 'keeper' && b.built && !b.dead && !b.ruined && !!BUILDINGS[b.kind].attack && this.distanceTo(u, b) <= reach);
+  }
+
   /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
     if (isBuilding(target) && target.ruined) return false;
     if (!isBuilding(target) && (this.isSheltered(target) || target.smokeTimer)) return false;
+    if (!isBuilding(target) && this.isStealthed(target) && !revealed(this, target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
@@ -1826,14 +1841,23 @@ export class Game {
     const wave = this.heroes().filter((h) => h.wave === u.wave);
     for (const c of wave) {
       if (!c.champion) continue;
-      const { status, strength } = CHAMPIONS[c.champion].buff;
-      for (const h of c === u ? wave : [u]) applyStatus(h, status, Infinity, strength);
+      const { status, strength, immune } = CHAMPIONS[c.champion].buff;
+      for (const h of c === u ? wave : [u]) {
+        if (status === 'skyborne' && UNIT_STATS[h.kind].flying && !hasStatus(h, status)) scaleHp(h, 1 + strength);
+        applyStatus(h, status, Infinity, strength);
+        for (const kind of immune ?? []) clearStatus(h, kind);
+      }
     }
   }
 
   /** The champion's buff leaves its wave the moment the champion does. */
   private endBuff(champion: Unit): void {
-    for (const h of this.heroes()) if (h.wave === champion.wave) clearStatus(h, CHAMPIONS[champion.champion!].buff.status);
+    const { status, strength } = CHAMPIONS[champion.champion!].buff;
+    for (const h of this.heroes()) {
+      if (h.wave !== champion.wave) continue;
+      if (status === 'skyborne' && UNIT_STATS[h.kind].flying && hasStatus(h, status)) scaleHp(h, 1 / (1 + strength));
+      clearStatus(h, status);
+    }
   }
 
   /** A healing champion, at half health, heals every hero around her once; silenced, she saves it for a later hit. */

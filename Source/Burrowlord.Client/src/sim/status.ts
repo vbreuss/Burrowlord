@@ -1,4 +1,4 @@
-import { CONFIG, STATUSES, UNIT_STATS } from './config';
+import { CHAMPIONS, CONFIG, STATUSES, UNIT_STATS } from './config';
 import type { Element, Immunity, Status, StatusKind, Unit } from './types';
 
 /** What the unit shrugs off right now: its kind's immunities, a grounded flyer losing `ground`, and a Purified wave's poison. */
@@ -14,6 +14,7 @@ export function accepts(u: Unit, kind: StatusKind, piercing = false): boolean {
   if (kind === 'fire' && isWet(u)) return false;
   if (kind === 'grounded' && (!UNIT_STATS[u.kind].flying || hasStatus(u, 'grounded'))) return false;
   if (kind === 'fear' && (u.champion || hasStatus(u, 'fear'))) return false;
+  if (Object.values(CHAMPIONS).some((c) => c.buff.immune?.includes(kind) && hasStatus(u, c.buff.status))) return false;
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 

@@ -648,7 +648,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0 || b.sprung) return;
   const tiles = g.footprint(b);
-  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0));
+  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0) && !(trap.tar && hasStatus(u, 'skyborne')));
   const onTrap = heroes.filter((u) => tiles.includes(g.tileOf(u)));
   if (onTrap.length === 0) return;
   const c = g.center(b);

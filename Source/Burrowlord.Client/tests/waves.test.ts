@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
-import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
 import { hasStatus, statusStrength } from '../src/sim/status';
@@ -258,9 +258,19 @@ describe('champion waves', () => {
     expect(heroesSent(5) - heroesSent(4), 'the end screen scales heroes slain against this').toBe(heroes.length);
   });
 
-  it('puts a named champion into every fifth wave, in rotation', () => {
+  it('puts named champions into every fifth wave, one at first and two from wave 10, in rotation', () => {
     expect(waveFor(4).champions).toEqual([]);
-    expect([5, 10, 15, 20].map((n) => waveFor(n).champions)).toEqual([['aldric'], ['elune'], ['kestrel'], ['aldric']]);
+    expect([5, 10, 15, 20].map((n) => waveFor(n).champions)).toEqual([['aldric'], ['elune', 'stormcaller'], ['kestrel', 'warden'], ['beastmaster', 'shadow']]);
+  });
+
+  it('lets every champion lead a wave before the finale', () => {
+    const before = Array.from({ length: CONFIG.waveCount - 1 }, (_, k) => waveFor(k + 1).champions).flat();
+    expect([...before].sort(), 'each of them exactly once').toEqual([...CHAMPION_ORDER].sort());
+  });
+
+  it('goes on through the rotation one at a time in the endless waves, starting over after the last champion', () => {
+    const endless = [30, 35, 40, 45, 50, 55, 60, 65].map((n) => waveFor(n).champions);
+    expect(endless).toEqual([...CHAMPION_ORDER, CHAMPION_ORDER[0]].map((c) => [c]));
   });
 
   it('makes the last regular wave a fixed finale led by all three champions, escorted by one of every hero even past its budget', () => {
@@ -407,7 +417,7 @@ describe('wave modifiers', () => {
     const w = g.waves!;
     w.sent = 14;
     const plan = w.next;
-    expect(plan.champions).toHaveLength(1);
+    expect(plan.champions).toHaveLength(2);
     expect(plan.modifiers).toHaveLength(1);
     w.callEarly(g);
     run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 3));

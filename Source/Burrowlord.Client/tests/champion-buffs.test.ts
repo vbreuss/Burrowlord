@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { moveAlongPath } from '../src/sim/ai';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { hasStatus } from '../src/sim/status';
+import { applyStatus, hasStatus, ignite } from '../src/sim/status';
 import type { ChampionBuff, ChampionId, Unit, UnitKind } from '../src/sim/types';
 import { makeGame, RICH, run } from './helpers';
 
@@ -134,5 +134,115 @@ describe('champion wave buffs', () => {
     kill(g, aldric);
     expect(g.resources.souls).toBe(RICH.souls + UNIT_STATS.knight.souls + CONFIG.championBounty);
     expect(g.relicDrops).toHaveLength(1);
+  });
+});
+
+describe('champions that switch off a kind of defence', () => {
+  it('Stormcaller Varro makes his wave immune to stun until he falls', () => {
+    const g = game();
+    const before = join(g, 'squire', 4);
+    applyStatus(before, 'stun', 2);
+    const varro = champion(g, 'stormcaller');
+    const stranger = join(g, 'squire', 6, 4);
+    expect(hasStatus(before, 'stun'), 'a running stun breaks the moment he arrives').toBe(false);
+    applyStatus(before, 'stun', 2);
+    applyStatus(varro, 'stun', 2);
+    applyStatus(stranger, 'stun', 2);
+    expect(hasStatus(before, 'stun')).toBe(false);
+    expect(hasStatus(varro, 'stun'), 'himself included').toBe(false);
+    expect(hasStatus(stranger, 'stun'), 'another wave').toBe(true);
+    kill(g, varro);
+    applyStatus(before, 'stun', 2);
+    expect(hasStatus(before, 'stun'), 'stuns land again once he has fallen').toBe(true);
+  });
+
+  it('Ysolde, the Hallowed Warden, makes her wave immune to poison and fire until she falls', () => {
+    const g = game();
+    const before = join(g, 'squire', 4);
+    applyStatus(before, 'poison', CONFIG.poisonDuration);
+    ignite(before);
+    const ysolde = champion(g, 'warden');
+    expect(UNIT_STATS[ysolde.kind].ward).toBe(0.5);
+    expect(hasStatus(before, 'poison') || hasStatus(before, 'fire'), 'running poison and fire end the moment she arrives').toBe(false);
+    applyStatus(before, 'poison', CONFIG.poisonDuration);
+    ignite(before);
+    expect(hasStatus(before, 'poison')).toBe(false);
+    expect(hasStatus(before, 'fire')).toBe(false);
+    const stranger = join(g, 'squire', 6, 4);
+    ignite(stranger);
+    expect(hasStatus(stranger, 'fire'), 'another wave').toBe(true);
+    kill(g, ysolde);
+    applyStatus(before, 'poison', CONFIG.poisonDuration);
+    ignite(before);
+    expect(hasStatus(before, 'poison'), 'poison takes hold again once she has fallen').toBe(true);
+    expect(hasStatus(before, 'fire'), 'and so does fire').toBe(true);
+  });
+
+  it('Brannoc the Beastmaster gives the flyers of his wave +50 % HP and keeps them in the air until he falls', () => {
+    const g = game();
+    const gryphon = join(g, 'gryphon', 4);
+    applyStatus(gryphon, 'grounded', 3);
+    const squire = join(g, 'squire', 6);
+    const brannoc = champion(g, 'beastmaster');
+    expect(UNIT_STATS[brannoc.kind].flying).toBe(true);
+    expect(gryphon.maxHp).toBeCloseTo(UNIT_STATS.gryphon.hp * 1.5);
+    expect(gryphon.hp).toBeCloseTo(UNIT_STATS.gryphon.hp * 1.5);
+    expect(squire.maxHp, 'heroes on foot keep their HP').toBe(UNIT_STATS.squire.hp);
+    expect(g.isFlying(gryphon), 'a grounded flyer takes off again the moment he arrives').toBe(true);
+    applyStatus(gryphon, 'grounded', 3);
+    expect(g.isFlying(gryphon)).toBe(true);
+    gryphon.hp = gryphon.maxHp / 2;
+    kill(g, brannoc);
+    expect(gryphon.maxHp, 'the extra HP goes with him').toBeCloseTo(UNIT_STATS.gryphon.hp);
+    expect(gryphon.hp, 'keeping its share of health').toBeCloseTo(UNIT_STATS.gryphon.hp / 2);
+    applyStatus(gryphon, 'grounded', 3);
+    expect(g.isFlying(gryphon), 'it can be grounded again once he has fallen').toBe(false);
+  });
+
+  it('lets the heroes on foot of the Beastmasterâ€™s wave walk through Tar Pits untouched until he falls', () => {
+    const g = game();
+    const pit = g.addBuilding('tar', 16, 4, true);
+    const brannoc = champion(g, 'beastmaster', 24);
+    const squire = join(g, 'squire', 16);
+    g.step(0.05);
+    expect(squire.slowTimer).toBe(0);
+    expect(hasStatus(squire, 'tarred')).toBe(false);
+    expect(pit.revealed, 'the pit stays hidden').toBeFalsy();
+    kill(g, brannoc);
+    g.step(0.05);
+    expect(hasStatus(squire, 'tarred'), 'the pit catches it once he has fallen').toBe(true);
+    expect(pit.revealed).toBe(true);
+  });
+
+  it('Nyx, the Shadow Queen, stealths every hero of her wave more than 6 tiles from any keeper tower until she falls', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 24, 6, true);
+    const nyx = champion(g, 'shadow', 28);
+    const far = join(g, 'squire', 10);
+    const near = join(g, 'squire', 20);
+    const stranger = join(g, 'squire', 10, 4);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 6));
+    run(g, 0.05);
+    expect(g.canHit(tower, far), 'more than 6 tiles from the tower').toBe(false);
+    expect(g.canHit(gnasher, far), 'creatures lose it too').toBe(false);
+    expect(g.canHit(tower, near), 'within 6 tiles').toBe(true);
+    expect(g.canHit(tower, stranger), 'another wave').toBe(true);
+    g.addBuilding('watch', 12, 8, true);
+    run(g, 0.05);
+    expect(g.canHit(tower, far), 'a Watch Post reveals it').toBe(true);
+    kill(g, nyx);
+    const later = join(g, 'squire', 4);
+    expect(g.canHit(gnasher, later), 'seen again once she has fallen').toBe(true);
+  });
+
+  it('keeps the Shadow Queen herself invisible, even beside a tower, until something reveals her', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 24, 6, true);
+    const nyx = champion(g, 'shadow', 22);
+    run(g, 0.05);
+    expect(g.canHit(tower, nyx)).toBe(false);
+    g.addBuilding('watch', 18, 8, true);
+    run(g, 0.05);
+    expect(g.canHit(tower, nyx), 'a Watch Post reveals her').toBe(true);
   });
 });
