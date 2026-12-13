@@ -68,7 +68,7 @@ export const de: Strings = {
     },
     mortar: {
       name: 'Sporenmörser',
-      text: `Schleudert Sporengranaten, die über Gruppen platzen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern.`,
+      text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern.`,
       upgrades: ['Schwerer Mörser'],
       branches: [
         { name: 'Seuchenmörser', text: 'Weite Sporenwolken, die alle darin bremsen.' },
@@ -95,7 +95,7 @@ export const de: Strings = {
     },
     magma: {
       name: 'Magmakanone',
-      text: 'Muss neben Lava stehen. Feuert verheerende Lavageschosse in Gruppen. Trifft keine Flieger.',
+      text: 'Muss neben Lava stehen. Feuert verheerende Lavageschosse in Gruppen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.',
       upgrades: ['Magmabatterie'],
       branches: [
         { name: 'Eruption', text: 'Gewaltige Lavaexplosionen.' },
@@ -632,11 +632,13 @@ export const de: Strings = {
     heroTag: 'Held',
     raiding: 'greift an',
     guarding: 'bewacht',
+    crowded: 'im Gedränge',
     carrying: (cargo) => `trägt ${cargo}`,
     retreatsWhenHurt: 'zieht sich verletzt zurück',
     buildingProgress: (pct) => `im Bau (${pct} %)`,
     ruinProgress: (pct) => `Ruine (${pct} % repariert)`,
     hpShort: (hp, max) => `LP ${hp}/${max}`,
     marked: ' · zum Graben markiert',
+    chokePoint: ' · Engpass: Hier wird die rote Straße schmal und die Helden stauen sich',
   },
 };

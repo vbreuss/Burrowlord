@@ -7,7 +7,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
-import { silenced } from '../sim/ai';
+import { isCrowded, silenced } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
@@ -78,6 +78,8 @@ const ROUTE_GEOMETRY = (() => {
   s.closePath();
   return new THREE.ShapeGeometry(s).rotateX(Math.PI / 2);
 })();
+const NORMAL_ARROW_SCALE = new THREE.Vector3(1, 1, 1);
+const CHOKE_ARROW_SCALE = new THREE.Vector3(1.8, 1, 1.8);
 
 const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0xff5ac8 };
 const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
@@ -102,6 +104,18 @@ const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transpa
 const SNARE_COLOR = 0x5a1a8a;
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
 const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
+/** Two wedges pressing in on a jammed hero from either side. */
+const CROWD_GEOMETRY = (() => {
+  const s = new THREE.Shape();
+  for (const side of [1, -1]) {
+    s.moveTo(0.46 * side, 0.12);
+    s.lineTo(0.3 * side, 0);
+    s.lineTo(0.46 * side, -0.12);
+    s.closePath();
+  }
+  return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
+})();
+const CROWD_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
 const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff };
 const MODIFIER_MATERIALS = Object.fromEntries(
   WAVE_MODIFIERS.map((m) => [m, new THREE.MeshBasicMaterial({ color: MODIFIER_COLORS[m], transparent: true, opacity: 0.55, depthWrite: false })]),
@@ -151,6 +165,7 @@ interface UnitView {
   snare: THREE.Mesh;
   marks: THREE.Group;
   chill: THREE.Mesh;
+  crowd: THREE.Mesh;
   hush: THREE.Sprite;
   lastX: number;
   lastY: number;
@@ -680,19 +695,20 @@ export class GameRenderer {
     return [this.walls, this.goldWalls, this.ironWalls, this.crystalWalls, this.floors, this.lava, this.water];
   }
 
-  /** Lays one arrow per tile of the predicted raid route: on the floor where open, on the wall top where heroes must tunnel. */
+  /** Lays one arrow per tile of the predicted raid route: on the floor where open, on the wall top where heroes must tunnel, and larger at choke points. */
   private updateRoute(): void {
     const route = this.game.raidRoute();
     const g = this.game.grid;
     if (route !== this.routeShown) {
       this.routeShown = route;
+      const chokes = this.game.chokePoints();
       const m = new THREE.Matrix4();
       route.forEach((i, k) => {
         const next = route[Math.min(k + 1, route.length - 1)];
         const prev = route[Math.max(k - 1, 0)];
         const angle = Math.atan2(g.x(next) - g.x(prev), g.y(next) - g.y(prev));
         const h = g.isOpen(i) ? 0.06 : this.wallHeight(i) + 0.04;
-        m.makeRotationY(angle).setPosition(g.x(i), h, g.y(i));
+        m.makeRotationY(angle).scale(chokes.has(i) ? CHOKE_ARROW_SCALE : NORMAL_ARROW_SCALE).setPosition(g.x(i), h, g.y(i));
         this.routeArrows.setMatrixAt(k, m);
       });
       this.routeArrows.count = route.length;
@@ -1257,6 +1273,8 @@ export class GameRenderer {
       view.chill.visible = u.slowTimer > 0;
       view.chill.position.y = 0.035 - view.group.position.y;
       if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
+      view.crowd.visible = isCrowded(this.game, u);
+      view.crowd.position.y = 0.045 - view.group.position.y;
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
@@ -1338,12 +1356,15 @@ export class GameRenderer {
     const chill = new THREE.Mesh(SLOW_GEOMETRY, SLOW_MATERIAL);
     chill.visible = false;
     chill.raycast = () => {};
+    const crowd = new THREE.Mesh(CROWD_GEOMETRY, CROWD_MATERIAL);
+    crowd.visible = false;
+    crowd.raycast = () => {};
     const hush = new THREE.Sprite(this.effects.silenceMaterial());
     hush.visible = false;
     hush.renderOrder = 12;
     hush.scale.setScalar(0.3);
     hush.raycast = () => {};
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, hush);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, crowd, hush);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1351,6 +1372,6 @@ export class GameRenderer {
       group.add(crown);
     }
     hush.position.y = model.height * body.scale.y + 0.5;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

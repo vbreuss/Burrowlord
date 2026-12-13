@@ -26,6 +26,8 @@ export interface UnitStats {
   siege?: boolean;
   /** Size of the shard a hero tears out of the Ember Core: Core HP lost only if the shard reaches the hero portal. */
   breach?: number;
+  /** How much of a tile's `CONFIG.crowdCapacity` this hero fills; 1 if unset. */
+  crowd?: number;
 }
 
 const melee = 2.6;
@@ -46,7 +48,7 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 6.8, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
   gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 4.8, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10 },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 6, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
-  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25 },
+  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2 },
 };
 
 export interface ChampionDef {
@@ -538,4 +540,11 @@ export const CONFIG = {
   heroDamageGrowth: 1 / 120,
   /** Heroes walking faster than this count as fast in the trait icons. */
   fastSpeed: 5,
+  /** Hero weight one tile holds: heroes on foot queue up where the way is narrow. */
+  crowdCapacity: 2,
+  /** A hero that waited this many seconds within the last `crowdedWindow` seconds counts as crowded. */
+  crowdedWait: 0.5,
+  crowdedWindow: 1,
+  /** Open route tiles at most this many tiles across are shown as choke points. */
+  chokeWidth: 2,
 };

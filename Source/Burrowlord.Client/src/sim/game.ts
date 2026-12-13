@@ -159,6 +159,8 @@ export class Game {
   private readonly diglingFloor: number;
   private refillTimer: number = CONFIG.diglingRefill;
   private routeVersion = -1;
+  private chokeRoute: number[] | null = null;
+  private chokes = new Set<number>();
 
   constructor(map: MapData, options: GameOptions = {}) {
     this.grid = map.grid;
@@ -445,6 +447,33 @@ export class Game {
           : (findPath(this.grid, start, (i) => this.distanceTo({ x: this.grid.x(i), y: this.grid.y(i) }, this.heart) <= CONFIG.breachReach, raidCost(this)) ?? []);
     }
     return this.route;
+  }
+
+  /** Open tiles of the raid route where the way is at most `CONFIG.chokeWidth` tiles across: heroes jam there, so splash and traps hit more of them. */
+  chokePoints(): Set<number> {
+    const route = this.raidRoute();
+    if (this.chokeRoute === route) return this.chokes;
+    const grid = this.grid;
+    const across = (i: number, dx: number, dy: number) => {
+      let width = 1;
+      for (const s of [1, -1]) {
+        for (let x = grid.x(i) + dx * s, y = grid.y(i) + dy * s; width <= CONFIG.chokeWidth && grid.inBounds(x, y) && grid.isWalkable(grid.idx(x, y)); x += dx * s, y += dy * s) width++;
+      }
+      return width;
+    };
+    this.chokeRoute = route;
+    this.chokes = new Set(
+      route.filter((i, k) => {
+        if (!grid.isWalkable(i)) return false;
+        const prev = route[Math.max(0, k - 1)];
+        const next = route[Math.min(route.length - 1, k + 1)];
+        const alongX = grid.x(prev) !== grid.x(next);
+        const alongY = grid.y(prev) !== grid.y(next);
+        const width = Math.min(alongX ? across(i, 0, 1) : Infinity, alongY ? across(i, 1, 0) : Infinity);
+        return width <= CONFIG.chokeWidth;
+      }),
+    );
+    return this.chokes;
   }
 
   // ---- power grid ----
