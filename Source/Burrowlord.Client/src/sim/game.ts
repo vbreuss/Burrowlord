@@ -772,11 +772,24 @@ export class Game {
     return this.addBuilding(kind, x, y, false);
   }
 
+  /** What demolishing returns: a share of the base cost plus everything still queued; paid upgrades are lost. */
+  demolishRefund(b: Building): Cost {
+    const total: Cost = {};
+    const add = (cost: Cost, fraction = 1) => {
+      for (const r of RESOURCES) {
+        const n = Math.floor((cost[r] ?? 0) * fraction);
+        if (n) total[r] = (total[r] ?? 0) + n;
+      }
+    };
+    add(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
+    for (const q of b.levelUp ? [...b.queue, b.levelUp] : b.queue) add(this.itemCost(b, q));
+    return total;
+  }
+
   demolish(id: number): boolean {
     const b = this.building(id);
     if (!b || b.dead || b.faction !== 'keeper' || b.kind === 'heart') return false;
-    this.refund(BUILDINGS[b.kind].cost, CONFIG.demolishRefund);
-    for (const q of b.levelUp ? [...b.queue, b.levelUp] : b.queue) this.refund(this.itemCost(b, q));
+    this.refund(this.demolishRefund(b));
     if (b.relic) this.relics.push(b.relic);
     this.removeBuilding(b);
     return true;

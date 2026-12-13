@@ -4,11 +4,14 @@ import { t } from '../i18n';
 import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
+import { TwoStep } from './confirm';
 import { HOTKEYS, WALL_HOTKEY } from './text';
 import {
   applyTool,
   buildingActions,
   commandAt,
+  DEMOLISH_CONFIRM,
+  demolishKey,
   edgeScroll,
   leftReleaseAction,
   placementRect,
@@ -69,6 +72,7 @@ export class Input {
   tray = -1;
   helpOpen = false;
   selectedBuildingId = -1;
+  readonly demolishArm = new TwoStep<number>(DEMOLISH_CONFIRM);
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
   readonly selection = new Set<number>();
   private dragStart = -1;
@@ -173,6 +177,7 @@ export class Input {
   }
 
   reset(): void {
+    this.demolishArm.cancel();
     this.menuOpen = false;
     this.selection.clear();
     this.selectedBuildingId = -1;
@@ -185,6 +190,7 @@ export class Input {
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
     if (this.selectedBuildingId >= 0 && !this.selectedBuilding) this.selectedBuildingId = -1;
+    if (this.demolishArm.target !== this.selectedBuildingId) this.demolishArm.cancel();
     let [dx, dz] = this.pointerInside ? edgeScroll(this.pointer.x, this.pointer.y, window.innerWidth, window.innerHeight, this.overHud ? HUD_EDGE_MARGIN : EDGE_MARGIN) : [0, 0];
     for (const code of this.keys) {
       const dir = PAN_KEYS[code];
@@ -352,9 +358,8 @@ export class Input {
       return;
     }
     const building = this.selectedBuilding;
-    if ((e.code === 'Delete' || e.code === 'Backspace') && building) {
-      if (building.kind === 'heart') game.log(t().problems.coreDemolish(game.coreName()));
-      else if (game.demolish(building.id)) this.selectedBuildingId = -1;
+    if (building && demolishKey(game, this.demolishArm, e.code, building, performance.now() / 1000)) {
+      if (!game.building(building.id)) this.selectedBuildingId = -1;
       return;
     }
     if (e.code === 'KeyB' && building) {
