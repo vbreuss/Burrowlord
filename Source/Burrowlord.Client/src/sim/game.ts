@@ -1086,7 +1086,7 @@ export class Game {
     if (this.status !== 'won') return;
     this.status = 'playing';
     this.endless = true;
-    if (this.waves) this.waves.nextAt = Math.max(this.waves.nextAt, this.time + CONFIG.waveInterval);
+    if (this.waves) this.waves.nextAt = Math.max(this.waves.nextAt, this.time + CONFIG.waveBreak);
     this.log(t().log.endless);
   }
 

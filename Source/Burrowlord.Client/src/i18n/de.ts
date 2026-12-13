@@ -439,7 +439,10 @@ export const de: Strings = {
     tougher: (pct) => `Helden haben +${pct} % Gesundheit.`,
     followArrows: (core) => `Sie folgen den roten Pfeilen zu deinem ${core}. Klicke, um die Wellendetails ein- oder auszublenden.`,
     callTitle: 'Welle jetzt rufen',
-    callText: (gold, max) => `Schicke die nächste Welle sofort los und erhalte ${gold} Gold für jede verbleibende Sekunde des Zeitgebers (bis zu ${max}).`,
+    callText: (gold) =>
+      `Schicke die nächste Welle sofort los, zusätzlich zu allen Helden, die noch unterwegs sind, und erhalte ${gold} Gold für jeden lebenden Helden der letzten Welle auf der Karte. In der Pause zwischen den Wellen gibt es nichts.`,
+    whenCleared: 'nach Sieg',
+    nextAfterCleared: (pause, max) => `Kommt ${pause} s nachdem diese Welle besiegt ist, spätestens in ${max}.`,
     scoreTitle: 'Punkte',
     scoreText: (core) => `100 für jede besiegte Welle, plus was von deinem ${core} übrig ist. Gleiche Karte, gleiche Wellen: Vergleiche dich mit Freunden.`,
     coreText:

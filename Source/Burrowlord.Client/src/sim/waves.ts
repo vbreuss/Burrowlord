@@ -72,15 +72,15 @@ export function waveFor(n: number): Wave {
   return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth), champion };
 }
 
-/** Sends numbered hero waves on a fixed timer; they leave from the start of the predicted raid route and march on the Heart. */
+/**
+ * Sends numbered hero waves, each a short break after the previous one is cleared, or after a fixed longest wait;
+ * they leave from the start of the predicted raid route and march on the Heart.
+ */
 export class WaveDirector {
   sent = 0;
   nextAt = CONFIG.waveFirst;
-  /** Seconds at the end of the countdown that an early call added beyond the time already paid for, so calling again cannot pay for them. */
-  private borrowed = 0;
   private queue: Spawn[] = [];
   private spawnTimer = 0;
-  private waveOf = new Map<number, number>();
 
   get next(): Wave {
     return waveFor(this.sent + 1);
@@ -89,11 +89,13 @@ export class WaveDirector {
   /** Waves sent none of whose heroes are still alive or waiting to come through the portal. */
   cleared(g: Game): number {
     const open = new Set(this.queue.map((q) => q.wave));
-    for (const h of g.heroes()) {
-      const wave = this.waveOf.get(h.id);
-      if (wave !== undefined) open.add(wave);
-    }
+    for (const h of g.heroes()) if (h.wave !== undefined) open.add(h.wave);
     return this.sent - open.size;
+  }
+
+  /** True in the break after every wave sent so far has been cleared. */
+  resting(g: Game): boolean {
+    return this.sent > 0 && this.cleared(g) === this.sent;
   }
 
   /** True once the final regular wave has been sent and beaten. */
@@ -106,24 +108,23 @@ export class WaveDirector {
     return this.sent < CONFIG.waveCount || g.endless;
   }
 
-  /** Gold for sending the next wave right now. */
+  /** Gold for sending the next wave right now: only heroes of the latest wave already on the map count, so calls cannot stack. */
   callBonus(g: Game): number {
-    return Math.floor(Math.max(0, Math.min(this.nextAt - this.borrowed - g.time, CONFIG.waveInterval)) * CONFIG.callEarlyGoldPerSec);
+    return g.heroes().filter((h) => h.wave === this.sent).length * CONFIG.callEarlyGoldPerHero;
   }
 
-  /** Sends the next wave now and pays for the time given up. */
+  /** Sends the next wave now, on top of whatever still marches. */
   callEarly(g: Game): boolean {
     if (!this.canCall(g) || g.status !== 'playing') return false;
     const bonus = this.callBonus(g);
-    const paidTo = this.nextAt - this.borrowed - bonus / CONFIG.callEarlyGoldPerSec;
     g.earn('gold', bonus);
     g.log(t().log.calledEarly(this.sent + 1, bonus));
     this.launch(g);
-    this.borrowed = Math.max(0, this.nextAt - paidTo);
     return true;
   }
 
   update(g: Game, dt: number): void {
+    if (this.resting(g)) this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
     if (g.time >= this.nextAt && this.canCall(g)) this.launch(g);
     if (this.queue.length === 0) return;
     this.spawnTimer -= dt;
@@ -135,8 +136,7 @@ export class WaveDirector {
   private launch(g: Game): void {
     const wave = this.next;
     this.sent++;
-    this.nextAt = g.time + CONFIG.waveInterval;
-    this.borrowed = 0;
+    this.nextAt = g.time + CONFIG.waveMaxInterval;
     const champ = wave.champion && CHAMPIONS[wave.champion];
     const speedMul = champ?.waveSpeedMul;
     if (champ) this.queue.push({ kind: champ.kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: wave.champion, speedMul });
@@ -149,7 +149,7 @@ export class WaveDirector {
     const start = g.raidRoute()[0];
     if (start === undefined) return;
     const u = g.spawnUnit(kind, start);
-    this.waveOf.set(u.id, wave);
+    u.wave = wave;
     u.champion = champion;
     u.speedMul = speedMul;
     u.maxHp = Math.round(u.maxHp * hpMul);

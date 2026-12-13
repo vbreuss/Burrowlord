@@ -135,6 +135,8 @@ export interface Unit {
   /** Id of the unit or building the player ordered this unit to attack, or -1. */
   attackTarget: number;
   dead: boolean;
+  /** Number of the wave a raiding hero came with; unset on heroes guarding their base. */
+  wave?: number;
   /** Set on the named hero leading a champion wave. */
   champion?: ChampionId;
   /** The champion already used its once-per-life trait. */
