@@ -144,7 +144,10 @@ export type TechId =
   | 'deeperTar'
   | 'resonance'
   | 'quicksand'
-  | 'bedrock';
+  | 'bedrock'
+  | 'boneMastery'
+  | 'arcaneMastery'
+  | 'earthMastery';
 
 export type Faction = 'keeper' | 'hero';
 
@@ -250,7 +253,8 @@ export type QueueItem =
   | { type: 'unit'; unit: UnitKind; remaining: number; paid: Cost }
   | { type: 'tech'; tech: TechId; remaining: number }
   | { type: 'upgrade'; remaining: number }
-  | { type: 'branch'; branch: number; remaining: number };
+  | { type: 'branch'; branch: number; remaining: number }
+  | { type: 'mastery'; remaining: number };
 
 export interface Building {
   id: number;
@@ -271,7 +275,7 @@ export interface Building {
   rally: number;
   cooldown: number;
   target: TargetMode;
-  /** 1, 2 once upgraded, 3 once specialised. */
+  /** 1, 2 once upgraded, 3 once specialised, 4 once mastered. */
   level: number;
   /** Which of the tower's two specialisations it took, or -1. */
   branch: number;

@@ -140,6 +140,9 @@ export const TECH_ICON: Record<TechId, string> = {
   resonance: icon('shrine'),
   quicksand: icon('snare'),
   bedrock: icon('wall'),
+  boneMastery: icon('upgrade'),
+  arcaneMastery: icon('upgrade'),
+  earthMastery: icon('upgrade'),
 };
 
 export const WALL_ICON = icon('wall');
