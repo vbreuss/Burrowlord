@@ -337,6 +337,10 @@ export interface BuildingDef {
   masteredBy?: TechId;
   /** Must stand next to this terrain. */
   near?: Tile;
+  /** Stands on this terrain instead of floor. */
+  on?: Tile;
+  /** Next to this terrain its attack spreads `splash` tiles wider and adds `poison` stacks to any poison it deals. */
+  terrainBoost?: { near: Tile; splash: number; poison: number };
   souls?: number;
   /** How many creatures fit inside. */
   garrison?: number;
@@ -413,6 +417,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 22,
     era: 2,
     requires: 'sporecraft',
+    terrainBoost: { near: Tile.Mud, splash: 1, poison: 1 },
     attack: { damage: 26, range: 14, cooldown: 5, splash: 3, minRange: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
@@ -444,7 +449,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 90, iron: 30 },
     buildTime: 15,
     era: 2,
-    near: Tile.Water,
+    on: Tile.Water,
     attack: { damage: 10, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
@@ -461,7 +466,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 150, gold: 80, crystal: 50 },
     buildTime: 30,
     era: 3,
-    near: Tile.Lava,
+    on: Tile.Lava,
     attack: { damage: 60, range: 12, cooldown: 6, splash: 3, ignite: true },
     garrison: 2,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
@@ -478,7 +483,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { crystal: 75, gold: 100 },
     buildTime: 20,
     era: 3,
-    near: Tile.Crystal,
+    on: Tile.CrystalFloor,
     requires: 'runecraft',
     attack: { damage: 22, range: 12, cooldown: 2.5, magic: true, air: true, chain: 2, blind: 2 },
     garrison: 2,
@@ -496,6 +501,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { souls: 60, gold: 150 },
     buildTime: 35,
     era: 4,
+    near: Tile.Chasm,
     attack: { damage: 60, range: 22, cooldown: 4.5, magic: true, air: true },
     garrison: 2,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],

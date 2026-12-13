@@ -21,6 +21,7 @@ const TILE_RGB: Record<Tile, [number, number, number]> = {
   [Tile.Water]: [42, 90, 160],
   [Tile.Mud]: [70, 54, 34],
   [Tile.Chasm]: [0, 0, 0],
+  [Tile.CrystalFloor]: [140, 70, 130],
 };
 
 /** Overview of the whole map; click or drag to move the camera. */

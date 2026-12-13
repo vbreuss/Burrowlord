@@ -8,7 +8,7 @@ export enum Tile {
   Fortified,
   /** Hard earth: very slow to dig for everyone. */
   Granite,
-  /** Diggable vein that yields crystal; the Prism Tower must stand next to it. */
+  /** Diggable vein that yields crystal and leaves crystal floor behind. */
   Crystal,
   /** Impassable; burns anyone standing next to it. */
   Lava,
@@ -18,6 +18,8 @@ export enum Tile {
   Mud,
   /** Impassable pit that towers can still shoot across. */
   Chasm,
+  /** Floor left where a crystal vein was dug out: the only ground a Prism Tower stands on. */
+  CrystalFloor,
 }
 
 export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls'] as const;

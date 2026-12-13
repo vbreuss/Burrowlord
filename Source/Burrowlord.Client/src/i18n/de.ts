@@ -18,6 +18,7 @@ const poisonRule = `Jede Ladung macht ${CONFIG.poisonDps} Schaden pro Sekunde an
 const volley = BUILDINGS.bonetower.branches![1].attack;
 const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
+const mudBoost = BUILDINGS.mortar.terrainBoost!;
 const pit = BUILDINGS.pitfall.trap!.pit!;
 const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
@@ -108,7 +109,7 @@ export const de: Strings = {
     },
     mortar: {
       name: 'Sporenmörser',
-      text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern.`,
+      text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern. Neben Schlamm breiten sich seine Sporen ${mudBoost.splash} Feld weiter aus und vergiften mit ${mudBoost.poison} Ladung mehr.`,
       upgrades: ['Schwerer Mörser'],
       branches: [
         {
@@ -132,7 +133,7 @@ export const de: Strings = {
     },
     geyser: {
       name: 'Geysirturm',
-      text: `Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
+      text: `Muss auf Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
       upgrades: ['Großer Geysir'],
       branches: [
         { name: 'Dampfschlot', mastery: `Getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
@@ -141,7 +142,7 @@ export const de: Strings = {
     },
     magma: {
       name: 'Magmakanone',
-      text: `Muss neben Lava stehen. Feuert Lavageschosse in Gruppen und setzt jeden getroffenen Helden in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Brennende Helden regenerieren nicht und entzünden Helden, die dicht an ihnen stehen, daher am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.`,
+      text: `Muss auf Lava stehen, mit offenem Boden daneben für die Gräberlinge, die sie bauen. Feuert Lavageschosse in Gruppen und setzt jeden getroffenen Helden in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Brennende Helden regenerieren nicht und entzünden Helden, die dicht an ihnen stehen, daher am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.`,
       upgrades: ['Magmabatterie'],
       branches: [
         { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
@@ -150,7 +151,7 @@ export const de: Strings = {
     },
     prism: {
       name: 'Prismenturm',
-      text: `Muss neben einer Kristallader stehen. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
+      text: `Muss auf Kristallboden stehen, den eine Kristallader hinterlässt, sobald sie abgegraben ist. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
       upgrades: ['Gebündeltes Prisma'],
       branches: [
         { name: 'Lichtbrecher', mastery: `Blendet jeden getroffenen Helden ${masteredAttack('prism', 0).blind} s lang.`, text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf und springt zuerst zu Fliegern.` },
@@ -159,7 +160,7 @@ export const de: Strings = {
     },
     eye: {
       name: 'Abgrundauge',
-      text: 'Wacht aus großer Ferne und trifft Helden mit Magie, Flieger eingeschlossen.',
+      text: 'Muss am Rand einer Schlucht stehen. Wacht aus großer Ferne und trifft Helden mit Magie, Flieger eingeschlossen.',
       upgrades: ['Offenes Auge'],
       branches: [
         {
@@ -386,11 +387,12 @@ export const de: Strings = {
     [Tile.Floor]: 'Boden',
     [Tile.Fortified]: `Befestigte Wand · Helden brauchen ${CONFIG.fortifiedDigMul}× so lange, um sich durchzugraben`,
     [Tile.Granite]: `Granit · sehr mühsam abzugraben; Helden brauchen ${CONFIG.graniteDigMul}× so lange`,
-    [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall`,
-    [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern',
-    [Tile.Water]: 'Wasser · bremst Läufer; nicht bebaubar',
-    [Tile.Mud]: 'Schlamm · bremst Läufer; nicht bebaubar',
-    [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber',
+    [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall; hinterlässt Kristallboden`,
+    [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern; die Magmakanone steht darauf',
+    [Tile.Water]: 'Wasser · bremst Läufer; nur der Geysirturm steht darauf',
+    [Tile.Mud]: 'Schlamm · bremst Läufer; nicht bebaubar; stärkt einen Sporenmörser daneben',
+    [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber; das Abgrundauge steht an ihrem Rand',
+    [Tile.CrystalFloor]: 'Kristallboden · der einzige Grund, auf dem ein Prismenturm steht',
   },
   objectives: {
     dig: `Grabe ${DIG_GOAL} Erdfelder nahe deinem Kern ab`,
@@ -414,10 +416,14 @@ export const de: Strings = {
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}.`,
     needsFloor: 'Braucht freien, offenen Boden.',
     near: {
-      [Tile.Water]: 'Muss neben Wasser stehen.',
-      [Tile.Lava]: 'Muss neben Lava stehen.',
-      [Tile.Crystal]: 'Muss neben einer Kristallader stehen.',
+      [Tile.Chasm]: 'Muss am Rand einer Schlucht stehen.',
     },
+    on: {
+      [Tile.Water]: 'Muss auf freiem Wasser stehen.',
+      [Tile.Lava]: 'Muss auf freier Lava stehen.',
+      [Tile.CrystalFloor]: 'Muss auf freiem Kristallboden stehen: Grabe zuerst eine Kristallader ab.',
+    },
+    unreachable: 'Braucht offenen Boden daneben, damit Gräberlinge hinkommen.',
     noPower: (core) => `Braucht Kraft: Baue nahe am ${core} oder an einem Glutbecken.`,
     noResources: 'Nicht genug Rohstoffe.',
     noMoveResources: 'Nicht genug Grundrohstoffe, um es zu versetzen.',

@@ -160,16 +160,69 @@ describe('requirements', () => {
     expect(problem(g, 'mortar', 10, 4)).toBeNull();
     expect(problem(g, 'prism', 26, 10)).toMatch(/Runecraft/);
   });
+});
 
-  it('needs water, lava or crystal next to the Geyser, Magma Cannon and Prism', () => {
-    const g = game();
-    g.techs.add('runecraft');
-    expect(problem(g, 'geyser', 10, 4)).toMatch(/water/);
-    expect(problem(g, 'geyser', 28, 4)).toBeNull();
-    expect(problem(g, 'magma', 10, 4)).toMatch(/lava/);
-    expect(problem(g, 'magma', 26, 6)).toBeNull();
-    expect(problem(g, 'prism', 10, 4)).toMatch(/crystal/);
-    expect(problem(g, 'prism', 28, 10)).toBeNull();
+describe('terrain', () => {
+  const TERRAIN = [
+    '##################',
+    '#Hcccccccvvcwwccc#',
+    '#cccccccccccrrrrr#',
+    '#cccccccccccllllr#',
+    '#cccccccccccllllr#',
+    '#cccccccccccmrvvr#',
+    '#cccccccccccqqkkc#',
+    '##################',
+  ];
+  const g = () => {
+    const game = makeGame(TERRAIN, { resources: RICH, heroAI: false });
+    for (const t of ['era2', 'era3', 'era4', 'runecraft', 'sporecraft'] as const) game.techs.add(t);
+    return game;
+  };
+  const problem = (g: Game, kind: BuildingKind, x: number, y: number) => g.placementProblem(kind, x, y);
+
+  it('stands the Geyser Tower on water and the Magma Cannon on lava, never on floor', () => {
+    const game = g();
+    expect(problem(game, 'geyser', 10, 8)).toMatch(/water/);
+    expect(problem(game, 'geyser', 24, 2)).toBeNull();
+    expect(problem(game, 'magma', 10, 8)).toMatch(/lava/);
+    expect(problem(game, 'magma', 24, 6)).toBeNull();
+    expect(problem(game, 'bonetower', 24, 2), 'other towers still need floor').toMatch(/open floor/);
+  });
+
+  it('refuses lava that Diglings cannot reach to build on', () => {
+    expect(problem(g(), 'magma', 28, 6)).toMatch(/Diglings/);
+  });
+
+  it('stands the Prism Tower only on the crystal floor a dug-out vein leaves behind', () => {
+    const game = g();
+    expect(problem(game, 'prism', 10, 8)).toMatch(/crystal floor/);
+    expect(problem(game, 'prism', 24, 12)).toBeNull();
+    expect(problem(game, 'prism', 28, 12), 'the vein itself is no floor yet').toMatch(/crystal floor/);
+    const vein = game.grid.idx(28, 12);
+    expect(game.digOut(vein)).toEqual({ resource: 'crystal', amount: CONFIG.digYield.crystal });
+    expect(game.grid.tiles[vein]).toBe(Tile.CrystalFloor);
+    expect(problem(game, 'bonetower', 24, 12), 'crystal floor is floor for every other building too').toBeNull();
+  });
+
+  it('puts the Abyssal Eye at the edge of a chasm', () => {
+    const game = g();
+    expect(problem(game, 'eye', 10, 8)).toMatch(/chasm/);
+    expect(problem(game, 'eye', 14, 2)).toBeNull();
+  });
+
+  it('spreads the Spore Mortar wider and its poison deeper next to mud', () => {
+    const game = g();
+    const boost = BUILDINGS.mortar.terrainBoost!;
+    const plain = game.addBuilding('mortar', 10, 8, true);
+    const muddy = game.addBuilding('mortar', 20, 10, true);
+    expect(game.towerAttack(plain)!.splash).toBe(BUILDINGS.mortar.attack!.splash);
+    expect(game.towerAttack(muddy)!.splash).toBe(BUILDINGS.mortar.attack!.splash! + boost.splash);
+    for (const b of [plain, muddy]) {
+      b.level = 3;
+      b.branch = 0;
+    }
+    expect(game.towerAttack(plain)!.poison).toBe(BUILDINGS.mortar.branches![0].attack.poison);
+    expect(game.towerAttack(muddy)!.poison).toBe(BUILDINGS.mortar.branches![0].attack.poison! + boost.poison);
   });
 });
 
