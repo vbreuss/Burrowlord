@@ -48,7 +48,7 @@ export function confirmPlacement(game: Game, kind: BuildingKind, tile: number, k
   if (!tryPlace(game, kind, tile)) return 'failed';
   if (!keep) return 'placed';
   if (game.canAfford(BUILDINGS[kind].cost)) return 'again';
-  game.log(t().problems.noResources);
+  game.refuse(BUILDINGS[kind].cost);
   return 'placed';
 }
 

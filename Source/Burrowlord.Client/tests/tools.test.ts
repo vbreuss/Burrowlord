@@ -56,6 +56,7 @@ describe('building placement', () => {
     const g = game({ ...none, ...BUILDINGS.burrow.cost });
     expect(confirmPlacement(g, 'burrow', g.grid.idx(12, 4), true)).toBe('placed');
     expect(g.messages.at(-1)?.text).toBe('Not enough resources.');
+    expect(g.shortage?.cost, 'the resource bar flashes what the next one lacks').toEqual(BUILDINGS.burrow.cost);
   });
 });
 

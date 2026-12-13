@@ -140,6 +140,8 @@ export class Game {
   /** Everything ever gathered, so the UI can show income rates regardless of spending. */
   readonly earned: Record<Resource, number> = { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 };
   time = 0;
+  /** The latest action refused for lack of resources, so the resource bar can flash what was missing. */
+  shortage: { time: number; cost: Cost } | null = null;
   status: Status = 'playing';
   /** Set when the player keeps going after the last regular wave: waves never stop and the game only ends in defeat. */
   endless = false;
@@ -785,11 +787,16 @@ export class Game {
 
   pay(cost: Cost): boolean {
     if (!this.canAfford(cost)) {
-      this.log(t().problems.noResources);
+      this.refuse(cost);
       return false;
     }
     for (const r of RESOURCES) this.resources[r] -= cost[r] ?? 0;
     return true;
+  }
+
+  refuse(cost: Cost, message = t().problems.noResources): void {
+    this.log(message);
+    this.shortage = { time: this.time, cost };
   }
 
   refund(cost: Cost, fraction = 1): void {
@@ -849,7 +856,8 @@ export class Game {
   placeBuilding(kind: BuildingKind, x: number, y: number): Building | null {
     const problem = this.placementProblem(kind, x, y);
     if (problem) {
-      this.log(problem);
+      if (problem === t().problems.noResources) this.refuse(BUILDINGS[kind].cost);
+      else this.log(problem);
       return null;
     }
     this.pay(BUILDINGS[kind].cost);
@@ -888,7 +896,8 @@ export class Game {
     if (!b || b.dead || b.ruined || b.faction !== 'keeper' || b.kind === 'heart') return false;
     const problem = this.placementProblem(b.kind, x, y, b);
     if (problem) {
-      this.log(problem);
+      if (problem === t().problems.noMoveResources) this.refuse(this.moveCost(b), problem);
+      else this.log(problem);
       return false;
     }
     this.pay(this.moveCost(b));

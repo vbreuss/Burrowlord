@@ -519,7 +519,6 @@ export const en = {
     newRun: 'New run',
     unpowered: (n: number): string => `${n} unpowered`,
     cut: (n: number): string => `${n} cut`,
-    idle: (n: number): string => `${n} idle`,
     raidersLeft: (n: number): string => `${n} left`,
     lastWave: 'Last wave!',
     finale: 'Finale!',

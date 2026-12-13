@@ -30,6 +30,25 @@ describe('placing buildings', () => {
     game.placeBuilding('burrow', 10, 2);
     expect(game.grid.isWalkable(game.tileOf(c))).toBe(true);
   });
+
+  it('remembers the cost of a building refused for lack of resources, but not one refused for its spot', () => {
+    const game = makeGame(HOME, { resources: { stone: 0 } });
+    expect(game.placeBuilding('burrow', 16, 2)).toBeNull();
+    expect(game.shortage, 'a bad spot is no shortage').toBeNull();
+    expect(game.placeBuilding('burrow', 10, 2)).toBeNull();
+    expect(game.shortage?.cost).toEqual(BUILDINGS.burrow.cost);
+  });
+});
+
+describe('refused payments', () => {
+  it('remember their cost and when they happened, so the resource bar can flash what is missing', () => {
+    const game = makeGame(HOME, { resources: { gold: 5 } });
+    run(game, 1);
+    expect(game.pay({ gold: 10 })).toBe(false);
+    expect(game.shortage).toEqual({ time: game.time, cost: { gold: 10 } });
+    expect(game.pay({ gold: 5 })).toBe(true);
+    expect(game.shortage?.cost, 'a successful payment leaves the last refusal alone').toEqual({ gold: 10 });
+  });
 });
 
 describe('construction', () => {
@@ -76,6 +95,7 @@ describe('moving buildings', () => {
     expect(game.placementProblem('burrow', 12, 6, burrow)).toMatch(/move/);
     expect(game.moveBuilding(burrow.id, 12, 6)).toBe(false);
     expect(game.messages.at(-1)?.text).toMatch(/move/);
+    expect(game.shortage?.cost).toEqual(game.moveCost(burrow));
     expect(burrow.x).toBe(10);
     expect(burrow.built).toBe(true);
     expect(game.resources.stone).toBe(10);

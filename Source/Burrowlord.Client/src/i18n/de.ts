@@ -486,7 +486,6 @@ export const de: Strings = {
     newRun: 'Neuer Lauf',
     unpowered: (n) => `${n} ohne Kraft`,
     cut: (n) => `${n} gekappt`,
-    idle: (n) => `${n} untätig`,
     raidersLeft: (n) => `noch ${n}`,
     lastWave: 'Letzte Welle!',
     finale: 'Finale!',

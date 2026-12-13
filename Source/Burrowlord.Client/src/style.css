@@ -128,12 +128,13 @@ kbd {
   margin: 0 3px 0 1px;
 }
 
-.pill .i,
+.seg .i,
+.score .i,
 .bcard .ic .i {
   color: #ffd890;
 }
 
-.pill[data-tip='r:core'] .i {
+.seg[data-tip='r:core'] .i {
   color: #ff8a3a;
 }
 
@@ -146,39 +147,189 @@ kbd {
   max-width: calc(100% - 440px);
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  padding: 4px;
+  align-items: center;
+  padding: 4px 6px;
 }
 
-.pill {
+#res .seg {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px 9px;
-  border-radius: 8px;
+  gap: 3px;
+  height: 34px;
+  padding: 0 6px;
+  border-radius: 14px;
   font-size: 15px;
 }
 
-.pill:hover {
+#res .ri {
+  margin: 0;
+}
+
+#res .seg:hover {
   background: #ffffff10;
 }
 
-.pill b {
-  color: #ffe6b0;
+#res .seg b {
+  color: #f0e8d0;
+  white-space: nowrap;
 }
 
-.pill small {
-  margin-left: 3px;
-  font-size: 11px;
-  color: #8ae08a;
+#res .seg b small {
+  font-weight: normal;
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
-.pill small.warn {
-  color: #ff7a5a;
+#res .seg.shrinking b,
+#res .seg.full b {
+  color: var(--amber);
 }
 
-.pill.short b {
+#res .seg.short b {
   color: #ff6a4a;
+}
+
+#res .rate {
+  display: flex;
+  flex-direction: column;
+  font-size: 9.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+#res .rate i {
+  font-style: normal;
+  color: var(--soul);
+}
+
+#res .rate i.dn {
+  color: var(--ember);
+}
+
+#res .rate i:empty {
+  display: none;
+}
+
+#res .cap {
+  position: absolute;
+  left: 26px;
+  right: 6px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bone-edge);
+  box-shadow: inset 0 1px 1px #000;
+}
+
+#res .cap i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: var(--soul);
+  opacity: 0.8;
+}
+
+#res .cap.bone i {
+  background: var(--bone-rim-hi);
+  opacity: 0.55;
+}
+
+#res .cap.amber i {
+  background: var(--amber);
+  box-shadow: 0 0 5px var(--amber);
+  opacity: 1;
+}
+
+#res .cap.ember i {
+  background: var(--ember);
+  box-shadow: 0 0 5px var(--ember);
+  opacity: 1;
+}
+
+#res .seg.flash {
+  animation: shortage 1s ease-out;
+}
+
+@keyframes shortage {
+  from,
+  60% {
+    box-shadow: 0 0 0 1px var(--ember-ring), 0 0 14px var(--ember-halo), inset 0 0 10px #ff3a2a22;
+  }
+}
+
+#res .seg.opened {
+  animation: opened 1.6s ease-out;
+}
+
+@keyframes opened {
+  from,
+  40% {
+    box-shadow: 0 0 0 1px var(--soul-ring), 0 0 14px var(--soul-halo);
+  }
+}
+
+/* A resource the Core's era has not unlocked yet: an empty dashed well with just its icon. */
+#res .seg.locked {
+  width: 22px;
+  height: 22px;
+  margin: 0 2px;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  box-sizing: border-box;
+  border: 1px dashed #4a4a40;
+  border-radius: 50%;
+  font-size: 11px;
+  opacity: 0.7;
+  filter: grayscale(1);
+}
+
+#res .seg.locked > :not(.ri) {
+  display: none;
+}
+
+#res .seg .badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 15px;
+  text-align: center;
+  color: #fff;
+  background: var(--ember);
+  box-shadow: 0 0 0 2px var(--bone-edge), 0 0 8px var(--ember-halo);
+}
+
+#res .badge:empty {
+  display: none;
+}
+
+#res .alert {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  margin-left: 2px;
+  padding: 0 8px;
+  border-radius: 11px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  color: #ffd2c8;
+  background: #1a0605;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember-ring), 0 0 10px var(--ember-halo);
+}
+
+#res .alert .i {
+  color: var(--ember);
 }
 
 #cost {
@@ -217,22 +368,9 @@ kbd {
   color: #ff6a4a;
 }
 
-.pill.locked {
-  opacity: 0.4;
-}
-
-#res .sep {
-  width: 1px;
-  margin: 3px 4px;
-  background: #ffffff30;
-}
-
-.pill.idle {
+#res .idle {
+  margin: 0 4px;
   cursor: pointer;
-}
-
-.pill.idle b {
-  color: #ffd27a;
 }
 
 #status {
@@ -1378,8 +1516,33 @@ button {
   width: 54px;
 }
 
-.raid .timer {
-  margin-left: 12px;
+#status .score {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#status .score b {
+  color: #ffe6b0;
+}
+
+#status .score.best b {
+  animation: best 2s ease-out;
+}
+
+@keyframes best {
+  from,
+  40% {
+    color: var(--soul);
+    text-shadow: 0 0 10px var(--soul), 0 0 18px var(--soul-halo);
+  }
+}
+
+#status .timer:empty {
+  display: none;
+}
+
+#status .timer {
   padding-left: 12px;
   min-width: 3.2em;
   border-left: 1px solid #8a6a4066;
