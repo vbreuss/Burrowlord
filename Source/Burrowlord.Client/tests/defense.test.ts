@@ -194,9 +194,39 @@ describe('traps', () => {
     expect(g.hostiles('hero').includes(trap)).toBe(false);
   });
 
+  it('are left alone by a hero right beside them while they have not fired', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    g.spawnUnit('paladin', g.grid.idx(19, 4));
+    run(g, 5);
+    expect(trap.revealed, 'no hero stepped on it').toBeFalsy();
+    expect(trap.hp, 'a hidden trap is never a target').toBe(trap.maxHp);
+  });
+
+  it('are revealed once they fire, then heroes attack and destroy them', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    g.spawnUnit('paladin', g.grid.idx(16, 4));
+    g.step(0.05);
+    expect(trap.revealed).toBe(true);
+    expect(g.hostiles('hero').includes(trap), 'a trap that went off gave its place away').toBe(true);
+    run(g, BUILDINGS.spikes.trap!.rearm);
+    expect(trap.dead).toBe(true);
+    expect(g.buildings.includes(trap)).toBe(false);
+  });
+
+  it('are hidden again once moved', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    trap.revealed = true;
+    expect(g.moveBuilding(trap.id, 12, 4)).toBe(true);
+    expect(trap.revealed, 'heroes only know where it used to be').toBe(false);
+  });
+
   it('spikes hurt the hero standing on them, then re-arm', () => {
     const g = game();
-    g.addBuilding('spikes', 16, 4, true);
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    trap.hp = 1e6;
     g.spawnUnit('gnasher', g.grid.idx(16, 4));
     const hero = g.spawnUnit('paladin', g.grid.idx(16, 4));
     hero.anchor = g.grid.idx(16, 4);

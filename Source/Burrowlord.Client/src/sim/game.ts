@@ -258,11 +258,11 @@ export class Game {
     return [...(BUILDINGS[b.kind].trains ?? []), ...this.reachedUpgrades(b).flatMap((u) => u.trains ?? [])];
   }
 
-  /** Everything of the other side that can be fought; hidden traps never are. */
+  /** Everything of the other side that can be fought; a trap only once it has given itself away. */
   hostiles(faction: Faction): Entity[] {
     return [
       ...this.units.filter((u) => !u.dead && u.faction !== faction),
-      ...this.buildings.filter((b) => !b.dead && b.faction !== faction && !BUILDINGS[b.kind].trap),
+      ...this.buildings.filter((b) => !b.dead && b.faction !== faction && (!BUILDINGS[b.kind].trap || b.revealed)),
     ];
   }
 
@@ -701,6 +701,7 @@ export class Game {
     b.hp = Math.max(1, Math.round(b.hp * 0.1));
     b.rally = -1;
     b.cooldown = 0;
+    b.revealed = false;
     this.occupy(b);
     this.refreshPower();
     this.log(t().log.moving(t().buildings[b.kind].name));

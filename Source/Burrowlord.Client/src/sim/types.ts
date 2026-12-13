@@ -179,6 +179,8 @@ export interface Building {
   hpTarget?: number;
   /** A destroyed tower left standing as rubble: it does nothing until Diglings repair it to full HP. */
   ruined?: boolean;
+  /** A trap that went off: heroes know where it is and fight it. */
+  revealed?: boolean;
   dead: boolean;
 }
 
