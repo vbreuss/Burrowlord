@@ -563,7 +563,7 @@ export class Hud {
       this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
       const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
       this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? tx.perMinute(`+${Math.round(rates[r])}`) : '', eaten > 0 ? tx.perMinute(`−${eaten}`) : ''].filter(Boolean).join(' ');
-      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry) || (r === 'stone' && game.resources.stone >= game.stoneCap()));
+      this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry));
       this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
     this.updateCost(tipCost, short);
@@ -1124,11 +1124,10 @@ export class Hud {
       if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText(game.coreName())}`;
       const r = id as Resource;
       const tier = RESOURCE_ERA[r] === 1 ? tx.basicResource : tx.rareResource(t().eras[RESOURCE_ERA[r]]);
-      const stored = r === 'stone' ? `<br>${tx.stoneStored(Math.floor(game.resources.stone), game.stoneCap(), CONFIG.stonePerPit)}` : '';
       const burrows = game.buildings.filter((b) => b.kind === 'burrow' && b.faction === 'keeper' && b.built && !b.dead);
       const unpowered = burrows.filter((b) => !game.isPowered(b)).length;
       const income = r === 'gold' ? `<br>${tx.burrowIncome(burrows.length - unpowered, Math.round(game.goldIncome() * 60), unpowered)}` : '';
-      return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${stored}${income}`;
+      return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${income}`;
     }
     if (kind === 'spell') {
       if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;

@@ -792,7 +792,6 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     const farmAt = new Map<number, number>();
     for (const b of g.buildings) {
       if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0) continue;
-      if (BUILDINGS[b.kind].farm === 'stone' && g.resources.stone >= g.stoneCap()) continue;
       for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
     }
     if (farmAt.size === 0) return false;

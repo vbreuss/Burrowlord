@@ -479,9 +479,6 @@ export const CONFIG = {
   burrowGold: 20 / 60,
   /** Seconds between a Burrow's payouts: one visible chunk instead of a silent trickle. */
   burrowPayInterval: 15,
-  /** Stone the Ember Core holds; each finished, powered Storage Pit adds `stonePerPit`. Stone beyond it is lost. */
-  stoneCap: 500,
-  stonePerPit: 500,
   maxBuilders: 3,
   demolishRefund: 0.5,
   /** Share of a building's base cost, basic resources only, that moving it costs. */

@@ -53,7 +53,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     name: 'Ember Brazier',
     text: 'Carries power from the Core. Powers buildings close by and links to every brazier or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   },
-  storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.` },
+  storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips.` },
   farm: { name: 'Fungus Farm', text: 'A Digling tends it and brings the fungus home.' },
   quarry: { name: 'Stone Quarry', text: 'A Digling hews stone from it and brings it home, without ever running dry.' },
   archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, and the crafts that unlock the Spore Mortar and the Prism Tower.' },
@@ -381,7 +381,6 @@ export const en = {
     abandoned: 'You left your dungeon to the heroes.',
     endless: 'The portal keeps spewing heroes. How long can you hold?',
     completed: (building: string): string => `${building} completed.`,
-    stoneFull: 'Stone storage is full: build a Storage Pit to hold more.',
     shardTorn: (hero: string, amount: number, core: string): string => `A ${hero} tore a shard out of the ${core}! Kill it before it escapes, or the Core loses ${amount}.`,
     thiefStole: (loot: string[]): string => `A Thief stole ${loot.join(' and ')}! Catch it before it escapes!`,
     thiefEmpty: 'A Thief found your stores empty and slinks off.',
@@ -685,8 +684,6 @@ export const en = {
       `The ${core} powers everything near it; its reach grows as the Core grows. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.`,
     basicResource: 'Basic resource: never runs out.',
     rareResource: (era: string): string => `Rare resource: needed from the ${era} on.`,
-    stoneStored: (stored: number, cap: number, perPit: number): string =>
-      `Stored: <b>${stored} / ${cap}</b>. Each Storage Pit holds ${perPit} more; stone beyond that is lost.`,
     burrowIncome: (powered: number, perMinute: number, unpowered: number): string =>
       `Burrows: <b>${powered}</b> powered → <b>+${perMinute}</b> gold/min${unpowered > 0 ? ` (${unpowered} unpowered earn nothing)` : ''}.`,
     perMinute: (amount: string): string => `${amount}/min`,

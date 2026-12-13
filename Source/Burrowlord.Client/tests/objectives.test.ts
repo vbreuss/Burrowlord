@@ -49,12 +49,12 @@ describe('first-session goals', () => {
     expect(g.resources.gold).toBe(OBJECTIVES[goal('burrow')].reward.amount);
   });
 
-  it('counts earth that Diglings dig out and pays stone, never past the stone cap', () => {
-    const g = makeGame(DUNGEON, { heroAI: false, objectives: true, diglings: 3, resources: { stone: CONFIG.stoneCap - 10 } });
+  it('counts earth that Diglings dig out and pays its stone reward in full', () => {
+    const g = makeGame(DUNGEON, { heroAI: false, objectives: true, diglings: 3, resources: { stone: 2000 } });
     g.markDigRect(14, 16, 41, 17);
     expect(runUntil(g, () => g.objective === 1, 200)).not.toBeNull();
     expect(g.tilesDug).toBeGreaterThanOrEqual(DIG_GOAL);
-    expect(g.resources.stone, 'the reward fills the store but cannot overflow it').toBeLessThanOrEqual(CONFIG.stoneCap);
+    expect(g.messages.some((m) => m.text.includes(t().resourceAmount(OBJECTIVES[0].reward.amount, 'stone'))), 'no storage limit trims the reward').toBe(true);
     expect(g.messages.some((m) => m.text.startsWith('Goal reached: Dig out'))).toBe(true);
   });
 
