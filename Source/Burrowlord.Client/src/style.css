@@ -875,6 +875,15 @@ button {
   stroke: var(--ember);
 }
 
+.round .arc.progress circle {
+  stroke-width: 3;
+}
+
+.round .arc.progress .track {
+  stroke: #000;
+  opacity: 0.45;
+}
+
 .round .badge {
   position: absolute;
   top: -5px;
