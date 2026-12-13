@@ -104,6 +104,10 @@ export type Activity =
 
 export type Stance = 'aggressive' | 'guard';
 
+/** Which hero in range a tower shoots first; ties go to the nearest. */
+export const TARGET_MODES = ['nearest', 'first', 'strongest', 'weakest'] as const;
+export type TargetMode = (typeof TARGET_MODES)[number];
+
 export interface Unit {
   id: number;
   kind: UnitKind;
@@ -176,6 +180,7 @@ export interface Building {
   levelUp: QueueItem | null;
   rally: number;
   cooldown: number;
+  target: TargetMode;
   /** 1, 2 once upgraded, 3 once specialised. */
   level: number;
   /** Which of the tower's two specialisations it took, or -1. */

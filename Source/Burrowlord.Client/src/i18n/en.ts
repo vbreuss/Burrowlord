@@ -346,6 +346,7 @@ export const en = {
       ['<kbd>B</kbd>', 'walls: fill up ground or fortify earth'],
       ['Click a building', 'train, research, upgrade, move or demolish (<kbd>Del</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'slots in the build menu or building card'],
+      ['<kbd>B</kbd>', 'selected tower: switch which hero it shoots first'],
       ['Right-click ground', 'rally point, with the Core selected'],
       ['Heroes at the Core', 'steal a shard of it, Thieves raid your stores: catch them before they reach their portal'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'selected creatures attack / guard / retreat when hurt'],
@@ -417,6 +418,14 @@ export const en = {
     linesCut: (n: number): string => `${n} line${n > 1 ? 's' : ''} cut`,
     noPower: 'No power',
     crumbling: ' · crumbling',
+    target: (mode: string): string => `Target: ${mode}`,
+    targetModes: {
+      nearest: { name: 'Nearest', text: 'Shoots the hero closest to this tower.' },
+      first: { name: 'First', text: 'Shoots heroes carrying a shard first, those closest to their portal before the rest, then the heroes closest to the Core.' },
+      strongest: { name: 'Strongest', text: 'Shoots the hero with the most HP left.' },
+      weakest: { name: 'Weakest', text: 'Shoots the hero with the least HP left, to finish it off.' },
+    },
+    targetHint: 'Click or press B to switch. Ties go to the nearest hero.',
 
     chips: {
       eraTitle: (level: string, max: string, era: string): string => `Level ${level} of ${max} · ${era}`,

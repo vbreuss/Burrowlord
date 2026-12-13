@@ -320,6 +320,7 @@ export const de: Strings = {
       ['<kbd>B</kbd>', 'Wände: Boden zuschütten oder Erde befestigen'],
       ['Gebäude anklicken', 'ausbilden, erforschen, ausbauen, versetzen oder abreißen (<kbd>Entf</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'Plätze im Baumenü oder in der Gebäudekarte'],
+      ['<kbd>B</kbd>', 'ausgewählter Turm: wechseln, welchen Helden er zuerst beschießt'],
       ['Rechtsklick auf Boden', 'Sammelpunkt, bei ausgewähltem Kern'],
       ['Helden am Kern', 'stehlen einen Splitter davon, Diebe plündern deine Lager: Fang sie, bevor sie ihr Portal erreichen'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'ausgewählte Kreaturen greifen an / bewachen / ziehen sich verletzt zurück'],
@@ -391,6 +392,14 @@ export const de: Strings = {
     linesCut: (n) => `${n} ${n > 1 ? 'Leitungen' : 'Leitung'} gekappt`,
     noPower: 'Keine Kraft',
     crumbling: ' · zerfällt',
+    target: (mode) => `Ziel: ${mode}`,
+    targetModes: {
+      nearest: { name: 'Nächster', text: 'Beschießt den Helden, der diesem Turm am nächsten ist.' },
+      first: { name: 'Vorderster', text: 'Beschießt zuerst Helden mit einem Splitter, die ihrem Portal am nächsten zuerst, danach die Helden, die dem Kern am nächsten sind.' },
+      strongest: { name: 'Stärkster', text: 'Beschießt den Helden mit den meisten verbleibenden LP.' },
+      weakest: { name: 'Schwächster', text: 'Beschießt den Helden mit den wenigsten verbleibenden LP, um ihn zu erledigen.' },
+    },
+    targetHint: 'Klicken oder B drücken zum Wechseln. Bei Gleichstand der nächste Held.',
 
     chips: {
       eraTitle: (level, max, era) => `Stufe ${level} von ${max} · ${era}`,

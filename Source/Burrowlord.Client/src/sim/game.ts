@@ -10,6 +10,7 @@ import { createRng, type Rng } from './rng';
 import {
   isBuilding,
   RESOURCES,
+  TARGET_MODES,
   Tile,
   type Building,
   type BuildingKind,
@@ -753,6 +754,19 @@ export class Game {
     return true;
   }
 
+  /** Aura towers touch every hero in range and traps every hero on them, so neither picks targets. */
+  hasTargetMode(b: Building): boolean {
+    const attack = this.towerAttack(b);
+    return b.faction === 'keeper' && !!attack && !attack.aura;
+  }
+
+  cycleTargetMode(buildingId: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || b.dead || !this.hasTargetMode(b)) return false;
+    b.target = TARGET_MODES[(TARGET_MODES.indexOf(b.target) + 1) % TARGET_MODES.length];
+    return true;
+  }
+
   queueUpgrade(buildingId: number): boolean {
     const b = this.building(buildingId);
     if (!b || !this.canUpgrade(b)) return false;
@@ -1179,6 +1193,7 @@ export class Game {
       levelUp: null,
       rally: -1,
       cooldown: 0,
+      target: 'nearest',
       level: 1,
       branch: -1,
       garrison: [],

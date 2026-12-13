@@ -322,6 +322,23 @@ function raidStores(g: Game, u: Unit, dt: number, cost: CostFn): void {
   walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, store) <= 2, cost, 'raid');
 }
 
+/** `first` ranks shard carriers by how close they are to escaping, then everyone else by how close they are to the Core. */
+function targetOrder(g: Game, b: Building): (p: Unit, q: Unit) => number {
+  const nearest = (p: Unit, q: Unit) => g.distanceTo(p, b) - g.distanceTo(q, b);
+  const fleeing = (u: Unit) => !!u.shard || !!u.escaping;
+  const progress = (u: Unit) => (!fleeing(u) ? g.distanceTo(u, g.heart) : g.portal ? g.distanceTo(u, g.portal) : 0);
+  switch (b.target) {
+    case 'first':
+      return (p, q) => Number(fleeing(q)) - Number(fleeing(p)) || progress(p) - progress(q) || nearest(p, q);
+    case 'strongest':
+      return (p, q) => q.hp - p.hp || nearest(p, q);
+    case 'weakest':
+      return (p, q) => p.hp - q.hp || nearest(p, q);
+    case 'nearest':
+      return nearest;
+  }
+}
+
 export function updateTower(g: Game, b: Building, dt: number): void {
   const attack = g.towerAttack(b)!;
   b.cooldown = Math.max(0, b.cooldown - dt);
@@ -335,7 +352,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       const d = g.distanceTo(u, b);
       return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
     })
-    .sort((p, q) => g.distanceTo(p, b) - g.distanceTo(q, b));
+    .sort(targetOrder(g, b));
   if (targets.length === 0) return;
   b.cooldown = attack.cooldown;
   const slow = (u: Unit) => {
