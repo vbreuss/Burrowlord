@@ -34,6 +34,18 @@ export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
 
+export type StatusKind = 'slow' | 'root';
+export type DamageKind = 'physical' | 'magic';
+
+/** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */
+export interface Status {
+  time: number;
+  stacks: number;
+  /** How hard it bites; higher is always stronger. For slow, the share of speed taken away. */
+  strength: number;
+  immune: number;
+}
+
 export type UnitKind =
   | 'digling'
   | 'gnasher'
@@ -132,11 +144,12 @@ export interface Unit {
   timer: number;
   thinkTimer: number;
   cargo: Record<Resource, number>;
-  /** Seconds left of being slowed. */
+  statuses: Partial<Record<StatusKind, Status>>;
+  /** Seconds left of being slowed; a view of `statuses.slow`. */
   slowTimer: number;
-  /** Speed multiplier of the current slow. */
+  /** Speed multiplier of the current slow; a view of `statuses.slow`. */
   slowMul: number;
-  /** Seconds left of being held in place by a Soul Snare. */
+  /** Seconds left of being held in place by a Soul Snare; a view of `statuses.root`. */
   rootTimer: number;
   digProgress: number;
   stance: Stance;
@@ -233,8 +246,8 @@ export type GameEffect =
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number; tower?: BuildingKind }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
-  /** An attack landed on the unit or building `target`, for `amount` after armor and ward. */
-  | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean }
+  /** An attack landed on the unit or building `target`, for `amount` after armor and ward; `resisted` when those took more than half of it. */
+  | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean }
   /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */
   | { type: 'death'; id: number; x: number; y: number; kind: UnitKind | BuildingKind; faction: Faction; souls: number }
   | { type: 'waveStart'; number: number; champions: ChampionId[] }

@@ -9,6 +9,7 @@ const retreatStates = { on: 'an', some: 'teils', off: 'aus' };
 
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
+  resisted: 'Abgewehrt',
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   resourceText: {

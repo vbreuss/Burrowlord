@@ -8,6 +8,7 @@ import { OBJECTIVES } from './objectives';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
+import { applyStatus, tickStatuses, withStatusViews } from './status';
 import {
   isBuilding,
   RELIC_KINDS,
@@ -1075,7 +1076,7 @@ export class Game {
     const seconds = this.spellStat('snare', 'power');
     this.effect({ type: 'spell', spell: 'snare', x, y });
     for (const u of this.units) {
-      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) u.rootTimer = Math.max(u.rootTimer, seconds);
+      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', seconds);
     }
   }
 
@@ -1196,8 +1197,7 @@ export class Game {
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
-      u.slowTimer = Math.max(0, u.slowTimer - dt);
-      u.rootTimer = Math.max(0, u.rootTimer - dt);
+      tickStatuses(u, dt);
       if (u.shieldTimer) u.shieldTimer = Math.max(0, u.shieldTimer - dt);
       if (u.smokeTimer) u.smokeTimer = Math.max(0, u.smokeTimer - dt);
       if (u.champion) this.championAbility(u, dt);
@@ -1245,7 +1245,7 @@ export class Game {
 
   spawnUnit(kind: UnitKind, tile: number): Unit {
     const s = UNIT_STATS[kind];
-    const u: Unit = {
+    const u = withStatusViews({
       id: this.nextId++,
       kind,
       faction: s.faction,
@@ -1260,16 +1260,14 @@ export class Game {
       timer: 0,
       thinkTimer: 0,
       cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 },
-      slowTimer: 0,
-      slowMul: 1,
-      rootTimer: 0,
+      statuses: {},
       digProgress: 0,
       stance: s.faction === 'hero' ? 'guard' : 'aggressive',
       anchor: s.faction === 'hero' ? tile : -1,
       retreat: false,
       attackTarget: -1,
       dead: false,
-    };
+    });
     this.units.push(u);
     return u;
   }
@@ -1381,7 +1379,13 @@ export class Game {
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
     const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, magic);
-    this.effect({ type: 'hit', target: target.id, x: to.x, y: to.y, faction: target.faction, amount, magic });
+    this.land(target, raw, amount, magic);
+  }
+
+  /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit. */
+  land(target: Entity, raw: number, amount: number, magic: boolean): void {
+    const { x, y } = this.center(target);
+    this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
     this.damage(target, amount);
   }
 

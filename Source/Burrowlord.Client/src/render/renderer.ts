@@ -6,10 +6,11 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import type { Hearing } from '../audio/mix';
+import { t } from '../i18n';
 import { silenced } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Effects, type BurstOptions } from './effects';
 import {
@@ -80,6 +81,8 @@ const ROUTE_GEOMETRY = (() => {
 
 const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0xff5ac8 };
 const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
+const DAMAGE_COLORS: Record<DamageKind, number> = { physical: 0xffe0a0, magic: 0xd090ff };
+const RESISTED_TEXT = '#a0a8b8';
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
@@ -900,7 +903,11 @@ export class GameRenderer {
       case 'hit': {
         const view = this.unitViews.get(e.target) ?? this.buildingViews.get(e.target);
         if (view) this.flash(view.model.root);
-        if (this.hitBursts++ < HIT_BURSTS_PER_FRAME) this.effects.burst(e.x, 0.5, e.y, e.magic ? 0xd090ff : 0xffe0a0, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        if (this.hitBursts++ >= HIT_BURSTS_PER_FRAME) return;
+        const color = DAMAGE_COLORS[e.damage];
+        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        this.effects.floatText(`${Math.round(e.amount)}`, `#${color.toString(16)}`, e.x, 1.1, e.y);
+        if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
       }
       case 'death': {

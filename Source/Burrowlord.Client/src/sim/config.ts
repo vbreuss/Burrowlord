@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type TechId, type UnitKind, type WaveModifier } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -104,6 +104,21 @@ export const RELICS = {
 } satisfies Record<RelicKind, object>;
 
 export const WAVE_MODIFIERS: WaveModifier[] = ['armored', 'warded', 'unslowable', 'regenerating', 'hasted'];
+
+/**
+ * How a new application of a status meets one already running.
+ * strongest: a stronger one takes over, an equal one extends, a weaker one is ignored.
+ * refresh: takes the longer time and the new strength.
+ * stack: adds a stack up to `maxStacks` and restarts the time.
+ * permanent: never wears off; strengths add up to `cap`.
+ * `immunity` keeps it from returning for that many seconds after it ends.
+ */
+export type StatusRule = ({ stacking: 'strongest' } | { stacking: 'refresh' } | { stacking: 'stack'; maxStacks: number } | { stacking: 'permanent'; cap: number }) & { immunity?: number };
+
+export const STATUSES: Record<StatusKind, StatusRule> = {
+  slow: { stacking: 'strongest' },
+  root: { stacking: 'strongest' },
+};
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
 export interface TowerAttack {
