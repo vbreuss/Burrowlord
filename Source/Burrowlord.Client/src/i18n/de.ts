@@ -1,4 +1,4 @@
-import { CONFIG, RELICS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { Tile, type Resource } from '../sim/types';
 import type { Strings } from './en';
@@ -7,26 +7,34 @@ const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron
 
 const retreatStates = { on: 'an', some: 'teils', off: 'aus' };
 
+const percent = (share: number): number => Math.round(share * 100);
+const linkBonus = percent(CONFIG.towerLinkBonus);
+const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
+const tarTrap = BUILDINGS.tar.trap!;
+const shieldWall = CHAMPIONS.aldric.shieldWall!;
+const mendingLight = CHAMPIONS.elune.mendingLight!;
+const smoke = CHAMPIONS.kestrel.smoke!;
+
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   resourceText: {
-    gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (die gelb leuchtenden Wände) versiegen, also nutze sie für einen schnellen Start.',
+    gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
-    iron: 'Grabe Eisenadern ab (die bläulich gesprenkelten Wände).',
-    fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jeder Kämpfer isst ${CONFIG.fighterUpkeep * 60} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
-    souls: 'Gewonnen von erschlagenen Helden und zerstörten Heldengebäuden.',
-    crystal: 'Grabe Kristalladern ab (die rosa leuchtenden Wände).',
+    iron: 'Grabe Eisenadern ab (bläulich gesprenkelt).',
+    fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jede Kreatur frisst ${CONFIG.fighterUpkeep * 60} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
+    souls: `Gewonnen von erschlagenen Helden; ein gefallener Champion bringt ${CONFIG.championBounty} mehr.`,
+    crystal: 'Grabe Kristalladern ab (rosa leuchtend).',
   },
   buildings: {
     heart: {
       name: 'Glutkern',
-      text: 'Das Herz deines Kerkers. Bildet Gräberlinge und Kämpfer aus und wächst zu einem stärkeren Kern heran, der stärkere Kämpfer ausbildet. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
+      text: 'Das Herz deines Kerkers. Bildet Gräberlinge und Kreaturen aus und wächst zu einem stärkeren Kern heran, der stärkere Kreaturen ausbildet. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
     },
     burrow: {
       name: 'Bau',
-      text: `Bietet 5 weiteren Kämpfern Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kämpfer in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
+      text: `Bietet ${BUILDINGS.burrow.pop} weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
       upgrades: ['Tiefer Bau'],
     },
     relay: {
@@ -36,30 +44,30 @@ export const de: Strings = {
     storage: { name: 'Vorratsgrube', text: `Gräberlinge lagern hier ihre Beute ab: Bau sie nahe an deinen Grabungen für kürzere Wege. Fasst ${CONFIG.stonePerPit} Stein mehr.` },
     farm: { name: 'Pilzfarm', text: 'Ein Gräberling pflegt sie und bringt die Pilze nach Hause.' },
     quarry: { name: 'Steinbruch', text: 'Ein Gräberling haut hier Stein und bringt ihn nach Hause; der Bruch erschöpft sich nie.' },
-    archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge.' },
-    forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kämpfer.' },
+    archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge und Farmen sowie die Künste, die den Sporenmörser und den Prismenturm freischalten.' },
+    forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kreaturen.' },
     portal: { name: 'Heldenportal', text: 'Jede Heldenwelle kommt hier durch. Es kann nicht beschädigt werden; überstehe die letzte Welle, um zu siegen.' },
     bonetower: {
       name: 'Knochenturm',
-      text: 'Beschießt Helden in Reichweite. Schicke Kreaturen hinein (auswählen, Rechtsklick auf den Turm), um ihre Kraft hinzuzufügen. Jeder andere Knochenturm im Umkreis von 8 Feldern gibt +20 % Schaden (höchstens +60 %).',
+      text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen. Jeder andere Knochenturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Knochenspitze'],
       branches: [
-        { name: 'Markschütze', text: 'Langsame Schüsse auf große Entfernung, die Rüstung durchschlagen.' },
-        { name: 'Splittersalve', text: 'Trifft drei Helden auf einmal, Flieger eingeschlossen.' },
+        { name: 'Markschütze', text: 'Langsame, wuchtige Schüsse auf große Entfernung, denen Rüstung kaum etwas anhaben kann.' },
+        { name: 'Splittersalve', text: `Trifft ${BUILDINGS.bonetower.branches![1].attack.multi} Helden auf einmal.` },
       ],
     },
     hextower: {
       name: 'Fluchturm',
-      text: 'Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von 8 Feldern gibt +20 % Schaden (höchstens +60 %).',
+      text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Großer Fluch'],
       branches: [
         { name: 'Bannspitze', text: 'Seine Flüche bremsen Helden zusätzlich fast bis zum Stillstand.' },
-        { name: 'Seelensauger', text: 'Blitze springen zwischen bis zu vier Helden über.' },
+        { name: 'Seelensauger', text: `Blitze springen zwischen bis zu ${BUILDINGS.hextower.branches![1].attack.chain! + 1} Helden über.` },
       ],
     },
     mortar: {
       name: 'Sporenmörser',
-      text: 'Schleudert Sporengranaten, die über Gruppen platzen. Trifft keine Flieger und niemanden direkt neben ihm.',
+      text: `Schleudert Sporengranaten, die über Gruppen platzen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern.`,
       upgrades: ['Schwerer Mörser'],
       branches: [
         { name: 'Seuchenmörser', text: 'Weite Sporenwolken, die alle darin bremsen.' },
@@ -77,16 +85,16 @@ export const de: Strings = {
     },
     geyser: {
       name: 'Geysirturm',
-      text: 'Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser und bremst sie lange.',
+      text: 'Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser und bremst sie lange. Trifft keine Flieger.',
       upgrades: ['Großer Geysir'],
       branches: [
         { name: 'Dampfschlot', text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
-        { name: 'Strudel', text: 'Hält eine ganze Kolonne ewig auf der Stelle.' },
+        { name: 'Strudel', text: 'Bremst eine ganze Kolonne ewig aus.' },
       ],
     },
     magma: {
       name: 'Magmakanone',
-      text: 'Muss neben Lava stehen. Feuert verheerende Lavageschosse in Gruppen.',
+      text: 'Muss neben Lava stehen. Feuert verheerende Lavageschosse in Gruppen. Trifft keine Flieger.',
       upgrades: ['Magmabatterie'],
       branches: [
         { name: 'Eruption', text: 'Gewaltige Lavaexplosionen.' },
@@ -98,7 +106,7 @@ export const de: Strings = {
       text: 'Muss neben einer Kristallader stehen. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen.',
       upgrades: ['Gebündeltes Prisma'],
       branches: [
-        { name: 'Lichtbrecher', text: 'Das Licht teilt sich auf bis zu sieben Helden auf.' },
+        { name: 'Lichtbrecher', text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf.` },
         { name: 'Sonnenlanze', text: 'Ein sengender Strahl, der selbst die Mächtigsten fällt.' },
       ],
     },
@@ -112,8 +120,8 @@ export const de: Strings = {
       ],
     },
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
-    tar: { name: 'Teergrube', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, sind für ein paar Sekunden stark gebremst.' },
-    vent: { name: 'Feuerschlot', text: 'Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und verbrennt jeden Helden daneben. Spannt sich langsam neu.' },
+    tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo.` },
+    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und verbrennt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern. Spannt sich langsam neu.` },
   },
   units: {
     digling: {
@@ -123,8 +131,8 @@ export const de: Strings = {
     gnasher: { name: 'Knirscher', text: 'Billige, zähe Nahkampfbestie.' },
     shade: { name: 'Schemen', text: 'Schnell und schlagkräftig, aber zerbrechlich.' },
     warlock: { name: 'Hexer', text: 'Schleudert magische Blitze aus der Ferne: Sie ignorieren Rüstung und treffen Flieger.' },
-    horror: { name: 'Scheusal', text: 'Eine langsame, riesige Wand aus Fleisch. Braucht 3 Bevölkerungsplätze.' },
-    fiend: { name: 'Unhold', text: 'Ein Elitedämon. Braucht 2 Bevölkerungsplätze.' },
+    horror: { name: 'Scheusal', text: `Eine langsame, riesige Wand aus Fleisch. Braucht ${UNIT_STATS.horror.pop} Bevölkerungsplätze.` },
+    fiend: { name: 'Unhold', text: `Ein Elitedämon. Braucht ${UNIT_STATS.fiend.pop} Bevölkerungsplätze.` },
     squire: { name: 'Knappe', text: 'Einfacher Fußsoldat: die Masse jeder Welle.' },
     archer: { name: 'Bogenschütze', text: 'Beschießt deine Kreaturen und Gebäude aus der Ferne.' },
     priest: { name: 'Priester', text: 'Heilt andere Helden.' },
@@ -132,7 +140,7 @@ export const de: Strings = {
     paladin: { name: 'Paladin', text: 'Heiliger Krieger: steckt die Hälfte allen magischen Schadens weg.' },
     knight: { name: 'Ritter', text: 'Schwer gepanzert: Körperliche Angriffe kratzen ihn kaum. Setze Magie ein.' },
     scout: { name: 'Späher', text: 'Sehr schnell und zerbrechlich: Bremse ihn, sonst schlüpft er durch.' },
-    gryphon: { name: 'Greifenreiter', text: 'Folgt der roten Straße, fliegt aber über Fallen und alles, was im Weg steht. Nur Flugabwehrtürme und Fernkämpfer treffen ihn.' },
+    gryphon: { name: 'Greifenreiter', text: 'Folgt der roten Straße, fliegt aber über Fallen und alles, was im Weg steht. Nur Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen ihn.' },
     ram: { name: 'Rammbock', text: 'Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude.' },
     thief: {
       name: 'Dieb',
@@ -141,20 +149,32 @@ export const de: Strings = {
   },
   counterHints: {
     ram: 'Der Rammbock ignoriert Kreaturen und rammt Gebäude. Bremse ihn mit Teergruben und konzentriere das Feuer, bevor er deine Türme erreicht.',
-    gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, Fernkämpfer und andere Flugabwehrtürme treffen sie.',
+    gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, andere Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen sie.',
     priest: 'Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er.',
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
-    dwarf: 'Zwerge graben sich schnell durch Erde. Fels auf der Straße hält sie kaum auf, also stoppe sie mit Türmen, nicht mit Wänden.',
+    dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, also stoppe sie mit Türmen, nicht mit Wänden.',
     scout: 'Späher sind schnell und zerbrechlich. Teergruben bremsen sie lange genug für deine Türme.',
-    archer: 'Bogenschützen schießen 9 Felder weit. Knochentürme reichen 10 und treffen zuerst.',
+    archer: `Bogenschützen schießen ${UNIT_STATS.archer.range} Felder weit. Knochentürme reichen ${BUILDINGS.bonetower.attack!.range} und treffen zuerst.`,
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen.',
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
   },
   champions: {
-    aldric: { name: 'Sir Aldric der Mauerbrecher', trait: 'Zerschlägt Wände und Gebäude doppelt so schnell.', ability: 'Schildwall: Alle 12 s nehmen er und die Helden im Umkreis von 4 Feldern 4 s lang nur halben Schaden.' },
-    elune: { name: 'Mutter Elune', trait: 'Heilt einmalig bei halber Gesundheit alle Helden um sie herum vollständig.', ability: 'Heilendes Licht: Alle 15 s heilt sie die Helden um sie herum um ein Viertel ihrer Gesundheit.' },
-    kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.', ability: 'Rauch: Fällt sie zum ersten Mal unter halbe Gesundheit, kann sie 3 s lang niemand angreifen und sie läuft 50 % schneller.' },
+    aldric: {
+      name: 'Sir Aldric der Mauerbrecher',
+      trait: `Zerschlägt Wände und Gebäude ${CHAMPIONS.aldric.siegeMul}× so schnell.`,
+      ability: `Schildwall: Alle ${shieldWall.every} s nehmen er und die Helden im Umkreis von ${shieldWall.radius} Feldern ${shieldWall.duration} s lang ${percent(1 - shieldWall.damageMul)} % weniger Schaden.`,
+    },
+    elune: {
+      name: 'Mutter Elune',
+      trait: 'Heilt einmalig bei halben LP alle Helden um sie herum vollständig.',
+      ability: `Heilendes Licht: Alle ${mendingLight.every} s heilt sie die Helden um sie herum um ${percent(mendingLight.heal)} % ihrer maximalen LP.`,
+    },
+    kestrel: {
+      name: 'Flinke Kestrel',
+      trait: `Ihre ganze Welle marschiert ${percent(CHAMPIONS.kestrel.waveSpeedMul! - 1)} % schneller.`,
+      ability: `Rauch: Fällt sie zum ersten Mal unter ${percent(smoke.below)} % LP, kann sie ${smoke.duration} s lang niemand angreifen und sie läuft ${percent(smoke.speedMul - 1)} % schneller.`,
+    },
   },
   relics: {
     ember: { name: 'Glutstein', text: `+${Math.round((RELICS.ember.damageMul - 1) * 100)} % Schaden.` },
@@ -168,28 +188,28 @@ export const de: Strings = {
     armored: { name: 'Gepanzert', text: `Jeder Held hat ${CONFIG.armoredArmor} mehr Rüstung.` },
     warded: { name: 'Magiefest', text: `Jeder Held wehrt mindestens ${Math.round(CONFIG.wardedWard * 100)} % des Magieschadens ab.` },
     unslowable: { name: 'Unaufhaltsam', text: 'Helden ignorieren jede Verlangsamung. Wurzeln halten sie trotzdem fest.' },
-    regenerating: { name: 'Regenerierend', text: `Helden heilen jede Sekunde ${Math.round(CONFIG.regeneratingRate * 100)} % ihrer Gesundheit, außer während sie eine Scherbe tragen.` },
+    regenerating: { name: 'Regenerierend', text: `Helden heilen jede Sekunde ${Math.round(CONFIG.regeneratingRate * 100)} % ihrer maximalen LP, außer während sie einen Splitter tragen.` },
     hasted: { name: 'Beschleunigt', text: `Helden marschieren ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)} % schneller.` },
   },
   techs: {
-    era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede, den Schemen und den Hexer frei' },
-    era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet das Scheusal und stärkere Turmausbauten frei' },
-    era4: { name: 'Wachstum zum Abgrundkern', text: 'Schaltet den Unhold frei' },
+    era2: { name: 'Flammenerwachen', text: 'Dein Kern wächst zum Flammenkern heran. Schaltet das Archiv, die Schmiede, das Düstertotem, den Geysirturm, den Schemen, den Hexer und Turmausbauten frei' },
+    era3: { name: 'Infernoerwachen', text: 'Dein Kern wächst zum Infernokern heran. Schaltet die Magmakanone, das Scheusal, weitere Forschung und weitere Turmspezialisierungen frei' },
+    era4: { name: 'Abgrunderwachen', text: 'Dein Kern wächst zum Abgrundkern heran. Schaltet das Abgrundauge und den Unhold frei' },
     tireless: { name: 'Unermüdliche Gräberlinge', text: 'Gräberlinge arbeiten 25 % schneller' },
     bigPacks: { name: 'Größere Säcke', text: 'Gräberlinge tragen 50 % mehr' },
     fungalBloom: { name: 'Pilzblüte', text: 'Farmen bringen 50 % mehr Pilze' },
     sporecraft: { name: 'Sporenkunde', text: 'Schaltet den Sporenmörser frei' },
     runecraft: { name: 'Runenkunde', text: 'Schaltet den Prismenturm frei' },
-    claws1: { name: 'Geschärfte Klauen', text: '+3 Schaden für Kämpfer' },
-    hide1: { name: 'Eisenhaut', text: '+1 Rüstung für Kämpfer' },
-    claws2: { name: 'Reißende Klauen', text: '+3 weiteren Schaden für Kämpfer' },
-    hide2: { name: 'Obsidianhaut', text: '+2 weitere Rüstung für Kämpfer' },
+    claws1: { name: 'Geschärfte Klauen', text: '+3 Schaden für Kreaturen' },
+    hide1: { name: 'Eisenhaut', text: '+1 Rüstung für Kreaturen' },
+    claws2: { name: 'Reißende Klauen', text: '+3 weiteren Schaden für Kreaturen' },
+    hide2: { name: 'Obsidianhaut', text: '+2 weitere Rüstung für Kreaturen' },
   },
   spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
-      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen, und die Helden müssen sich durch die neue Erde graben.`,
+      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen (Flieger entkommen), und die Helden müssen sich durch die neue Erde graben.`,
     snare: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, wird ${seconds} s lang festgehalten. Gefangene Helden schlagen weiter zu, was in ihrer Reichweite ist. Wirke sie vor ihnen, um sie auf dem Weg zu fangen.`,
   },
@@ -222,7 +242,7 @@ export const de: Strings = {
     [Tile.Fortified]: `Befestigte Wand · Helden brauchen ${CONFIG.fortifiedDigMul}× so lange, um sich durchzugraben`,
     [Tile.Granite]: `Granit · sehr mühsam abzugraben; Helden brauchen ${CONFIG.graniteDigMul}× so lange`,
     [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall`,
-    [Tile.Lava]: 'Lava · unpassierbar; verbrennt jeden daneben',
+    [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern',
     [Tile.Water]: 'Wasser · bremst Läufer; nicht bebaubar',
     [Tile.Mud]: 'Schlamm · bremst Läufer; nicht bebaubar',
     [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber',
@@ -318,8 +338,8 @@ export const de: Strings = {
     diglingGrown: (core) => `Der ${core} hat einen neuen Gräberling hervorgebracht.`,
     goalReached: (goal, reward) => `Ziel erreicht: ${goal}. +${reward}`,
     goalsDone: 'Dein Kerker steht. Jetzt halte ihn gegen jede Welle!',
-    starving: 'Deine Kämpfer hungern! Ohne Pilze schlagen sie nur halb so hart zu.',
-    fed: 'Deine Kämpfer sind wieder satt.',
+    starving: 'Deine Kreaturen hungern! Ohne Pilze schlagen sie nur halb so hart zu.',
+    fed: 'Deine Kreaturen sind wieder satt.',
     calledEarly: (wave, gold) => `Du hast Welle ${wave} früher gerufen: +${gold} Gold.`,
     waveMarching: (wave) => `Welle ${wave} marschiert auf deinen Kerker zu!`,
     championWave: (wave, champion) => `Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champion}!`,
@@ -346,10 +366,9 @@ export const de: Strings = {
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'Plätze im Baumenü oder in der Gebäudekarte'],
       ['<kbd>⇧</kbd> + Klick', 'dasselbe Gebäude weiter platzieren'],
       ['<kbd>B</kbd>', 'ausgewählter Turm: wechseln, welchen Helden er zuerst beschießt'],
-      ['Rechtsklick auf Boden', 'Sammelpunkt, bei ausgewähltem Kern · Rechtsklick auf den Kern selbst: aufheben'],
-      ['Helden am Kern', 'stehlen einen Splitter davon, Diebe plündern deine Lager: Fang sie, bevor sie ihr Portal erreichen'],
+      ['Rechtsklick auf Boden oder Turm', 'Sammelpunkt, bei ausgewähltem Kern · Rechtsklick auf den Kern selbst: aufheben'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'ausgewählte Kreaturen greifen an / bewachen / ziehen sich verletzt zurück'],
-      ['<kbd>^</kbd>', 'alle Kämpfer im Feld auswählen'],
+      ['<kbd>^</kbd>', 'alle Kreaturen im Feld auswählen'],
       ['<kbd>Strg</kbd>+<kbd>7</kbd> … <kbd>0</kbd>', 'Auswahl als Gruppe speichern · <kbd>7</kbd> … <kbd>0</kbd>: auswählen, zweimal schnell: hinspringen'],
       ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'Zauber gegen Mana, dann Ziel anklicken · Rechtsklick auf Zauberknopf: mit Seelen verstärken'],
       ['WASD · Pfeiltasten · Bildschirmrand · Minikarte', 'Ansicht bewegen · Mausrad: zoomen'],
@@ -367,7 +386,6 @@ export const de: Strings = {
     ],
     uiScale: (percent) => `Oberflächengröße: ${percent}%`,
     endless: 'Mit endlosen Wellen weiterspielen',
-    retry: 'Diese Karte erneut versuchen',
     newMap: 'Neue Karte',
     resume: 'Weiter',
     paused: 'Pausiert',
@@ -383,14 +401,15 @@ export const de: Strings = {
     copyLink: (seed) => `Link zu Karte #${seed} kopieren`,
     linkCopied: '✓ Link kopiert',
     restart: 'Diese Karte neu starten',
-    quit: 'Beenden',
+    quit: 'Spiel beenden',
     clickAgain: 'Zum Bestätigen erneut klicken',
     walls: 'Wände',
     wallText:
-      'Ziehe über offenen Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der Straße der Helden, um sie zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.',
+      'Ziehe über freien Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der roten Straße, um die Helden zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.',
     wallCost: (fortify, fill) => `Befestigen ${fortify} · zuschütten ${fill} pro Feld`,
     goalsTitle: 'Erhebe dich, Burrowlord',
     goalsDone: 'Dein Kerker steht.',
+    goalsRule: 'Helden, die den Kern erreichen, reißen einen Splitter heraus, Diebe plündern deine Lager: Fang sie, bevor sie ihr Portal erreichen.',
     goalsTab: 'Ziele',
     helpTab: 'Hilfe',
     menu: 'Menü',
@@ -469,7 +488,7 @@ export const de: Strings = {
     target: (mode) => `Ziel: ${mode}`,
     targetModes: {
       nearest: { name: 'Nächster', text: 'Beschießt den Helden, der diesem Turm am nächsten ist.' },
-      first: { name: 'Vorderster', text: 'Beschießt zuerst Helden mit einem Splitter, die ihrem Portal am nächsten zuerst, danach die Helden, die dem Kern am nächsten sind.' },
+      first: { name: 'Vorderster', text: 'Beschießt zuerst Helden, die mit einem Splitter oder Beute zu ihrem Portal rennen, die der Flucht am nächsten zuerst, danach die Helden, die dem Kern am nächsten sind.' },
       strongest: { name: 'Stärkster', text: 'Beschießt den Helden mit den meisten verbleibenden LP.' },
       weakest: { name: 'Schwächster', text: 'Beschießt den Helden mit den wenigsten verbleibenden LP, um ihn zu erledigen.' },
       champion: { name: 'Champion', text: 'Beschießt zuerst Champions, dann den Helden mit den meisten verbleibenden LP.' },
@@ -497,20 +516,20 @@ export const de: Strings = {
       linksTitle: (building) => `Verbund: ${building}`,
       linksText: (building, pct) => `Jeder andere ${building} in Reichweite gibt +${pct} % Schaden.`,
       housingTitle: 'Unterkunft',
-      housingText: 'Platz für so viele Kämpfer.',
+      housingText: 'Platz für so viele Kreaturen.',
       healingTitle: 'Heilung',
-      healingText: (r) => `Kämpfer im Umkreis von ${r} Feldern heilen langsam.`,
+      healingText: (r) => `Kreaturen im Umkreis von ${r} Feldern heilen langsam.`,
       powerTitle: 'Kraft',
       powerText: (supply, link, lines, cut) =>
         `Versorgt Gebäude im Umkreis von ${supply} Feldern${link ? ` und verbindet sich mit Glutbecken im Umkreis von ${link}` : ''}. ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.`,
       domainTitle: 'Herrschaftsgebiet',
       domainText: (r, lines, cut) =>
-        `Im Umkreis von ${r} Feldern kannst du bauen, Gebäude erhalten Kraft und Kämpfer heilen langsam.${lines ? ` ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.` : ''}`,
+        `Im Umkreis von ${r} Feldern kannst du bauen, Gebäude erhalten Kraft und Kreaturen heilen langsam.${lines ? ` ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.` : ''}`,
       unpoweredTitle: 'Keine Kraft',
       unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
-        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um ihre Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
+        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
     },
 
     traits: {
@@ -556,8 +575,8 @@ export const de: Strings = {
     lastWaveTitle: 'Letzte Welle',
     lastWaveText: 'Es kommen keine Wellen mehr. Besiege die Helden, die noch unterwegs sind, und der Kerker gehört dir.',
     wave: (n) => `Welle ${n}`,
-    tougher: (pct) => `Helden haben +${pct} % Gesundheit.`,
-    followArrows: (core) => `Sie folgen den roten Pfeilen zu deinem ${core}. Klicke, um die Wellendetails ein- oder auszublenden.`,
+    tougher: (pct) => `Helden haben +${pct} % LP.`,
+    followArrows: (core) => `Sie folgen den roten Pfeilen zu deinem ${core}.`,
     callTitle: 'Welle jetzt rufen',
     callText: (gold) =>
       `Schicke die nächste Welle sofort los, zusätzlich zu allen Helden, die noch unterwegs sind, und erhalte ${gold} Gold für jeden lebenden Helden der letzten Welle auf der Karte. In der Pause zwischen den Wellen gibt es nichts.`,
@@ -569,9 +588,9 @@ export const de: Strings = {
       'Jeder Held, der den Kern erreicht, reißt einen Splitter heraus und rennt zurück zu seinem Portal. Kommt er durch, verliert der Kern so viel für immer. Töte ihn, und er lässt den Splitter fallen, der langsam heimtreibt; andere Helden können ihn unterwegs schnappen. Bei null fällt der Kerker.',
     shardsAtLarge: (n, amount) => `${n} ${n > 1 ? 'Splitter sind' : 'Splitter ist'} unterwegs: Der Kern verliert ${amount}, wenn sie das Portal erreichen.`,
     idleTitle: 'Untätige Gräberlinge',
-    idleText: 'Sie hatten eine Weile nichts zu tun. Klicke, um nacheinander zu ihnen zu springen; markiere Wände zum Graben oder platziere Gebäude, um sie zu beschäftigen.',
+    idleText: 'Sie hatten eine Weile nichts zu tun. Klicke, um nacheinander zu ihnen zu springen; markiere Erde zum Graben oder platziere Gebäude, um sie zu beschäftigen.',
     popTitle: 'Bevölkerung',
-    popText: 'Jeder Kämpfer braucht Platz, Gräberlinge nicht. Errichte oder vertiefe Baue, um mehr unterzubringen.',
+    popText: 'Jede Kreatur braucht Platz, Gräberlinge nicht. Errichte oder vertiefe Baue, um mehr unterzubringen.',
     powerTitle: 'Kraft',
     powerText: (core) =>
       `Der ${core} versorgt alles in seiner Nähe mit Kraft; seine Reichweite wächst mit dem Kern. Glutbecken leiten sie weiter und verbinden sich mit jedem Glutbecken in Reichweite, sodass zusätzliche Verbindungen das Netz schwerer zu kappen machen. Helden hacken auf Kraftleitungen ein; Gräberlinge reparieren sie. Gebäude ohne Kraft arbeiten nicht und zerfallen langsam.`,
@@ -580,7 +599,7 @@ export const de: Strings = {
     stoneStored: (stored, cap, perPit) => `Gelagert: <b>${stored} / ${cap}</b>. Jede Vorratsgrube fasst ${perPit} mehr; Stein darüber hinaus geht verloren.`,
     burrowIncome: (powered, perMinute, unpowered) =>
       `Baue: <b>${powered}</b> mit Kraft → <b>+${perMinute}</b> Gold/Min${unpowered > 0 ? ` (${unpowered} ohne Kraft bringen nichts)` : ''}.`,
-    incomeNote: (fungus) => `Zahl nach der Menge: Einkommen pro Minute${fungus ? ', dann was deine Kämpfer pro Minute essen' : ''}.`,
+    perMinute: (amount) => `${amount}/Min`,
     manaTitle: 'Mana',
     manaText: (regen, core) => `Der ${core} erzeugt ${regen} Mana pro Sekunde, mehr, je weiter er wächst. Gib es für Zauber aus (Tasten 4, 5, 6).`,
     fullyEmpowered: 'Voll verstärkt.',

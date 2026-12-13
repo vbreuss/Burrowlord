@@ -264,7 +264,7 @@ export class Hud {
         </div>
         <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
-      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
+      <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
       <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal(CONFIG.waveCount)}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="begin">${tx.begin} <kbd>Enter</kbd></button></div></div>
       <div id="paused" class="leather" data-el="paused">${tx.pausedBanner}<small>${tx.spaceToResume}</small></div>`,
@@ -452,15 +452,16 @@ export class Hud {
     const key = String(game.objective);
     if (key === this.goalsKey) return;
     this.goalsKey = key;
+    const rule = `<p class="rule">${t().hud.goalsRule}</p>`;
     if (game.objective < 0) {
-      panel.innerHTML = `<button class="btn" data-show-goals>${t().hud.showGoals}</button>`;
+      panel.innerHTML = `<button class="btn" data-show-goals>${t().hud.showGoals}</button>${rule}`;
       return;
     }
     const rows = OBJECTIVES.map((o, k) => {
       const state = k < game.objective ? 'done' : k === game.objective ? 'now' : '';
       return `<div class="goal ${state}" data-goal="${k}"><span class="box"></span><span>${t().objectives[o.id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span></div>`;
     });
-    panel.innerHTML = `${rows.join('')}${finished ? `<p class="stands">${t().hud.goalsDone}</p>` : ''}`;
+    panel.innerHTML = `${rows.join('')}${finished ? `<p class="stands">${t().hud.goalsDone}</p>` : ''}${rule}`;
   }
 
   dispose(): void {
@@ -530,7 +531,7 @@ export class Hud {
     for (const r of RESOURCES) {
       this.el[`res-${r}`].textContent = String(Math.floor(game.resources[r]));
       const eaten = r === 'fungus' ? Math.round(game.upkeep() * 60) : 0;
-      this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? `+${Math.round(rates[r])}` : '', eaten > 0 ? `−${eaten}` : ''].filter(Boolean).join(' ');
+      this.el[`rate-${r}`].textContent = [rates[r] >= 1 ? tx.perMinute(`+${Math.round(rates[r])}`) : '', eaten > 0 ? tx.perMinute(`−${eaten}`) : ''].filter(Boolean).join(' ');
       this.el[`res-${r}`].parentElement!.classList.toggle('short', short.includes(r) || (r === 'fungus' && game.hungry) || (r === 'stone' && game.resources.stone >= game.stoneCap()));
       this.el[`res-${r}`].parentElement!.classList.toggle('locked', game.era() < RESOURCE_ERA[r]);
     }
@@ -1013,7 +1014,7 @@ export class Hud {
       if (id === 'core') {
         const loose = game.shardsAtLarge();
         const atLarge = loose.count > 0 ? `<br><span class="warn">${tx.shardsAtLarge(loose.count, loose.amount)}</span>` : '';
-        return `<b>${t().buildings.heart.name}</b><br>${tx.coreText}${atLarge}`;
+        return `<b>${game.coreName()}</b><br>${tx.coreText}${atLarge}`;
       }
       if (id === 'idle') return `<b>${tx.idleTitle}</b><br>${tx.idleText}`;
       if (id === 'relics') return `<b>${tx.relicsTitle}</b><br>${tx.relicsText}`;
@@ -1025,7 +1026,7 @@ export class Hud {
       const burrows = game.buildings.filter((b) => b.kind === 'burrow' && b.faction === 'keeper' && b.built && !b.dead);
       const unpowered = burrows.filter((b) => !game.isPowered(b)).length;
       const income = r === 'gold' ? `<br>${tx.burrowIncome(burrows.length - unpowered, Math.round(game.goldIncome() * 60), unpowered)}` : '';
-      return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${stored}${income}<br><span class="dim">${tx.incomeNote(r === 'fungus')}</span>`;
+      return `<b>${t().resources[r]}</b><br><span class="dim">${tier}</span><br>${t().resourceText[r]}${stored}${income}`;
     }
     if (kind === 'spell') {
       if (id === 'mana') return `<b>${tx.manaTitle}</b> ${Math.floor(game.mana)} / ${CONFIG.manaMax}<br>${tx.manaText(game.manaRegen(), game.coreName())}`;

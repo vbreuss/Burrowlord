@@ -1,4 +1,4 @@
-import { CONFIG, RELICS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
 import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
@@ -12,14 +12,22 @@ export interface BuildingText {
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
+const percent = (share: number): number => Math.round(share * 100);
+const linkBonus = percent(CONFIG.towerLinkBonus);
+const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
+const tarTrap = BUILDINGS.tar.trap!;
+const shieldWall = CHAMPIONS.aldric.shieldWall!;
+const mendingLight = CHAMPIONS.elune.mendingLight!;
+const smoke = CHAMPIONS.kestrel.smoke!;
+
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
     name: 'Ember Core',
-    text: 'The core of your dungeon. Trains Diglings and fighters, and grows into a stronger Core that trains stronger fighters. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
+    text: 'The core of your dungeon. Trains Diglings and creatures, and grows into a stronger Core that trains stronger creatures. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
   },
   burrow: {
     name: 'Burrow',
-    text: `Houses 5 more fighters and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Fighters nearby slowly heal. Can be deepened to house more.`,
+    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more.`,
     upgrades: ['Deep Burrow'],
   },
   relay: {
@@ -29,30 +37,30 @@ const buildings: Record<BuildingKind, BuildingText> = {
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.` },
   farm: { name: 'Fungus Farm', text: 'A Digling tends it and brings the fungus home.' },
   quarry: { name: 'Stone Quarry', text: 'A Digling hews stone from it and brings it home, without ever running dry.' },
-  archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings.' },
-  forge: { name: 'Forge', text: 'Forges claws and hides for your fighters.' },
+  archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, and the crafts that unlock the Spore Mortar and the Prism Tower.' },
+  forge: { name: 'Forge', text: 'Forges claws and hides for your creatures.' },
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.' },
   bonetower: {
     name: 'Bone Tower',
-    text: 'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each other Bone Tower within 8 tiles adds +20% damage (max +60%).',
+    text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength. Each other Bone Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Bone Spire'],
     branches: [
-      { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.' },
-      { name: 'Splinter Volley', text: 'Showers three heroes at once, flyers included.' },
+      { name: 'Marrow Sniper', text: 'Slow, heavy long-range shots that armor barely dents.' },
+      { name: 'Splinter Volley', text: `Showers ${BUILDINGS.bonetower.branches![1].attack.multi} heroes at once.` },
     ],
   },
   hextower: {
     name: 'Hex Tower',
-    text: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within 8 tiles adds +20% damage (max +60%).',
+    text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Greater Hex'],
     branches: [
       { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.' },
-      { name: 'Soul Siphon', text: 'Bolts arc between up to four heroes.' },
+      { name: 'Soul Siphon', text: `Bolts arc between up to ${BUILDINGS.hextower.branches![1].attack.chain! + 1} heroes.` },
     ],
   },
   mortar: {
     name: 'Spore Mortar',
-    text: 'Lobs spore shells that burst over groups. Cannot hit flyers or anyone right next to it.',
+    text: `Lobs spore shells that burst over groups. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it.`,
     upgrades: ['Heavy Mortar'],
     branches: [
       { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.' },
@@ -70,16 +78,16 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   geyser: {
     name: 'Geyser Tower',
-    text: 'Must stand next to water. Blasts groups with scalding water and slows them for a long while.',
+    text: 'Must stand next to water. Blasts groups with scalding water and slows them for a long while. Cannot hit flyers.',
     upgrades: ['Great Geyser'],
     branches: [
       { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.' },
-      { name: 'Whirlpool', text: 'Holds a whole column in place for ages.' },
+      { name: 'Whirlpool', text: 'Bogs a whole column down for ages.' },
     ],
   },
   magma: {
     name: 'Magma Cannon',
-    text: 'Must stand next to lava. Fires devastating molten shells into groups.',
+    text: 'Must stand next to lava. Fires devastating molten shells into groups. Cannot hit flyers.',
     upgrades: ['Magma Battery'],
     branches: [
       { name: 'Eruption', text: 'Huge molten blasts.' },
@@ -91,7 +99,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: 'Must stand next to a crystal vein. Magic light that chains between heroes, flyers included.',
     upgrades: ['Focused Prism'],
     branches: [
-      { name: 'Refractor', text: 'Light splits across up to seven heroes.' },
+      { name: 'Refractor', text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes.` },
       { name: 'Sun Lance', text: 'A searing beam that fells the mightiest.' },
     ],
   },
@@ -105,8 +113,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     ],
   },
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
-  tar: { name: 'Tar Pit', text: 'Hidden until it goes off, then heroes attack it. Heroes wading through it are badly slowed for a few seconds.' },
-  vent: { name: 'Fire Vent', text: 'Hidden until it goes off, then heroes attack it. Bursts into flame, burning every hero next to it. Slow to re-arm.' },
+  tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s.` },
+  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it. Bursts into flame, burning every hero within ${BUILDINGS.vent.trap!.radius} tiles. Slow to re-arm.` },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
@@ -117,8 +125,8 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   gnasher: { name: 'Gnasher', text: 'Cheap, sturdy melee brute.' },
   shade: { name: 'Shade', text: 'Fast, hard-hitting but fragile.' },
   warlock: { name: 'Warlock', text: 'Casts magic bolts from range: they ignore armor and can hit flyers.' },
-  horror: { name: 'Horror', text: 'A slow, enormous wall of flesh. Takes 3 population.' },
-  fiend: { name: 'Fiend', text: 'An elite demon. Takes 2 population.' },
+  horror: { name: 'Horror', text: `A slow, enormous wall of flesh. Takes ${UNIT_STATS.horror.pop} population.` },
+  fiend: { name: 'Fiend', text: `An elite demon. Takes ${UNIT_STATS.fiend.pop} population.` },
   squire: { name: 'Squire', text: 'Plain foot soldier: the bulk of every wave.' },
   archer: { name: 'Archer', text: 'Shoots your creatures and buildings from range.' },
   priest: { name: 'Priest', text: 'Heals other heroes.' },
@@ -126,7 +134,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   paladin: { name: 'Paladin', text: 'Holy warrior: shrugs off half of all magic damage.' },
   knight: { name: 'Knight', text: 'Heavily armored: physical attacks barely scratch it. Use magic.' },
   scout: { name: 'Scout', text: 'Very fast and fragile: slow it down or it slips past.' },
-  gryphon: { name: 'Gryphon Rider', text: 'Follows the red road, but flies over traps and anything in its way. Only anti-air towers and ranged creatures can hit it.' },
+  gryphon: { name: 'Gryphon Rider', text: 'Follows the red road, but flies over traps and anything in its way. Only anti-air towers, ranged creatures and the Ember Bolt can hit it.' },
   ram: { name: 'Battering Ram', text: 'Siege engine: ignores your creatures and batters buildings.' },
   thief: {
     name: 'Thief',
@@ -136,21 +144,33 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 
 const counterHints: Partial<Record<UnitKind, string>> = {
   ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
-  gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, ranged creatures and other anti-air towers can hit them.',
+  gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, other anti-air towers, ranged creatures and the Ember Bolt can hit them.',
   priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
-  dwarf: 'Dwarves tunnel through earth fast. Rock on the road barely slows them, so stop them with towers, not walls.',
+  dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, so stop them with towers, not walls.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
-  archer: 'Archers shoot from 9 tiles. Bone Towers reach 10 and hit them first.',
+  archer: `Archers shoot from ${UNIT_STATS.archer.range} tiles. Bone Towers reach ${BUILDINGS.bonetower.attack!.range} and hit them first.`,
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
 
 const champions: Record<ChampionId, { name: string; trait: string; ability: string }> = {
-  aldric: { name: 'Sir Aldric the Siege-breaker', trait: 'Smashes walls and buildings twice as fast.', ability: 'Shield Wall: every 12 s, he and the heroes within 4 tiles take half damage for 4 s.' },
-  elune: { name: 'Mother Elune', trait: 'Once, at half health, fully heals every hero around her.', ability: 'Mending Light: every 15 s, heals the heroes around her by a quarter of their health.' },
-  kestrel: { name: 'Swift Kestrel', trait: 'Her whole wave marches 40% faster.', ability: 'Smoke: the first time she drops below half health, nothing can target her for 3 s and she runs 50% faster.' },
+  aldric: {
+    name: 'Sir Aldric the Siege-breaker',
+    trait: `Smashes walls and buildings ${CHAMPIONS.aldric.siegeMul}× as fast.`,
+    ability: `Shield Wall: every ${shieldWall.every} s, he and the heroes within ${shieldWall.radius} tiles take ${percent(1 - shieldWall.damageMul)}% less damage for ${shieldWall.duration} s.`,
+  },
+  elune: {
+    name: 'Mother Elune',
+    trait: 'Once, at half HP, fully heals every hero around her.',
+    ability: `Mending Light: every ${mendingLight.every} s, heals the heroes around her by ${percent(mendingLight.heal)}% of their max HP.`,
+  },
+  kestrel: {
+    name: 'Swift Kestrel',
+    trait: `Her whole wave marches ${percent(CHAMPIONS.kestrel.waveSpeedMul! - 1)}% faster.`,
+    ability: `Smoke: the first time she drops below ${percent(smoke.below)}% HP, nothing can target her for ${smoke.duration} s and she runs ${percent(smoke.speedMul - 1)}% faster.`,
+  },
 };
 
 const relics: Record<RelicKind, { name: string; text: string }> = {
@@ -166,23 +186,23 @@ const modifiers: Record<WaveModifier, { name: string; text: string }> = {
   armored: { name: 'Armored', text: `Every hero has ${CONFIG.armoredArmor} more armor.` },
   warded: { name: 'Warded', text: `Every hero shrugs off at least ${Math.round(CONFIG.wardedWard * 100)}% of magic damage.` },
   unslowable: { name: 'Unslowable', text: 'Heroes ignore every slow. Roots still hold them.' },
-  regenerating: { name: 'Regenerating', text: `Heroes heal ${Math.round(CONFIG.regeneratingRate * 100)}% of their health every second, except while carrying a shard.` },
+  regenerating: { name: 'Regenerating', text: `Heroes heal ${Math.round(CONFIG.regeneratingRate * 100)}% of their max HP every second, except while carrying a shard.` },
   hasted: { name: 'Hasted', text: `Heroes march ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)}% faster.` },
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
-  era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, the Forge, the Shade and the Warlock' },
-  era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Horror and stronger tower upgrades' },
-  era4: { name: 'Grow into the Abyssal Core', text: 'Unlocks the Fiend' },
+  era2: { name: 'Blaze Awakening', text: 'Your Core grows into the Blaze Core. Unlocks the Archive, the Forge, the Gloom Totem, the Geyser Tower, the Shade, the Warlock and tower upgrades' },
+  era3: { name: 'Inferno Awakening', text: 'Your Core grows into the Inferno Core. Unlocks the Magma Cannon, the Horror, more research and more tower specialisations' },
+  era4: { name: 'Abyssal Awakening', text: 'Your Core grows into the Abyssal Core. Unlocks the Abyssal Eye and the Fiend' },
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
   bigPacks: { name: 'Bigger Packs', text: 'Diglings carry 50% more' },
   fungalBloom: { name: 'Fungal Bloom', text: 'Farms yield 50% more fungus' },
   sporecraft: { name: 'Sporecraft', text: 'Unlocks the Spore Mortar' },
   runecraft: { name: 'Runecraft', text: 'Unlocks the Prism Tower' },
-  claws1: { name: 'Sharpened Claws', text: '+3 damage for fighters' },
-  hide1: { name: 'Iron Hide', text: '+1 armor for fighters' },
-  claws2: { name: 'Rending Claws', text: '+3 more damage for fighters' },
-  hide2: { name: 'Obsidian Hide', text: '+2 more armor for fighters' },
+  claws1: { name: 'Sharpened Claws', text: '+3 damage for creatures' },
+  hide1: { name: 'Iron Hide', text: '+1 armor for creatures' },
+  claws2: { name: 'Rending Claws', text: '+3 more damage for creatures' },
+  hide2: { name: 'Obsidian Hide', text: '+2 more armor for creatures' },
 };
 
 const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare' };
@@ -218,7 +238,7 @@ const tiles: Record<Tile, string> = {
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
   [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
   [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal`,
-  [Tile.Lava]: 'Lava · impassable; burns anyone next to it',
+  [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles',
   [Tile.Water]: 'Water · slows walkers; cannot be built on',
   [Tile.Mud]: 'Mud · slows walkers; cannot be built on',
   [Tile.Chasm]: 'Chasm · impassable, but towers shoot across it',
@@ -239,12 +259,12 @@ export const en = {
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
   resourceText: {
-    gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (the glowing yellow walls) run out, so use them to get going early.',
+    gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (glowing yellow) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
-    iron: 'Dig iron veins (the bluish speckled walls).',
-    fungus: `Grown in Fungus Farms, tended by Diglings. Every fighter eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
-    souls: 'Harvested from slain heroes and razed hero buildings.',
-    crystal: 'Dig crystal veins (the glowing pink walls).',
+    iron: 'Dig iron veins (bluish speckled).',
+    fungus: `Grown in Fungus Farms, tended by Diglings. Every creature eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
+    souls: `Harvested from slain heroes; a fallen champion brings ${CONFIG.championBounty} more.`,
+    crystal: 'Dig crystal veins (glowing pink).',
   } satisfies Record<Resource, string>,
   buildings,
   units,
@@ -257,7 +277,7 @@ export const en = {
   spellText: {
     bolt: (power: number): string => `Click a hero: a bolt of fire deals ${power} magic damage.`,
     cavein: (power: number, wide: boolean): string =>
-      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside, and the heroes must tunnel through the new earth.`,
+      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside (flyers escape it), and the heroes must tunnel through the new earth.`,
     snare: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles, flyers too, is held in place for ${seconds}s. Snared heroes still strike whatever is in reach. Cast it ahead of them to catch them on the way.`,
   },
@@ -299,8 +319,8 @@ export const en = {
     lastEra: 'Your Core is fully grown.',
     locked: 'Not unlocked yet, or not enough resources.',
     handFull: 'Your hand is full. Drop someone first.',
-    dropFloor: 'You can only drop units on free floor in your domain.',
-    dropFloorHint: 'You can only drop units on free floor in your domain. Right-click there to drop them.',
+    dropFloor: 'You can only drop units on open floor in your domain.',
+    dropFloorHint: 'You can only drop units on open floor in your domain. Right-click there to drop them.',
     rallySpot: 'Rally points must be on open ground or one of your towers.',
     coreDemolish: (core: string): string => `The ${core} cannot be demolished.`,
     towerFull: 'No tower nearby has room for them.',
@@ -348,8 +368,8 @@ export const en = {
     diglingGrown: (core: string): string => `The ${core} grew a new Digling.`,
     goalReached: (goal: string, reward: string): string => `Goal reached: ${goal}. +${reward}`,
     goalsDone: 'Your dungeon stands. Now hold it against every wave!',
-    starving: 'Your fighters are starving! Without fungus they hit only half as hard.',
-    fed: 'Your fighters are fed again.',
+    starving: 'Your creatures are starving! Without fungus they hit only half as hard.',
+    fed: 'Your creatures are fed again.',
     calledEarly: (wave: number, gold: number): string => `You called wave ${wave} early: +${gold} gold.`,
     waveMarching: (wave: number): string => `Wave ${wave} is marching on your dungeon!`,
     championWave: (wave: number, champion: string): string => `Wave ${wave} is marching on your dungeon, led by ${champion}!`,
@@ -376,10 +396,9 @@ export const en = {
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'slots in the build menu or building card'],
       ['<kbd>⇧</kbd> + click', 'keep placing the same building'],
       ['<kbd>B</kbd>', 'selected tower: switch which hero it shoots first'],
-      ['Right-click ground', 'rally point, with the Core selected · right-click the Core itself: clear it'],
-      ['Heroes at the Core', 'steal a shard of it, Thieves raid your stores: catch them before they reach their portal'],
+      ['Right-click ground or a tower', 'rally point, with the Core selected · right-click the Core itself: clear it'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'selected creatures attack / guard / retreat when hurt'],
-      ['<kbd>`</kbd>', 'select all fighters in the field'],
+      ['<kbd>`</kbd>', 'select all creatures in the field'],
       ['<kbd>Ctrl</kbd>+<kbd>7</kbd> … <kbd>0</kbd>', 'save the selection as a group · <kbd>7</kbd> … <kbd>0</kbd>: select it, twice quickly: jump to it'],
       ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'spells for mana, then click a target · right-click a spell button: empower it with souls'],
       ['WASD · arrows · screen edge · minimap', 'move the view · wheel: zoom'],
@@ -397,7 +416,6 @@ export const en = {
     ],
     uiScale: (percent: number): string => `Interface size: ${percent}%`,
     endless: 'Continue with endless waves',
-    retry: 'Retry this map',
     newMap: 'New map',
     resume: 'Resume',
     paused: 'Paused',
@@ -413,14 +431,15 @@ export const en = {
     copyLink: (seed: number): string => `Copy link to map #${seed}`,
     linkCopied: '✓ Link copied',
     restart: 'Restart this map',
-    quit: 'Quit',
+    quit: 'End run',
     clickAgain: 'Click again to confirm',
     walls: 'Walls',
     wallText:
-      'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the heroes\' road to force a detour; heroes can still tunnel through, just slowly. Diglings do the work; drag again to cancel. Right-click when done.',
+      'Drag over open floor to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the red road to force a detour; heroes can still tunnel through, just slowly. Diglings do the work; drag again to cancel. Right-click when done.',
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
     goalsTitle: 'Rise, Burrowlord',
     goalsDone: 'Your dungeon stands.',
+    goalsRule: 'Heroes who reach the Core tear out a shard of it, Thieves raid your stores: catch them before they reach their portal.',
     goalsTab: 'Goals',
     helpTab: 'Help',
     menu: 'Menu',
@@ -499,7 +518,7 @@ export const en = {
     target: (mode: string): string => `Target: ${mode}`,
     targetModes: {
       nearest: { name: 'Nearest', text: 'Shoots the hero closest to this tower.' },
-      first: { name: 'First', text: 'Shoots heroes carrying a shard first, those closest to their portal before the rest, then the heroes closest to the Core.' },
+      first: { name: 'First', text: 'Shoots heroes running for their portal with a shard or loot first, those closest to escaping before the rest, then the heroes closest to the Core.' },
       strongest: { name: 'Strongest', text: 'Shoots the hero with the most HP left.' },
       weakest: { name: 'Weakest', text: 'Shoots the hero with the least HP left, to finish it off.' },
       champion: { name: 'Champion', text: 'Shoots champions first, then the hero with the most HP left.' },
@@ -527,15 +546,15 @@ export const en = {
       linksTitle: (building: string): string => `Linked ${building}s`,
       linksText: (building: string, pct: number): string => `Every other ${building} in reach adds +${pct}% damage.`,
       housingTitle: 'Housing',
-      housingText: 'Room for this many fighters.',
+      housingText: 'Room for this many creatures.',
       healingTitle: 'Healing',
-      healingText: (r: number): string => `Fighters within ${r} tiles slowly heal.`,
+      healingText: (r: number): string => `Creatures within ${r} tiles slowly heal.`,
       powerTitle: 'Power',
       powerText: (supply: number, link: number | undefined, lines: number, cut: number): string =>
         `Powers buildings within ${supply} tiles${link ? ` and links to braziers within ${link}` : ''}. ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
       domainTitle: 'Domain',
       domainText: (r: number, lines: number, cut: number): string =>
-        `Within ${r} tiles you can build, buildings get power and fighters slowly heal.${lines ? ` ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.` : ''}`,
+        `Within ${r} tiles you can build, buildings get power and creatures slowly heal.${lines ? ` ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.` : ''}`,
       unpoweredTitle: 'No power',
       unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
@@ -586,8 +605,8 @@ export const en = {
     lastWaveTitle: 'Last wave',
     lastWaveText: 'No more waves are coming. Beat the heroes still on their way and the dungeon is yours.',
     wave: (n: number): string => `Wave ${n}`,
-    tougher: (pct: number): string => `Heroes have +${pct}% health.`,
-    followArrows: (core: string): string => `They follow the red arrows to your ${core}. Click to show or hide the wave details.`,
+    tougher: (pct: number): string => `Heroes have +${pct}% HP.`,
+    followArrows: (core: string): string => `They follow the red arrows to your ${core}.`,
     callTitle: 'Call the wave now',
     callText: (gold: number): string =>
       `Send the next wave at once, on top of any heroes still marching, and get ${gold} gold for every hero of the latest wave still alive on the map. Nothing during the break between waves.`,
@@ -599,9 +618,9 @@ export const en = {
       'Every hero that reaches the Core tears out a shard and runs back to its portal. If it gets through, the Core loses that much for good. Kill it and it drops the shard, which drifts slowly home; other heroes can snatch it up on the way. At zero the dungeon falls.',
     shardsAtLarge: (n: number, amount: number): string => `${n} shard${n > 1 ? 's' : ''} at large: the Core loses ${amount} if they reach the portal.`,
     idleTitle: 'Idle Diglings',
-    idleText: 'They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.',
+    idleText: 'They have had nothing to do for a while. Click to jump to them one by one; mark earth for digging or place buildings to keep them busy.',
     popTitle: 'Population',
-    popText: 'Every fighter takes room; Diglings do not. Build or upgrade Burrows to house more.',
+    popText: 'Every creature takes room; Diglings do not. Build or upgrade Burrows to house more.',
     powerTitle: 'Power',
     powerText: (core: string): string =>
       `The ${core} powers everything near it; its reach grows as the Core grows. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.`,
@@ -611,7 +630,7 @@ export const en = {
       `Stored: <b>${stored} / ${cap}</b>. Each Storage Pit holds ${perPit} more; stone beyond that is lost.`,
     burrowIncome: (powered: number, perMinute: number, unpowered: number): string =>
       `Burrows: <b>${powered}</b> powered → <b>+${perMinute}</b> gold/min${unpowered > 0 ? ` (${unpowered} unpowered earn nothing)` : ''}.`,
-    incomeNote: (fungus: boolean): string => `Number after the amount: income per minute${fungus ? ', then what your fighters eat per minute' : ''}.`,
+    perMinute: (amount: string): string => `${amount}/min`,
     manaTitle: 'Mana',
     manaText: (regen: number, core: string): string => `The ${core} makes ${regen} mana per second, more as the Core grows. Spend it on spells (keys 4, 5, 6).`,
     fullyEmpowered: 'Fully empowered.',
