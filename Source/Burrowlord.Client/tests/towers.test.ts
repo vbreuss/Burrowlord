@@ -73,16 +73,17 @@ describe('tower roster', () => {
     expect(knight.maxHp - knight.hp, 'only the hex itself is magic').toBeCloseTo(shot);
   });
 
-  it('lets ward soak a Warlock crew share but leaves Bone Tower arrows to armor', () => {
+  it('lets a Warlock crew turn Bone Tower arrows magic, so ward soaks the whole main shot', () => {
     const g = game();
     const bone = g.addBuilding('bonetower', 12, 6, true);
     man(g, bone, 'warlock');
     const paladin = g.spawnUnit('paladin', g.grid.idx(16, 6));
     fire(g, bone);
     const warlock = UNIT_STATS.warlock;
-    const share = (warlock.damage * (1 - UNIT_STATS.paladin.ward!) / warlock.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;
-    const shot = Math.max(1, BUILDINGS.bonetower.attack!.damage - UNIT_STATS.paladin.armor) + share;
-    expect(paladin.maxHp - paladin.hp, 'the Warlock stays magic inside the tower').toBeCloseTo(shot);
+    const ward = 1 - UNIT_STATS.paladin.ward!;
+    const share = (warlock.damage * ward / warlock.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;
+    const shot = BUILDINGS.bonetower.attack!.damage * ward + share;
+    expect(paladin.maxHp - paladin.hp, 'armor no longer blunts the arrow, ward does').toBeCloseTo(shot);
   });
 
   it('only lets anti-air towers shoot flyers', () => {

@@ -144,6 +144,15 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   shaken: { stacking: 'refresh' },
 };
 
+/** A creature's perk for the tower it mans: extra max HP share, max HP share repaired per second, extra attack speed share, extra range, and extra damage share of a heavy shot. */
+export interface CrewPerk {
+  hp?: number;
+  repair?: number;
+  haste?: number;
+  range?: number;
+  heavy?: number;
+}
+
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
 export interface TowerAttack {
   damage: number;
@@ -554,10 +563,27 @@ export const CONFIG = {
   towerLinkBonus: 0.2,
   towerMaxLinks: 3,
   /** Share of a garrisoned creature's damage per second the tower adds to its main target, scaled to the tower's own firing rate. */
-  garrisonDamageShare: 0.5,
+  garrisonDamageShare: 0.3,
   /** An empty tower only fires at this share of its damage: towers need a crew to be a real threat. */
   unmannedDamageMul: 0.6,
-  garrisonRangedRange: 1,
+  /** What each creature lends the tower it mans at rank 0; creatures of the same kind add up. */
+  crewPerks: {
+    gnasher: { hp: 0.3, repair: 0.01 },
+    shade: { haste: 0.15 },
+    warlock: { range: 1 },
+    horror: { hp: 0.6 },
+    fiend: { heavy: 1 },
+  } as Partial<Record<UnitKind, CrewPerk>>,
+  /** A crew of more than one kind lends each perk only at this share. */
+  mixedCrewMul: 0.75,
+  /** Kills a creature must share in from inside a tower to reach rank 1, 2 and 3. */
+  crewRankXp: [3, 8, 16],
+  /** How strongly a creature lends its perk at rank 0 to 3. */
+  crewRankMul: [1, 1.25, 1.5, 2],
+  /** Every this many main shots, a Fiend's tower hits harder by its heavy share. */
+  fiendEvery: 4,
+  /** A Gnasher only patches up its tower while no hero is this close. */
+  crewRepairSafeRange: 6,
   upgradeDamageMul: 1.5,
   upgradeRange: 2,
   upgradeHpMul: 1.5,

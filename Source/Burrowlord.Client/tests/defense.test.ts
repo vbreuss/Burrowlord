@@ -43,7 +43,6 @@ describe('Bone Tower', () => {
     expect(t.garrison).toEqual([gnasher]);
     expect(g.towerDamage(t)).toBeCloseTo(base.damage + crew('gnasher'));
     expect(g.towerDamage(t, false), 'splash, chains and extra volleys carry only the tower damage').toBeCloseTo(base.damage);
-    expect(g.towerDamage(t), 'a creature fights harder from a tower than on foot').toBeGreaterThan(UNIT_STATS.gnasher.damage);
   });
 
   it('gets +20% damage per nearby Bone Tower, counting at most three', () => {
@@ -87,7 +86,7 @@ describe('Bone Tower', () => {
     expect(g.units.includes(gnasher)).toBe(false);
     expect(g.popUsed()).toBe(pop);
     expect(g.towerDamage(t)).toBeCloseTo(base.damage + crew('gnasher') + crew('warlock'));
-    expect(g.towerRange(t)).toBeCloseTo(base.range + CONFIG.garrisonRangedRange);
+    expect(g.towerRange(t), 'a mixed crew lends the Warlock range at the mixed share').toBeCloseTo(base.range + CONFIG.crewPerks.warlock!.range! * CONFIG.mixedCrewMul);
   });
 
   it('has limited room, releases its garrison on demand and when destroyed', () => {

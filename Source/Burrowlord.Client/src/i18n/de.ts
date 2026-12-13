@@ -536,6 +536,18 @@ export const de: Strings = {
     demolishAgain: (refund) => `Erneut klicken zum Abreißen (+${refund} zurück)`,
     demolishText: (refund, pct) => `Erstattet ${refund}: ${pct} % der Baukosten plus alles in der Warteschlange. Ausbauten werden nicht erstattet. Zum Bestätigen zweimal klicken oder zweimal Entf drücken.`,
     release: 'Freilassen',
+    crewRank: (unit, rank) => (rank ? `${unit} · Rang ${rank}` : unit),
+    perks: {
+      hp: (pct) => `+${pct} % LP`,
+      repair: (pct) => `repariert ${pct} %/s, wenn kein Held nah ist`,
+      haste: (pct) => `+${pct} % Angriffstempo`,
+      leap: 'jagt schnelle Helden und Diebe',
+      range: (r) => `+${r} Reichweite`,
+      magic: 'magischer Hauptschuss',
+      taunt: 'zieht Belagerungsgeräte an',
+      heavy: (every, mul) => `jeder ${every}. Schuss ×${mul}`,
+      mixed: (pct) => `gemischte Besatzung · Vorteile zu ${pct} %`,
+    },
     rearming: (s) => ` · spannt sich neu ${s} s`,
     armed: ' · scharf',
     sprung: ' · ausgelöst: ein Gräberling muss sie neu ausheben',
@@ -593,6 +605,9 @@ export const de: Strings = {
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
         `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
+      crewTitle: 'Besatzungsvorteile',
+      crewText: (pct, ranks) =>
+        `Jede Kreatur im Turm verleiht ihm ihren eigenen Vorteil, und Kreaturen derselben Art addieren sich. Eine gemischte Besatzung verleiht jeden Vorteil nur zu ${pct} %. Kreaturen zählen die Abschüsse des Turms mit und steigen bei ${ranks.join(', ')} Abschüssen einen Rang auf; jeder Rang stärkt ihren Vorteil.`,
     },
 
     traits: {

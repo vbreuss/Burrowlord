@@ -99,6 +99,25 @@ function buildLock(game: Game, kind: BuildingKind): string | null {
   return null;
 }
 
+/** What the tower's crew lends it, in a few words each. */
+function crewPerks(game: Game, b: Building): string[] {
+  const p = t().hud.perks;
+  const pct = (share: number) => +(share * 100).toFixed(1);
+  const has = (kind: UnitKind) => b.garrison.some((u) => u.kind === kind);
+  const [hp, repair, haste, range, heavy] = (['hp', 'repair', 'haste', 'range', 'heavy'] as const).map((perk) => game.crewPerk(b, perk));
+  return [
+    hp ? p.hp(pct(hp)) : '',
+    repair ? p.repair(pct(repair)) : '',
+    haste ? p.haste(pct(haste)) : '',
+    has('shade') ? p.leap : '',
+    range ? p.range(+range.toFixed(1)) : '',
+    has('warlock') ? p.magic : '',
+    has('horror') ? p.taunt : '',
+    heavy ? p.heavy(CONFIG.fiendEvery, +(1 + heavy).toFixed(2)) : '',
+    new Set(b.garrison.map((u) => u.kind)).size > 1 ? p.mixed(pct(CONFIG.mixedCrewMul)) : '',
+  ].filter(Boolean);
+}
+
 /** The special abilities of a tower's attack, in a few words. */
 function attackTraits(a: TowerAttack): string[] {
   const tr = t().hud.traits;
@@ -860,7 +879,7 @@ export class Hud {
       ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
-      ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div>` : ''}
+      ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
       ${units.length ? `${label(tx.train, `<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
       ${techs.length ? `${label(tx.research, units.length ? '' : `<span data-c="queueCount"></span>`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="ft"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
@@ -898,7 +917,7 @@ export class Hud {
       const traits = attackTraits(game.towerAttack(b)!).map((t) => `<span class="chip tag">${t}</span>`);
       setHtml(
         towerLine,
-        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
+        [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${+game.towerRange(b).toFixed(1)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
       );
     }
     const counters = part('counters');
@@ -946,7 +965,10 @@ export class Hud {
       const unmanned = b.garrison.length === 0;
       setText(part('room')!, `· ${b.garrison.length} / ${def.garrison}`);
       setText(part('unmanned')!, unmanned ? tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100)) : '');
-      const seats = b.garrison.map((u) => `<span class="round small" title="${unitName(u)}">${UNIT_ICON[u.kind]}<svg class="arc" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5" pathLength="100" transform="rotate(-90 21 21)"/></svg></span>`);
+      const seats = b.garrison.map((u) => {
+        const rank = game.crewRank(u);
+        return `<span class="round small" title="${tx.crewRank(unitName(u), rank)}">${UNIT_ICON[u.kind]}<svg class="arc" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5" pathLength="100" transform="rotate(-90 21 21)"/></svg>${rank ? `<kbd>${ROMAN[rank]}</kbd>` : ''}</span>`;
+      });
       for (let k = b.garrison.length; k < def.garrison!; k++) seats.push(`<span class="round small seat${unmanned ? ' warn' : ''}" data-tip="c:garrison"></span>`);
       setHtml(garrison, `${seats.join('')}${b.garrison.length ? `<button class="btn danger" data-release="1">${tx.release}</button>` : ''}`);
       garrison.querySelectorAll('.arc').forEach((arc, k) => {
@@ -954,6 +976,7 @@ export class Hud {
         setAttr(arc, 'class', `arc ${hpTone(u.hp / u.maxHp)}`);
         setAttr(arc.firstElementChild!, 'stroke-dasharray', `${Math.round((100 * u.hp) / u.maxHp)} 100`);
       });
+      setHtml(part('perks')!, crewPerks(game, b).map((p) => chip('crew', p)).join(''));
     }
 
     const actions = buildingActions(b);
@@ -1169,7 +1192,7 @@ export class Hud {
             ? `<b>${ch.eraTitle(ROMAN[level], ROMAN[max], t().eras[level])}</b><br>${ch.eraText}`
             : `<b>${ch.levelTitle(level, max)}</b><br>${level >= max ? ch.fullyUpgraded : def.branches && level === max - 1 ? ch.specialiseToFinish : ch.upgradeForStrength}`,
         damage: `<b>${ch.damageTitle}</b><br>${ch.damageText}`,
-        range: `<b>${ch.rangeTitle}</b><br>${ch.rangeText(game.towerRange(b))}`,
+        range: `<b>${ch.rangeTitle}</b><br>${ch.rangeText(+game.towerRange(b).toFixed(1))}`,
         links: `<b>${ch.linksTitle(names.name)}</b><br>${ch.linksText(names.name, Math.round(CONFIG.towerLinkBonus * 100))}`,
         houses: `<b>${ch.housingTitle}</b><br>${ch.housingText}`,
         heals: `<b>${ch.healingTitle}</b><br>${ch.healingText(game.healRadius(b))}`,
@@ -1177,6 +1200,7 @@ export class Hud {
         domain: `<b>${ch.domainTitle}</b><br>${ch.domainText(game.supplyRadius(b), lines.length, cut)}`,
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
+        crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
       };
