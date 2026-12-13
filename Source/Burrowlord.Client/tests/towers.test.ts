@@ -4,7 +4,7 @@ import { BUILDINGS, CONFIG, UNIT_STATS, type TowerAttack } from '../src/sim/conf
 import type { Game } from '../src/sim/game';
 import { Tile, type Building, type BuildingKind, type UnitKind } from '../src/sim/types';
 import { buildingActions, runAction } from '../src/ui/tools';
-import { makeGame, RICH, runUntil } from './helpers';
+import { makeGame, RICH, run, runUntil } from './helpers';
 
 const MAP = [
   '##################',
@@ -233,6 +233,50 @@ describe('specialisation', () => {
       });
       tower.dead = true;
     }
+  });
+});
+
+describe('rebuilding ruins', () => {
+  const RUIN_COST = { stone: 54, gold: 36 };
+
+  function ruinedTower(stone: number): { g: Game; tower: Building } {
+    const g = makeGame(MAP, { resources: { stone, gold: 1000, iron: 1000 }, heroAI: false });
+    const tower = g.addBuilding('bonetower', 16, 4, true);
+    tower.level = 3;
+    tower.branch = 0;
+    g.damage(tower, 1e6);
+    g.spawnUnit('digling', g.grid.idx(8, 10));
+    return { g, tower };
+  }
+
+  it('charges 30% of the basic resources invested, base cost plus upgrade plus specialisation', () => {
+    const { g, tower } = ruinedTower(1000);
+    expect(g.rebuildCost(tower)).toEqual(RUIN_COST);
+  });
+
+  it('waits until the rebuild is affordable, then charges it exactly once', () => {
+    const { g, tower } = ruinedTower(RUIN_COST.stone - 1);
+    run(g, 15);
+    expect(tower.ruined, 'Diglings do not start a rebuild nobody can pay for').toBe(true);
+    expect(tower.hp).toBe(0);
+    expect(g.messages.filter((m) => /afford to rebuild/.test(m.text)), 'the warning is throttled').toHaveLength(1);
+    expect(g.resources.stone).toBe(RUIN_COST.stone - 1);
+
+    g.resources.stone = 1000;
+    expect(runUntil(g, () => tower.built, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(g.resources.stone).toBe(1000 - RUIN_COST.stone);
+    expect(g.resources.gold).toBe(1000 - RUIN_COST.gold);
+    expect(g.resources.iron, 'iron is rare, so a rebuild never charges it').toBe(1000);
+  });
+
+  it('mends a damaged tower that is not ruined for free', () => {
+    const g = makeGame(MAP, { resources: { stone: 1000, gold: 1000 }, heroAI: false });
+    const tower = g.addBuilding('bonetower', 16, 4, true);
+    tower.hp = tower.maxHp / 2;
+    g.spawnUnit('digling', g.grid.idx(8, 10));
+    expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(g.resources.stone).toBe(1000);
+    expect(g.resources.gold).toBe(1000);
   });
 });
 

@@ -127,14 +127,15 @@ describe('power grid', () => {
 });
 
 describe('moving buildings', () => {
-  it('is free and turns the building into a site that Diglings rebuild at the new spot, keeping its upgrade', () => {
+  it('charges a share of its base cost and turns the building into a site that Diglings rebuild at the new spot, keeping its upgrade', () => {
     const g = game();
     const burrow = g.addBuilding('burrow', 10, 2, true);
     burrow.level = 2;
     const before = { ...g.resources };
     const cap = g.popCap();
     expect(tryMove(g, burrow, g.grid.idx(16, 7))).toBe(true);
-    expect(RESOURCES.every((r) => g.resources[r] === before[r])).toBe(true);
+    expect(before.stone - g.resources.stone, 'a quarter of the 60 stone base cost; the upgrade adds nothing').toBe(15);
+    expect(RESOURCES.filter((r) => r !== 'stone').every((r) => g.resources[r] === before[r])).toBe(true);
     expect([burrow.x, burrow.y, burrow.built, burrow.level]).toEqual([15, 6, false, 2]);
     expect(g.buildingAt(g.grid.idx(10, 2))).toBeUndefined();
     expect(g.buildingAt(g.grid.idx(18, 8))).toBe(burrow);

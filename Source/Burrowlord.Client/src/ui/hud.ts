@@ -470,6 +470,7 @@ export class Hud {
       <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
       ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
       ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
+      ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.garrison ? `<div class="q">${tx.garrison} <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">${tx.train}${trainsFighters(b) ? ` <span class="dim">${tx.rallyHint}</span>` : ''}</div><div class="row">${units.map(slot).join('')}</div>` : ''}
@@ -512,6 +513,13 @@ export class Hud {
         towerLine,
         [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
       );
+    }
+    const ruinLine = part('ruin');
+    if (ruinLine) {
+      ruinLine.style.display = b.ruined ? '' : 'none';
+      const cost = game.rebuildCost(b);
+      const short = game.canAfford(cost) ? '' : `<span class="chip warn">${tx.rebuildShort}</span>`;
+      if (b.ruined) setHtml(ruinLine, b.rebuildPaid ? `<span class="chip">${tx.rebuildPaid}</span>` : `<span class="chip">${tx.rebuildCost(formatCost(cost, game.resources))}</span>${short}`);
     }
     const powerLine = part('power');
     if (powerLine) {
@@ -611,6 +619,8 @@ export class Hud {
 
   private tipCost(): Cost | null {
     const [kind, id] = (this.tip ?? '').split(':');
+    const moving = this.input.moving ?? (kind === 'move' ? this.input.selectedBuilding : null);
+    if (moving) return this.game.moveCost(moving);
     if (kind === 'b') return BUILDINGS[id as BuildingKind].cost;
     if (kind === 'u') return this.game.unitCost(id as UnitKind);
     if (kind === 't') return TECHS[id as TechId].cost;
@@ -636,6 +646,7 @@ export class Hud {
     const [kind, id] = (this.tip ?? '').split(':');
     const tx = t().hud;
     const b = this.input.selectedBuilding;
+    if (this.input.moving || kind === 'move') return tx.move;
     if (kind === 'b') return tx.buildX(t().buildings[id as BuildingKind].name);
     if (kind === 'u') return tx.trainX(t().units[id as UnitKind].name);
     if (kind === 't') return ERA_TECHS.includes(id as TechId) ? t().techs[id as TechId].name : tx.researchX(t().techs[id as TechId].name);
@@ -772,7 +783,11 @@ export class Hud {
       ];
       return `<b>${tx.upgradeTo(upgradeName(b.kind, up))}</b><br>${gains.join(', ')}. ${tx.keepsWorking}<div class="cost">${formatCost(up.cost, have)} · ${icon('time')} ${up.time}s</div>${lock}`;
     }
-    if (kind === 'move') return `<b>${tx.move}</b><br>${tx.moveText}`;
+    if (kind === 'move') {
+      const b = this.input.selectedBuilding;
+      const cost = b ? `<div class="cost">${formatCost(game.moveCost(b), have)}</div>` : '';
+      return `<b>${tx.move}</b><br>${tx.moveText(Math.round(CONFIG.moveCostShare * 100))}${cost}`;
+    }
     if (kind === 't') {
       const tech = TECHS[id as TechId];
       const lock =
@@ -807,7 +822,9 @@ export class Hud {
     const tx = t().hud;
     if (this.input.placing) {
       const name = t().buildings[this.input.placing].name;
-      return this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : tx.placeHint(!!this.input.moving, name);
+      const moving = this.input.moving;
+      const cost = moving ? ` · ${formatCost(game.moveCost(moving), game.resources)}` : '';
+      return `${this.input.placementProblem ? `<span class="warn">${this.input.placementProblem}</span>` : tx.placeHint(!!moving, name)}${cost}`;
     }
     const { unit, building, tile } = this.input.hover;
     if (unit) {
