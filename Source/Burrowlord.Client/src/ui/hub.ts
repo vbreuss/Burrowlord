@@ -87,7 +87,7 @@ function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: 
     .map((s, i) => {
       const { x, y } = gemCentre(i, spells.length);
       const pips = Array.from({ length: levels }, (_, p) => `<circle class="pip" cx="${x + (p - (levels - 1) / 2) * 7}" cy="${y + 27}" r="2"/>`).join('');
-      return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, GEM_R, true)}${place(s.icon, x, y, 21)}<path class="cd"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}<text class="hk" x="${x + 15}" y="${y - 13}">${s.key}</text></g>`;
+      return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, GEM_R, true)}${place(s.icon, x, y, 21)}<path class="cd"/><path class="hold"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}<text class="hk" x="${x + 15}" y="${y - 13}">${s.key}</text></g>`;
     })
     .join('');
   const arc = `M${BOT.x + 22} ${M.y + M.h + 7}Q${BOT.x + BOT.w / 2} ${M.y + M.h + 17} ${BOT.x + BOT.w - 22} ${M.y + M.h + 7}`;
