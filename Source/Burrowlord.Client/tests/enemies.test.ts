@@ -29,8 +29,8 @@ const raid = (resources: Partial<Record<Resource, number>> = RICH) => makeGame(R
 describe('damage types', () => {
   it('lets armor soak physical damage and ward soak magic damage', () => {
     const g = game();
-    const knight = g.spawnUnit('knight', g.grid.idx(10, 2));
-    const paladin = g.spawnUnit('paladin', g.grid.idx(11, 2));
+    const knight = g.spawnUnit('knight', g.grid.idx(20, 4));
+    const paladin = g.spawnUnit('paladin', g.grid.idx(22, 4));
     expect(g.mitigate(knight, 20, false)).toBe(20 - 7);
     expect(g.mitigate(knight, 20, true)).toBe(20);
     expect(g.mitigate(paladin, 20, true)).toBe(10);
@@ -38,8 +38,8 @@ describe('damage types', () => {
 
   it('gives Warlocks magic bolts', () => {
     const g = game();
-    const warlock = g.spawnUnit('warlock', g.grid.idx(5, 2));
-    const knight = g.spawnUnit('knight', g.grid.idx(7, 2));
+    const warlock = g.spawnUnit('warlock', g.grid.idx(10, 4));
+    const knight = g.spawnUnit('knight', g.grid.idx(14, 4));
     g.hit(warlock, knight);
     expect(knight.maxHp - knight.hp).toBe(g.damageOf(warlock));
   });
@@ -48,26 +48,26 @@ describe('damage types', () => {
 describe('flying heroes', () => {
   it('fly straight over earth and lava to the Heart without tunnelling', () => {
     const g = makeGame(['############', '#Hccrrlrr..#', '#cccrrlrr..#', '#cccrrlrr..#', '############'], { heroAI: false });
-    const gryphon = g.spawnUnit('gryphon', g.grid.idx(10, 2));
+    const gryphon = g.spawnUnit('gryphon', g.grid.idx(20, 4));
     gryphon.stance = 'aggressive';
     expect(runUntil(g, () => g.heart.hp < g.heart.maxHp, 30)).not.toBeNull();
-    expect(g.grid.tiles[g.grid.idx(4, 2)]).toBe(Tile.Rock);
+    expect(g.grid.tiles[g.grid.idx(8, 4)]).toBe(Tile.Rock);
     expect(gryphon.hp).toBe(gryphon.maxHp);
   });
 
   it('can only be hit by ranged creatures and anti-air towers, and never trigger traps', () => {
     const g = game();
-    const gryphon = g.spawnUnit('gryphon', g.grid.idx(10, 2));
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
-    const warlock = g.spawnUnit('warlock', g.grid.idx(8, 2));
-    const tower = g.addBuilding('bonetower', 8, 4, true);
+    const gryphon = g.spawnUnit('gryphon', g.grid.idx(20, 4));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
+    const warlock = g.spawnUnit('warlock', g.grid.idx(16, 4));
+    const tower = g.addBuilding('bonetower', 16, 8, true);
     expect(g.canHit(gnasher, gryphon)).toBe(false);
     expect(g.canHit(warlock, gryphon)).toBe(true);
     expect(g.canHit(tower, gryphon)).toBe(true);
 
-    const spikes = g.addBuilding('spikes', 12, 3, true);
-    gryphon.x = 12;
-    gryphon.y = 3;
+    const spikes = g.addBuilding('spikes', 24, 6, true);
+    gryphon.x = 24;
+    gryphon.y = 6;
     gnasher.dead = warlock.dead = true;
     g.buildings.splice(g.buildings.indexOf(tower), 1);
     const hp = gryphon.hp;
@@ -80,10 +80,10 @@ describe('flying heroes', () => {
 describe('siege engines', () => {
   it('ignore creatures and batter buildings', () => {
     const g = game();
-    const ram = g.spawnUnit('ram', g.grid.idx(10, 2));
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(9, 2));
+    const ram = g.spawnUnit('ram', g.grid.idx(20, 4));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
     expect(g.canHit(ram, gnasher)).toBe(false);
-    expect(g.canHit(ram, g.addBuilding('bonetower', 8, 3, true))).toBe(true);
+    expect(g.canHit(ram, g.addBuilding('bonetower', 16, 6, true))).toBe(true);
   });
 });
 
@@ -91,7 +91,7 @@ describe('Ember Core breach', () => {
   it('lets a hero tear a shard out of the Core; the Core only loses HP when it escapes through the portal', () => {
     const g = raid();
     const souls = g.resources.souls;
-    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    const knight = g.spawnUnit('knight', g.grid.idx(10, 6));
     knight.stance = 'aggressive';
     expect(g.canHit(knight, g.heart)).toBe(false);
     expect(runUntil(g, () => knight.escaping === true, 30)).not.toBeNull();
@@ -99,14 +99,14 @@ describe('Ember Core breach', () => {
     expect(g.heart.hp, 'a stolen shard costs nothing until it gets away').toBe(100);
     expect(g.shardsAtLarge()).toEqual({ count: 1, amount: 10 });
     expect(runUntil(g, () => knight.dead, 60)).not.toBeNull();
-    expect(g.distanceTo(knight, g.portal!), 'it only disappears once it reaches its portal').toBeLessThanOrEqual(1);
+    expect(g.distanceTo(knight, g.portal!), 'it only disappears once it reaches its portal').toBeLessThanOrEqual(2);
     expect(g.heart.hp, 'an escaped shard is lost for good').toBe(90);
     expect(g.resources.souls, 'an escaped hero pays no souls').toBe(souls);
   });
 
   it('drops the shard where the carrier dies, and the shard drifts home very slowly', () => {
     const g = raid();
-    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    const knight = g.spawnUnit('knight', g.grid.idx(10, 6));
     knight.stance = 'aggressive';
     runUntil(g, () => knight.escaping === true, 30);
     run(g, 2);
@@ -125,7 +125,7 @@ describe('Ember Core breach', () => {
 
   it('lets another hero snatch up a dropped shard and carry it on to the portal', () => {
     const g = raid();
-    const knight = g.spawnUnit('knight', g.grid.idx(5, 3));
+    const knight = g.spawnUnit('knight', g.grid.idx(10, 6));
     knight.stance = 'aggressive';
     runUntil(g, () => knight.escaping === true, 30);
     run(g, 2);
@@ -143,8 +143,8 @@ describe('Ember Core breach', () => {
 
   it('slows a hero carrying a shard home to 70% of its normal speed', () => {
     const g = raid();
-    const carrier = g.spawnUnit('knight', g.grid.idx(5, 2));
-    const runner = g.spawnUnit('knight', g.grid.idx(5, 4));
+    const carrier = g.spawnUnit('knight', g.grid.idx(10, 4));
+    const runner = g.spawnUnit('knight', g.grid.idx(10, 8));
     carrier.escaping = runner.escaping = true;
     carrier.shard = 10;
     const start = { carrier: g.distanceTo(carrier, g.portal!), runner: g.distanceTo(runner, g.portal!) };
@@ -156,7 +156,7 @@ describe('Ember Core breach', () => {
 
   it('makes Archers walk up to the Core to breach it rather than shooting from afar', () => {
     const g = raid();
-    const archer = g.spawnUnit('archer', g.grid.idx(12, 3));
+    const archer = g.spawnUnit('archer', g.grid.idx(24, 6));
     archer.stance = 'aggressive';
     expect(runUntil(g, () => archer.escaping === true, 30)).not.toBeNull();
     expect(g.distanceTo(archer, g.heart), 'its bow range does not count for a breach').toBeLessThanOrEqual(CONFIG.breachReach);
@@ -164,7 +164,7 @@ describe('Ember Core breach', () => {
 
   it('loses the game once enough heroes break through', () => {
     const g = game();
-    for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(4 + i, 3)).stance = 'aggressive';
+    for (let i = 0; i < 4; i++) g.spawnUnit('ram', g.grid.idx(8 + 2 * i, 6)).stance = 'aggressive';
     runUntil(g, () => g.status === 'lost', 30);
     expect(g.status).toBe('lost');
   });
@@ -173,11 +173,11 @@ describe('Ember Core breach', () => {
 describe('thieves', () => {
   it('raid the nearest store and drop the loot back into it when killed', () => {
     const g = raid({ gold: 200 });
-    const pit = g.addBuilding('storage', 10, 3, true);
-    const thief = g.spawnUnit('thief', g.grid.idx(15, 3));
+    const pit = g.addBuilding('storage', 20, 6, true);
+    const thief = g.spawnUnit('thief', g.grid.idx(30, 6));
     thief.stance = 'aggressive';
     expect(runUntil(g, () => thief.escaping === true, 30)).not.toBeNull();
-    expect(g.distanceTo(thief, pit), 'it robs the nearest store, not the far-away Core').toBeLessThanOrEqual(1);
+    expect(g.distanceTo(thief, pit), 'it robs the nearest store, not the far-away Core').toBeLessThanOrEqual(2);
     expect(thief.cargo.gold).toBe(CONFIG.thiefLoot.gold);
     expect(g.resources.gold).toBe(200 - CONFIG.thiefLoot.gold);
     expect(g.heart.hp, 'thieves take resources, not the Core’s life').toBe(100);
@@ -188,7 +188,7 @@ describe('thieves', () => {
   it('steal the rarest resource you have stored first, falling back to the basics', () => {
     const loot = (resources: Partial<Record<Resource, number>>) => {
       const g = raid({ gold: 0, stone: 0, fungus: 0, iron: 0, crystal: 0, souls: 0, ...resources });
-      const thief = g.spawnUnit('thief', g.grid.idx(6, 3));
+      const thief = g.spawnUnit('thief', g.grid.idx(12, 6));
       thief.stance = 'aggressive';
       runUntil(g, () => thief.escaping === true, 30);
       return Object.fromEntries(Object.entries(thief.cargo).filter(([, v]) => v > 0));
@@ -202,7 +202,7 @@ describe('thieves', () => {
 
   it('keep what they stole once they reach the portal', () => {
     const g = raid({ gold: 200 });
-    const thief = g.spawnUnit('thief', g.grid.idx(12, 3));
+    const thief = g.spawnUnit('thief', g.grid.idx(24, 6));
     thief.stance = 'aggressive';
     expect(runUntil(g, () => thief.dead, 60)).not.toBeNull();
     expect(g.resources.gold).toBe(200 - CONFIG.thiefLoot.gold);
@@ -217,7 +217,7 @@ describe('thieves', () => {
 describe('sheltering diglings', () => {
   it('sends idle Diglings into the Core, where heroes cannot attack them', () => {
     const g = game();
-    const digling = g.spawnUnit('digling', g.grid.idx(10, 3));
+    const digling = g.spawnUnit('digling', g.grid.idx(20, 6));
     expect(runUntil(g, () => g.isSheltered(digling), 20)).not.toBeNull();
     const squire = g.spawnUnit('squire', g.tileOf(digling));
     squire.stance = 'guard';
@@ -229,9 +229,9 @@ describe('sheltering diglings', () => {
 
   it('lets a sheltering Digling come out again for work, where it can be attacked', () => {
     const g = makeGame(HOME, { resources: RICH, heroAI: false });
-    const digling = g.spawnUnit('digling', g.grid.idx(3, 3));
+    const digling = g.spawnUnit('digling', g.grid.idx(7, 7));
     expect(runUntil(g, () => g.isSheltered(digling), 20)).not.toBeNull();
-    g.grid.setMarked(g.grid.idx(9, 1), true);
+    g.grid.setMarked(g.grid.idx(18, 2), true);
     expect(runUntil(g, () => digling.activity === 'dig', 5)).not.toBeNull();
     expect(g.isSheltered(digling)).toBe(false);
   });
@@ -240,13 +240,13 @@ describe('sheltering diglings', () => {
 describe('tower repair', () => {
   it('has Diglings mend damaged towers, but only while no hero is near', () => {
     const g = game();
-    const tower = g.addBuilding('bonetower', 8, 2, true);
+    const tower = g.addBuilding('bonetower', 16, 4, true);
     tower.hp = tower.maxHp / 2;
-    g.spawnUnit('digling', g.grid.idx(4, 3));
+    g.spawnUnit('digling', g.grid.idx(8, 6));
 
-    const hero = g.spawnUnit('scout', g.grid.idx(13, 2));
+    const hero = g.spawnUnit('scout', g.grid.idx(26, 4));
     hero.stance = 'guard';
-    hero.anchor = g.grid.idx(13, 2);
+    hero.anchor = g.grid.idx(26, 4);
     expect(g.distanceTo(hero, tower)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);
     run(g, 3);
     expect(tower.hp).toBe(tower.maxHp / 2);
@@ -257,32 +257,32 @@ describe('tower repair', () => {
 
   it('leaves a destroyed tower as a harmless, walkable ruin that Diglings rebuild to a working tower', () => {
     const g = game();
-    const tower = g.addBuilding('bonetower', 8, 2, true);
-    const hero = g.spawnUnit('squire', g.grid.idx(12, 2));
+    const tower = g.addBuilding('bonetower', 16, 4, true);
+    const hero = g.spawnUnit('squire', g.grid.idx(24, 4));
     hero.stance = 'guard';
-    hero.anchor = g.grid.idx(12, 2);
+    hero.anchor = g.grid.idx(24, 4);
     g.damage(tower, 1e6);
     expect(g.buildings, 'a ruin stays on the map').toContain(tower);
     expect(tower.ruined).toBe(true);
     expect(g.canHit(hero, tower), 'heroes leave rubble alone').toBe(false);
-    expect(g.grid.isWalkable(g.grid.idx(8, 2)), 'rubble never walls off a route').toBe(true);
+    expect(g.grid.isWalkable(g.grid.idx(16, 4)), 'rubble never walls off a route').toBe(true);
     run(g, 2);
     expect(hero.hp, 'a ruin does not shoot').toBe(hero.maxHp);
 
     hero.dead = true;
-    g.spawnUnit('digling', g.grid.idx(4, 3));
+    g.spawnUnit('digling', g.grid.idx(8, 6));
     expect(runUntil(g, () => tower.built, CONFIG.towerRepairTime + 10)).not.toBeNull();
     expect(tower.ruined).toBe(false);
     expect(tower.hp).toBe(tower.maxHp);
-    expect(g.grid.isWalkable(g.grid.idx(8, 2)), 'the repaired tower blocks its ground again').toBe(false);
+    expect(g.grid.isWalkable(g.grid.idx(16, 4)), 'the repaired tower blocks its ground again').toBe(false);
   });
 
   it('lets Diglings ignore heroes carrying spoils home and repair towers in their path', () => {
     const g = raid();
-    const tower = g.addBuilding('bonetower', 8, 2, true);
+    const tower = g.addBuilding('bonetower', 16, 4, true);
     tower.hp = tower.maxHp / 2;
-    const digling = g.spawnUnit('digling', g.grid.idx(6, 3));
-    const carrier = g.spawnUnit('knight', g.grid.idx(9, 4));
+    const digling = g.spawnUnit('digling', g.grid.idx(12, 6));
+    const carrier = g.spawnUnit('knight', g.grid.idx(18, 8));
     carrier.escaping = true;
     carrier.shard = 10;
     expect(g.distanceTo(carrier, tower)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);

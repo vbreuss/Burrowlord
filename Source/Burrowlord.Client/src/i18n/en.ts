@@ -39,7 +39,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.' },
   bonetower: {
     name: 'Bone Tower',
-    text: 'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each other Bone Tower within 4 tiles adds +20% damage (max +60%).',
+    text: 'Shoots heroes in range. Send creatures inside (Command, right-click the tower) to add their strength. Each other Bone Tower within 8 tiles adds +20% damage (max +60%).',
     upgrades: ['Bone Spire'],
     branches: [
       { name: 'Marrow Sniper', text: 'Slow, long-range shots that punch through armor.' },
@@ -48,7 +48,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   hextower: {
     name: 'Hex Tower',
-    text: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within 4 tiles adds +20% damage (max +60%).',
+    text: 'Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within 8 tiles adds +20% damage (max +60%).',
     upgrades: ['Greater Hex'],
     branches: [
       { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.' },
@@ -144,7 +144,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
   dwarf: 'Dwarves tunnel through earth fast. Fortify walls near the road or guard their shortcut.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
-  archer: 'Archers shoot from 4.5 tiles. Bone Towers reach 5 and hit them first.',
+  archer: 'Archers shoot from 9 tiles. Bone Towers reach 10 and hit them first.',
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
@@ -239,7 +239,7 @@ export const en = {
   spellText: {
     bolt: (power: number): string => `Click a hero: a bolt of fire deals ${power} magic damage.`,
     cavein: (power: number, wide: boolean): string =>
-      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles next to it'}. Heroes under it take ${power} damage and are shoved aside, and the heroes must tunnel through the new earth.`,
+      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside, and the heroes must tunnel through the new earth.`,
     call: 'Click a spot: every fighter in the field rushes there and guards it.',
   },
   activities,

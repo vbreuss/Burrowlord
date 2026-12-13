@@ -9,13 +9,13 @@ const earned = (gold: number) => ({ gold, stone: 0, iron: 0, fungus: 0, souls: 0
 describe('income tracking', () => {
   it('the game totals everything delivered and harvested, unaffected by spending', () => {
     const game = makeGame(['#######', '#Hcccr#', '#ccccr#', '#ccccr#', '#######'], { diglings: 1 });
-    game.markDigRect(5, 1, 5, 3);
+    game.markDigRect(10, 2, 11, 7);
     run(game, 40);
     expect(game.earned.stone).toBeGreaterThan(0);
     const before = game.earned.stone;
     game.pay({ stone: 10 });
     expect(game.earned.stone).toBe(before);
-    const hero = game.spawnUnit('squire', game.grid.idx(4, 3));
+    const hero = game.spawnUnit('squire', game.grid.idx(8, 6));
     game.damage(hero, 1e6);
     expect(game.earned.souls).toBeGreaterThan(0);
   });

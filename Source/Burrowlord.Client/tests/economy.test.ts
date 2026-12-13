@@ -17,7 +17,7 @@ const BASE = [
 describe('stone quarries', () => {
   it('idle diglings work a quarry and haul the stone home, without ever exhausting it', () => {
     const game = makeGame(BASE, { diglings: 1, resources: { stone: 0 } });
-    game.addBuilding('quarry', 6, 2, true);
+    game.addBuilding('quarry', 12, 4, true);
     expect(runUntil(game, () => game.resources.stone > 0, 40)).not.toBeNull();
     expect(runUntil(game, () => game.resources.stone >= CONFIG.quarryYield * 4, 120)).not.toBeNull();
   });
@@ -27,7 +27,7 @@ describe('stone storage', () => {
   it('the Core holds a capped amount of stone and every storage pit adds more', () => {
     const game = makeGame(BASE, { diglings: 0 });
     expect(game.stoneCap()).toBe(CONFIG.stoneCap);
-    game.addBuilding('storage', 6, 2, true);
+    game.addBuilding('storage', 12, 4, true);
     expect(game.stoneCap()).toBe(CONFIG.stoneCap + CONFIG.stonePerPit);
   });
 
@@ -45,7 +45,7 @@ describe('stone storage', () => {
 
   it('diglings leave the quarry alone while stone is full', () => {
     const game = makeGame(BASE, { diglings: 1, resources: { stone: CONFIG.stoneCap } });
-    game.addBuilding('quarry', 6, 2, true);
+    game.addBuilding('quarry', 12, 4, true);
     run(game, 20);
     expect(game.units[0].activity, 'quarrying into a full store would only waste the stone').not.toBe('farm');
     expect(game.resources.stone).toBe(CONFIG.stoneCap);
@@ -57,8 +57,8 @@ describe('burrow gold', () => {
     const game = makeGame(BASE, { diglings: 0, resources: { gold: 0 } });
     run(game, 10);
     expect(game.resources.gold).toBe(0);
-    game.addBuilding('burrow', 5, 2, true);
-    game.addBuilding('burrow', 8, 2, true);
+    game.addBuilding('burrow', 10, 4, true);
+    game.addBuilding('burrow', 16, 4, true);
     run(game, 60.1);
     expect(game.resources.gold, 'two burrows for a minute').toBe(40);
     expect(game.earned.gold).toBe(game.resources.gold);

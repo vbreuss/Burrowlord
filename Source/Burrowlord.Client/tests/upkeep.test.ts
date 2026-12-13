@@ -17,11 +17,11 @@ describe('fighter upkeep', () => {
     const g = game(1000);
     const start = g.upkeep();
     expect(start, 'the starting Diglings are free').toBe(0);
-    g.spawnUnit('gnasher', g.grid.idx(5, 2));
-    g.spawnUnit('horror', g.grid.idx(7, 2));
+    g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    g.spawnUnit('horror', g.grid.idx(14, 4));
     expect(g.upkeep()).toBeCloseTo((UNIT_STATS.gnasher.pop + UNIT_STATS.horror.pop) * CONFIG.fighterUpkeep);
-    const t = g.addBuilding('bonetower', 9, 1, true);
-    const crew = g.spawnUnit('gnasher', g.grid.idx(10, 3));
+    const t = g.addBuilding('bonetower', 18, 2, true);
+    const crew = g.spawnUnit('gnasher', g.grid.idx(20, 6));
     g.orderGarrison([crew.id], t.id);
     run(g, 5);
     expect(t.garrison).toEqual([crew]);
@@ -30,7 +30,7 @@ describe('fighter upkeep', () => {
 
   it('takes the upkeep out of the fungus stock over time', () => {
     const g = game(1000);
-    for (let x = 3; x < 7; x++) g.spawnUnit('gnasher', g.grid.idx(x, 3)).stance = 'guard';
+    for (let x = 6; x < 14; x += 2) g.spawnUnit('gnasher', g.grid.idx(x, 6)).stance = 'guard';
     const rate = g.upkeep();
     run(g, 20);
     expect(g.resources.fungus).toBeCloseTo(1000 - rate * 20, -1);
@@ -39,7 +39,7 @@ describe('fighter upkeep', () => {
 
   it('leaves fighters hungry and hitting half as hard when the fungus runs out, until fed again', () => {
     const g = game(2);
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 4));
     gnasher.stance = 'guard';
     const full = g.damageOf(gnasher);
     run(g, 20);
@@ -56,7 +56,7 @@ describe('fighter upkeep', () => {
 
   it('is no longer hungry once there is nobody left to feed', () => {
     const g = game(2);
-    const gnasher = g.spawnUnit('gnasher', g.grid.idx(5, 2));
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 4));
     gnasher.stance = 'guard';
     run(g, 20);
     expect(g.hungry).toBe(true);

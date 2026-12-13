@@ -11,6 +11,10 @@ import { buildBuildingModel, buildingStage, buildUnitModel, type BuildingModel, 
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
+/** World units per tile: half the width models are built for, so buildings cover several tiles and place by the half step. */
+const TILE_SIZE = 0.5;
+/** Undoes the board's squeeze on a model, so it keeps its own proportions. */
+const UNSQUEEZE = new THREE.Vector3(1 / TILE_SIZE, 1, 1 / TILE_SIZE);
 const WALL_HEIGHT = 1.4;
 /** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
 const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
@@ -172,6 +176,8 @@ export class GameRenderer {
   private zoom = 1;
   private elapsed = 0;
   private game!: Game;
+  /** Holds everything placed in tile coordinates and squeezes them to world units across the ground; heights stay as they are. */
+  private readonly board = new THREE.Group();
   private world = new THREE.Group();
   private walls!: THREE.InstancedMesh;
   private goldWalls!: THREE.InstancedMesh;
@@ -190,7 +196,7 @@ export class GameRenderer {
   private tileMesh: (THREE.InstancedMesh | null)[] = [];
   private tileSlot = new Int32Array(0);
   private shaken = new Set<number>();
-  private readonly effects = new Effects();
+  private readonly effects = new Effects(TILE_SIZE);
   private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
@@ -231,7 +237,9 @@ export class GameRenderer {
     this.torch.shadow.bias = -0.003;
     this.torch.shadow.camera.near = 0.2;
     this.torch.shadow.camera.far = 12;
-    this.scene.add(moon, this.torch, this.unitGroup, this.buildingGroup);
+    this.board.scale.set(TILE_SIZE, 1, TILE_SIZE);
+    this.board.add(this.unitGroup, this.buildingGroup);
+    this.scene.add(moon, this.torch, this.board);
 
     this.cursor = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1, 1.02)),
@@ -254,8 +262,10 @@ export class GameRenderer {
     rallyFlag.position.y = 0.8;
     this.rallyMarker.add(rallyPole, rallyFlag);
     this.rallyMarker.visible = false;
+    this.rallyMarker.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
-    this.scene.add(this.cursor, this.outline, this.selection, this.rallyMarker, this.dust, this.effects.group);
+    this.board.add(this.cursor, this.outline, this.selection, this.rallyMarker);
+    this.scene.add(this.dust, this.effects.group);
 
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
@@ -273,10 +283,10 @@ export class GameRenderer {
 
   setGame(game: Game): void {
     this.game = game;
-    this.scene.remove(this.world);
+    this.board.remove(this.world);
     this.disposeWorld();
     this.world = new THREE.Group();
-    this.scene.add(this.world);
+    this.board.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
     this.unitViews.clear();
     for (const mesh of this.shardMeshes.values()) this.unitGroup.remove(mesh);
@@ -288,7 +298,7 @@ export class GameRenderer {
     this.buildTileMeshes();
     this.tilesKey = '';
     const c = game.center(game.heart);
-    this.target.set(c.x, 0, c.y);
+    this.focus(c.x, c.y);
   }
 
   /** Unit and building models share their resources, but the tile meshes belong to one map. */
@@ -304,8 +314,8 @@ export class GameRenderer {
 
   pan(dx: number, dz: number): void {
     const g = this.game.grid;
-    this.target.x = Math.min(g.width, Math.max(0, this.target.x + dx * this.zoom));
-    this.target.z = Math.min(g.height, Math.max(0, this.target.z + dz * this.zoom));
+    this.target.x = Math.min(g.width * TILE_SIZE, Math.max(0, this.target.x + dx * this.zoom));
+    this.target.z = Math.min(g.height * TILE_SIZE, Math.max(0, this.target.z + dz * this.zoom));
   }
 
   zoomBy(factor: number): void {
@@ -315,12 +325,12 @@ export class GameRenderer {
   /** Centres the camera on a tile position. */
   focus(x: number, y: number): void {
     const g = this.game.grid;
-    this.target.set(Math.min(g.width, Math.max(0, x)), 0, Math.min(g.height, Math.max(0, y)));
+    this.target.set(Math.min(g.width, Math.max(0, x)) * TILE_SIZE, 0, Math.min(g.height, Math.max(0, y)) * TILE_SIZE);
   }
 
-  /** Viewport pixel position of a world point; tile x/y map to world x/z. */
+  /** Viewport pixel position of a tile position at a height above the ground. */
   worldToScreen(x: number, height: number, y: number): { x: number; y: number } {
-    const v = new THREE.Vector3(x, height, y).project(this.camera);
+    const v = new THREE.Vector3(x * TILE_SIZE, height, y * TILE_SIZE).project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
   }
@@ -331,7 +341,8 @@ export class GameRenderer {
     const hit = new THREE.Vector3();
     return [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([nx, ny]) => {
       this.raycaster.setFromCamera(new THREE.Vector2(nx, ny), this.camera);
-      return this.raycaster.ray.intersectPlane(ground, hit) ? { x: hit.x, y: hit.z } : { x: this.target.x, y: this.target.z };
+      const p = this.raycaster.ray.intersectPlane(ground, hit) ?? this.target;
+      return { x: p.x / TILE_SIZE, y: p.z / TILE_SIZE };
     });
   }
 
@@ -360,8 +371,8 @@ export class GameRenderer {
       if (found) {
         building = found;
         const g = this.game.grid;
-        const x = Math.min(found.x + found.size - 1, Math.max(found.x, Math.round(hit.point.x)));
-        const y = Math.min(found.y + found.size - 1, Math.max(found.y, Math.round(hit.point.z)));
+        const x = Math.min(found.x + found.size - 1, Math.max(found.x, Math.round(hit.point.x / TILE_SIZE)));
+        const y = Math.min(found.y + found.size - 1, Math.max(found.y, Math.round(hit.point.z / TILE_SIZE)));
         tile = g.idx(x, y);
         break;
       }
@@ -380,7 +391,7 @@ export class GameRenderer {
       );
       ring.children.forEach((m) => ((m as THREE.Mesh).raycast = () => {}));
       this.rangeRings.push(ring);
-      this.scene.add(ring);
+      this.board.add(ring);
     }
     this.rangeRings.forEach((ring, k) => {
       const range = ranges[k];
@@ -714,7 +725,8 @@ export class GameRenderer {
         const model = buildBuildingModel(b.kind, stage);
         const group = new THREE.Group();
         group.userData.buildingId = b.id;
-        const bar = createBar(b.size * 0.6, b.faction === 'hero', model.height + 0.35);
+        group.scale.copy(UNSQUEEZE);
+        const bar = createBar(b.size * TILE_SIZE * 0.6, b.faction === 'hero', model.height + 0.35);
         group.add(model.root, bar.group);
         view = { group, model, bar, stage };
         this.buildingViews.set(b.id, view);
@@ -749,7 +761,7 @@ export class GameRenderer {
         if (k === this.linkMeshes.length) {
           const beam = new THREE.Mesh(LINK_GEOMETRY, LINK_MATERIAL);
           this.linkMeshes.push(beam);
-          this.scene.add(beam);
+          this.board.add(beam);
         }
         placeBeam(this.linkMeshes[k++], this.game.center(b), this.game.center(o), 1.15);
       }
@@ -764,7 +776,7 @@ export class GameRenderer {
     while (this.powerMeshes.length < links.length) {
       const mesh = new THREE.Mesh(POWER_GEOMETRY, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       this.powerMeshes.push(mesh);
-      this.scene.add(mesh);
+      this.board.add(mesh);
     }
     links.forEach((l, k) => {
       const mesh = this.powerMeshes[k];
@@ -790,8 +802,9 @@ export class GameRenderer {
     const shots = this.game.shots;
     while (this.shotMeshes.length < shots.length) {
       const mesh = new THREE.Mesh(SHOT_GEOMETRY, SHOT_MATERIALS.bolt);
+      mesh.scale.copy(UNSQUEEZE);
       this.shotMeshes.push(mesh);
-      this.scene.add(mesh);
+      this.board.add(mesh);
     }
     this.shotMeshes.forEach((mesh, k) => {
       const s = shots[k];
@@ -853,6 +866,7 @@ export class GameRenderer {
       let mesh = this.shardMeshes.get(s.id);
       if (!mesh) {
         mesh = new THREE.Mesh(SHARD_GEOMETRY, SHARD_MATERIAL);
+        mesh.scale.copy(UNSQUEEZE);
         this.shardMeshes.set(s.id, mesh);
         this.unitGroup.add(mesh);
       }
@@ -884,8 +898,8 @@ export class GameRenderer {
       if (moving) view.group.rotation.y = Math.atan2(dx, dy);
       view.lastX = u.x;
       view.lastY = u.y;
-      const ox = (((u.id * 37) % 7) - 3) * 0.05;
-      const oz = (((u.id * 53) % 7) - 3) * 0.05;
+      const ox = (((u.id * 37) % 7) - 3) * 0.1;
+      const oz = (((u.id * 53) % 7) - 3) * 0.1;
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
       let reach = 0;
@@ -894,7 +908,7 @@ export class GameRenderer {
       if (strike && this.elapsed - strike.at < STRIKE_DURATION) {
         if (strike.x !== u.x || strike.y !== u.y) view.group.rotation.y = Math.atan2(strike.x - u.x, strike.y - u.y);
         const swing = Math.sin(((this.elapsed - strike.at) / STRIKE_DURATION) * Math.PI);
-        reach = swing * (strike.ranged ? -0.1 : 0.3);
+        reach = swing * (strike.ranged ? -0.2 : 0.6);
         lean = swing * (strike.ranged ? -0.2 : 0.4);
       }
       const facing = view.group.rotation.y;
@@ -966,6 +980,7 @@ export class GameRenderer {
     const model = buildUnitModel(u.kind, u.id);
     const group = new THREE.Group();
     group.userData.unitId = u.id;
+    group.scale.copy(UNSQUEEZE);
     const body = new THREE.Group();
     body.add(model.root);
     const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);

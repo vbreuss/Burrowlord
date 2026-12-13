@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
-import { parseAscii } from '../src/sim/map';
+import { parseAscii, upscale } from '../src/sim/map';
 import { waveBudget, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
@@ -18,7 +18,7 @@ const WORLD = [
   '########################',
 ];
 
-const world = () => new Game(parseAscii(WORLD), { diglings: 0 });
+const world = () => new Game(upscale(parseAscii(WORLD), 2), { diglings: 0 });
 
 describe('wave plan', () => {
   it('is fixed in advance and grows with every wave', () => {
@@ -142,7 +142,7 @@ describe('victory and endless mode', () => {
     const g = world();
     g.waves!.sent = CONFIG.waveCount;
     g.waves!.nextAt = 0;
-    g.spawnUnit('squire', g.grid.idx(20, 6)).stance = 'aggressive';
+    g.spawnUnit('squire', g.grid.idx(40, 12)).stance = 'aggressive';
     g.step(0.05);
     expect(g.waves!.sent).toBe(CONFIG.waveCount);
   });
@@ -204,9 +204,9 @@ describe('champion waves', () => {
 
   it('Sir Aldric hits buildings twice as hard as a plain knight', () => {
     const g = world();
-    const tower = g.addBuilding('storage', 2, 5, true);
-    const plain = g.spawnUnit('knight', g.grid.idx(4, 5));
-    const aldric = g.spawnUnit('knight', g.grid.idx(4, 6));
+    const tower = g.addBuilding('storage', 4, 10, true);
+    const plain = g.spawnUnit('knight', g.grid.idx(8, 10));
+    const aldric = g.spawnUnit('knight', g.grid.idx(8, 12));
     aldric.champion = 'aldric';
     const hp = tower.hp;
     g.hit(plain, tower);
@@ -217,10 +217,10 @@ describe('champion waves', () => {
 
   it('Mother Elune fully heals the heroes around her once, when she drops to half health', () => {
     const g = world();
-    const elune = g.spawnUnit('priest', g.grid.idx(18, 4));
+    const elune = g.spawnUnit('priest', g.grid.idx(36, 8));
     elune.champion = 'elune';
     elune.maxHp = elune.hp = 400;
-    const squire = g.spawnUnit('squire', g.grid.idx(19, 4));
+    const squire = g.spawnUnit('squire', g.grid.idx(38, 8));
     squire.hp = 10;
     g.damage(elune, 100);
     expect(squire.hp, 'still above half health').toBe(10);
@@ -240,7 +240,7 @@ describe('champion waves', () => {
 
   it('pays a big bounty of souls when a champion falls', () => {
     const g = world();
-    const aldric = g.spawnUnit('knight', g.grid.idx(18, 4));
+    const aldric = g.spawnUnit('knight', g.grid.idx(36, 8));
     aldric.champion = 'aldric';
     g.damage(aldric, aldric.hp);
     expect(g.resources.souls).toBe(UNIT_STATS.knight.souls + CONFIG.championBounty);

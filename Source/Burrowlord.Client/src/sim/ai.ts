@@ -100,7 +100,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
 
 function inReach(g: Game, from: { x: number; y: number }, target: Entity, range: number): boolean {
   if (g.distanceTo(from, target) > range) return false;
-  return range <= 2 || g.canSee(from, target);
+  return range <= 4 || g.canSee(from, target);
 }
 
 function nearestEnemy(g: Game, u: Unit, range: number, accept: (e: Entity) => boolean): Entity | null {
@@ -161,7 +161,7 @@ function healAllies(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   let patient: Unit | null = null;
   let worst = 1;
   for (const o of g.units) {
-    if (o === u || o.dead || o.faction !== u.faction || o.hp >= o.maxHp || Math.hypot(o.x - u.x, o.y - u.y) > 8) continue;
+    if (o === u || o.dead || o.faction !== u.faction || o.hp >= o.maxHp || Math.hypot(o.x - u.x, o.y - u.y) > 16) continue;
     if (o.hp / o.maxHp < worst) {
       worst = o.hp / o.maxHp;
       patient = o;
@@ -291,9 +291,9 @@ function walkTo(g: Game, u: Unit, dt: number, goal: (i: number) => boolean, cost
 /** A hero carrying spoils ignores every fight and heads for its portal; reaching it ends the chase. */
 function runHome(g: Game, u: Unit, dt: number, cost: CostFn): void {
   const portal = g.portal;
-  if (!portal || g.distanceTo(u, portal) <= 1) return g.escape(u);
+  if (!portal || g.distanceTo(u, portal) <= 2) return g.escape(u);
   const grid = g.grid;
-  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, portal) <= 1, cost, 'flee');
+  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, portal) <= 2, cost, 'flee');
 }
 
 /** Thieves go for the nearest store, the Ember Core included, rather than the Core's life. */
@@ -301,9 +301,9 @@ function raidStores(g: Game, u: Unit, dt: number, cost: CostFn): void {
   const stores = g.buildings.filter((b) => b.faction === 'keeper' && b.built && !b.dead && BUILDINGS[b.kind].storage);
   const store = stores.sort((a, b) => g.distanceTo(u, a) - g.distanceTo(u, b))[0];
   if (!store) return;
-  if (g.distanceTo(u, store) <= 1) return g.steal(u);
+  if (g.distanceTo(u, store) <= 2) return g.steal(u);
   const grid = g.grid;
-  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, store) <= 1, cost, 'raid');
+  walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, store) <= 2, cost, 'raid');
 }
 
 export function updateTower(g: Game, b: Building, dt: number): void {
@@ -360,10 +360,12 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const trap = BUILDINGS[b.kind].trap!;
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.cooldown > 0) return;
-  const tile = g.grid.idx(b.x, b.y);
+  const tiles = g.footprint(b);
   const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u));
-  if (!heroes.some((u) => g.tileOf(u) === tile)) return;
-  const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - b.x, u.y - b.y) <= trap.radius) : heroes.filter((u) => g.tileOf(u) === tile);
+  const onTrap = heroes.filter((u) => tiles.includes(g.tileOf(u)));
+  if (onTrap.length === 0) return;
+  const c = g.center(b);
+  const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius) : onTrap;
   for (const u of victims) {
     if (trap.slow) u.slowTimer = trap.slow;
     if (trap.damage > 0) g.damage(u, Math.max(1, trap.damage - g.armorOf(u)));
@@ -381,14 +383,14 @@ function enterTower(g: Game, u: Unit, dt: number): void {
     u.path = [];
     return;
   }
-  if (g.distanceTo(u, b) <= 1.1) {
+  if (g.distanceTo(u, b) <= 2.2) {
     if (!g.enterTower(u, b)) setIdle(u);
     return;
   }
   u.thinkTimer -= dt;
   if (u.path.length === 0 || u.thinkTimer <= 0) {
     u.thinkTimer = CONFIG.repathInterval;
-    const path = findPath(g.grid, g.tileOf(u), (i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b) <= 1, walkCost(g));
+    const path = findPath(g.grid, g.tileOf(u), (i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b) <= 2, walkCost(g));
     if (!path) return setIdle(u);
     u.path = path.length > 1 ? path.slice(1) : path;
   }

@@ -11,13 +11,13 @@ describe('eras', () => {
     const game = makeGame(HOME, { resources: RICH });
     expect(game.era()).toBe(1);
     expect(game.coreName()).toBe('Ember Core');
-    expect(game.placementProblem('archive', 5, 1)).not.toBeNull();
+    expect(game.placementProblem('archive', 10, 2)).not.toBeNull();
     expect(game.queueTech(game.heart.id, 'era2')).toBe(true);
     expect(game.resources.gold).toBe(RICH.gold - TECHS.era2.cost.gold!);
     run(game, TECHS.era2.time + 0.5);
     expect(game.era()).toBe(2);
     expect(game.coreName(), 'the Core is renamed as it grows').toBe('Blaze Core');
-    expect(game.placementProblem('archive', 5, 1)).toBeNull();
+    expect(game.placementProblem('archive', 10, 2)).toBeNull();
     expect(game.messages.some((m) => m.text.includes('Blaze Core'))).toBe(true);
   });
 
@@ -55,9 +55,9 @@ describe('upgrade effects', () => {
     const timeToDig = (tireless: boolean) => {
       const game = makeGame(HOME, { diglings: 0 });
       if (tireless) research(game, 'tireless');
-      game.spawnUnit('digling', game.grid.idx(8, 1));
-      game.markDigRect(9, 1, 9, 1);
-      return runUntil(game, () => game.grid.tiles[game.grid.idx(9, 1)] !== Tile.Rock, 10)!;
+      game.spawnUnit('digling', game.grid.idx(17, 2));
+      game.markDigRect(18, 2, 19, 3);
+      return runUntil(game, () => game.grid.tilesInRect(18, 2, 19, 3).every((i) => game.grid.tiles[i] !== Tile.Rock), 10)!;
     };
     expect(timeToDig(true)).toBeLessThan(timeToDig(false) * 0.85);
   });
@@ -73,8 +73,8 @@ describe('upgrade effects', () => {
 
   it('forge upgrades add damage and armor to fighters but not diglings', () => {
     const game = makeGame(HOME);
-    const g = game.spawnUnit('gnasher', game.grid.idx(5, 2));
-    const d = game.spawnUnit('digling', game.grid.idx(6, 2));
+    const g = game.spawnUnit('gnasher', game.grid.idx(10, 4));
+    const d = game.spawnUnit('digling', game.grid.idx(12, 4));
     research(game, 'claws1');
     research(game, 'claws2');
     research(game, 'hide1');
@@ -86,7 +86,7 @@ describe('upgrade effects', () => {
 
   it('heroes grow stronger over time', () => {
     const game = makeGame(HOME);
-    const h = game.spawnUnit('squire', game.grid.idx(5, 2));
+    const h = game.spawnUnit('squire', game.grid.idx(10, 4));
     expect(game.damageOf(h)).toBe(UNIT_STATS.squire.damage);
     game.time = 1 / CONFIG.heroDamageGrowth;
     expect(game.damageOf(h)).toBe(UNIT_STATS.squire.damage + 1);
