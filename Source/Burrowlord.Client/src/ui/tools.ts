@@ -4,6 +4,7 @@ import type { Game } from '../sim/game';
 import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type UnitKind } from '../sim/types';
 import type { TwoStep } from './confirm';
 import { icon } from './icons';
+import { CARD_PAGE, GROUP_KEYS, LEVEL_UP_CELLS } from './keys';
 
 /** What a left click or drag does: dig and select by default, or the wall order picked from its dock button. */
 export type Tool = 'dig' | 'wall';
@@ -104,9 +105,6 @@ export function selectInRect(game: Game, { x0, y0, x1, y1 }: Rect): number[] {
     .map((u) => u.id);
 }
 
-/** Backquote: every letter is already bound, and the digits open menus, cast spells or recall control groups. */
-export const SELECT_ALL_KEY = 'Backquote';
-export const GROUP_KEYS = ['Digit7', 'Digit8', 'Digit9', 'Digit0'];
 /** Seconds within which a second press on a group key also centres the view on it. */
 export const GROUP_DOUBLE_PRESS = 0.3;
 
@@ -122,6 +120,10 @@ export class ControlGroups {
 
   assign(key: string, ids: number[]): void {
     this.groups.set(key, [...ids]);
+  }
+
+  add(key: string, ids: number[]): void {
+    this.groups.set(key, [...new Set([...(this.groups.get(key) ?? []), ...ids])]);
   }
 
   recall(game: Game, key: string, now: number): { ids: number[]; centre: boolean } {
@@ -180,6 +182,29 @@ export function buildingActions(b: Building): BuildingAction[] {
     ...trains.map((unit) => ({ type: 'unit' as const, unit })),
     ...(def.researches ?? []).filter((t) => !ERA_TECHS.includes(t)).map((tech) => ({ type: 'tech' as const, tech })),
   ];
+}
+
+const isLevelUp = (a: BuildingAction) => a.type === 'upgrade' || a.type === 'advance' || a.type === 'branch' || a.type === 'mastery';
+
+/** What the building card trains and still has to research, in slot order; finished research drops out so the pages stay full. */
+function pagedActions(game: Game, b: Building): BuildingAction[] {
+  return buildingActions(b).filter((a) => a.type === 'unit' || (a.type === 'tech' && !game.techs.has(a.tech)));
+}
+
+export function cardPages(game: Game, b: Building): number {
+  return Math.max(1, Math.ceil(pagedActions(game, b).length / CARD_PAGE));
+}
+
+/**
+ * The building card on the command grid, cell by cell: its level-ups on the top row (the fifth cell is the target mode's key),
+ * then one page of training and research on the two rows below; null where a cell is empty.
+ */
+export function cardCells(game: Game, b: Building, page: number): (BuildingAction | null)[] {
+  const ups = buildingActions(b).filter(isLevelUp);
+  const p = Math.min(page, cardPages(game, b) - 1);
+  const rest = pagedActions(game, b).slice(p * CARD_PAGE, (p + 1) * CARD_PAGE);
+  const pad = (list: BuildingAction[], n: number) => Array.from({ length: n }, (_, i) => list[i] ?? null);
+  return [...pad(ups, LEVEL_UP_CELLS), null, ...pad(rest, CARD_PAGE)];
 }
 
 export function runAction(game: Game, b: Building, action: BuildingAction): boolean {

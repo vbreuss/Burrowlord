@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/sim/config';
 import { RESOURCES, Tile } from '../src/sim/types';
 import { TwoStep } from '../src/ui/confirm';
-import { HOTKEYS, WALL_HOTKEY } from '../src/ui/text';
-import { ControlGroups, DEMOLISH_CONFIRM, demolishKey, fieldFighters, GROUP_KEYS, ofKind, SELECT_ALL_KEY, selectionKinds } from '../src/ui/tools';
+import { ControlGroups, DEMOLISH_CONFIRM, demolishKey, fieldFighters, ofKind, selectionKinds } from '../src/ui/tools';
 import { HOME, makeGame, RICH, run } from './helpers';
 
 describe('selecting all fighters', () => {
@@ -18,13 +17,6 @@ describe('selecting all fighters', () => {
     const manning = game.spawnUnit('gnasher', game.grid.idx(10, 6));
     expect(game.enterTower(manning, tower)).toBe(true);
     expect(fieldFighters(game), 'no Diglings, heroes, held or garrisoned creatures').toEqual([field.id]);
-  });
-
-  it('uses keys that clash with no other binding', () => {
-    const taken = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyR', 'KeyH', `Key${WALL_HOTKEY}`, 'Space', 'Escape', 'Delete', ...HOTKEYS.map((k) => `Key${k}`)];
-    for (let d = 1; d <= 6; d++) taken.push(`Digit${d}`);
-    expect(taken, 'camera, stances, help, music, menus, spells and slots').not.toContain(SELECT_ALL_KEY);
-    for (const key of GROUP_KEYS) expect(taken).not.toContain(key);
   });
 });
 

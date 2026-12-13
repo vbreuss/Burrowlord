@@ -1,4 +1,5 @@
 import { icon } from './icons';
+import { keyLabel } from './keys';
 
 /** Geometry of the minimap hub in SVG units, which the hub draws 1:1 in CSS pixels; taken from the approved mockup. */
 const M = { x: 110, y: 92, w: 186, h: 186 };
@@ -14,7 +15,7 @@ const RUNES = ['ᚱ', 'ᚢ', 'ᚾ', 'ᛖ', 'ᛞ', 'ᛟ'];
 
 const HUB_SIZE = { w: 340, h: 372 };
 
-/** One button of the hub: its `data-tip`, its icon markup, the hotkey printed beside it and the data attribute it is found by. */
+/** One button of the hub: its `data-tip`, its icon markup, the code of the hotkey printed beside it and the data attribute it is found by. */
 export interface HubSlot {
   tip: string;
   icon: string;
@@ -51,7 +52,7 @@ export function gemsMarkup(spells: HubSlot[], levels: number): string {
   return spells
     .map((s, i) => {
       const { x, y } = gemCentre(i, spells.length);
-      const key = `<text class="hk" x="${x + r * 0.8}" y="${y - r * 0.7}">${s.key}</text>`;
+      const key = `<text class="hk" x="${x + r * 0.8}" y="${y - r * 0.7}" data-code="${s.key}">${keyLabel(s.key)}</text>`;
       if (!s.icon) return `<g class="well gem empty" ${s.attr} data-tip="${s.tip}">${well(x, y, r)}<circle class="socket" cx="${x}" cy="${y}" r="${r - 6}"/>${key}</g>`;
       const pips = Array.from({ length: levels }, (_, p) => `<circle class="pip" cx="${x + (p - (levels - 1) / 2) * 7}" cy="${y + r + 8}" r="2"/>`).join('');
       return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, r, true)}${place(s.icon, x, y, r + 2)}<path class="cd"/><path class="hold"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}${key}</g>`;
@@ -117,7 +118,7 @@ function top(crest: HubSlot[], knob: HubKnobTips): string {
     .map((s, i) => {
       const x = spread(crest.length, i, TOP.x + 25, TOP.x + TOP.w - 25);
       const y = TOP.y + 27;
-      return `<g class="well" ${s.attr} data-tip="${s.tip}">${well(x, y, 15)}${place(s.icon, x, y, 17)}<text class="hk" x="${x + 11}" y="${y + 17}">${s.key}</text></g>`;
+      return `<g class="well" ${s.attr} data-tip="${s.tip}">${well(x, y, 15)}${place(s.icon, x, y, 17)}<text class="hk" x="${x + 11}" y="${y + 17}" data-code="${s.key}">${keyLabel(s.key)}</text></g>`;
     })
     .join('');
   const arc = `M${BOT.x + 22} ${M.y + M.h + 7}Q${BOT.x + BOT.w / 2} ${M.y + M.h + 17} ${BOT.x + BOT.w - 22} ${M.y + M.h + 7}`;
