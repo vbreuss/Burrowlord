@@ -15,6 +15,7 @@ import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, ty
 import { TwoStep } from './confirm';
 import type { Input } from './input';
 import { gemCentre, hubMarkup, sweepPath } from './hub';
+import { bannerState, bannerSvg } from './banner';
 import { crossedIcon, icon, immunityIcons } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
@@ -210,6 +211,27 @@ function levels(game: Game, b: Building): { level: number; max: number } {
   if (b.kind === 'heart') return { level: game.era(), max: ERA_TECHS.length + 1 };
   const def = BUILDINGS[b.kind];
   return { level: b.level, max: 1 + (def.upgrades?.length ?? 0) + (def.branches ? 1 : 0) + (def.masteredBy ? 1 : 0) };
+}
+
+/** The damage and max HP, in percent, every rank up to `rank` adds together. */
+function rankBonus(rank: number): { damage: number; hp: number } {
+  return { damage: Math.round(rank * CONFIG.towerRankDamage * 100), hp: Math.round(CONFIG.towerRankHpAt.filter((r) => r <= rank).length * CONFIG.towerRankHp * 100) };
+}
+
+/** Every rank from the top down: what the earned ones gave, how much XP the others need, the next one filling like a bar, those the era cap holds back locked. */
+function rankLadder(game: Game, b: Building): string {
+  const tx = t().hud;
+  const { rank, fill, cap } = bannerState(game, b);
+  const rows = CONFIG.towerRankXp.map((xp, k) => {
+    const r = k + 1;
+    const gain = rankBonus(r);
+    const step = { damage: gain.damage - rankBonus(r - 1).damage, hp: gain.hp - rankBonus(r - 1).hp };
+    const cls = r <= rank ? (r === rank ? 'done cur' : 'done') : r > cap ? 'locked' : '';
+    const bar = r === rank + 1 && fill > 0 ? `<i style="width:${Math.round(fill * 100)}%"></i>` : '';
+    const right = r <= rank ? tx.rankBonus(step.damage, step.hp) : r > cap ? `${icon('lock')} ${tx.chips.rankNextEra}` : tx.rankMax(xp);
+    return `<div class="${cls}">${bar}<span>${t().towerRanks[r]}</span><span>${right}</span></div>`;
+  });
+  return `<div class="ladder">${rows.reverse().join('')}</div>`;
 }
 
 export class Hud {
@@ -967,7 +989,7 @@ export class Hud {
       </div>
       <div class="groove hp" data-c="hpBar"><i data-c="hp"></i><span class="lbl" data-c="status"></span></div>
       ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
-      ${def.attack && own(b) ? `${label('<span data-c="rank" data-tip="c:rank"></span>', '<span class="dim" data-c="rankCap"></span>')}<div class="groove thin amber" data-tip="c:rank"><i data-c="xp"></i></div>` : ''}
+      ${def.attack && own(b) ? '<div class="rank"><span class="banner" data-c="banner" data-tip="c:rank"></span><span class="nm" data-c="rank" data-tip="c:rank"></span><span data-c="rankXp"></span><span class="dim" data-c="rankNote"></span></div>' : ''}
       ${def.trait && own(b) ? '<div class="chips" data-c="trait"></div>' : ''}
       ${def.awakening && own(b) ? '<div class="chips" data-c="awakening"></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
@@ -1025,13 +1047,18 @@ export class Hud {
     if (priority) setHtml(priority, tx.priority(!!b.priority));
     const rankLine = part('rank');
     if (rankLine) {
-      const rank = game.towerRank(b);
-      const xp = b.xp ?? 0;
+      const state = bannerState(game, b);
+      const { rank } = state;
+      const xp = Math.floor(b.xp ?? 0);
       const next = CONFIG.towerRankXp[rank];
-      const from = rank ? CONFIG.towerRankXp[rank - 1] : 0;
-      setText(rankLine, `${t().towerRanks[rank]} · ${tx.towerXp(Math.floor(xp), next)}`);
-      setText(part('rankCap')!, next !== undefined && xp >= next ? tx.rankCapped : '');
-      setAttr(part('xp')!, 'style', `width:${next === undefined ? 100 : Math.round(100 * Math.min(1, (xp - from) / (next - from)))}%`);
+      const nextName = t().towerRanks[rank + 1];
+      const capped = next !== undefined && rank >= state.cap;
+      setHtml(part('banner')!, bannerSvg(state, 26, false));
+      setText(rankLine, t().towerRanks[rank]);
+      setAttr(rankLine, 'class', rank ? 'nm' : 'nm raw');
+      setText(part('rankXp')!, next === undefined ? tx.rankMax(xp) : capped ? tx.rankEnough(xp, nextName) : tx.rankProgress(xp, next, nextName));
+      const bonus = rankBonus(rank);
+      setHtml(part('rankNote')!, capped ? `<span class="lock">${icon('lock')} ${tx.rankCapped}</span>` : rank ? tx.rankBonus(bonus.damage, bonus.hp) : tx.rankNoBonus);
     }
     const traitLine = part('trait');
     if (traitLine) {
@@ -1325,7 +1352,7 @@ export class Hud {
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
         priority: `<b>${ch.priorityTitle}</b><br>${ch.priorityText}`,
-        rank: `<b>${ch.rankTitle(t().towerRanks[game.towerRank(b)], game.towerRank(b), CONFIG.towerRankXp.length)}</b><br>${ch.rankText(Math.round(CONFIG.towerRankDamage * 100), Math.round(CONFIG.towerRankHp * 100), CONFIG.towerRankHpAt.map((r) => t().towerRanks[r]), CONFIG.championTowerXp)}`,
+        rank: `<b>${ch.rankTitle(t().towerRanks[game.towerRank(b)], game.towerRank(b), CONFIG.towerRankXp.length)}</b>${rankLadder(game, b)}<span class="dim">${ch.rankText(Math.round(CONFIG.towerRankDamage * 100), Math.round(CONFIG.towerRankHp * 100), CONFIG.towerRankHpAt.map((r) => t().towerRanks[r]), CONFIG.championTowerXp)}</span>`,
         trait: names.trait ? `<b>${names.trait.name}</b><br>${names.trait.text}${game.towerTrait(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>`}` : '',
         awakening: names.awakening ? `<b>${names.awakening.name}</b><br>${names.awakening.text}${game.towerAwakening(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>`}` : '',
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
