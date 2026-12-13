@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEATS_PER_BAR, Composer, makeMotif, midiToFreq, MOTIF_BARS, note, PROGRESSION, SCALE, voicing, type Bar } from '../src/audio/composer';
+import { BEATS_PER_BAR, Composer, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { createRng } from '../src/sim/rng';
 
 function bars(seed: number, count: number, tension = (_: number) => false): Bar[] {
@@ -13,14 +13,26 @@ describe('note and voicing', () => {
   it('walk the scale across octaves', () => {
     expect(note(0)).toBe(62);
     expect(note(7)).toBe(74);
-    expect(note(-1)).toBe(61);
+    expect(note(-1)).toBe(60);
   });
 
-  it('voice the progression as Dm – B♭ – Gm – A in the low register', () => {
-    expect(PROGRESSION.map(voicing)).toEqual([
+  it('raise C to C♯ only over the dominant A', () => {
+    expect(note(6, 4)).toBe(73);
+    expect(note(6, 0)).toBe(72);
+    expect(note(6, 11)).toBe(73);
+  });
+
+  it('voice the theme as Dm – B♭ – Gm – A and the lift as F – C – Dm – A in the low register', () => {
+    expect(SECTIONS.theme.progression.map(voicing)).toEqual([
       [50, 53, 57],
       [46, 50, 53],
       [43, 46, 50],
+      [45, 49, 52],
+    ]);
+    expect(SECTIONS.lift.progression.map(voicing)).toEqual([
+      [53, 57, 60],
+      [48, 52, 55],
+      [50, 53, 57],
       [45, 49, 52],
     ]);
   });
@@ -38,11 +50,35 @@ describe('makeMotif', () => {
 });
 
 describe('Composer', () => {
-  it('cycles through the chord progression with the bass an octave below the root', () => {
-    bars(1, 8).forEach((bar, k) => {
-      expect(bar.chord).toEqual(voicing(PROGRESSION[k % PROGRESSION.length]));
+  it("plays each section's progression for a whole section, with the bass an octave below the root", () => {
+    const all = bars(1, 80);
+    expect(all[0].section).toBe('theme');
+    all.forEach((bar, k) => {
+      const inSection = k % SECTION_BARS;
+      expect(bar.section).toBe(all[k - inSection].section);
+      const progression = SECTIONS[bar.section].progression;
+      expect(bar.chord).toEqual(voicing(progression[inSection % progression.length]));
       expect(bar.bass).toBe(bar.chord[0] - 12);
     });
+  });
+
+  it('wanders through every section, never repeats one back to back and keeps returning to the theme', () => {
+    const seen = new Set<SectionName>();
+    for (let seed = 0; seed < 10; seed++) {
+      const sections = bars(seed, 8 * 40).filter((_, k) => k % SECTION_BARS === 0).map((b) => b.section);
+      let sinceTheme = 0;
+      sections.forEach((name, i) => {
+        seen.add(name);
+        if (i > 0) expect(SECTIONS[sections[i - 1]].next).toContain(name);
+        sinceTheme = name === 'theme' ? 0 : sinceTheme + 1;
+        expect(sinceTheme).toBeLessThanOrEqual(4);
+      });
+    }
+    expect([...seen].sort()).toEqual(Object.keys(SECTIONS).sort());
+  });
+
+  it('leaves the hollow section to the drone and pad', () => {
+    for (const bar of bars(3, 8 * 40).filter((b) => b.section === 'hollow')) expect(bar.melody).toEqual([]);
   });
 
   it('keeps melodies in key, on distinct beats inside the bar', () => {
@@ -53,7 +89,8 @@ describe('Composer', () => {
       for (const n of bar.melody) {
         expect(n.beat).toBeGreaterThanOrEqual(0);
         expect(n.beat).toBeLessThan(BEATS_PER_BAR);
-        expect(SCALE.map(pitchClass)).toContain(pitchClass(n.midi));
+        expect([...SCALE, 73].map(pitchClass)).toContain(pitchClass(n.midi));
+        if (pitchClass(n.midi) === 1) expect(bar.chord, 'C♯ only over A').toEqual([45, 49, 52]);
       }
     }
   });
@@ -68,7 +105,7 @@ describe('Composer', () => {
 
   it('restates its motif rather than inventing every phrase afresh', () => {
     for (let seed = 0; seed < 20; seed++) {
-      const all = bars(seed, 16);
+      const all = bars(seed, SECTION_BARS * 2).filter((b) => SECTIONS[b.section].melody === 'full');
       const rhythms = new Set<string>();
       for (let p = 0; p < all.length; p += MOTIF_BARS) rhythms.add(JSON.stringify(all.slice(p, p + MOTIF_BARS).map((b) => b.melody.map((n) => n.beat))));
       expect(rhythms.size, `seed ${seed}`).toBeLessThan(all.length / MOTIF_BARS);
