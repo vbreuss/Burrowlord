@@ -19,7 +19,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    text: `Houses 5 more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Fighters nearby slowly heal. Can be deepened to house more.`,
+    text: `Houses 5 more fighters and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Fighters nearby slowly heal. Can be deepened to house more.`,
     upgrades: ['Deep Burrow'],
   },
   relay: {
@@ -110,7 +110,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
-  digling: { name: 'Digling', text: 'Digs, builds, farms, repairs and hauls. Cannot fight.' },
+  digling: {
+    name: 'Digling',
+    text: `Digs, builds, farms, repairs and hauls. Cannot fight. Takes no population, but every Digling you have makes the next one cost ${CONFIG.diglingCostStep} more fungus.`,
+  },
   gnasher: { name: 'Gnasher', text: 'Cheap, sturdy melee brute.' },
   shade: { name: 'Shade', text: 'Fast, hard-hitting but fragile.' },
   warlock: { name: 'Warlock', text: 'Casts magic bolts from range: they ignore armor and can hit flyers.' },
@@ -423,7 +426,7 @@ export const en = {
       linksTitle: (building: string): string => `Linked ${building}s`,
       linksText: (building: string, pct: number): string => `Every other ${building} in reach adds +${pct}% damage.`,
       housingTitle: 'Housing',
-      housingText: 'Room for this many creatures.',
+      housingText: 'Room for this many fighters.',
       healingTitle: 'Healing',
       healingText: (r: number): string => `Fighters within ${r} tiles slowly heal.`,
       powerTitle: 'Power',
@@ -476,7 +479,7 @@ export const en = {
     idleTitle: 'Idle Diglings',
     idleText: 'They have had nothing to do for a while. Click to jump to them one by one; mark walls to dig or place buildings to keep them busy.',
     popTitle: 'Population',
-    popText: 'Every creature takes room. Build or upgrade Burrows to house more.',
+    popText: 'Every fighter takes room; Diglings do not. Build or upgrade Burrows to house more.',
     powerTitle: 'Power',
     powerText: (core: string): string =>
       `The ${core} powers everything near it; its reach grows as the Core grows. Ember Braziers carry it further and link to every brazier in reach, so extra links make the grid harder to cut. Heroes hack at power lines; Diglings repair them. Unpowered buildings stop working and slowly crumble.`,

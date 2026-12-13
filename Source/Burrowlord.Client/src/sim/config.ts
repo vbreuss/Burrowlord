@@ -31,7 +31,7 @@ export interface UnitStats {
 const melee = 2.6;
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
-  digling: { faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 5.2, cooldown: 1, pop: 1, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
+  digling: { faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 5.2, cooldown: 1, pop: 0, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
   gnasher: { faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 3.8, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
   shade: { faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 6, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
   warlock: { faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 9, speed: 3.4, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
@@ -364,6 +364,9 @@ export const CONFIG = {
   startDiglings: 5,
   /** Seconds the Core takes to grow back each lost Digling. */
   diglingRefill: 10,
+  /** Diglings take no population; instead each one owned, held or queued makes the next cost this much more fungus. */
+  diglingBaseCost: 50,
+  diglingCostStep: 15,
   maxPop: 100,
   queueLimit: 5,
 

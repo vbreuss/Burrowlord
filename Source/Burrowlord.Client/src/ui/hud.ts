@@ -544,7 +544,7 @@ export class Hud {
     card.querySelectorAll<HTMLButtonElement>('[data-slot]').forEach((button) => {
       const a = actions[Number(button.dataset.slot)];
       if (a.type === 'unit') {
-        button.disabled = !b.built || !game.isPowered(b) || full || !game.trainable(b).includes(a.unit) || !game.canTrain(a.unit) || !game.canAfford(UNIT_STATS[a.unit].cost);
+        button.disabled = !b.built || !game.isPowered(b) || full || !game.trainable(b).includes(a.unit) || !game.canTrain(a.unit) || !game.canAfford(game.unitCost(a.unit));
       } else if (a.type === 'tech') {
         button.style.display = game.techs.has(a.tech) ? 'none' : '';
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
@@ -612,7 +612,7 @@ export class Hud {
   private tipCost(): Cost | null {
     const [kind, id] = (this.tip ?? '').split(':');
     if (kind === 'b') return BUILDINGS[id as BuildingKind].cost;
-    if (kind === 'u') return UNIT_STATS[id as UnitKind].cost;
+    if (kind === 'u') return this.game.unitCost(id as UnitKind);
     if (kind === 't') return TECHS[id as TechId].cost;
     if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
     if (kind === 'br') return this.selectedBranch(Number(id))?.cost ?? null;
@@ -755,7 +755,7 @@ export class Hud {
       const unlockedBy = b && !game.trainable(b).includes(id as UnitKind) ? BUILDINGS[b.kind].upgrades?.find((u) => u.trains?.includes(id as UnitKind)) : undefined;
       const lock = b && unlockedBy ? warn(tx.requiresUpgrade(upgradeName(b.kind, unlockedBy))) : era > game.era() ? warn(tx.requiresEra(t().eras[era])) : '';
       const stats = s.damage > 0 ? tx.unitStats(s.hp, s.damage, s.armor, s.range > 2, s.pop) : tx.workerStats(s.hp, s.pop);
-      return `<b>${t().units[id as UnitKind].name}</b><br>${t().units[id as UnitKind].text}<br><span class="dim">${stats}</span><div class="cost">${formatCost(s.cost, have)} · ${icon('time')} ${s.trainTime}s</div>${lock}`;
+      return `<b>${t().units[id as UnitKind].name}</b><br>${t().units[id as UnitKind].text}<br><span class="dim">${stats}</span><div class="cost">${formatCost(game.unitCost(id as UnitKind), have)} · ${icon('time')} ${s.trainTime}s</div>${lock}`;
     }
     if (kind === 'up') {
       const up = this.selectedUpgrade();

@@ -153,7 +153,7 @@ export interface Unit {
 }
 
 export type QueueItem =
-  | { type: 'unit'; unit: UnitKind; remaining: number }
+  | { type: 'unit'; unit: UnitKind; remaining: number; paid: Cost }
   | { type: 'tech'; tech: TechId; remaining: number }
   | { type: 'upgrade'; remaining: number }
   | { type: 'branch'; branch: number; remaining: number };
