@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { heroCost } from '../src/sim/ai';
-import { BUILDINGS, CONFIG } from '../src/sim/config';
+import { BUILDINGS, CONFIG, DIFFICULTY } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { carveLane, CORE_CLEARING, CRYSTAL_MIN_DISTANCE, generateMap, HEART_POS, MAP_SIZE, parseAscii, PORTAL_POS } from '../src/sim/map';
 import { findPath } from '../src/sim/path';
 import { createRng } from '../src/sim/rng';
-import { Tile } from '../src/sim/types';
+import { DIFFICULTIES, Tile, type Difficulty } from '../src/sim/types';
 
 describe('parseAscii', () => {
   it('maps tile characters and records building corners', () => {
@@ -165,6 +165,41 @@ describe('generateMap', () => {
         return footprint.length === 4 && footprint.every(room) && grid.tilesInRect(x - 1, y - 1, x + 2, y + 2).some((n) => grid.tiles[n] === Tile.Granite);
       });
       expect(spot, `seed ${seed}`).toBe(true);
+    }
+  });
+
+  it('gives every map a 24-tile iron seam within reach of the Core', () => {
+    for (let seed = 1; seed <= 10; seed++) {
+      const { grid } = generateMap(seed);
+      const near = grid.tilesInRect(HEART_POS.x - 10, HEART_POS.y - 30, HEART_POS.x + 15, HEART_POS.y);
+      expect(near.filter((i) => grid.tiles[i] === Tile.Iron).length, `seed ${seed}`).toBeGreaterThanOrEqual(24);
+    }
+  });
+
+  it('lays a longer gold seam beside the Core the easier the game', () => {
+    const seam = (difficulty: Difficulty) => {
+      const { grid } = generateMap(5, difficulty);
+      const x = HEART_POS.x + 3 + CORE_CLEARING;
+      return grid.tilesInRect(x, 0, x + 1, MAP_SIZE - 1).filter((i) => grid.tiles[i] === Tile.Gold && Math.abs(grid.y(i) - HEART_POS.y - 3) < 12).length;
+    };
+    for (const d of DIFFICULTIES) expect(seam(d), d).toBeGreaterThanOrEqual(2 * DIFFICULTY[d].goldSeam);
+    expect(seam('easy')).toBeGreaterThan(seam('medium'));
+    expect(seam('medium')).toBeGreaterThan(seam('hard'));
+  });
+
+  it('rims the portal clearing with an iron and a crystal lode that Diglings can reach from the Core', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const { grid } = generateMap(seed);
+      const reached = new Set([grid.idx(HEART_POS.x - 1, HEART_POS.y - 1)]);
+      for (const i of reached) for (const n of grid.neighbors4(i)) if (grid.isWalkable(n) || grid.isDiggable(n)) reached.add(n);
+      for (const lode of [Tile.IronLode, Tile.CrystalLode]) {
+        const tiles = [...grid.tiles.keys()].filter((i) => grid.tiles[i] === lode);
+        expect(tiles.length, `seed ${seed}`).toBeGreaterThan(2);
+        for (const i of tiles) {
+          expect(Math.hypot(grid.x(i) - PORTAL_POS.x - 3, grid.y(i) - PORTAL_POS.y - 3), `seed ${seed}`).toBeLessThanOrEqual(8);
+          expect(grid.neighbors4(i).some((n) => reached.has(n) && grid.isWalkable(n)), `seed ${seed} tile ${grid.x(i)},${grid.y(i)}`).toBe(true);
+        }
+      }
     }
   });
 

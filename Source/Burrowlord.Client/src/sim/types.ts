@@ -20,6 +20,10 @@ export enum Tile {
   Chasm,
   /** Floor left where a crystal vein was dug out: the only ground a Prism Tower stands on. */
   CrystalFloor,
+  /** Deep iron by the hero portal: Diglings mine a little from it again and again, and it never runs out or opens up. */
+  IronLode,
+  /** Deep crystal by the hero portal: mined like an iron lode. */
+  CrystalLode,
 }
 
 export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls'] as const;

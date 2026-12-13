@@ -963,13 +963,13 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       }
       return;
     case 'dig':
-      if (!grid.marked[u.target] || !grid.isDiggable(u.target)) return setIdle(u);
+      if (!grid.marked[u.target] || !grid.isMineable(u.target)) return setIdle(u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       u.timer -= work;
       if (u.timer <= 0) {
         const { resource, amount } = g.digOut(u.target);
         u.cargo[resource] += amount;
-        g.tilesDug++;
+        if (!grid.isLode(u.target)) g.tilesDug++;
         setIdle(u);
       }
       return;
@@ -1165,7 +1165,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     start,
     (i) => {
       for (const n of grid.neighbors4(i)) {
-        if (grid.marked[n] && grid.isDiggable(n) && count('dig', n) === 0) {
+        if (grid.marked[n] && grid.isMineable(n) && count('dig', n) === 0) {
           found.activity = 'dig';
           found.target = n;
           return true;

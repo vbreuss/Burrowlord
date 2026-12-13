@@ -71,6 +71,9 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Mud]: 0x3e3020,
   [Tile.Chasm]: 0x020104,
   [Tile.CrystalFloor]: 0x6a3a68,
+  // Lodes wear their vein's texture, tinted so they read as a different, deeper seam.
+  [Tile.IronLode]: 0x8fa8ff,
+  [Tile.CrystalLode]: 0xb070ff,
 };
 const WALL_ORDER_HEX = 0xffa040;
 const ROUTE_HEX = 0xff3a2a;
@@ -234,7 +237,7 @@ const POP_SECONDS = 0.25;
 /** Big waves land many hits a frame; beyond this many, hits only flash, so sparks cannot drain the particle pool. */
 const HIT_BURSTS_PER_FRAME = 8;
 
-const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8, [Tile.IronLode]: 0x9ab8e0, [Tile.CrystalLode]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
 const TERRITORY_HEX = 0x2e3a37;
 const ROAD_HEX = 0x8a5a2c;
@@ -947,7 +950,7 @@ export class GameRenderer {
         c.copy(tileColor(TILE_COLORS[t])).multiplyScalar(0.85 + jitter * 0.3);
         if (solid(x - 1, y) + solid(x + 1, y) + solid(x, y - 1) + solid(x, y + 1) === 4) c.multiplyScalar(BURIED_SHADE);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
-        const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron ? this.ironWalls : t === Tile.Crystal ? this.crystalWalls : this.walls;
+        const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron || t === Tile.IronLode ? this.ironWalls : t === Tile.Crystal || t === Tile.CrystalLode ? this.crystalWalls : this.walls;
         place(ore, i);
       } else {
         m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, floorLevel(t), y);

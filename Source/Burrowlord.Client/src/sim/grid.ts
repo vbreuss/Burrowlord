@@ -51,7 +51,7 @@ export class Grid {
 
   setTile(i: number, tile: Tile): void {
     this.tiles[i] = tile;
-    if (!this.isDiggable(i)) this.marked[i] = 0;
+    if (!this.isMineable(i)) this.marked[i] = 0;
     this.version++;
   }
 
@@ -90,6 +90,16 @@ export class Grid {
   isDiggable(i: number): boolean {
     const t = this.tiles[i];
     return t === Tile.Rock || t === Tile.Gold || t === Tile.Iron || t === Tile.Fortified || t === Tile.Granite || t === Tile.Crystal;
+  }
+
+  /** A lode: mined by Diglings without ever being dug out; solid as bedrock to everything else. */
+  isLode(i: number): boolean {
+    return this.tiles[i] === Tile.IronLode || this.tiles[i] === Tile.CrystalLode;
+  }
+
+  /** What Diglings can be ordered to dig: diggable earth, or a lode. */
+  isMineable(i: number): boolean {
+    return this.isDiggable(i) || this.isLode(i);
   }
 
   /** Speed multiplier for walking on this tile. */

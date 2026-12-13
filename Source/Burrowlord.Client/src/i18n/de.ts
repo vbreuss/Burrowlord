@@ -518,6 +518,8 @@ export const de: Strings = {
     [Tile.Mud]: 'Schlamm · bremst Läufer; nur der Sumpfschlund steht darauf; stärkt einen Sporenmörser daneben',
     [Tile.Chasm]: 'Schlucht · unpassierbar, aber Türme schießen darüber; das Abgrundauge steht an ihrem Rand',
     [Tile.CrystalFloor]: 'Kristallboden · der einzige Grund, auf dem ein Prismenturm steht',
+    [Tile.IronLode]: `Eisenflöz · ${CONFIG.digYield.ironLode} Eisen bei jedem Abbau; mühsame Arbeit, aber es versiegt nie`,
+    [Tile.CrystalLode]: `Kristallflöz · ${CONFIG.digYield.crystalLode} Kristall bei jedem Abbau; mühsame Arbeit, aber es versiegt nie`,
   },
   nudges: {
     shard: { title: 'Ein Splitter entkommt', text: 'Ein Held hat einen Splitter aus deinem Kern gerissen und rennt zu seinem Portal. Töte ihn unterwegs, dann treibt der Splitter heim; kommt er durch, verliert der Kern LP.' },
@@ -729,9 +731,9 @@ export const de: Strings = {
     begin: 'Los geht’s',
     difficulty: 'Schwierigkeit',
     difficulties: {
-      easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr. Zum Kennenlernen des Spiels.` },
+      easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr, neben einer längeren Goldader. Zum Kennenlernen des Spiels.` },
       medium: { name: 'Mittel', text: 'Wellen und Start so, wie das Spiel abgestimmt ist.' },
-      hard: { name: 'Schwer', text: `Helden haben ${percent(DIFFICULTY.hard.heroHp - 1)} % mehr LP und schlagen schneller härter zu, und du startest mit ${percent(1 - DIFFICULTY.hard.resources)} % weniger.` },
+      hard: { name: 'Schwer', text: `Helden haben ${percent(DIFFICULTY.hard.heroHp - 1)} % mehr LP und schlagen schneller härter zu, und du startest mit ${percent(1 - DIFFICULTY.hard.resources)} % weniger, neben einer kürzeren Goldader.` },
     },
     howTitle: 'So funktioniert’s',
     how: [
