@@ -215,16 +215,16 @@ describe('geyser', () => {
 });
 
 describe('whirlpool', () => {
-  it('roots everyone in splash 4 for 1.5 s once every 6 s and keeps them slowed in between', () => {
+  it('roots everyone in splash 4 for 1.5 s once every 9 s and keeps them slowed in between', () => {
     const g = game();
     const pool = tower(g, 'geyser', 1);
     const attack = g.towerAttack(pool)!;
-    expect(attack).toMatchObject({ splash: 4, root: 1.5, rootEvery: 6, slowMul: 0.5 });
+    expect(attack).toMatchObject({ splash: 4, root: 1.5, rootEvery: 9, slowMul: 0.5 });
     const target = hero(g, 8);
     const near = hero(g, 8, 14);
     const outside = hero(g, 8 + 5);
     const roots: number[] = [];
-    for (let time = 0; time < 13; time += 0.05) {
+    for (let time = 0; time < 19; time += 0.05) {
       updateTower(g, pool, 0.05);
       if (hasStatus(target, 'root')) {
         roots.push(Math.round(time * 100) / 100);
@@ -237,8 +237,8 @@ describe('whirlpool', () => {
     }
     expect(roots).toHaveLength(3);
     for (const [k, gap] of roots.slice(1).map((r, k) => r - roots[k]).entries()) {
-      expect(gap, `gap ${k}: not before 6 s, and on the first shot after`).toBeGreaterThanOrEqual(6);
-      expect(gap).toBeLessThanOrEqual(6 + 2 * 0.05);
+      expect(gap, `gap ${k}: not before 9 s, and on the first shot after`).toBeGreaterThanOrEqual(9);
+      expect(gap).toBeLessThanOrEqual(9 + 2 * 0.05);
     }
   });
 });
