@@ -15,7 +15,7 @@ const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
     name: 'Ember Core',
-    text: 'The core of your dungeon. Trains Diglings and grows into a stronger Core. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
+    text: 'The core of your dungeon. Trains Diglings and fighters, and grows into a stronger Core that trains stronger fighters. Every hero that reaches it tears out a shard and runs for its portal: the Core only loses HP if the shard gets through.',
   },
   burrow: {
     name: 'Burrow',
@@ -29,11 +29,6 @@ const buildings: Record<BuildingKind, BuildingText> = {
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips. Holds ${CONFIG.stonePerPit} more stone.` },
   farm: { name: 'Fungus Farm', text: 'A Digling tends it and brings the fungus home.' },
   quarry: { name: 'Stone Quarry', text: 'A Digling hews stone from it and brings it home, without ever running dry.' },
-  warpit: {
-    name: 'War Pit',
-    text: 'Trains Gnashers, sturdy melee brutes. Upgrade it into the Shadow Spire and then the Beast Den for stronger creatures and more housing.',
-    upgrades: ['Shadow Spire', 'Beast Den'],
-  },
   archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings.' },
   forge: { name: 'Forge', text: 'Forges claws and hides for your fighters.' },
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.' },
@@ -156,8 +151,8 @@ const champions: Record<ChampionId, { name: string; trait: string }> = {
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
-  era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, Forge and the Shadow Spire upgrade of the War Pit' },
-  era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Beast Den upgrade of the War Pit and stronger tower upgrades' },
+  era2: { name: 'Grow into the Blaze Core', text: 'Unlocks the Archive, the Forge, the Shade and the Warlock' },
+  era3: { name: 'Grow into the Inferno Core', text: 'Unlocks the Horror and stronger tower upgrades' },
   era4: { name: 'Grow into the Abyssal Core', text: 'Unlocks the Fiend' },
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
   bigPacks: { name: 'Bigger Packs', text: 'Diglings carry 50% more' },
@@ -212,7 +207,7 @@ const objectives: Record<ObjectiveId, string> = {
   dig: `Dig out ${DIG_GOAL} earth tiles near your Core`,
   tower: 'Build a Bone Tower beside the red road',
   burrow: 'Build a Burrow for gold and housing',
-  gnasher: 'Train a Gnasher in a War Pit',
+  gnasher: 'Train a Gnasher in the Core',
   spell: 'Cast a spell: keys 4, 5 and 6',
   wave: 'Survive the first wave',
 };
@@ -248,9 +243,9 @@ export const en = {
   objectives,
   traySections: ['Buildings', 'Towers', 'Traps'],
   trayText: [
-    'Housing, farms, storage, power, the War Pit and research, plus walls.',
+    'Housing, farms, storage, power and research.',
     'Defences that shoot or slow heroes. Man them with creatures to make them strong.',
-    'Hidden on the floor; they strike heroes who step on them.',
+    'Walls to steer the heroes, and traps hidden on the floor that strike heroes who step on them.',
   ],
   trayNote: 'Everything goes on the red floor, as far as your power reaches; Diglings build it.',
 
@@ -346,7 +341,7 @@ export const en = {
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'build menus for buildings, towers and traps'],
       ['Click a building', 'train, research, upgrade, move or demolish (<kbd>Del</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'slots in the build menu or building card'],
-      ['Right-click ground', 'rally point, with a War Pit or Spire selected'],
+      ['Right-click ground', 'rally point, with the Core selected'],
       ['Heroes at the Core', 'steal a shard of it, Thieves raid your stores: catch them before they reach their portal'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'selected creatures attack / guard / retreat when hurt'],
       ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'spells for mana, then click a target · right-click a spell button: empower it with souls'],
@@ -439,7 +434,7 @@ export const en = {
       unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
       seatText: (pct: number): string =>
-        `Select creatures and right-click this tower to man it, or select a War Pit and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
+        `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
     },
 
     traits: {

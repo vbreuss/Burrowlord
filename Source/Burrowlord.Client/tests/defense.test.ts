@@ -128,21 +128,20 @@ describe('Bone Tower', () => {
     const t = tower(g, 12, 4);
     const stone = g.resources.stone;
     g.queueUpgrade(t.id);
-    g.cancelQueued(t.id, 0);
+    expect(g.cancelLevelUp(t.id)).toBe(true);
     expect(g.resources.stone).toBe(stone);
   });
 });
 
 describe('rallying to a tower', () => {
-  it('sends fighters fresh from the War Pit straight into the tower, and next to it once it is full', () => {
+  it('sends fighters fresh from the Core straight into the tower, and next to it once it is full', () => {
     const g = makeGame(['##############', '#Hcccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '##############'], { resources: RICH, heroAI: false });
-    const pit = g.addBuilding('warpit', 18, 2, true);
     const t = g.addBuilding('hextower', 10, 6, true);
     expect(BUILDINGS.hextower.garrison, 'every tower can be manned').toBeGreaterThan(0);
-    expect(g.setRally(pit.id, g.grid.idx(10, 6))).toBe(true);
+    expect(g.setRally(g.heart.id, g.grid.idx(10, 6))).toBe(true);
     const room = BUILDINGS.hextower.garrison!;
     for (let k = 0; k <= room; k++) {
-      expect(g.queueUnit(pit.id, 'gnasher')).toBe(true);
+      expect(g.queueUnit(g.heart.id, 'gnasher')).toBe(true);
       run(g, UNIT_STATS.gnasher.trainTime + 0.1);
     }
     run(g, 10);
@@ -166,8 +165,8 @@ describe('rallying to a tower', () => {
 
   it('only accepts own towers with room for a crew, not other buildings', () => {
     const g = game();
-    const pit = g.addBuilding('warpit', 18, 2, true);
-    expect(g.setRally(pit.id, g.grid.idx(2, 2)), 'the Ember Core takes no crew').toBe(false);
+    g.addBuilding('burrow', 18, 2, true);
+    expect(g.setRally(g.heart.id, g.grid.idx(18, 2)), 'a Burrow takes no crew').toBe(false);
   });
 });
 

@@ -22,7 +22,7 @@ export const de: Strings = {
   buildings: {
     heart: {
       name: 'Glutkern',
-      text: 'Das Herz deines Kerkers. Bildet Gräberlinge aus und wächst zu einem stärkeren Kern heran. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
+      text: 'Das Herz deines Kerkers. Bildet Gräberlinge und Kämpfer aus und wächst zu einem stärkeren Kern heran, der stärkere Kämpfer ausbildet. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
     },
     burrow: {
       name: 'Bau',
@@ -36,11 +36,6 @@ export const de: Strings = {
     storage: { name: 'Vorratsgrube', text: `Gräberlinge lagern hier ihre Beute ab: Bau sie nahe an deinen Grabungen für kürzere Wege. Fasst ${CONFIG.stonePerPit} Stein mehr.` },
     farm: { name: 'Pilzfarm', text: 'Ein Gräberling pflegt sie und bringt die Pilze nach Hause.' },
     quarry: { name: 'Steinbruch', text: 'Ein Gräberling haut hier Stein und bringt ihn nach Hause; der Bruch erschöpft sich nie.' },
-    warpit: {
-      name: 'Kriegsgrube',
-      text: 'Bildet Knirscher aus, zähe Nahkampfbestien. Baue sie zum Schattenturm und dann zur Bestienhöhle aus, für stärkere Kreaturen und mehr Platz.',
-      upgrades: ['Schattenturm', 'Bestienhöhle'],
-    },
     archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge.' },
     forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kämpfer.' },
     portal: { name: 'Heldenportal', text: 'Jede Heldenwelle kommt hier durch. Es kann nicht beschädigt werden; überstehe die letzte Welle, um zu siegen.' },
@@ -159,8 +154,8 @@ export const de: Strings = {
     kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.' },
   },
   techs: {
-    era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede und den Ausbau der Kriegsgrube zum Schattenturm frei' },
-    era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet den Ausbau der Kriegsgrube zur Bestienhöhle und stärkere Turmausbauten frei' },
+    era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede, den Schemen und den Hexer frei' },
+    era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet das Scheusal und stärkere Turmausbauten frei' },
     era4: { name: 'Wachstum zum Abgrundkern', text: 'Schaltet den Unhold frei' },
     tireless: { name: 'Unermüdliche Gräberlinge', text: 'Gräberlinge arbeiten 25 % schneller' },
     bigPacks: { name: 'Größere Säcke', text: 'Gräberlinge tragen 50 % mehr' },
@@ -216,15 +211,15 @@ export const de: Strings = {
     dig: `Grabe ${DIG_GOAL} Erdfelder nahe deinem Kern ab`,
     tower: 'Baue einen Knochenturm neben der roten Straße',
     burrow: 'Baue einen Bau für Gold und Platz',
-    gnasher: 'Bilde einen Knirscher in einer Kriegsgrube aus',
+    gnasher: 'Bilde einen Knirscher im Kern aus',
     spell: 'Wirke einen Zauber: Tasten 4, 5 und 6',
     wave: 'Überstehe die erste Welle',
   },
   traySections: ['Gebäude', 'Türme', 'Fallen'],
   trayText: [
-    'Unterkünfte, Farmen, Lager, Kraft, die Kriegsgrube und Forschung, dazu Wände.',
+    'Unterkünfte, Farmen, Lager, Kraft und Forschung.',
     'Verteidigungen, die Helden beschießen oder bremsen. Besetze sie mit Kreaturen, um sie stark zu machen.',
-    'Im Boden versteckt; sie treffen Helden, die darauf treten.',
+    'Wände, die die Helden lenken, und im Boden versteckte Fallen, die Helden treffen, die darauf treten.',
   ],
   trayNote: 'Alles kommt auf den roten Boden, so weit deine Kraft reicht; Gräberlinge bauen es.',
 
@@ -320,7 +315,7 @@ export const de: Strings = {
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Baumenüs für Gebäude, Türme und Fallen'],
       ['Gebäude anklicken', 'ausbilden, erforschen, ausbauen, versetzen oder abreißen (<kbd>Entf</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'Plätze im Baumenü oder in der Gebäudekarte'],
-      ['Rechtsklick auf Boden', 'Sammelpunkt, bei ausgewählter Kriegsgrube oder Turm'],
+      ['Rechtsklick auf Boden', 'Sammelpunkt, bei ausgewähltem Kern'],
       ['Helden am Kern', 'stehlen einen Splitter davon, Diebe plündern deine Lager: Fang sie, bevor sie ihr Portal erreichen'],
       ['<kbd>F</kbd> <kbd>G</kbd> <kbd>R</kbd>', 'ausgewählte Kreaturen greifen an / bewachen / ziehen sich verletzt zurück'],
       ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'Zauber gegen Mana, dann Ziel anklicken · Rechtsklick auf Zauberknopf: mit Seelen verstärken'],
@@ -413,7 +408,7 @@ export const de: Strings = {
       unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
-        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle eine Kriegsgrube und rechtsklicke diesen Turm, um ihre Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
+        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um ihre Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
     },
 
     traits: {

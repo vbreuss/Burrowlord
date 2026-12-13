@@ -54,10 +54,7 @@ export const OBJECTIVES: Objective[] = [
     id: 'gnasher',
     reward: { resource: 'fungus', amount: 40 },
     done: (g) => [...g.units, ...g.hand, ...g.buildings.flatMap((b) => b.garrison)].some((u) => u.kind === 'gnasher' && !u.dead),
-    focus: (g) => {
-      const pit = finished(g, 'warpit')[0];
-      return pit ? g.center(pit) : g.center(g.heart);
-    },
+    focus: (g) => g.center(g.heart),
   },
   {
     id: 'spell',

@@ -22,15 +22,15 @@ describe('building placement', () => {
     expect(placementOrigin(5, 5, 2)).toEqual({ x: 5, y: 5 });
     expect(placementOrigin(5, 5, 3)).toEqual({ x: 4, y: 4 });
     const g = game();
-    expect(placementRect(g, 'warpit', g.grid.idx(12, 4))).toEqual({ x0: 10, y0: 2, x1: 15, y1: 7 });
+    expect(placementRect(g, 'burrow', g.grid.idx(12, 4))).toEqual({ x0: 11, y0: 3, x1: 14, y1: 6 });
   });
 
   it('places a paid building on free floor in your territory', () => {
     const g = game();
-    expect(tryPlace(g, 'warpit', g.grid.idx(12, 4))).toBe(true);
-    const pit = g.buildings.find((b) => b.kind === 'warpit')!;
-    expect({ x: pit.x, y: pit.y, built: pit.built }).toEqual({ x: 10, y: 2, built: false });
-    expect(g.resources.stone).toBe(RICH.stone - BUILDINGS.warpit.cost.stone!);
+    expect(tryPlace(g, 'burrow', g.grid.idx(12, 4))).toBe(true);
+    const burrow = g.buildings.find((b) => b.kind === 'burrow')!;
+    expect({ x: burrow.x, y: burrow.y, built: burrow.built }).toEqual({ x: 11, y: 3, built: false });
+    expect(g.resources.stone).toBe(RICH.stone - BUILDINGS.burrow.cost.stone!);
   });
 
   it('refuses rock, overlaps and empty purses, and says why', () => {
@@ -68,13 +68,14 @@ describe('left click and drag without a toolbar', () => {
     expect(leftReleaseAction(g, 'wall', rect(10, 4, 15, 7))).toBe('apply');
   });
 
-  it('splits building into three menus, buildings with walls, towers and traps, each entry with its own hotkey', () => {
+  it('splits building into three menus, buildings, towers and traps with walls, each entry with its own hotkey', () => {
     const [buildings, towers, traps] = TRAY_SECTIONS;
     expect(t().traySections).toEqual(['Buildings', 'Towers', 'Traps']);
     expect(TRAY_SECTIONS).toHaveLength(t().traySections.length);
-    expect(buildings.items[0]).toBe('wall');
+    expect(traps.items[0]).toBe('wall');
     expect(towers.items.every((k) => k !== 'wall' && !!BUILDINGS[k].attack)).toBe(true);
-    expect(traps.items.every((k) => k !== 'wall' && !!BUILDINGS[k].trap)).toBe(true);
+    expect(traps.items.slice(1).every((k) => k !== 'wall' && !!BUILDINGS[k].trap)).toBe(true);
+    expect(buildings.items.every((k) => k !== 'wall' && !BUILDINGS[k].attack && !BUILDINGS[k].trap)).toBe(true);
     const all = TRAY_SECTIONS.flatMap((s) => s.items);
     expect(all.filter((k) => k !== 'wall').sort()).toEqual([...KEEPER_BUILDINGS].sort());
     TRAY_SECTIONS.forEach((s, k) => expect(HOTKEYS.length, t().traySections[k]).toBeGreaterThanOrEqual(s.items.length));
@@ -127,9 +128,9 @@ describe('rightClickAction', () => {
     const c = g.spawnUnit('gnasher', g.grid.idx(10, 4));
     expect(rightClickAction(g, { ...idle, tool: 'wall', selected: 1 }, null)).toBe('cancelTool');
     expect(rightClickAction(g, { ...idle, selected: 1 }, null)).toBe('command');
-    const pit = g.addBuilding('warpit', 18, 2, true);
-    expect(rightClickAction(g, { ...idle, building: pit }, null)).toBe('rally');
-    expect(rightClickAction(g, { ...idle, building: g.heart }, null), 'Diglings need no rally point').toBe('none');
+    expect(rightClickAction(g, { ...idle, building: g.heart }, null), 'the Core trains fighters').toBe('rally');
+    const burrow = g.addBuilding('burrow', 18, 2, true);
+    expect(rightClickAction(g, { ...idle, building: burrow }, null), 'a Burrow trains nothing').toBe('none');
     expect(rightClickAction(g, { ...idle, building: g.portal }, c)).toBe('slap');
     expect(rightClickAction(g, idle, null)).toBe('none');
   });

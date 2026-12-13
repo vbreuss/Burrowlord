@@ -358,7 +358,8 @@ export class Hud {
       this.updateScout(game, last);
     }
 
-    const placingMenu = this.input.placing ? TRAY_SECTIONS.findIndex((s) => s.items.includes(this.input.placing!)) : this.input.tool === 'wall' ? 0 : -1;
+    const placingItem = this.input.placing ?? (this.input.tool === 'wall' ? 'wall' : null);
+    const placingMenu = placingItem ? TRAY_SECTIONS.findIndex((s) => s.items.includes(placingItem)) : -1;
     TRAY_SECTIONS.forEach((_, s) => this.el.dock.querySelector(`[data-tip="menu:${s}"]`)!.classList.toggle('on', this.input.tray === s || (!this.input.trayOpen && placingMenu === s)));
     this.el.manaFill.style.width = `${(100 * game.mana) / CONFIG.manaMax}%`;
     for (const [kind, b] of this.spellButtons) {
@@ -465,7 +466,7 @@ export class Hud {
       <button class="close" data-close="1" title="${tx.close}">×</button>
       <h3 data-tip="c:about">${BUILDING_ICON[b.kind]} <span data-c="name"></span>${own(b) ? '' : ` <span class="dim">· ${tx.heroes}</span>`}</h3>
       <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
-      ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span></div>` : ''}
+      ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
       ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.garrison ? `<div class="q">${tx.garrison} <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
@@ -546,18 +547,29 @@ export class Hud {
         button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
       } else if (a.type === 'advance') {
         const era = game.nextEra();
-        button.disabled = !b.built || full || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
+        button.disabled = !b.built || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
       } else if (a.type === 'branch') {
-        button.disabled = full || !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
+        button.disabled = !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
       } else {
         const up = game.nextUpgrade(b);
-        button.disabled = full || !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
+        button.disabled = !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
       }
     });
+    const itemTime = (q: QueueItem) =>
+      q.type === 'unit' ? UNIT_STATS[q.unit].trainTime : q.type === 'tech' ? TECHS[q.tech].time : q.type === 'branch' ? def.branches![q.branch].time : (game.nextUpgrade(b)?.time ?? 1);
+    const progress = (q: QueueItem) => `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - q.remaining / itemTime(q)))}%, #ffffff12 0)`;
     const upgradeRow = part('upgrade');
-    if (upgradeRow) upgradeRow.style.display = game.nextUpgrade(b) || (actions.some((a) => a.type === 'advance') && game.nextEra()) ? '' : 'none';
+    if (upgradeRow) upgradeRow.style.display = !b.levelUp && (game.nextUpgrade(b) || (actions.some((a) => a.type === 'advance') && game.nextEra())) ? '' : 'none';
     const branchRow = part('branch');
-    if (branchRow) branchRow.style.display = b.level === 2 && b.branch < 0 ? '' : 'none';
+    if (branchRow) branchRow.style.display = !b.levelUp && b.level === 2 && b.branch < 0 ? '' : 'none';
+    const levelUpSlot = part('levelUp');
+    if (levelUpSlot) {
+      levelUpSlot.style.display = b.levelUp ? '' : 'none';
+      if (b.levelUp) {
+        setHtml(levelUpSlot, iconOf(b.levelUp));
+        levelUpSlot.style.background = progress(b.levelUp);
+      }
+    }
 
     const queue = part('queue');
     if (queue) {
@@ -569,11 +581,7 @@ export class Hud {
       part('queueBox')!.style.display = b.queue.length ? '' : 'none';
       const head = b.queue[0];
       const first = queue.querySelector<HTMLElement>('[data-cancel="0"]');
-      if (head && first) {
-        const total =
-          head.type === 'unit' ? UNIT_STATS[head.unit].trainTime : head.type === 'tech' ? TECHS[head.tech].time : head.type === 'branch' ? def.branches![head.branch].time : (game.nextUpgrade(b)?.time ?? 1);
-        first.style.background = `conic-gradient(#66ff88 0 ${Math.round(100 * (1 - head.remaining / total))}%, #ffffff12 0)`;
-      }
+      if (head && first) first.style.background = progress(head);
     }
 
     const c = game.center(b);
@@ -588,11 +596,12 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, demolish, release, move, close } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
     else if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (move) this.input.startMoving(b);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
+    else if (cancelLevel) this.game.cancelLevelUp(b.id);
     else if (release) this.game.releaseGarrison(b.id);
     else if (demolish && this.game.demolish(b.id)) this.input.selectedBuildingId = -1;
   }

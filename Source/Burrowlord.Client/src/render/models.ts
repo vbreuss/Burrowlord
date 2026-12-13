@@ -602,7 +602,7 @@ function abyssalHeart(root: THREE.Group): BuildingModel {
   };
 }
 
-// ---- Burrow and War Pit: grow with their upgrade level ----
+// ---- Burrow: grows with its upgrade level ----
 
 function burrow(root: THREE.Group): BuildingModel {
   base(root, 2, 0x3a2a20);
@@ -639,53 +639,6 @@ function deepBurrow(root: THREE.Group): BuildingModel {
       });
     },
   };
-}
-
-function warpit(root: THREE.Group): BuildingModel {
-  base(root, 3, 0x4a2018);
-  const bone = mat(0xe8dcc0);
-  for (let k = 0; k < 12; k++) {
-    const a = (k / 12) * Math.PI * 2;
-    root.add(part(geo(THREE.ConeGeometry, 0.07, 0.6, 6), bone, Math.cos(a) * 1.25, 0.38, Math.sin(a) * 1.25));
-  }
-  root.add(part(geo(THREE.CylinderGeometry, 0.08, 0.1, 1.3, 8), mat(0x3a2a1a), 0, 0.73, 0));
-  root.add(part(geo(THREE.SphereGeometry, 0.16, 12, 10), bone, 0, 1.45, 0));
-  root.add(part(geo(THREE.CylinderGeometry, 0.35, 0.25, 0.2, 12), stone(0x2a2a2a), 0.7, 0.18, 0.5));
-  root.add(part(geo(THREE.SphereGeometry, 0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glow(0xff5a20, 2), 0.7, 0.26, 0.5));
-  return { root, height: 1.6 };
-}
-
-/** The War Pit's bone palisade, kept through every upgrade so each stage still reads as the same building. */
-function palisade(root: THREE.Group, radius: number, h: number): void {
-  for (const [x, z] of around(12, radius)) cyl(root, x, z, 0.08, h, 0.07, 0, mat(0xe8dcc0), 6);
-}
-
-function spire(root: THREE.Group): BuildingModel {
-  base(root, 3, 0x120a18);
-  palisade(root, 1.25, 0.7);
-  cyl(root, 0, 0, 0.08, 0.4, 0.9, 0.8, stone(0x2a2030), 6);
-  cyl(root, 0, 0, 0.48, 2.4, 0.65, 0, mat(0x1a1024, { roughness: 0.4, metalness: 0.4 }), 6);
-  const crystals = add(root, new THREE.Group());
-  for (const [x, z] of around(3, 0.95)) crystals.add(part(geo(THREE.OctahedronGeometry, 0.16), glow(0xa050ff, 2.5), x, 0, z));
-  crystals.position.y = 1.7;
-  return { root, height: 2.9, update: (t) => (crystals.rotation.y = t * 0.8) };
-}
-
-function den(root: THREE.Group): BuildingModel {
-  base(root, 3, 0x2a2018);
-  palisade(root, 1.28, 0.7);
-  for (const z of [-0.9, -0.45, 0, 0.45, 0.9]) {
-    const rib = add(root, part(geo(THREE.TorusGeometry, 1.15, 0.065, 6, 18, Math.PI), mat(BONE), 0, 0.08, z));
-    rib.scale.y = 2 / 1.15;
-  }
-  boneRod(root, [0, 2.08, -0.95], [0, 2.08, 0.95], 0.05);
-  cyl(root, 0, -0.2, 1.6, 1.8, 0.35, 0, mat(0x1a1024, { roughness: 0.4, metalness: 0.4 }), 6);
-  const tip = lamp(root, 0, 3.0, -0.2, 0.08, 0xa050ff);
-  for (const x of [-1, 1]) spike(root, [x * 0.2, 1.1, 1.0], [x * 0.6, 1.7, 0.95], 0.07, mat(HORN));
-  ball(root, 0, 0.95, 1.05, 0.34, mat(BONE));
-  ball(root, 0, 0.75, 1.22, 0.2, mat(BONE));
-  eyes(root, 1.0, 1.34, 0.13, 0.05, 0xff3322);
-  return { root, height: 3.4, update: (t) => tip.scale.setScalar(1 + Math.sin(t * 3) * 0.2) };
 }
 
 // ---- Economy buildings: grow with each era ----
@@ -1878,14 +1831,13 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   storage: [stockpile, storage, hoardYard, abyssalVault],
   farm: [wildPatch, farm, terracedGrove, canopyGrove],
   quarry: [quarry, quarryYard, cutFace, runeQuarry],
-  warpit: [warpit, spire, den],
   archive: [archive, tieredArchive, forbiddenLibrary],
   forge: [forge, greatForge, abyssFoundry],
   portal: [portal],
 };
 
 /**
- * Which look a building shows: towers by level and then by the specialisation taken, the Burrow and War Pit by level,
+ * Which look a building shows: towers by level and then by the specialisation taken, the Burrow by level,
  * and everything else by the dungeon's era, counted from the era the building unlocks in.
  */
 export function buildingStage(kind: BuildingKind, level: number, branch: number, era: number): number {
