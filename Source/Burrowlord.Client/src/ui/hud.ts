@@ -3,7 +3,7 @@ import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { icon } from './icons';
@@ -137,6 +137,7 @@ export class Hud {
         <span class="pill" data-tip="r:pop">${icon('pop')}<b data-el="pop"></b></span>
         <span class="pill" data-tip="r:power">${icon('power')}<b data-el="power"></b></span>
         <span class="pill idle" data-tip="r:idle" data-el="idle">${icon('idle')}<b data-el="idleCount"></b></span>
+        <span class="pill" data-tip="r:relics" data-el="relicsPill">${icon('relic')}<b data-el="relics"></b></span>
         <div id="cost" class="leather" data-el="cost"></div>
       </div>
       <div id="status" class="leather" data-el="status">
@@ -338,6 +339,8 @@ export class Hud {
     this.idle = this.idleTracker.update(game.time, game.units, IDLE_AFTER);
     this.el.idle.style.display = this.idle.length ? '' : 'none';
     this.el.idleCount.textContent = tx.idle(this.idle.length);
+    this.el.relicsPill.style.display = game.relics.length ? '' : 'none';
+    this.el.relics.textContent = String(game.relics.length);
 
     const era = game.era();
     const w = game.waves;
@@ -468,7 +471,7 @@ export class Hud {
       ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
       ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
       ${this.game.hasTargetMode(b) ? '<div class="row"><button class="btn" data-c="target" data-target="1" data-tip="c:target"></button></div>' : ''}
-      ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div>' : ''}
+      ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.garrison ? `<div class="q">${tx.garrison} <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
       ${units.length ? `<div class="q">${tx.train}${trainsFighters(b) ? ` <span class="dim">${tx.rallyHint}</span>` : ''}</div><div class="row">${units.map(slot).join('')}</div>` : ''}
@@ -520,6 +523,17 @@ export class Hud {
       const cost = game.rebuildCost(b);
       const short = game.canAfford(cost) ? '' : `<span class="chip warn">${tx.rebuildShort}</span>`;
       if (b.ruined) setHtml(ruinLine, b.rebuildPaid ? `<span class="chip">${tx.rebuildPaid}</span>` : `<span class="chip">${tx.rebuildCost(formatCost(cost, game.resources))}</span>${short}`);
+    }
+    const relicLine = part('relic');
+    if (relicLine) {
+      const fitting = [...new Set(game.relics)].filter((r) => b.built && !b.relic && game.relicFits(b, r));
+      const offer = (r: RelicKind) => {
+        const n = game.relics.filter((x) => x === r).length;
+        return `<button class="btn" data-socket="${r}" data-tip="relic:${r}">${icon('relic')} ${t().relics[r].name}${n > 1 ? ` ×${n}` : ''}</button>`;
+      };
+      const html = b.relic ? chip('relic', `${icon('relic')} ${t().relics[b.relic].name}`) : fitting.length ? `<span class="chip tag">${tx.socketRelic}</span>${fitting.map(offer).join('')}` : '';
+      setHtml(relicLine, html);
+      relicLine.style.display = html ? '' : 'none';
     }
     const powerLine = part('power');
     if (powerLine) {
@@ -607,9 +621,10 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close, target } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target, socket } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
     else if (target) this.game.cycleTargetMode(b.id);
+    else if (socket) this.game.socketRelic(b.id, socket as RelicKind);
     else if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (move) this.input.startMoving(b);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
@@ -688,6 +703,7 @@ export class Hud {
         return `<b>${t().buildings.heart.name}</b><br>${tx.coreText}${atLarge}`;
       }
       if (id === 'idle') return `<b>${tx.idleTitle}</b><br>${tx.idleText}`;
+      if (id === 'relics') return `<b>${tx.relicsTitle}</b><br>${tx.relicsText}`;
       if (id === 'pop') return `<b>${tx.popTitle}</b><br>${tx.popText}`;
       if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText(game.coreName())}`;
       const r = id as Resource;
@@ -732,8 +748,13 @@ export class Hud {
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
+        relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
       };
       return texts[id] ?? null;
+    }
+    if (kind === 'relic') {
+      const relic = t().relics[id as RelicKind];
+      return `<b>${relic.name}</b><br>${relic.text}<br><span class="dim">${tx.socketHint}</span>`;
     }
     if (kind === 'menu') {
       const s = Number(id);
@@ -810,7 +831,7 @@ export class Hud {
     const banner = next.champions
       .map((c) => {
         const text = t().champions[c];
-        return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b><span>${text.trait}</span><span>${text.ability}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
+        return `<div class="champ"><small>${icon('champion')} ${tx.champion}</small><b>${UNIT_ICON[CHAMPIONS[c].kind]} ${text.name}</b><span>${text.trait}</span><span>${text.ability}</span><span>${icon('relic')} ${tx.championRelic}</span><span>${tx.bounty} ${resIcon('souls')}<b>${tx.souls(CONFIG.championBounty)}</b></span></div>`;
       })
       .join('');
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
@@ -837,6 +858,7 @@ export class Hud {
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);
+        if (unit.relic) cargo.push(`${icon('relic')}${t().relics[unit.relic].name}`);
         return `<b>${name}</b> · ${hp} · ${activity}${cargo.length ? ` · ${tx.carrying(cargo.join(' '))}` : ''}`;
       }
       return `<b>${name}</b> · ${hp} · ${activity} · ${t().stances[unit.stance]}${unit.retreat ? ` · ${tx.retreatsWhenHurt}` : ''}`;

@@ -41,6 +41,7 @@ const ICONS = {
   power: BOLT,
   idle: IDLE,
   shard: fill('M12 3l5 9-5 9-5-9z') + line('M7 12h10'),
+  relic: fill('M7 4h10l4 5-9 11L3 9z') + line('M3 9h18M9.5 4 12 20l2.5-16'),
   wave: line('M5 5l10.5 10.5M19 5 8.5 15.5M13.5 17.5l4-4M6.5 13.5l4 4M15.5 15.5l4 4M8.5 15.5l-4 4'),
   map: fill('M3 6.5l6-2.5 6 2.5 6-2.5v13.5l-6 2.5-6-2.5-6 2.5z') + line('M9 4v13.5M15 6.5V20'),
   hint: fill('M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z') + line('M9.5 18.5h5M10.5 21h3'),

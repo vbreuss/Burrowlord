@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type Resource, type TechId, type UnitKind } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionId, type Cost, type Faction, type RelicKind, type Resource, type TechId, type UnitKind } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -91,6 +91,17 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
 
 /** Champions lead every `championEvery`-th wave, in this order. */
 export const CHAMPION_ORDER: ChampionId[] = ['aldric', 'elune', 'kestrel'];
+
+/** What each relic a fallen champion drops does for the tower it is socketed in. */
+export const RELICS = {
+  ember: { damageMul: 1.3 },
+  hawkeye: { range: 3 },
+  quicksilver: { cooldownMul: 0.75 },
+  frost: { slow: 2, slowMul: 0.6 },
+  /** Armor the tower's own hits ignore. */
+  piercer: { armor: 5 },
+  skyhook: {},
+} satisfies Record<RelicKind, object>;
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
 export interface TowerAttack {

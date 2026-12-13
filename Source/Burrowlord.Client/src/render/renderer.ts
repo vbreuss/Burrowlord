@@ -67,6 +67,7 @@ const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transpa
 const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
+const RELIC_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x60e0ff, emissive: 0x30b0ff, emissiveIntensity: 2.2, roughness: 0.3 });
 const CROWN_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
@@ -132,6 +133,8 @@ interface BuildingView {
   bar: HpBar;
   /** The look the model was built for: upgrades, specialisations and new eras each change it. */
   stage: number;
+  /** Floats above a tower with a socketed relic. */
+  gem?: THREE.Mesh;
 }
 
 export interface Pick {
@@ -205,6 +208,7 @@ export class GameRenderer {
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
   private readonly shardMeshes = new Map<number, THREE.Mesh>();
+  private readonly relicMeshes = new Map<number, THREE.Mesh>();
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly shotMeshes: THREE.Mesh[] = [];
@@ -293,8 +297,9 @@ export class GameRenderer {
     this.board.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
     this.unitViews.clear();
-    for (const mesh of this.shardMeshes.values()) this.unitGroup.remove(mesh);
+    for (const mesh of [...this.shardMeshes.values(), ...this.relicMeshes.values()]) this.unitGroup.remove(mesh);
     this.shardMeshes.clear();
+    this.relicMeshes.clear();
     for (const view of this.buildingViews.values()) this.buildingGroup.remove(view.group);
     this.buildingViews.clear();
     this.effects.clear();
@@ -430,7 +435,8 @@ export class GameRenderer {
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
     this.updateRoute();
     this.updateUnits(dt, selection, hover);
-    this.updateShards();
+    this.updateGems(this.game.shards, this.shardMeshes, SHARD_MATERIAL);
+    this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
     this.effects.update(dt);
     this.updateBuildings();
     this.updateShots();
@@ -748,6 +754,16 @@ export class GameRenderer {
       const done = b.built ? 1 : b.ruined ? b.hp / b.maxHp : Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
       view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * done;
       view.model.update?.(this.elapsed, b);
+      if (b.relic && !view.gem) {
+        view.gem = new THREE.Mesh(SHARD_GEOMETRY, RELIC_MATERIAL);
+        view.gem.scale.setScalar(0.7);
+        view.group.add(view.gem);
+      }
+      if (view.gem) {
+        view.gem.visible = b.built;
+        view.gem.position.set(0, view.model.height + 0.1 + Math.sin(this.elapsed * 3 + b.id) * 0.05, 0);
+        view.gem.rotation.y = this.elapsed * 1.5;
+      }
       updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera);
     }
     for (const [id, view] of this.buildingViews) {
@@ -869,25 +885,25 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
-  /** Dropped Core shards: glowing, bobbing gems that drift home. */
-  private updateShards(): void {
+  /** Dropped Core shards and relics: glowing, bobbing gems on the floor. */
+  private updateGems(items: readonly { id: number; x: number; y: number }[], meshes: Map<number, THREE.Mesh>, material: THREE.Material): void {
     const live = new Set<number>();
-    for (const s of this.game.shards) {
+    for (const s of items) {
       live.add(s.id);
-      let mesh = this.shardMeshes.get(s.id);
+      let mesh = meshes.get(s.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(SHARD_GEOMETRY, SHARD_MATERIAL);
+        mesh = new THREE.Mesh(SHARD_GEOMETRY, material);
         mesh.scale.copy(UNSQUEEZE);
-        this.shardMeshes.set(s.id, mesh);
+        meshes.set(s.id, mesh);
         this.unitGroup.add(mesh);
       }
       mesh.position.set(s.x, 0.45 + Math.sin(this.elapsed * 3 + s.id) * 0.08, s.y);
       mesh.rotation.y = this.elapsed * 1.5;
     }
-    for (const [id, mesh] of this.shardMeshes) {
+    for (const [id, mesh] of meshes) {
       if (live.has(id)) continue;
       this.unitGroup.remove(mesh);
-      this.shardMeshes.delete(id);
+      meshes.delete(id);
     }
   }
 
@@ -929,8 +945,9 @@ export class GameRenderer {
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
 
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
-      view.cargo.visible = carried !== null || !!u.shard;
+      view.cargo.visible = carried !== null || !!u.shard || !!u.relic;
       if (u.shard) view.cargo.material = SHARD_MATERIAL;
+      else if (u.relic) view.cargo.material = RELIC_MATERIAL;
       else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;

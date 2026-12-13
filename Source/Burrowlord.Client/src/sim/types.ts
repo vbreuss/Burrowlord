@@ -26,6 +26,9 @@ export type Cost = Partial<Record<Resource, number>>;
 
 export type SpellKind = 'bolt' | 'cavein' | 'snare';
 
+export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
+export type RelicKind = (typeof RELIC_KINDS)[number];
+
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
 export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
@@ -101,7 +104,8 @@ export type Activity =
   | 'fill'
   | 'fortify'
   | 'flee'
-  | 'mend';
+  | 'mend'
+  | 'fetch';
 
 export type Stance = 'aggressive' | 'guard';
 
@@ -160,6 +164,8 @@ export interface Unit {
   escaping?: boolean;
   /** Ember Core HP this hero tore out; it flows back if the hero dies before reaching the portal. */
   shard?: number;
+  /** A relic this Digling is carrying to the Core. */
+  relic?: RelicKind;
   /** Game time each attacker last struck this unit, by attacker id. */
   struckBy?: Map<number, number>;
 }
@@ -203,6 +209,8 @@ export interface Building {
   rebuildPaid?: boolean;
   /** A trap that went off: heroes know where it is and fight it. */
   revealed?: boolean;
+  /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
+  relic?: RelicKind;
   /** Seconds a Burrow has been powered since its last gold payout. */
   payTimer?: number;
   dead: boolean;
@@ -244,6 +252,14 @@ export interface Shard {
   /** Tiles still to cross on the heroes' road home, planned for `pathVersion` of the grid. */
   path: number[];
   pathVersion: number;
+}
+
+/** A relic a fallen champion left on the floor, waiting for a Digling to carry it home. */
+export interface RelicDrop {
+  id: number;
+  x: number;
+  y: number;
+  kind: RelicKind;
 }
 
 export interface Shot {

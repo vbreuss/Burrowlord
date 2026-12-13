@@ -1,7 +1,7 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
+import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
   if (u.rootTimer > 0) return 0;
@@ -365,7 +365,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   }
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.damage(u, g.mitigate(u, g.towerDamage(b, false), !!attack.magic));
+    g.damage(u, g.towerDamage(b, false, u));
     slow(u);
   };
   for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
@@ -452,6 +452,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
     case 'flee':
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       if (g.isDropOff(g.tileOf(u))) g.deliver(u);
+      g.storeRelic(u);
       if (!danger) setIdle(u);
       return;
     case 'fill':
@@ -509,6 +510,21 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
+    case 'fetch': {
+      const drop = g.relicDrops.find((d) => d.id === u.target);
+      if (!u.relic && (!drop || relicGuarded(g, drop))) return setIdle(u);
+      if (u.path.length > 0) return moveAlongPath(g, u, dt);
+      if (!drop) {
+        g.storeRelic(u);
+        return setIdle(u);
+      }
+      if (!nearRelic(g, g.tileOf(u), drop)) return setIdle(u);
+      g.relicDrops.splice(g.relicDrops.indexOf(drop), 1);
+      u.relic = drop.kind;
+      u.target = -1;
+      u.path = pathToHeart(g, u);
+      return;
+    }
     case 'deliver':
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       if (g.isDropOff(g.tileOf(u))) g.deliver(u);
@@ -518,6 +534,10 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       u.thinkTimer -= dt;
       if (u.thinkTimer > 0) return;
       u.thinkTimer = CONFIG.idleSearchInterval;
+      if (u.relic) {
+        assign(u, 'fetch', -1, pathToHeart(g, u), 0);
+        return;
+      }
       if (cargoFull(g, u) && startDelivery(g, u)) return;
       if (findDiglingJob(g, u)) return;
       if (hasCargo(u) && startDelivery(g, u)) return;
@@ -545,8 +565,13 @@ function startDelivery(g: Game, u: Unit): boolean {
   return true;
 }
 
+/** Close enough to pick the relic up: on its tile or right beside it. */
+function nearRelic(g: Game, i: number, drop: RelicDrop): boolean {
+  return Math.hypot(g.grid.x(i) - drop.x, g.grid.y(i) - drop.y) <= 1.5;
+}
+
 /**
- * Picks the nearest job by priority: construction, then farms (one tender each, at most half the diglings),
+ * Picks the nearest job by priority: construction, then fetching relics no hero is near, then farms (one tender each, at most half the diglings),
  * then digging and wall work, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
  */
 function findDiglingJob(g: Game, u: Unit): boolean {
@@ -575,6 +600,13 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   if (siteAt.size > 0) {
     const path = findPath(grid, start, (i) => siteAt.has(i), cost);
     if (path) return assign(u, 'build', siteAt.get(path[path.length - 1])!, path, 0);
+  }
+
+  const relics = g.relicDrops.filter((d) => count('fetch', d.id) === 0 && !relicGuarded(g, d));
+  if (relics.length > 0) {
+    let target: RelicDrop | undefined;
+    const path = findPath(grid, start, (i) => !!(target = relics.find((d) => nearRelic(g, i, d))), cost);
+    if (path && target) return assign(u, 'fetch', target.id, path, 0);
   }
 
   const repairAt = new Map<number, number>();
@@ -639,12 +671,17 @@ export function mendable(g: Game, b: Building): boolean {
   return g.canRebuild(b);
 }
 
+/** A hero within the range Diglings flee from makes fetching the relic too dangerous. */
+function relicGuarded(g: Game, d: RelicDrop): boolean {
+  return threats(g).some((h) => Math.hypot(h.x - d.x, h.y - d.y) <= CONFIG.diglingFleeRange);
+}
+
 /** Heroes running home with spoils no longer fight, so Diglings may work right in their path. */
 function threats(g: Game): Unit[] {
   return g.heroes().filter((h) => !h.escaping);
 }
 
-function assign(u: Unit, activity: 'build' | 'repair' | 'mend' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
+function assign(u: Unit, activity: 'build' | 'fetch' | 'repair' | 'mend' | 'dig' | 'farm' | 'fill' | 'fortify', target: number, path: number[], timer: number): boolean {
   u.activity = activity;
   u.target = target;
   u.path = path;
