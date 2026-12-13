@@ -72,7 +72,7 @@ export const de: Strings = {
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   masteryName: (branch) => `Meisterschaft: ${branch}`,
   resourceText: {
-    gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
+    gold: 'Jede Höhle mit Kraft bringt Gold, solange sie steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
     iron: 'Grabe Eisenadern ab (bläulich gesprenkelt).',
     fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jede Kreatur frisst ${Math.round(CONFIG.fighterUpkeep * 60)} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
@@ -85,9 +85,9 @@ export const de: Strings = {
       text: 'Das Herz deines Kerkers. Bildet Gräberlinge und Kreaturen aus und wächst zu einem stärkeren Kern heran, der stärkere Kreaturen ausbildet. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
     },
     burrow: {
-      name: 'Bau',
+      name: 'Höhle',
       text: `Bietet ${BUILDINGS.burrow.pop} weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
-      upgrades: ['Tiefer Bau'],
+      upgrades: ['Tiefe Höhle'],
     },
     relay: {
       name: 'Glutbecken',
@@ -500,7 +500,7 @@ export const de: Strings = {
     thief: { title: 'Ein Dieb', text: 'Diebe plündern deine Lager und rennen mit der Beute davon. Ein Wachposten schickt deine untätigen Kreaturen jedem Dieb nach, der ihm nahe kommt.' },
     unmanned: { title: 'Ein leerer Turm', text: `Ein Turm, den keine Kreatur bemannt, trifft nur mit ${percent(CONFIG.unmannedDamageMul)} %. Wähle Kämpfer aus und rechtsklicke den Turm, um sie hineinzuschicken.` },
     unpowered: { title: 'Keine Kraft', text: 'Dieses Gebäude ist von der Kraft deines Kerns abgeschnitten und tut nichts. Bau ein Glutbecken in Reichweite, um es anzuschließen.' },
-    popFull: { title: 'Kein Platz für mehr Kreaturen', text: 'Deine Kreaturen füllen jeden Platz, den du hast. Bau einen Bau oder vertiefe einen, um mehr auszubilden.' },
+    popFull: { title: 'Kein Platz für mehr Kreaturen', text: 'Deine Kreaturen füllen jeden Platz, den du hast. Bau eine Höhle oder vertiefe eine, um mehr auszubilden.' },
     champion: {
       title: 'Ein Champion kommt',
       text: 'Ein benannter Champion führt die nächste Welle an und stärkt sie ganz. Töte ihn, dann ist seine Welle erschüttert, und er hinterlässt ein Relikt für einen deiner Türme. Zeig auf den Wellenzähler, um zu sehen, was er kann.',
@@ -514,7 +514,7 @@ export const de: Strings = {
   objectives: {
     dig: `Grabe ${DIG_GOAL} Erdfelder nahe deinem Kern ab`,
     tower: 'Baue einen Knochenturm neben der roten Straße und besetze ihn mit deinem Knirscher',
-    burrow: 'Baue einen Bau für Gold und Platz',
+    burrow: 'Baue eine Höhle für Gold und Platz',
     gnasher: 'Bilde einen Knirscher im Kern aus',
     spell: 'Wirke eine Seelenschlinge auf die rote Straße: Taste 5',
     wave: 'Überstehe die erste Welle',
@@ -609,7 +609,7 @@ export const de: Strings = {
     shieldWall: (champion) => `${champion} errichtet einen Schildwall!`,
     mendingLight: (champion) => `${champion} wirkt Heilendes Licht auf die Helden um sie herum!`,
     smoke: (champion) => `${champion} verschwindet in einer Rauchwolke!`,
-    popLimit: 'Bevölkerungsgrenze erreicht. Baue mehr Baue.',
+    popLimit: 'Bevölkerungsgrenze erreicht. Baue mehr Höhlen.',
     upgraded: (building, upgrade) => `${building} ausgebaut zu ${upgrade}.`,
     specialised: (building, branch) => `${building} wurde zu ${branch}.`,
     mastered: (building, mastery) => `${building} erreicht ${mastery}.`,
@@ -709,7 +709,7 @@ export const de: Strings = {
     how: [
       ['Dein Glutkern', 'Helden kommen in Wellen aus ihrem Portal und marschieren auf deinen Kern zu. Jeder, der ihn erreicht, reißt einen Splitter heraus und rennt zurück: Fang ihn unterwegs ab, sonst verliert der Kern LP. Fällt der Kern, ist der Lauf vorbei.'],
       ['Die rote Straße', 'Helden nehmen die rote Straße, den kürzesten Weg zu deinem Kern. Gräbst du Erde aus, ändert sich die Straße mit: Führe sie an deinen Türmen vorbei und mach den Weg lang.'],
-      ['Gräberlinge und Rohstoffe', 'Zieh über Erde, um sie zu markieren: Gräberlinge graben sie aus und schleppen heim, was sie finden. Goldadern versiegen; Baue mit Kraft bringen dauerhaft Gold und beherbergen mehr Kreaturen, Pilzfarmen und Steinbrüche liefern Pilze und Stein, und Glutbecken tragen die Kraft zu Gebäuden fern vom Kern.'],
+      ['Gräberlinge und Rohstoffe', 'Zieh über Erde, um sie zu markieren: Gräberlinge graben sie aus und schleppen heim, was sie finden. Goldadern versiegen; Höhlen mit Kraft bringen dauerhaft Gold und beherbergen mehr Kreaturen, Pilzfarmen und Steinbrüche liefern Pilze und Stein, und Glutbecken tragen die Kraft zu Gebäuden fern vom Kern.'],
       ['Türme und Kreaturen', 'Bau Türme an der Straße und halte sie mit Kraft versorgt. Bilde am Kern Kämpfer aus und schick sie in einen Turm: Bemannt trifft er viel härter. Jeder Turm ist stark gegen manche Helden und kann anderen nichts anhaben; sein Tooltip sagt dir, welchen.'],
       ['Die Wellen', 'Die Wellen hören nie auf, und jede ist stärker als die davor. Zeig auf den Wellenzähler oben rechts, um zu sehen, was als Nächstes kommt und was deiner Verteidigung fehlt; ruf eine Welle früher für Gold. Jede geschlagene Welle zählt, also halte so lange durch, wie du kannst.'],
     ],
@@ -954,14 +954,14 @@ export const de: Strings = {
     idleTitle: 'Untätige Gräberlinge',
     idleText: 'Sie hatten eine Weile nichts zu tun. Klicke, um nacheinander zu ihnen zu springen; markiere Erde zum Graben oder platziere Gebäude, um sie zu beschäftigen.',
     popTitle: 'Bevölkerung',
-    popText: 'Jede Kreatur braucht Platz, Gräberlinge nicht. Errichte oder vertiefe Baue, um mehr unterzubringen.',
+    popText: 'Jede Kreatur braucht Platz, Gräberlinge nicht. Errichte oder vertiefe Höhlen, um mehr unterzubringen.',
     powerTitle: 'Kraft',
     powerText: (core) =>
       `Der ${core} versorgt alles in seiner Nähe mit Kraft; seine Reichweite wächst mit dem Kern. Glutbecken leiten sie weiter und verbinden sich mit jedem Glutbecken in Reichweite, sodass zusätzliche Verbindungen das Netz schwerer zu kappen machen. Helden hacken auf Kraftleitungen ein; Gräberlinge reparieren sie. Gebäude ohne Kraft arbeiten nicht und zerfallen langsam.`,
     basicResource: 'Grundrohstoff: geht nie aus.',
     rareResource: (era) => `Seltener Rohstoff: gebraucht ab dem ${era}.`,
     burrowIncome: (powered, perMinute, unpowered) =>
-      `Baue: <b>${powered}</b> mit Kraft → <b>+${perMinute}</b> Gold/Min${unpowered > 0 ? ` (${unpowered} ohne Kraft bringen nichts)` : ''}.`,
+      `Höhlen: <b>${powered}</b> mit Kraft → <b>+${perMinute}</b> Gold/Min${unpowered > 0 ? ` (${unpowered} ohne Kraft bringen nichts)` : ''}.`,
     perMinute: (amount) => `${amount}/Min`,
     manaTitle: 'Mana',
     manaText: (regen, core) => `Der ${core} erzeugt ${regen} Mana pro Sekunde, mehr, je weiter er wächst. Gib es für die Zauber in deinen Plätzen aus (Tasten 4, 5, 6, Q).`,
