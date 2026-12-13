@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../src/sim/config';
 import { Tile } from '../src/sim/types';
-import { HOME, makeGame, run, runUntil } from './helpers';
+import { HOME, makeGame, run } from './helpers';
 
 describe('hand of the lord', () => {
   it('picks up own units and drops them only on free floor in your territory', () => {
@@ -33,30 +33,5 @@ describe('hand of the lord', () => {
     expect(d.activity).toBe('idle');
     run(game, 5);
     expect(game.grid.tiles[game.grid.idx(18, 2)]).toBe(Tile.Rock);
-  });
-});
-
-describe('slapping', () => {
-  it('hurts a little, never kills and only works on own units', () => {
-    const game = makeGame(HOME);
-    const c = game.spawnUnit('gnasher', game.grid.idx(10, 2));
-    const hero = game.spawnUnit('squire', game.grid.idx(12, 2));
-    expect(game.slap(c.id)).toBe(true);
-    expect(c.hp).toBeCloseTo(c.maxHp * (1 - CONFIG.slapDamageFrac));
-    expect(game.slap(hero.id)).toBe(false);
-    c.hp = 1;
-    game.slap(c.id);
-    expect(c.hp).toBe(1);
-  });
-
-  it('makes diglings work faster for a while', () => {
-    const timeToDig = (slapped: boolean) => {
-      const game = makeGame(HOME);
-      const d = game.spawnUnit('digling', game.grid.idx(16, 2));
-      game.markDigRect(18, 2, 18, 2);
-      if (slapped) game.slap(d.id);
-      return runUntil(game, () => game.grid.tiles[game.grid.idx(18, 2)] !== Tile.Rock, 10)!;
-    };
-    expect(timeToDig(true)).toBeLessThan(timeToDig(false) * 0.75);
   });
 });

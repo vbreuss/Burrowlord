@@ -49,7 +49,7 @@ export class Music {
     this.tension = on;
   }
 
-  /** A short cue for what the player just did to a creature: a squeak when grabbed, a pop when dropped, a smack when slapped. */
+  /** A short cue for what the player just did to a creature: a squeak when grabbed, a pop when dropped. */
   effect(e: GameEffect): void {
     const ctx = this.ctx;
     if (!ctx || this.muted) return;
@@ -59,9 +59,6 @@ export class Music {
     else if (e.type === 'spell') {
       this.noise(t, e.spell === 'cavein' ? 0.4 : 0.15, 0.4);
       this.chirp(e.spell === 'call' ? 300 : 1400, e.spell === 'call' ? 600 : 200, t, 0.3, 0.1);
-    } else if (e.type === 'slap') {
-      this.noise(t, 0.08, 0.35);
-      this.chirp(1200, 1900, t + 0.04, 0.14, 0.08);
     }
   }
 
