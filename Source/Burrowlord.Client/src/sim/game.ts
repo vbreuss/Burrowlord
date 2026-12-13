@@ -1109,6 +1109,7 @@ export class Game {
       cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 },
       slapTimer: 0,
       slowTimer: 0,
+      slowMul: 1,
       digProgress: 0,
       stance: s.faction === 'hero' ? 'guard' : 'aggressive',
       anchor: s.faction === 'hero' ? tile : -1,

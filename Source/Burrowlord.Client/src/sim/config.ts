@@ -105,6 +105,8 @@ export interface TowerAttack {
   minRange?: number;
   /** Seconds the hit heroes stay slowed. */
   slow?: number;
+  /** Speed multiplier while slowed; only the strongest active slow counts. */
+  slowMul?: number;
   /** Hits every hero in range at once instead of shooting. */
   aura?: boolean;
   /** Heroes in range cannot heal. */
@@ -160,7 +162,7 @@ export interface BuildingDef {
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
   /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow. */
-  trap?: { damage: number; radius: number; rearm: number; slow?: number };
+  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number };
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
 }
@@ -204,7 +206,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, slow: 2.5 } },
+      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, slow: 2.5, slowMul: 0.35 } },
       { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3 } },
     ],
   },
@@ -220,7 +222,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
-      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 5, slow: 2 } },
+      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 5, slow: 2, slowMul: 0.35 } },
       { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 4.5 } },
     ],
   },
@@ -231,7 +233,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, iron: 30 },
     buildTime: 12,
     era: 2,
-    attack: { damage: 0, range: 7, cooldown: 1, aura: true, slow: 1.2, air: true },
+    attack: { damage: 0, range: 7, cooldown: 1, aura: true, slow: 1.2, slowMul: 0.75, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 12, slow: 2 } },
@@ -246,12 +248,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 2,
     near: Tile.Water,
-    attack: { damage: 10, range: 8, cooldown: 3, splash: 3, slow: 3 },
+    attack: { damage: 10, range: 8, cooldown: 3, splash: 3, slow: 3, slowMul: 0.6 },
     garrison: 2,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, slow: 6, splash: 5 } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, slow: 6, splash: 5, slowMul: 0.4 } },
     ],
   },
   magma: {
@@ -303,7 +305,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     ],
   },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
-  tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3 } },
+  tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5 } },
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 40, radius: 3, rearm: 10 } },
 };
 
@@ -422,7 +424,6 @@ export const CONFIG = {
   upgradeDamageMul: 1.5,
   upgradeRange: 2,
   upgradeHpMul: 1.5,
-  tarSlowMul: 0.35,
   /** How far a chained bolt can leap from one hero to the next. */
   chainJump: 5,
 

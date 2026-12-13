@@ -4,7 +4,15 @@ import { findPath, type CostFn } from './path';
 import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
-  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? CONFIG.tarSlowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+}
+
+/** Slows never stack: a stronger slow takes over, an equal one extends, and a weaker one waits until the current slow has worn off. */
+function slowDown(u: Unit, mul: number, seconds: number): void {
+  if (u.slowTimer <= 0 || mul < u.slowMul) {
+    u.slowMul = mul;
+    u.slowTimer = seconds;
+  } else if (mul === u.slowMul) u.slowTimer = Math.max(u.slowTimer, seconds);
 }
 
 function setIdle(u: Unit): void {
@@ -331,7 +339,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   if (targets.length === 0) return;
   b.cooldown = attack.cooldown;
   const slow = (u: Unit) => {
-    if (attack.slow) u.slowTimer = Math.max(u.slowTimer, attack.slow);
+    if (attack.slow) slowDown(u, attack.slowMul!, attack.slow);
   };
   if (attack.aura) {
     targets.forEach(slow);
@@ -376,7 +384,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const c = g.center(b);
   const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius) : onTrap;
   for (const u of victims) {
-    if (trap.slow) u.slowTimer = trap.slow;
+    if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
     if (trap.damage > 0) g.damage(u, Math.max(1, trap.damage - g.armorOf(u)));
   }
   b.cooldown = trap.rearm;
