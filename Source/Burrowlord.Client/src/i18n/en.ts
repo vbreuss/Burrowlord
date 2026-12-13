@@ -228,7 +228,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
       },
       {
         name: 'Searing Beam', mastery: `Burns up to ${masteredAttack('spear', 1).ramp!.max}× hotter.`,
-        text: `A steady magic beam that ignores armor, burning every hero on its line every ${searingBeam.cooldown}s. The longer it holds the same target, the hotter it burns: up to ${searingBeam.ramp!.max}× damage after ${searingBeam.ramp!.time}s, back to 1× when its target changes.`,
+        text: `A steady magic beam that ignores armor, burning every hero on its line every ${searingBeam.cooldown}s. The longer it holds the same target, the hotter it burns: up to ${searingBeam.ramp!.max}× damage after ${searingBeam.ramp!.time}s. It stays on that hero until it dies or leaves its reach, then starts again at 1×.`,
       },
     ],
   },

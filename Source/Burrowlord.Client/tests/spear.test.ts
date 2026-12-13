@@ -155,7 +155,7 @@ describe('Ember Spear', () => {
   });
 
   describe('Searing Beam', () => {
-    it('is magic, ramps from 1× to 3× over 5 s on the same target, hits the whole line with the current tick, and resets on a switch', () => {
+    it('is magic, ramps from 1× to 3× over 5 s on the same target, hits the whole line with the current tick, and resets once that target is gone', () => {
       const g = game();
       const b = tower(g, 'spear', 3, 1);
       expect(g.towerAttack(b)).toMatchObject({ magic: true, cooldown: 0.5, damage: 8 });
@@ -178,9 +178,28 @@ describe('Ember Spear', () => {
       g.time += 5;
       expect(tick()[0], 'never more than 3×').toBeCloseTo(first * 3);
       const nearer = hero(g, 8);
+      expect(tick()[0], 'a nearer hero does not pull the beam off its target').toBeCloseTo(first * 3);
+      target.dead = true;
       const before = lost(nearer);
       fire(g, b);
       expect(lost(nearer) - before, 'a new main target starts again at 1×').toBeCloseTo(first);
+    });
+
+    it('stays on its hero under Strongest even once that hero is no longer the strongest', () => {
+      const g = game();
+      const b = tower(g, 'spear', 3, 1);
+      b.target = 'strongest';
+      const burning = hero(g, 10);
+      const other = hero(g, 14);
+      other.hp = burning.hp - 1;
+      fire(g, b);
+      const first = lost(burning);
+      expect(first).toBeGreaterThan(0);
+      burning.hp = other.hp - 1;
+      g.time += 5;
+      const before = burning.hp;
+      fire(g, b);
+      expect(before - burning.hp, 'still ramped on the same hero').toBeCloseTo(first * 3);
     });
 
     it('ramps to 4× once mastered', () => {
