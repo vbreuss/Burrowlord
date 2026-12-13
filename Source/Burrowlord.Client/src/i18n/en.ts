@@ -383,8 +383,8 @@ const champions: Record<ChampionId, { name: string; trait?: string; buff: string
   },
   shadow: {
     name: 'Nyx, the Shadow Queen',
-    trait: 'Invisible: nothing can target her unless a Hardened Abyssal Eye or a Watch Post reveals her.',
-    buff: `While she lives, every hero of her wave more than ${CHAMPIONS.shadow.buff.strength} tiles from your nearest tower is stealthed: nothing can target it unless a Hardened Abyssal Eye or a Watch Post reveals it. ${shaken}`,
+    trait: 'Invisible: nothing can target her unless a Hardened Abyssal Eye, a Watch Post or an Unveil reveals her.',
+    buff: `While she lives, every hero of her wave more than ${CHAMPIONS.shadow.buff.strength} tiles from your nearest tower is stealthed: nothing can target it unless a Hardened Abyssal Eye, a Watch Post or an Unveil reveals it. ${shaken}`,
     ability: 'Veil of Night: the moment she falls, her wave can be seen again.',
   },
 };
@@ -463,7 +463,7 @@ const requiresLine: Record<TowerLine, string> = {
   reap: 'Build a reaping tower first',
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim' };
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -567,6 +567,10 @@ export const en = {
       `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside (flyers escape it), and the heroes must tunnel through the new earth.`,
     snare: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles, flyers too, is held in place for ${seconds}s. Snared heroes still strike whatever is in reach. Cast it ahead of them to catch them on the way.`,
+    unveil: (seconds: number, radius: number): string =>
+      `Click open ground: every stealthed hero within ${radius} tiles is revealed for ${seconds}s, wherever it walks, so your towers and spells can strike it as if a Watch Post stood by.`,
+    reclaim: (seconds: number, radius: number): string =>
+      `Click open ground: every hero within ${radius} tiles carrying a Core shard or stolen loot is stunned for ${seconds}s and drops it, the loot straight back into your stores. Then every Core shard lying within reach flies home to the Core at once. Battering Rams and Iron Golems shrug off the stun but still drop what they carry.`,
   },
   activities,
   stances,
@@ -609,7 +613,7 @@ export const en = {
     spellSlotClosed: (era: string): string => `That spell slot opens with the ${era}.`,
     boltTarget: 'The Ember Bolt must strike a hero.',
     caveinTarget: 'A Cave-in needs open floor with no building on it.',
-    snareTarget: 'The Soul Snare must be cast on open ground.',
+    groundTarget: (spell: string): string => `The ${spell} must be cast on open ground.`,
     underConstruction: 'It is still under construction.',
     ruined: 'It lies in ruins until Diglings repair it.',
     unpowered: 'It has no power.',
@@ -969,7 +973,7 @@ export const en = {
     waveWarnings: {
       unhurt: (heroes: string): string => `Nothing you have can hurt these heroes: ${heroes}. Build a tower beside their road and man it, or train fighters.`,
       flyersUnguarded: 'Flyers are coming and no anti-air tower covers their road.',
-      stealthUnrevealed: 'The Shadow Queen is coming: your towers cannot see her or the heroes around her unless a Watch Post or a revealing tower stands near their road.',
+      stealthUnrevealed: 'The Shadow Queen is coming: your towers cannot see her or the heroes around her unless a Watch Post or a revealing tower stands near their road, or an Unveil is slotted.',
       slowsWasted: 'This wave is Unslowable: your slowing towers and Tar Pits will do nothing.',
     },
 

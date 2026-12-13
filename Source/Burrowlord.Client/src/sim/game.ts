@@ -192,9 +192,9 @@ export class Game {
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
-  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1 };
+  readonly spellLevel: Record<SpellKind, number> = { bolt: 1, cavein: 1, snare: 1, unveil: 1, reclaim: 1 };
   /** Seconds until each spell can be cast again. */
-  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0 };
+  readonly spellCooldown: Record<SpellKind, number> = { bolt: 0, cavein: 0, snare: 0, unveil: 0, reclaim: 0 };
   /** The spells in the slots in key order, null for an empty one; slots not open yet are left out. */
   private spellSlots: (SpellKind | null)[] = [...CONFIG.spellStart];
   private popWarned = false;
@@ -1584,7 +1584,7 @@ export class Game {
       return u && !u.dead && u.faction === 'hero' ? null : t().problems.boltTarget;
     }
     if (kind === 'cavein') return this.caveInTiles(target).length > 0 ? null : t().problems.caveinTarget;
-    return target >= 0 && this.grid.isWalkable(target) ? null : t().problems.snareTarget;
+    return target >= 0 && this.grid.isWalkable(target) ? null : t().problems.groundTarget(name);
   }
 
   /** Casts a spell for mana; logs why when it cannot. */
@@ -1602,6 +1602,8 @@ export class Game {
       this.effect({ type: 'spell', spell: kind, x: u.x, y: u.y });
       this.damage(u, this.mitigate(u, this.spellStat(kind, 'power'), true));
     } else if (kind === 'cavein') this.caveIn(target);
+    else if (kind === 'unveil') this.unveil(target);
+    else if (kind === 'reclaim') this.reclaim(target);
     else this.snare(target);
     return true;
   }
@@ -1631,6 +1633,36 @@ export class Game {
     this.effect({ type: 'spell', spell: 'snare', x, y });
     for (const u of this.units) {
       if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', this.rootTime(seconds));
+    }
+  }
+
+  /** Every shrouded hero in reach stays revealed for the spell's seconds wherever it goes, as if a Watch Post stood beside it. */
+  private unveil(center: number): void {
+    const x = this.grid.x(center);
+    const y = this.grid.y(center);
+    const r = this.spellStat('unveil', 'radius');
+    this.effect({ type: 'spell', spell: 'unveil', x, y });
+    for (const h of this.heroes()) {
+      if (hasStatus(h, 'shroud') && Math.hypot(h.x - x, h.y - y) <= r) applyStatus(h, 'unveiled', this.spellStat('unveil', 'power'));
+    }
+  }
+
+  /**
+   * Every hero in reach carrying a shard or loot is stunned and drops it as if slain (stun immunity only keeps off the stun), then every shard lying in reach,
+   * the ones just dropped too, goes straight home.
+   */
+  private reclaim(center: number): void {
+    const x = this.grid.x(center);
+    const y = this.grid.y(center);
+    const r = this.spellStat('reclaim', 'radius');
+    this.effect({ type: 'spell', spell: 'reclaim', x, y });
+    for (const h of this.heroes()) {
+      if (Math.hypot(h.x - x, h.y - y) > r || (!h.shard && !RESOURCES.some((k) => h.cargo[k] > 0))) continue;
+      applyStatus(h, 'stun', this.spellStat('reclaim', 'power'));
+      this.recover(h);
+    }
+    for (let k = this.shards.length - 1; k >= 0; k--) {
+      if (Math.hypot(this.shards[k].x - x, this.shards[k].y - y) <= r) this.shardHome(k);
     }
   }
 
@@ -2123,11 +2155,16 @@ export class Game {
         s.y += ((home.y - s.y) / d) * step;
         continue;
       }
-      this.shards.splice(k, 1);
-      this.stats.shardsRecovered++;
-      this.effect({ type: 'harvest', x: s.x, y: s.y });
-      this.log(t().log.shardHome(this.coreName()), 'routine', this.center(this.heart));
+      this.shardHome(k);
     }
+  }
+
+  /** The dropped shard at index `k` is back in the Core and safe. */
+  private shardHome(k: number): void {
+    const [s] = this.shards.splice(k, 1);
+    this.stats.shardsRecovered++;
+    this.effect({ type: 'harvest', x: s.x, y: s.y });
+    this.log(t().log.shardHome(this.coreName()), 'routine', this.center(this.heart));
   }
 
   private flee(u: Unit): void {

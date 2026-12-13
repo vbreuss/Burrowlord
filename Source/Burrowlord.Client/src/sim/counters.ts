@@ -45,7 +45,7 @@ export function towerCounters(a: TowerAttack): TowerCounters {
   };
 }
 
-/** Defences the next wave makes useless or leaves open; only built, standing keeper buildings count. `unhurt` names its heroes through `unhurtKinds`. */
+/** Defences the next wave makes useless or leaves open; only built, standing keeper buildings count, and a slotted Unveil for the stealthy. `unhurt` names its heroes through `unhurtKinds`. */
 export function waveWarnings(g: Game, wave: Wave): WaveWarning[] {
   const defences = standing(g);
   const road = roadOf(g);
@@ -53,7 +53,7 @@ export function waveWarnings(g: Game, wave: Wave): WaveWarning[] {
   const coversRoad = defences.some((b) => g.towerAttack(b)?.air && road.some((p) => g.distanceTo(p, b) <= g.towerRange(b)));
   const slows = defences.some((b) => g.towerAttack(b)?.slow || BUILDINGS[b.kind].trap?.slow);
   const stealthy = wave.champions.some((c) => CHAMPIONS[c].stealth);
-  const revealed = defences.some((b) => road.some((p) => g.distanceTo(p, b) <= revealReach(g, b)));
+  const revealed = g.loadout().includes('unveil') || defences.some((b) => road.some((p) => g.distanceTo(p, b) <= revealReach(g, b)));
   return [
     unhurtKinds(g, wave).length > 0 && ('unhurt' as const),
     kinds.some((k) => UNIT_STATS[k].flying) && !coversRoad && ('flyersUnguarded' as const),
