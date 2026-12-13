@@ -50,6 +50,14 @@ export class Sfx {
         return;
       }
       case 'spell': {
+        if (e.spell === 'heartfire') {
+          const v = this.voice('heartfire', 1.5);
+          if (!v) return;
+          this.burst(v, t, 0.9, 0.5, 'lowpass', 2000, 120, 0.05);
+          this.sweep(v, 'sine', 160, 35, t, 1.4, 0.5, 600);
+          this.sweep(v, 'sawtooth', 300, 1200, t, 0.4, 0.08);
+          return;
+        }
         const v = this.voice('spell', 0.4, e.x, e.y);
         if (!v) return;
         this.burst(v, t, e.spell === 'cavein' || e.spell === 'upheaval' ? 0.4 : e.spell === 'deluge' ? 0.6 : 0.15, 0.4, 'lowpass', 6000);

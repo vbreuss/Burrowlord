@@ -50,7 +50,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
-const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0, unveil: 0x80e0ff, reclaim: 0xffb040, deluge: 0x3a8ad8, surge: 0xff9a20, upheaval: 0xa07848 };
+const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0, unveil: 0x80e0ff, reclaim: 0xffb040, deluge: 0x3a8ad8, surge: 0xff9a20, upheaval: 0xa07848, heartfire: 0xff5020 };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
 function actionProblem(game: Game, b: Building, action: BuildingAction): string {
@@ -196,9 +196,15 @@ export class Input {
     this.picker = -1;
   }
 
-  /** Readies the spell in a slot for targeting, or puts it away if it is already readied; an empty slot opens or closes its picker instead. */
+  /** Readies the spell in a slot for targeting, or puts it away if it is already readied; an empty slot opens or closes its picker instead. Heartfire needs no target and goes off at once. */
   toggleSpell(slot: number): void {
-    const kind = this.getGame().loadout()[slot] ?? null;
+    const game = this.getGame();
+    const kind = game.loadout()[slot] ?? null;
+    if (kind === 'heartfire') {
+      this.setTool('dig');
+      game.castSpell(kind, game.heart.id);
+      return;
+    }
     const on = kind !== null && this.spell !== kind;
     const picking = kind === null && this.picker !== slot;
     this.setTool('dig');
@@ -337,8 +343,7 @@ export class Input {
     if (this.spell && this.hover.tile >= 0) {
       const g = game.grid;
       const r = game.spellStat(this.spell, 'radius');
-      const x = g.x(this.hover.tile);
-      const y = g.y(this.hover.tile);
+      const { x, y } = this.spell === 'heartfire' ? game.center(game.heart) : { x: g.x(this.hover.tile), y: g.y(this.hover.tile) };
       this.renderer.showSelection({ x0: x - r, y0: y - r, x1: x + r, y1: y + r }, SPELL_COLORS[this.spell]);
     } else if (this.placing && this.hover.tile >= 0) {
       const r = placementRect(game, this.placing, this.hover.tile);
@@ -432,7 +437,7 @@ export class Input {
       this.middleDrag = { x, y };
     } else if (button === 0) {
       if (this.spell) {
-        const target = this.spell === 'bolt' ? (unit?.id ?? -1) : this.spell === 'surge' ? (building?.id ?? -1) : tile;
+        const target = this.spell === 'bolt' ? (unit?.id ?? -1) : this.spell === 'surge' || this.spell === 'heartfire' ? (building?.id ?? -1) : tile;
         if (game.castSpell(this.spell, target)) this.setTool('dig');
       } else if (this.placing) {
         const moving = this.moving;

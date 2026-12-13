@@ -452,7 +452,7 @@ export const de: Strings = {
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge', upheaval: 'Erdwelle' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge', upheaval: 'Erdwelle', heartfire: 'Herzfeuer' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
@@ -469,6 +469,8 @@ export const de: Strings = {
       `Klicke auf einen deiner angreifenden Türme: ${seconds} s lang feuert er ${percent(haste)} % schneller und sammelt ${CONFIG.surgeXpMul}× so viel Erfahrung. Nicht für Fallen, den Glutschrein oder den Wachposten.`,
     upheaval: (tiles, radius) =>
       `Klicke auf offenen Boden: Jeder Held zu Fuß im Umkreis von ${radius} Feldern wird ${tiles} Felder seine Straße zurückgeworfen, Rammböcke und Eisengolems halb so weit. Ein Held, der mit einem Kernsplitter oder Beute heimläuft, wird stattdessen zurück zum Kern geworfen. Flieger trifft sie nicht.`,
+    heartfire: (power, radius, fear) =>
+      `Drücke seine Taste oder klicke auf den Kern: Der Kern bricht aus. Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, erleidet ${power} magischen Schaden plus ${percent(CONFIG.heartfireHpShare)} % seiner maximalen LP und ist ${fear} s lang verängstigt. Wieder bereit, sobald die zweite Welle nach dem Wirken beginnt.`,
   },
   activities: {
     idle: 'untätig',
@@ -564,6 +566,7 @@ export const de: Strings = {
     noResources: 'Nicht genug Rohstoffe.',
     noMoveResources: 'Nicht genug Grundrohstoffe, um es zu versetzen.',
     spellNotReady: (spell, seconds) => `${spell} ist noch nicht bereit (${seconds} s).`,
+    spellNotReadyUntil: (spell, wave) => `${spell} ist erst bereit, wenn Welle ${wave} beginnt.`,
     noMana: (spell) => `Nicht genug Mana für ${spell}.`,
     spellNotSlotted: (spell) => `${spell} liegt in keinem Zauberplatz: Klicke einen Zauberknopf, um ihn einzusetzen.`,
     spellUnknown: (spell) => `Du kennst ${spell} noch nicht.`,
@@ -573,6 +576,7 @@ export const de: Strings = {
     caveinTarget: 'Ein Einsturz braucht freien Boden ohne Gebäude.',
     groundTarget: (spell) => `Die ${spell} muss auf offenen Boden gewirkt werden.`,
     surgeTarget: 'Die Glutwoge muss auf einen deiner angreifenden Türme gewirkt werden.',
+    heartfireTarget: (core) => `Das Herzfeuer muss auf den ${core} gewirkt werden.`,
     underConstruction: 'Es ist noch im Bau.',
     ruined: 'Es liegt in Trümmern, bis Gräberlinge es reparieren.',
     unpowered: 'Es hat keine Kraft.',
@@ -982,6 +986,9 @@ export const de: Strings = {
     empower: (level, cost, text) => `Rechtsklick: auf Stufe ${level} verstärken für ${cost}: ${text}`,
     level: (n) => `Stufe ${n}`,
     spellCost: (mana, cooldown) => `${mana} Mana · ${cooldown} s Abklingzeit`,
+    spellCostWaves: (mana, waves) => `${mana} Mana · Abklingzeit: ${waves} Wellenstarts`,
+    readyAtWave: (wave) => `bereit ab Welle ${wave}`,
+    waveShort: (wave) => `W${wave}`,
     manaCost: (mana) => `${mana} Mana`,
     spellSlot: (key) => `Zauberplatz <kbd>${key}</kbd>`,
     nextPage: 'Nächste Seite',

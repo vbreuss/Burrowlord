@@ -16,7 +16,7 @@ function slowDown(u: Unit, mul: number, seconds: number): void {
 }
 
 /** A feared hero lets go of its Core shard and gives up its jam and its path, to turn back the way it came. */
-function frighten(g: Game, u: Unit, seconds: number): void {
+export function frighten(g: Game, u: Unit, seconds: number): void {
   if (!accepts(u, 'fear')) return;
   applyStatus(u, 'fear', seconds);
   g.dropShard(u);

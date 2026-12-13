@@ -106,12 +106,14 @@ export interface SpellDef {
   era: number;
   mana: number[];
   cooldown: number[];
-  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare, of reveal for the Unveil, of stun for the Reclaim and of Wet for the Deluge; haste for the Ember Surge; tiles thrown back for the Upheaval. */
+  /** Damage for the Ember Bolt, the Cave-in and Heartfire; seconds of root for the Soul Snare, of reveal for the Unveil, of stun for the Reclaim and of Wet for the Deluge; haste for the Ember Surge; tiles thrown back for the Upheaval. */
   power?: number[];
   /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the others. */
   radius?: number[];
-  /** Seconds of the Deluge's slow and of the Ember Surge. */
+  /** Seconds of the Deluge's slow, of the Ember Surge and of Heartfire's fear. */
   seconds?: number[];
+  /** Counts the cooldown in wave starts instead of seconds: the spell is ready again when this many waves have started since the cast. */
+  cooldownWaves?: number;
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
@@ -123,9 +125,10 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
   deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4] },
   surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10] },
   upheaval: { era: 3, mana: [50, 45, 40], cooldown: [35, 32, 28], power: [5, 6, 7], radius: [3, 3.5, 4] },
+  heartfire: { era: 4, mana: [80, 80, 80], cooldown: [0, 0, 0], cooldownWaves: 2, power: [300, 400, 500], radius: [10, 11, 12], seconds: [3, 3, 4] },
 };
 
-export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge', 'upheaval'];
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge', 'upheaval', 'heartfire'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', buff: { status: 'bulwark', strength: 3 }, siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
@@ -1007,6 +1010,8 @@ export const CONFIG = {
   delugeSlow: 0.3,
   /** Tower XP multiplier while an Ember Surge lasts. */
   surgeXpMul: 2,
+  /** Share of its own max HP a hero caught by Heartfire takes on top of the spell's power. */
+  heartfireHpShare: 0.1,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
   thievesFrom: 6,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,

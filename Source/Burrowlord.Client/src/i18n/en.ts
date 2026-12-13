@@ -464,7 +464,7 @@ const requiresLine: Record<TowerLine, string> = {
   reap: 'Build a reaping tower first',
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval', heartfire: 'Heartfire' };
 
 const activities: Record<Activity, string> = {
   idle: 'idle',
@@ -578,6 +578,8 @@ export const en = {
       `Click one of your attacking towers: for ${seconds}s it fires ${percent(haste)}% faster and earns ${CONFIG.surgeXpMul}× the experience. Not for traps, the Shrine or the Watch Post.`,
     upheaval: (tiles: number, radius: number): string =>
       `Click open ground: every hero on foot within ${radius} tiles is thrown ${tiles} tiles back along its road, Battering Rams and Iron Golems half as far. A hero running home with a Core shard or loot is thrown back towards the Core instead. Flyers are not affected.`,
+    heartfire: (power: number, radius: number, fear: number): string =>
+      `Press its key, or click the Core: the Core erupts. Every hero within ${radius} tiles of it, flyers too, takes ${power} magic damage plus ${percent(CONFIG.heartfireHpShare)}% of its own max HP and is Feared for ${fear}s. Ready again when the second wave after the cast starts.`,
   },
   activities,
   stances,
@@ -613,6 +615,7 @@ export const en = {
     noResources: 'Not enough resources.',
     noMoveResources: 'Not enough basic resources to move it.',
     spellNotReady: (spell: string, seconds: number): string => `${spell} is not ready yet (${seconds}s).`,
+    spellNotReadyUntil: (spell: string, wave: number): string => `${spell} is not ready until wave ${wave} starts.`,
     noMana: (spell: string): string => `Not enough mana for ${spell}.`,
     spellNotSlotted: (spell: string): string => `${spell} is not in a spell slot: click a spell button to slot it.`,
     spellUnknown: (spell: string): string => `You do not know ${spell} yet.`,
@@ -622,6 +625,7 @@ export const en = {
     caveinTarget: 'A Cave-in needs open floor with no building on it.',
     groundTarget: (spell: string): string => `The ${spell} must be cast on open ground.`,
     surgeTarget: 'The Ember Surge must be cast on one of your attacking towers.',
+    heartfireTarget: (core: string): string => `Heartfire must be cast on the ${core}.`,
     underConstruction: 'It is still under construction.',
     ruined: 'It lies in ruins until Diglings repair it.',
     unpowered: 'It has no power.',
@@ -1025,6 +1029,9 @@ export const en = {
     empower: (level: number, cost: string, text: string): string => `Right-click: empower to level ${level} for ${cost}: ${text}`,
     level: (n: number): string => `level ${n}`,
     spellCost: (mana: number, cooldown: number): string => `${mana} mana · ${cooldown}s cooldown`,
+    spellCostWaves: (mana: number, waves: number): string => `${mana} mana · cooldown: ${waves} wave starts`,
+    readyAtWave: (wave: number): string => `ready at wave ${wave}`,
+    waveShort: (wave: number): string => `W${wave}`,
     manaCost: (mana: number): string => `${mana} mana`,
     spellSlot: (key: string): string => `Spell slot <kbd>${key}</kbd>`,
     nextPage: 'Next page',
