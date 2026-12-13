@@ -99,7 +99,6 @@ export class Game {
   abandoned = false;
   private nextId = 1;
   private upkeepDebt = 0;
-  private goldOwed = 0;
   private stoneFullAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
@@ -1529,11 +1528,15 @@ export class Game {
   }
 
   private updateIncome(dt: number): void {
-    this.goldOwed += this.goldIncome() * dt;
-    const paid = Math.floor(this.goldOwed);
-    if (paid === 0) return;
-    this.earn('gold', paid);
-    this.goldOwed -= paid;
+    const chunk = Math.round(CONFIG.burrowGold * CONFIG.burrowPayInterval);
+    for (const b of this.buildings) {
+      if (b.kind !== 'burrow' || !b.built || b.dead || !this.isPowered(b)) continue;
+      b.payTimer = (b.payTimer ?? 0) + dt;
+      if (b.payTimer < CONFIG.burrowPayInterval) continue;
+      b.payTimer -= CONFIG.burrowPayInterval;
+      this.earn('gold', chunk);
+      this.effect({ type: 'deliver', ...this.center(b), resource: 'gold', amount: chunk });
+    }
   }
 
   /** Turns the goals on for a game that started without them; goals already reached are never paid twice. */

@@ -12,7 +12,7 @@ export const de: Strings = {
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   resourceText: {
-    gold: 'Jeder Bau mit Kraft bringt stetig etwas ein; Goldadern (die gelb leuchtenden Wände) geben einen Bonus.',
+    gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (die gelb leuchtenden Wände) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
     iron: 'Grabe Eisenadern ab (die bläulich gesprenkelten Wände).',
     fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jeder Kämpfer isst ${CONFIG.fighterUpkeep * 60} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
@@ -26,7 +26,7 @@ export const de: Strings = {
     },
     burrow: {
       name: 'Bau',
-      text: 'Bietet 5 weiteren Kreaturen Platz und bringt stetig etwas Gold ein. Kämpfer in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.',
+      text: `Bietet 5 weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kämpfer in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten.`,
       upgrades: ['Tiefer Bau'],
     },
     relay: {
@@ -457,6 +457,8 @@ export const de: Strings = {
     basicResource: 'Grundrohstoff: geht nie aus.',
     rareResource: (era) => `Seltener Rohstoff: gebraucht ab dem ${era}.`,
     stoneStored: (stored, cap, perPit) => `Gelagert: <b>${stored} / ${cap}</b>. Jede Vorratsgrube fasst ${perPit} mehr; Stein darüber hinaus geht verloren.`,
+    burrowIncome: (powered, perMinute, unpowered) =>
+      `Baue: <b>${powered}</b> mit Kraft → <b>+${perMinute}</b> Gold/Min${unpowered > 0 ? ` (${unpowered} ohne Kraft bringen nichts)` : ''}.`,
     incomeNote: (fungus) => `Zahl nach der Menge: Einkommen pro Minute${fungus ? ', dann was deine Kämpfer pro Minute essen' : ''}.`,
     manaTitle: 'Mana',
     manaText: (regen, core) => `Der ${core} erzeugt ${regen} Mana pro Sekunde, mehr, je weiter er wächst. Gib es für Zauber aus (Tasten 4, 5, 6).`,

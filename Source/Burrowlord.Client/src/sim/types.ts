@@ -188,6 +188,8 @@ export interface Building {
   ruined?: boolean;
   /** A trap that went off: heroes know where it is and fight it. */
   revealed?: boolean;
+  /** Seconds a Burrow has been powered since its last gold payout. */
+  payTimer?: number;
   dead: boolean;
 }
 
