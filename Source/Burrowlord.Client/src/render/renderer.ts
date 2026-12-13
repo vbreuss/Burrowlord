@@ -102,6 +102,10 @@ const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
 const BURN_HEX = 0xff6a18;
 const BURN_MATERIAL = new THREE.MeshBasicMaterial({ color: BURN_HEX, transparent: true, opacity: 0.55, depthWrite: false });
 const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0 };
+const WET_HEX = 0x2f7fd8;
+const WET_DROP = { count: 2, speed: 0.4, up: 0.3, size: 0.05, life: 0.4, gravity: 9 };
+const STUN_GEOMETRY = new THREE.TorusGeometry(0.2, 0.035, 6, 16).rotateX(-Math.PI / 2);
+const STUN_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false });
 const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
@@ -170,6 +174,7 @@ interface UnitView {
   marks: THREE.Group;
   chill: THREE.Mesh;
   burn: THREE.Mesh;
+  daze: THREE.Mesh;
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   lastX: number;
@@ -1309,6 +1314,9 @@ export class GameRenderer {
       view.burn.visible = burning;
       view.burn.position.y = 0.038 - view.group.position.y;
       if (burning && view.group.visible && Math.random() < dt * 12) this.effects.burst(u.x, view.model.height * 0.6, u.y, BURN_HEX, FLAME);
+      if (hasStatus(u, 'wet') && view.group.visible && Math.random() < dt * 8) this.effects.burst(u.x, view.model.height * 0.5, u.y, WET_HEX, WET_DROP);
+      view.daze.visible = hasStatus(u, 'stun');
+      view.daze.rotation.y = this.elapsed * 8;
       view.crowd.visible = isCrowded(this.game, u);
       view.crowd.position.y = 0.045 - view.group.position.y;
       const jamTile = u.jam?.tile ?? -1;
@@ -1405,6 +1413,9 @@ export class GameRenderer {
     const burn = new THREE.Mesh(SLOW_GEOMETRY, BURN_MATERIAL);
     burn.visible = false;
     burn.raycast = () => {};
+    const daze = new THREE.Mesh(STUN_GEOMETRY, STUN_MATERIAL);
+    daze.visible = false;
+    daze.raycast = () => {};
     const crowd = new THREE.Mesh(CROWD_GEOMETRY, CROWD_MATERIAL);
     crowd.visible = false;
     crowd.raycast = () => {};
@@ -1414,6 +1425,7 @@ export class GameRenderer {
     hush.scale.setScalar(0.3);
     hush.raycast = () => {};
     group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, crowd, hush);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, daze, crowd, hush);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1421,6 +1433,7 @@ export class GameRenderer {
       group.add(crown);
     }
     hush.position.y = model.height * body.scale.y + 0.5;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    daze.position.y = model.height * body.scale.y + 0.15;
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }

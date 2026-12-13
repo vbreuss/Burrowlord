@@ -123,6 +123,8 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   /** Strength is the damage multiplier, so a burn fed by tar keeps burning hotter when it is refreshed. */
   fire: { stacking: 'strongest' },
   tarred: { stacking: 'refresh' },
+  stun: { stacking: 'strongest', immunity: 2 },
+  wet: { stacking: 'refresh' },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -146,6 +148,13 @@ export interface TowerAttack {
   slow?: number;
   /** Speed multiplier while slowed; only the strongest active slow counts. */
   slowMul?: number;
+  /** Seconds the hit heroes stay held in place, at most once every `rootEvery` seconds. */
+  root?: number;
+  rootEvery?: number;
+  /** Lightning: every hit stuns for this many seconds, longer and with extra jumps on Wet heroes. */
+  stun?: number;
+  /** Seconds the hit heroes stay Wet. */
+  wet?: number;
   /** Hits every hero in range at once instead of shooting. */
   aura?: boolean;
   /** Heroes in range cannot heal. */
@@ -250,7 +259,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, slow: 2.5, slowMul: 0.35 } },
-      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3 } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 } },
     ],
   },
   mortar: {
@@ -291,12 +300,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 2,
     near: Tile.Water,
-    attack: { damage: 10, range: 8, cooldown: 3, splash: 3, slow: 3, slowMul: 0.6 },
+    attack: { damage: 10, range: 9, cooldown: 3, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, slow: 6, splash: 5, slowMul: 0.4 } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 6 } },
     ],
   },
   magma: {
@@ -344,7 +353,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 4.5 } },
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 } },
     ],
   },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
@@ -478,6 +487,10 @@ export const CONFIG = {
   upgradeHpMul: 1.5,
   /** How far a chained bolt can leap from one hero to the next. */
   chainJump: 5,
+  /** Lightning stuns a Wet hero this many times as long. */
+  wetStunMul: 2,
+  /** Lightning jumps on this many more times from a Wet hero. */
+  wetExtraJumps: 2,
 
   heartPowerRadius: 15,
   heartPowerPerEra: 4,

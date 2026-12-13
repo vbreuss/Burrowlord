@@ -1239,11 +1239,13 @@ export class Game {
       }
       if (u.shieldTimer) u.shieldTimer = Math.max(0, u.shieldTimer - dt);
       if (u.smokeTimer) u.smokeTimer = Math.max(0, u.smokeTimer - dt);
-      if (u.champion) this.championAbility(u, dt);
+      const stunned = hasStatus(u, 'stun');
+      if (u.champion && !stunned) this.championAbility(u, dt);
       if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
         if (u.dead) continue;
       }
+      if (stunned) continue;
       if (u.kind === 'digling') updateDigling(this, u, dt);
       else updateFighter(this, u, dt);
     }
