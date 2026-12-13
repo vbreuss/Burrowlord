@@ -936,7 +936,7 @@ export class Hud {
       <div class="hd">
         <span class="round small" data-tip="c:about">${BUILDING_ICON[b.kind]}</span>
         <span class="name" data-tip="c:about"><span data-c="name"></span>${own(b) ? '' : ` <span class="dim">· ${tx.heroes}</span>`}</span>
-        ${own(b) && levels(this.game, b).max > 1 ? `<span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join('')}</span><button class="round tiny on" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"><span data-c="levelUpIcon"></span>${SWEEP}</button>` : ''}
+        ${own(b) && levels(this.game, b).max > 1 ? `<span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join('')}</span><button class="round tiny on" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"><span data-c="levelUpIcon"></span><svg class="arc soul progress" viewBox="0 0 42 42"><circle class="track" cx="21" cy="21" r="19"/><circle cx="21" cy="21" r="19" pathLength="100" transform="rotate(-90 21 21)"/></svg></button>` : ''}
         <button class="round tiny close" data-close="1" title="${tx.close}">×</button>
       </div>
       <div class="groove hp" data-c="hpBar"><i data-c="hp"></i><span class="lbl" data-c="status"></span></div>
@@ -1085,7 +1085,7 @@ export class Hud {
       levelUpSlot.style.display = b.levelUp ? '' : 'none';
       if (b.levelUp) {
         setHtml(part('levelUpIcon')!, iconOf(b.levelUp));
-        sweep(levelUpSlot, b.levelUp);
+        setAttr(levelUpSlot.querySelector('.progress circle:last-child')!, 'stroke-dasharray', `${(100 * (1 - b.levelUp.remaining / itemTime(b.levelUp))).toFixed(1)} 100`);
       }
     }
 
