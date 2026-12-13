@@ -73,8 +73,8 @@ describe('training units', () => {
 describe('fungus farms', () => {
   it('idle diglings tend farms and haul the fungus home', () => {
     const game = makeGame(BASE, { diglings: 1, resources: { fungus: 0 } });
-    expect(runUntil(game, () => game.resources.fungus > 0, 40)).not.toBeNull();
-    expect(game.resources.fungus).toBe(CONFIG.farmYield);
+    expect(runUntil(game, () => game.resources.fungus > 0, 60)).not.toBeNull();
+    expect(game.resources.fungus, 'a digling tends the farm until its pack is full').toBe(game.carryCap('fungus'));
   });
 
   it('farms get a tender even while there is digging to do, but never more than half the diglings', () => {

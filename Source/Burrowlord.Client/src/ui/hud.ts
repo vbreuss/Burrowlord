@@ -1133,9 +1133,9 @@ export class Hud {
       const def = BUILDINGS[kind];
       const locked = !!buildLock(game, kind);
       const why = def.era > era ? t().eras[def.era] : def.requires ? t().techs[def.requires].name : '';
-      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">${icon('lock')} ${why}</span>` : formatCost(def.cost, game.resources));
+      setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">${icon('lock')} ${why}</span>` : formatCost(game.buildingCost(kind), game.resources));
       card.classList.toggle('locked', locked);
-      card.classList.toggle('poor', !locked && !game.canAfford(def.cost));
+      card.classList.toggle('poor', !locked && !game.canAfford(game.buildingCost(kind)));
     }
 
     this.updateCard(game);
@@ -1588,7 +1588,7 @@ export class Hud {
     const [kind, id] = (this.tip ?? '').split(':');
     const moving = this.input.moving ?? (kind === 'move' ? this.input.selectedBuilding : null);
     if (moving) return this.game.moveCost(moving);
-    if (kind === 'b') return BUILDINGS[id as BuildingKind].cost;
+    if (kind === 'b') return this.game.buildingCost(id as BuildingKind);
     if (kind === 'u') return this.game.unitCost(id as UnitKind);
     if (kind === 't') return TECHS[id as TechId].cost;
     if (kind === 'up') return this.selectedUpgrade()?.cost ?? null;
@@ -1738,7 +1738,7 @@ export class Hud {
       const attack = def.attack
         ? `<br><span class="dim">${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}<br>${counterParts(def.attack).join(' · ')}</span>${names.branches ? `<br><span class="dim">${tx.specialisesInto(names.branches.map((br) => br.name))}</span>` : ''}${names.trait ? `<br><span class="dim">${names.trait.name}: ${names.trait.text} · ${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>` : ''}${names.awakening ? `<br><span class="dim">${names.awakening.name}: ${names.awakening.text} · ${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>` : ''}`
         : '';
-      return `<b>${names.name}</b><br>${names.text}${attack}<div class="cost">${formatCost(def.cost, have)} · ${icon('time')} ${def.buildTime}s${power}</div>${lock ? warn(lock) : ''}`;
+      return `<b>${names.name}</b><br>${names.text}${attack}<div class="cost">${formatCost(game.buildingCost(id as BuildingKind), have)} · ${icon('time')} ${def.buildTime}s${power}</div>${lock ? warn(lock) : ''}`;
     }
     if (kind === 'br') {
       const b = this.input.selectedBuilding;
