@@ -398,6 +398,7 @@ export class GameRenderer {
     this.renderer.toneMappingExposure = 1.25;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.info.autoReset = false;
     container.appendChild(this.renderer.domElement);
     this.vignette.className = 'core-vignette';
     container.appendChild(this.vignette);
@@ -448,6 +449,11 @@ export class GameRenderer {
 
     window.addEventListener('resize', () => this.resize());
     this.resize();
+  }
+
+  /** Counted over every pass of the last frame (shadows, scene, bloom), not only the last pass. */
+  get info(): THREE.WebGLInfo {
+    return this.renderer.info;
   }
 
   get canvas(): HTMLCanvasElement {
@@ -651,6 +657,7 @@ export class GameRenderer {
     this.fog.near = offset.length();
     this.fog.far = this.fog.near + 24;
     this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
+    this.renderer.info.reset();
     this.composer.render(dt);
   }
 
