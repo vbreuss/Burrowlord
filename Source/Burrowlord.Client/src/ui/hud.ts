@@ -470,6 +470,7 @@ export class Hud {
       <div class="hp"><span data-c="hp"></span><b data-c="status"></b></div>
       ${own(b) && levels(this.game, b).max > 1 ? `<div class="lvl"><span class="pips" data-c="pips" data-tip="c:level"></span><span data-c="upgrade">${upgrades.map(levelUp).join('')}</span><span data-c="branch">${branches.map(levelUp).join(' ')}</span><button class="round small" data-c="levelUp" data-cancel-level="1" title="${tx.clickToCancel}"></button></div>` : ''}
       ${def.attack ? '<div class="chips" data-c="tower"></div>' : ''}
+      ${this.game.hasTargetMode(b) ? '<div class="row"><button class="btn" data-c="target" data-target="1" data-tip="c:target"></button></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.garrison ? `<div class="q">${tx.garrison} <span class="dim" data-c="room"></span></div><div class="row" data-c="garrison"></div>` : ''}
@@ -514,6 +515,8 @@ export class Hud {
         [chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${game.towerRange(b)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits, empty].join(''),
       );
     }
+    const target = part('target');
+    if (target) setHtml(target, `${tx.target(tx.targetModes[b.target].name)} <kbd>B</kbd>`);
     const ruinLine = part('ruin');
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
@@ -607,8 +610,9 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
+    else if (target) this.game.cycleTargetMode(b.id);
     else if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (move) this.input.startMoving(b);
     else if (cancel) this.game.cancelQueued(b.id, Number(cancel));
@@ -730,6 +734,7 @@ export class Hud {
         domain: `<b>${ch.domainTitle}</b><br>${ch.domainText(game.supplyRadius(b), lines.length, cut)}`,
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
+        target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
       };
       return texts[id] ?? null;
     }

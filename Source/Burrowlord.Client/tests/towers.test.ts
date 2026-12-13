@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS, type TowerAttack } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { Tile, type Building, type BuildingKind, type UnitKind } from '../src/sim/types';
+import { Tile, type Building, type BuildingKind, type TargetMode, type UnitKind } from '../src/sim/types';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, run, runUntil } from './helpers';
 
@@ -277,6 +277,80 @@ describe('rebuilding ruins', () => {
     expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
     expect(g.resources.stone).toBe(1000);
     expect(g.resources.gold).toBe(1000);
+  });
+});
+
+describe('targeting modes', () => {
+  function duel(mode: TargetMode) {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 12, 6, true);
+    tower.target = mode;
+    const near = g.spawnUnit('squire', g.grid.idx(15, 6));
+    const far = g.spawnUnit('squire', g.grid.idx(19, 6));
+    return { g, tower, near, far };
+  }
+
+  it('shoots the closer hero when set to nearest', () => {
+    const { g, tower, near, far } = duel('nearest');
+    far.hp = 10;
+    fire(g, tower);
+    expect(near.hp).toBeLessThan(near.maxHp);
+    expect(far.hp).toBe(10);
+  });
+
+  it('shoots the hero with more hp when set to strongest', () => {
+    const { g, tower, near, far } = duel('strongest');
+    near.hp = 50;
+    fire(g, tower);
+    expect(far.hp).toBeLessThan(far.maxHp);
+    expect(near.hp).toBe(50);
+  });
+
+  it('shoots the hero with less hp when set to weakest', () => {
+    const { g, tower, near, far } = duel('weakest');
+    far.hp = 50;
+    fire(g, tower);
+    expect(far.hp).toBeLessThan(50);
+    expect(near.hp).toBe(near.maxHp);
+  });
+
+  it('shoots a shard carrier over a closer hero when set to first', () => {
+    const { g, tower, near, far } = duel('first');
+    far.shard = 20;
+    far.escaping = true;
+    fire(g, tower);
+    expect(far.hp).toBeLessThan(far.maxHp);
+    expect(near.hp).toBe(near.maxHp);
+  });
+
+  it('cycles through every mode and keeps it when the tower is moved', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 12, 6, true);
+    expect(tower.target).toBe('nearest');
+    const seen = [1, 2, 3, 4].map(() => (g.cycleTargetMode(tower.id), tower.target));
+    expect(seen).toEqual(['first', 'strongest', 'weakest', 'nearest']);
+    g.cycleTargetMode(tower.id);
+    g.cycleTargetMode(tower.id);
+    expect(g.moveBuilding(tower.id, 16, 6)).toBe(true);
+    expect(tower.target, 'moving rebuilds the tower but it keeps its orders').toBe('strongest');
+  });
+
+  it('gives aura towers no mode, since they touch every hero in range', () => {
+    const g = game();
+    const totem = g.addBuilding('totem', 12, 6, true);
+    expect(g.cycleTargetMode(totem.id)).toBe(false);
+    expect(totem.target).toBe('nearest');
+    totem.target = 'weakest';
+    const heroes = [14, 16].map((x) => g.spawnUnit('squire', g.grid.idx(x, 6)));
+    heroes[0].hp = 50;
+    fire(g, totem);
+    expect(heroes.every((u) => u.slowTimer > 0)).toBe(true);
+  });
+
+  it('gives traps no mode', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    expect(g.cycleTargetMode(trap.id)).toBe(false);
   });
 });
 

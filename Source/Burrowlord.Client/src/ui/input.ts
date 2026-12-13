@@ -353,6 +353,10 @@ export class Input {
       else if (game.demolish(building.id)) this.selectedBuildingId = -1;
       return;
     }
+    if (e.code === 'KeyB' && building) {
+      game.cycleTargetMode(building.id);
+      return;
+    }
     const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     if (slot >= 0 && this.trayOpen) {
       const item = TRAY_SECTIONS[this.tray].items[slot];
