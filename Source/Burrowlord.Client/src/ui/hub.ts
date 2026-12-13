@@ -28,16 +28,35 @@ export type HubKnobTips = Record<'side' | 'menu' | (typeof TABS)[number], string
 /** Spreads n buttons evenly between two x positions, or centres a single one. */
 const spread = (n: number, i: number, x0: number, x1: number) => (n === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (n - 1));
 
+/** Four gems only fit between the knobs a little smaller and spread wider. */
+const gemRadius = (n: number) => (n > 3 ? 16 : GEM_R);
+
 export function gemCentre(i: number, n: number): { x: number; y: number } {
-  return { x: spread(n, i, BOT.x + 40, BOT.x + BOT.w - 40), y: BOT.y + 44 };
+  const inset = n > 3 ? 31 : 40;
+  return { x: spread(n, i, BOT.x + inset, BOT.x + BOT.w - inset), y: BOT.y + 44 };
 }
 
-/** The dark wedge over a spell gem for the share of its cooldown still left. */
-export function sweepPath(x: number, y: number, left: number): string {
+/** The dark wedge over a spell gem, one of n, for the share of its cooldown still left. */
+export function sweepPath(x: number, y: number, left: number, n = 1): string {
   if (left <= 0) return '';
+  const r = gemRadius(n);
   const f = Math.min(left, 0.9999);
   const a = f * Math.PI * 2;
-  return `M${x} ${y}L${x} ${y - GEM_R}A${GEM_R} ${GEM_R} 0 ${f > 0.5 ? 1 : 0} 1 ${(x + GEM_R * Math.sin(a)).toFixed(2)} ${(y - GEM_R * Math.cos(a)).toFixed(2)}Z`;
+  return `M${x} ${y}L${x} ${y - r}A${r} ${r} 0 ${f > 0.5 ? 1 : 0} 1 ${(x + r * Math.sin(a)).toFixed(2)} ${(y - r * Math.cos(a)).toFixed(2)}Z`;
+}
+
+/** The spell slots' gems, `data-spell` holding the slot; an empty slot (no icon) is drawn as a bare socket. */
+export function gemsMarkup(spells: HubSlot[], levels: number): string {
+  const r = gemRadius(spells.length);
+  return spells
+    .map((s, i) => {
+      const { x, y } = gemCentre(i, spells.length);
+      const key = `<text class="hk" x="${x + r * 0.8}" y="${y - r * 0.7}">${s.key}</text>`;
+      if (!s.icon) return `<g class="well gem empty" ${s.attr} data-tip="${s.tip}">${well(x, y, r)}<circle class="socket" cx="${x}" cy="${y}" r="${r - 6}"/>${key}</g>`;
+      const pips = Array.from({ length: levels }, (_, p) => `<circle class="pip" cx="${x + (p - (levels - 1) / 2) * 7}" cy="${y + r + 8}" r="2"/>`).join('');
+      return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, r, true)}${place(s.icon, x, y, r + 2)}<path class="cd"/><path class="hold"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}${key}</g>`;
+    })
+    .join('');
 }
 
 /** Puts an icon of the game's family at a point; the HUD's own `.i` sizing would otherwise override the size. */
@@ -85,7 +104,7 @@ function boss(x: number, y: number, r: number): string {
 }
 
 /** The buttons, gems, mana groove and knobs, drawn above the minimap since the knobs reach over its edge. */
-function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobTips): string {
+function top(crest: HubSlot[], knob: HubKnobTips): string {
   const tabY = (i: number) => L.cy - L.r - 3.5 - (TAB_R + 10) * (2 * i + 1);
   const stalkTop = tabY(TABS.length - 1);
   const bar = (w: number, attrs: string) => `<rect x="${L.cx - w / 2}" y="${stalkTop}" width="${w}" height="${L.cy - stalkTop}" rx="${w / 2}" ${attrs}/>`;
@@ -101,19 +120,12 @@ function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobT
       return `<g class="well" ${s.attr} data-tip="${s.tip}">${well(x, y, 15)}${place(s.icon, x, y, 17)}<text class="hk" x="${x + 11}" y="${y + 17}">${s.key}</text></g>`;
     })
     .join('');
-  const gems = spells
-    .map((s, i) => {
-      const { x, y } = gemCentre(i, spells.length);
-      const pips = Array.from({ length: levels }, (_, p) => `<circle class="pip" cx="${x + (p - (levels - 1) / 2) * 7}" cy="${y + 27}" r="2"/>`).join('');
-      return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, GEM_R, true)}${place(s.icon, x, y, 21)}<path class="cd"/><path class="hold"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}<text class="hk" x="${x + 15}" y="${y - 13}">${s.key}</text></g>`;
-    })
-    .join('');
   const arc = `M${BOT.x + 22} ${M.y + M.h + 7}Q${BOT.x + BOT.w / 2} ${M.y + M.h + 17} ${BOT.x + BOT.w - 22} ${M.y + M.h + 7}`;
   return `<svg class="hub-top" viewBox="0 0 ${HUB_SIZE.w} ${HUB_SIZE.h}">
     <rect class="map-edge" x="${M.x}" y="${M.y}" width="${M.w}" height="${M.h}" rx="10"/>
     <g class="mana" data-tip="spell:mana"><path class="groove" d="${arc}"/><path class="fill" data-el="manaFill" d="${arc}" pathLength="100" stroke-dasharray="0 100"/><path class="hit" d="${arc}"/></g>
     ${crestMarkup}
-    ${gems}
+    <g data-el="gems"></g>
     <g class="side-tabs" data-el="sideTabs">${stalk}${tabs}</g>
     <g class="well knob" data-el="sideKnob" data-knob="side" data-tip="${knob.side}">${well(L.cx, L.cy, 17)}${place(icon('journal'), L.cx, L.cy, 19)}
       <circle class="pulse" cx="${L.cx}" cy="${L.cy}" r="21"><animate attributeName="r" values="19;24;19" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;.1;.8" dur="1.8s" repeatCount="indefinite"/></circle>
@@ -122,7 +134,7 @@ function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobT
   </svg>`;
 }
 
-/** The whole hub frame; the minimap canvas goes into the `#mapwell` hole between the two layers. */
-export function hubMarkup(crest: HubSlot[], spells: HubSlot[], levels: number, knob: HubKnobTips): string {
-  return `${base()}<div id="mapwell" data-el="mapframe" style="left:${M.x}px;top:${M.y}px;width:${M.w}px;height:${M.h}px"></div>${top(crest, spells, levels, knob)}`;
+/** The whole hub frame; the minimap canvas goes into the `#mapwell` hole between the two layers, the spell gems into `gems` (see `gemsMarkup`). */
+export function hubMarkup(crest: HubSlot[], knob: HubKnobTips): string {
+  return `${base()}<div id="mapwell" data-el="mapframe" style="left:${M.x}px;top:${M.y}px;width:${M.w}px;height:${M.h}px"></div>${top(crest, knob)}`;
 }

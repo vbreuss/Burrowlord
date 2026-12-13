@@ -102,6 +102,8 @@ export interface ChampionDef {
 
 /** A Keeper spell, per level (empowered with souls): mana cost, cooldown in seconds and strength. */
 export interface SpellDef {
+  /** The Core's era from which the keeper knows the spell. */
+  era: number;
   mana: number[];
   cooldown: number[];
   /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare. */
@@ -111,9 +113,9 @@ export interface SpellDef {
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
-  bolt: { mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
-  cavein: { mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4] },
-  snare: { mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
+  bolt: { era: 1, mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
+  cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4] },
+  snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
 };
 
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
@@ -979,13 +981,19 @@ export const CONFIG = {
   repathInterval: 0.5,
   shotLifetime: 0.35,
 
+  /** The mana cap, plus this much more for every era past the first. */
   manaMax: 100,
+  manaMaxPerEra: 25,
   manaStart: 50,
   /** Mana the Ember Core makes per second, plus this much more for every era past the first. */
   manaRegen: 1,
   manaRegenPerEra: 0.25,
   /** Souls to empower a spell to level 2, then level 3. */
   spellEmpowerCost: [30, 60],
+  /** Spell slots by the Core's era, first era first. */
+  spellSlots: [2, 2, 3, 4],
+  /** The spells in the slots when a run starts. */
+  spellStart: ['bolt', 'snare'] as SpellKind[],
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
   thievesFrom: 6,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,

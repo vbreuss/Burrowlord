@@ -19,6 +19,12 @@ export function spellText(kind: SpellKind, level: number): string {
 /** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */
 export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N'];
 
+/** Key codes of the spell slots: Q for the fourth, since 7 to 0 recall control groups. */
+export const SPELL_KEYS = ['Digit4', 'Digit5', 'Digit6', 'KeyQ'];
+
+/** The key printed for a spell slot. */
+export const spellKey = (slot: number): string => SPELL_KEYS[slot].slice(-1);
+
 /** B for barricade: W is taken by the camera, M by music. */
 export const WALL_HOTKEY = 'B';
 

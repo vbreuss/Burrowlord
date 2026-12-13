@@ -2078,6 +2078,100 @@ button {
   border-radius: 9px 9px 0 9px;
 }
 
+/* The spell picker opens leftwards from the gems, like the side panel's drawer. */
+#grimoire {
+  position: absolute;
+  display: none;
+  right: 236px;
+  bottom: 20px;
+  width: 280px;
+  padding: 12px 14px;
+  font-size: 12.5px;
+  pointer-events: auto;
+  border-color: var(--soul-ring);
+  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  animation: side-out 160ms ease-out;
+}
+
+#grimoire h4 {
+  margin: 0 0 8px;
+  font-size: 11px;
+  font-weight: normal;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #a8b8a0;
+}
+
+#grimoire .pick {
+  display: grid;
+  grid-template-columns: 26px 1fr auto;
+  gap: 0 8px;
+  align-items: center;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: radial-gradient(circle at 20% 30%, var(--bone-well1), var(--bone-well2) 80%);
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--stone-border);
+  cursor: pointer;
+}
+
+#grimoire .pick:hover {
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+}
+
+#grimoire .pick.on {
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1.5px var(--soul);
+}
+
+#grimoire .pick[aria-disabled] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+#grimoire .pick > svg {
+  grid-row: span 3;
+  font-size: 22px;
+}
+
+#grimoire .pick > .dim,
+#grimoire .pick > small {
+  grid-column: 2 / 4;
+}
+
+#grimoire .pick > b {
+  grid-column: 2;
+}
+
+#grimoire .pick > kbd,
+#grimoire .pick > .lock {
+  grid-column: 3;
+  grid-row: 1;
+}
+
+#grimoire .lock {
+  font-size: 10.5px;
+  color: #ff9a6a;
+}
+
+#grimoire small {
+  font-size: 11px;
+  line-height: 1.35;
+  opacity: 0.85;
+}
+
+.gem.empty .socket {
+  fill: none;
+  stroke: var(--soul);
+  stroke-width: 1.2;
+  stroke-dasharray: 3 3;
+  opacity: 0.6;
+}
+
 @keyframes tray-out {
   from {
     transform: translateY(60px);
