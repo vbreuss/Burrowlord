@@ -61,6 +61,32 @@ export interface GameOptions {
   objectives?: boolean;
 }
 
+/** `units` split by side, and the units that carry an aura, in `units` order; rebuilt whenever `units` changes. */
+interface Sides {
+  units: Unit[];
+  length: number;
+  version: number;
+  keeper: Unit[];
+  hero: Unit[];
+  auras: Unit[];
+}
+
+interface RememberedAttack {
+  level: number;
+  branch: number;
+  relic: RelicKind | undefined;
+  rank: number;
+  x: number;
+  y: number;
+  grid: number;
+  techs: number;
+  attack: TowerAttack | null;
+}
+
+/** Caches kept outside the game, so saving skips them and a restored game simply starts them afresh. */
+const sideLists = new WeakMap<Game, Sides>();
+const attacks = new WeakMap<Building, RememberedAttack>();
+
 interface Point {
   x: number;
   y: number;
@@ -176,6 +202,8 @@ export class Game {
   private routeVersion = -1;
   private chokeRoute: number[] | null = null;
   private chokes = new Set<number>();
+  /** Bumped by every change to `units` here, so the side lists notice a removal and an addition that leave the count unchanged. */
+  private unitsVersion = 0;
 
   constructor(map: MapData, options: GameOptions = {}) {
     this.grid = map.grid;
@@ -325,10 +353,24 @@ export class Game {
     return [...(BUILDINGS[b.kind].trains ?? []), ...this.reachedUpgrades(b).flatMap((u) => u.trains ?? [])];
   }
 
+  /** The living and dead units of one side, in `units` order, without scanning every unit: heroes ask for their enemies every step. */
+  side(faction: Faction): readonly Unit[] {
+    return this.sideLists()[faction];
+  }
+
+  private sideLists(): Sides {
+    const s = sideLists.get(this);
+    if (s && s.units === this.units && s.length === this.units.length && s.version === this.unitsVersion) return s;
+    const units = this.units;
+    const fresh = { units, length: units.length, version: this.unitsVersion, keeper: units.filter((u) => u.faction === 'keeper'), hero: units.filter((u) => u.faction === 'hero'), auras: units.filter((u) => !!UNIT_STATS[u.kind].aura) };
+    sideLists.set(this, fresh);
+    return fresh;
+  }
+
   /** Everything of the other side that can be fought; a trap only once it has given itself away. */
   hostiles(faction: Faction): Entity[] {
     return [
-      ...this.units.filter((u) => !u.dead && u.faction !== faction),
+      ...this.side(faction === 'hero' ? 'keeper' : 'hero').filter((u) => !u.dead),
       ...this.buildings.filter((b) => !b.dead && b.faction !== faction && (!BUILDINGS[b.kind].trap || b.revealed)),
     ];
   }
@@ -372,8 +414,21 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait and a socketed relic come on top. */
+  /**
+   * The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait and a socketed relic come on top.
+   * Shared between calls: never mutate it. Remembered per tower, because heroes ask for it of every tower every step; techs are only ever
+   * added, so their count stands for which ones are researched (and the era), and the grid version covers the terrain the tower borders.
+   */
   towerAttack(b: Building): TowerAttack | null {
+    const seen = attacks.get(b);
+    const rank = this.towerRank(b);
+    if (seen && seen.level === b.level && seen.branch === b.branch && seen.relic === b.relic && seen.rank === rank && seen.x === b.x && seen.y === b.y && seen.grid === this.grid.version && seen.techs === this.techs.size) return seen.attack;
+    const attack = this.workOutAttack(b);
+    attacks.set(b, { level: b.level, branch: b.branch, relic: b.relic, rank, x: b.x, y: b.y, grid: this.grid.version, techs: this.techs.size, attack });
+    return attack;
+  }
+
+  private workOutAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
@@ -575,6 +630,7 @@ export class Game {
     u.sortie = b.id;
     u.thinkTimer = 0;
     this.units.push(u);
+    this.unitsVersion++;
     this.refreshMaxHp(b);
   }
 
@@ -874,7 +930,7 @@ export class Game {
   aura(u: Unit, stat: 'guard' | 'speed' | 'armor'): number {
     if (u.faction !== 'hero') return 0;
     let best = 0;
-    for (const o of this.units) {
+    for (const o of this.sideLists().auras) {
       const a = UNIT_STATS[o.kind].aura;
       if (a?.[stat] && !o.dead && o.faction === u.faction && Math.hypot(o.x - u.x, o.y - u.y) <= a.radius) best = Math.max(best, a[stat]);
     }
@@ -1247,6 +1303,7 @@ export class Game {
   enterTower(u: Unit, b: Building): boolean {
     if (b.dead || !this.isPowered(b) || b.garrison.length >= this.crewSlots(b)) return false;
     this.units.splice(this.units.indexOf(u), 1);
+    this.unitsVersion++;
     u.path = [];
     u.activity = 'idle';
     u.target = -1;
@@ -1504,6 +1561,7 @@ export class Game {
     const u = this.units[k];
     if (!u || u.dead || u.faction !== 'keeper' || u.raised || this.hand.length >= CONFIG.handCapacity) return false;
     this.units.splice(k, 1);
+    this.unitsVersion++;
     u.path = [];
     u.activity = 'idle';
     u.target = -1;
@@ -1519,6 +1577,7 @@ export class Game {
     u.x = this.grid.x(tile);
     u.y = this.grid.y(tile);
     this.units.push(u);
+    this.unitsVersion++;
     this.effect({ type: 'drop', x: u.x, y: u.y });
     return true;
   }
@@ -1577,6 +1636,7 @@ export class Game {
     }
     this.updateShards(dt);
     for (let k = this.units.length - 1; k >= 0; k--) if (this.units[k].dead) this.units.splice(k, 1);
+    this.unitsVersion++;
     while (this.shots.length > 0 && this.time - this.shots[0].time > CONFIG.shotLifetime) this.shots.shift();
 
     if (this.heart.dead) {
@@ -1707,6 +1767,7 @@ export class Game {
       dead: false,
     });
     this.units.push(u);
+    this.unitsVersion++;
     return u;
   }
 
@@ -2214,6 +2275,7 @@ export class Game {
       u.activity = 'idle';
       u.thinkTimer = 0;
       this.units.push(u);
+      this.unitsVersion++;
     });
     b.garrison = [];
     this.refreshMaxHp(b);
