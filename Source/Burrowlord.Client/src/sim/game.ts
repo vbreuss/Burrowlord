@@ -39,7 +39,7 @@ import {
   type UnitKind,
 } from './types';
 
-export type Status = 'playing' | 'won' | 'lost';
+export type Status = 'playing' | 'lost';
 
 /** critical alerts must never be crowded out; routine ones are too frequent to show as toasts at all. */
 export type MessageLevel = 'critical' | 'info' | 'routine';
@@ -180,8 +180,6 @@ export class Game {
   /** The latest action refused for lack of resources, so the resource bar can flash what was missing. */
   shortage: { time: number; cost: Cost } | null = null;
   status: Status = 'playing';
-  /** Set when the player keeps going after the last regular wave: waves never stop and the game only ends in defeat. */
-  endless = false;
   /** Set when the player quits: the run ends with the score reached so far. */
   abandoned = false;
   private nextId = 1;
@@ -1741,9 +1739,6 @@ export class Game {
     if (this.heart.dead) {
       this.status = 'lost';
       this.log(t().log.coreDestroyed(this.coreName()), 'critical', this.center(this.heart));
-    } else if (!this.endless && this.waves?.survived(this)) {
-      this.status = 'won';
-      this.log(t().log.won);
     }
   }
 
@@ -1824,15 +1819,6 @@ export class Game {
     this.status = 'lost';
     this.abandoned = true;
     this.log(t().log.abandoned);
-  }
-
-  /** After victory, carries on with an endless stream of ever harder waves. */
-  continueEndless(): void {
-    if (this.status !== 'won') return;
-    this.status = 'playing';
-    this.endless = true;
-    if (this.waves) this.waves.nextAt = Math.max(this.waves.nextAt, this.time + CONFIG.waveBreak);
-    this.log(t().log.endless);
   }
 
   /** 100 per wave beaten plus whatever is left of the Core, so on equal waves the cleaner defence wins. */

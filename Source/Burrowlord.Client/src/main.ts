@@ -162,7 +162,7 @@ function frame(now: number): void {
     hud.effect(e);
   }
   if (game.status !== lastStatus && game.status !== 'playing') {
-    music.sounds()?.sting(game.status === 'won');
+    music.sounds()?.sting();
     clearSave(localStorage);
   }
   if (game.status === 'playing' && ((game.waves?.sent ?? 0) !== lastSave.wave || game.time - lastSave.time >= AUTOSAVE_EVERY)) autosave();

@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG, FINALE_CHAMPIONS, WAVE_MODIFIERS } from './config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from './config';
 import type { Game } from './game';
 import type { ChampionId, UnitKind, WaveModifier } from './types';
 
@@ -13,10 +13,8 @@ export interface Wave {
   groups: WaveGroup[];
   /** Every hero in the wave gets this much more health than normal. */
   hpMul: number;
-  /** The named heroes leading it: one every few waves, all of them in the finale. */
+  /** The named heroes leading it: every few waves, more of them as the waves go on. */
   champions: ChampionId[];
-  /** The last regular wave, fixed rather than rotated. */
-  finale?: boolean;
   modifiers: WaveModifier[];
 }
 
@@ -38,69 +36,76 @@ function hash(n: number): number {
 
 function waveModifiers(n: number): WaveModifier[] {
   if (n < CONFIG.modifiersFrom) return [];
-  const count = Math.min(WAVE_MODIFIERS.length, 1 + Math.floor(Math.max(0, n - CONFIG.waveCount) / CONFIG.endlessModifierEvery));
+  const count = Math.min(WAVE_MODIFIERS.length, 1 + Math.floor((n - CONFIG.modifiersFrom) / CONFIG.modifierEvery));
   const before = count === 1 ? waveModifiers(n - 1) : [];
   const pool = WAVE_MODIFIERS.filter((m) => before.length !== 1 || m !== before[0]);
   return Array.from({ length: count }, (_, k) => pool.splice(hash(n * WAVE_MODIFIERS.length + k) % pool.length, 1)[0]);
 }
 
-/** What each hero costs from a wave's budget, and the wave it first marches in. */
+/** What each hero costs from a wave's budget, and the wave it first marches in: never a champion wave, so a new hero and a champion do not arrive together. */
 export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'squire', cost: 1, from: 1 },
   { kind: 'archer', cost: 1.5, from: 2 },
   { kind: 'scout', cost: 1, from: 3 },
   { kind: 'priest', cost: 2, from: 4 },
-  { kind: 'knight', cost: 3, from: 5 },
-  { kind: 'dwarf', cost: 2, from: 6 },
-  { kind: 'gryphon', cost: 3, from: 7 },
-  { kind: 'shieldbearer', cost: 3, from: 8 },
-  { kind: 'paladin', cost: 4, from: 9 },
-  { kind: 'ram', cost: 6, from: 10 },
-  { kind: 'standardbearer', cost: 2, from: 11 },
-  { kind: 'battlemage', cost: 3, from: 12 },
-  { kind: 'salamander', cost: 3, from: 13 },
-  { kind: 'plaguedoctor', cost: 2, from: 14 },
-  { kind: 'golem', cost: 6, from: 15 },
+  { kind: 'knight', cost: 3, from: 6 },
+  { kind: 'dwarf', cost: 2, from: 7 },
+  { kind: 'gryphon', cost: 3, from: 8 },
+  { kind: 'shieldbearer', cost: 3, from: 9 },
+  { kind: 'paladin', cost: 4, from: 11 },
+  { kind: 'ram', cost: 6, from: 12 },
+  { kind: 'standardbearer', cost: 2, from: 13 },
+  { kind: 'battlemage', cost: 3, from: 14 },
+  { kind: 'salamander', cost: 3, from: 16 },
+  { kind: 'plaguedoctor', cost: 2, from: 17 },
+  { kind: 'golem', cost: 6, from: 18 },
 ];
 
-/**
- * Deterministic, so the preview always shows exactly what will come. Half the budget goes to the wave's theme
- * (a new hero on its debut wave, afterwards a rotation through everything unlocked but the Squire), the rest to archers and squires.
- */
-/** Endless waves grow faster than the regular ones. */
-function growth(n: number, regularRate: number, endlessRate: number): number {
-  return regularRate * (Math.min(n, CONFIG.waveCount) - 1) + endlessRate * Math.max(0, n - CONFIG.waveCount);
-}
-
 export function waveBudget(n: number): number {
-  return CONFIG.waveBudget + growth(n, CONFIG.waveBudgetGrowth, CONFIG.endlessBudgetGrowth);
+  return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
 }
 
+/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`). */
+export function waveTarget(n: number): number {
+  return CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
+}
+
+/**
+ * Deterministic, so the preview always shows exactly what will come. The champions and thieves come first; the wave's theme (a new hero on its debut wave,
+ * afterwards a rotation through everything unlocked but the Squire) takes half the budget, archers a third of what is left of it, though neither more than
+ * that share of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its theme, champions or modifiers.
+ */
 export function waveFor(n: number): Wave {
-  if (n === CONFIG.waveCount) return finale(n);
-  const budget = waveBudget(n);
+  const hpMul = hpMulFor(n);
+  const champions = championsFor(n);
+  const modifiers = waveModifiers(n);
+  const armor = (modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + champions.reduce((s, c) => s + (CHAMPIONS[c].buff.status === 'bulwark' ? CHAMPIONS[c].buff.strength : 0), 0);
+  const absorb = modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0;
+  const strength = (kind: UnitKind, mul = 1) => (UNIT_STATS[kind].hp * hpMul * mul * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + absorb;
+  let rest = waveTarget(n) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
+  const thieves = n >= CONFIG.thievesFrom ? 1 + Math.floor((n - CONFIG.thievesFrom) / 5) : 0;
+  rest -= thieves * strength('thief');
+  const groups = new Map<UnitKind, number>();
+  const add = (kind: UnitKind, count: number) => {
+    if (count <= 0) return;
+    groups.set(kind, (groups.get(kind) ?? 0) + count);
+    rest -= count * strength(kind);
+  };
   const unlocked = ROSTER.filter((r) => r.from <= n);
   const themes = unlocked.length > 1 ? unlocked.slice(1) : unlocked;
   const theme = unlocked.find((r) => r.from === n && n > 1) ?? themes[n % themes.length];
-  const groups = new Map<UnitKind, number>();
-  const add = (kind: UnitKind, count: number) => {
-    if (count > 0) groups.set(kind, (groups.get(kind) ?? 0) + count);
-  };
-  const themed = Math.max(1, Math.floor(budget / 2 / theme.cost));
+  const themed = Math.max(1, Math.min(Math.floor(waveBudget(n) / 2 / theme.cost), Math.floor(rest / 2 / strength(theme.kind))));
   add(theme.kind, themed);
-  let rest = budget - themed * theme.cost;
-  const archers = n >= 2 ? Math.floor(rest / 3 / 1.5) : 0;
-  add('archer', archers);
-  rest -= archers * 1.5;
-  add('squire', Math.floor(rest));
-  if (n >= CONFIG.thievesFrom) add('thief', 1 + Math.floor((n - CONFIG.thievesFrom) / 5));
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMulFor(n), champions: championsFor(n), modifiers: waveModifiers(n) };
+  if (n >= 2) add('archer', Math.min(Math.floor((waveBudget(n) - themed * theme.cost) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
+  add('squire', Math.floor(rest / strength('squire')));
+  add('thief', thieves);
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul, champions, modifiers };
 }
 
-/** How many champions of `CHAMPION_ORDER` a regular or endless wave brings; the finale brings its own. */
+/** How many champions of `CHAMPION_ORDER` wave `n` brings. */
 function championCount(n: number): number {
-  if (n % CONFIG.championEvery !== 0 || n === CONFIG.waveCount) return 0;
-  return n >= CONFIG.championPairsFrom && n < CONFIG.waveCount ? 2 : 1;
+  if (n % CONFIG.championEvery !== 0) return 0;
+  return Math.min(CHAMPION_ORDER.length, 1 + Math.floor(n / CONFIG.championMoreEvery));
 }
 
 /** The next champions in `CHAMPION_ORDER`, going on from where the champion waves before left off. */
@@ -121,21 +126,7 @@ export function heroesSent(waves: number): number {
 }
 
 function hpMulFor(n: number): number {
-  return 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth);
-}
-
-/**
- * The finale champions, escorted by what is left of the budget once each has taken `championBudgetCost`: one of every unlocked hero (toughest first),
- * even if that alone overruns the budget, then an even share of whatever is left for each, the change going to squires.
- */
-function finale(n: number): Wave {
-  const unlocked = ROSTER.filter((r) => r.from <= n).reverse();
-  let rest = waveBudget(n) - FINALE_CHAMPIONS.length * CONFIG.championBudgetCost - unlocked.reduce((s, r) => s + r.cost, 0);
-  const share = Math.max(0, rest) / unlocked.length;
-  const groups = unlocked.map((r) => ({ kind: r.kind, count: 1 + Math.floor(share / r.cost) }));
-  for (const [k, g] of groups.entries()) rest -= (g.count - 1) * unlocked[k].cost;
-  groups.find((g) => g.kind === 'squire')!.count += Math.max(0, Math.floor(rest));
-  return { number: n, groups, hpMul: hpMulFor(n), champions: [...FINALE_CHAMPIONS], finale: true, modifiers: waveModifiers(n) };
+  return CONFIG.waveHpGrowth ** (n - 1);
 }
 
 /**
@@ -169,16 +160,6 @@ export class WaveDirector {
     return this.sent > 0 && this.cleared(g) === this.sent;
   }
 
-  /** True once the final regular wave has been sent and beaten. */
-  survived(g: Game): boolean {
-    return this.cleared(g) >= CONFIG.waveCount;
-  }
-
-  /** Whether another wave is still to come, so it can be called early. */
-  canCall(g: Game): boolean {
-    return this.sent < CONFIG.waveCount || g.endless;
-  }
-
   /** Gold for sending the next wave right now: only heroes of the latest wave already on the map count, so calls cannot stack. */
   callBonus(g: Game): number {
     return g.heroes().filter((h) => h.wave === this.sent).length * CONFIG.callEarlyGoldPerHero;
@@ -186,7 +167,7 @@ export class WaveDirector {
 
   /** Sends the next wave now, on top of whatever still marches. */
   callEarly(g: Game): boolean {
-    if (!this.canCall(g) || g.status !== 'playing') return false;
+    if (g.status !== 'playing') return false;
     const bonus = this.callBonus(g);
     g.earn('gold', bonus);
     g.log(t().log.calledEarly(this.sent + 1, bonus));
@@ -201,7 +182,7 @@ export class WaveDirector {
       this.clearedAt ??= g.time;
       this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
     }
-    if (g.time >= this.nextAt && this.canCall(g)) this.launch(g);
+    if (g.time >= this.nextAt) this.launch(g);
     if (this.queue.length === 0) return;
     this.spawnTimer -= dt;
     if (this.spawnTimer > 0) return;
@@ -226,7 +207,7 @@ export class WaveDirector {
     const names = wave.champions.map((c) => t().champions[c].name);
     const start = g.raidRoute()[0];
     const portal = start === undefined ? undefined : { x: g.grid.x(start), y: g.grid.y(start) };
-    g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names) : t().log.waveMarching(wave.number), names.length ? 'critical' : 'info', portal);
+    g.log(names.length ? t().log.championWave(wave.number, names) : t().log.waveMarching(wave.number), names.length ? 'critical' : 'info', portal);
     if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
   }
 

@@ -1449,10 +1449,6 @@ button {
 
 /* ---- misc ---- */
 
-#overlay .won h2 {
-  text-shadow: 0 0 22px #7af0c066;
-}
-
 #overlay .lost h2 {
   text-shadow: 0 0 22px #ff5a3c55;
 }
@@ -1661,11 +1657,6 @@ button {
   border-radius: 9px;
   border: 1px solid #7af0c014;
   pointer-events: none;
-}
-
-.plaque.won,
-#overlay .card.won {
-  box-shadow: 0 0 0 1px var(--soul), 0 0 0 3px var(--bone-edge), 0 0 26px var(--soul-halo), 0 14px 34px #000e;
 }
 
 .plaque.lost,
