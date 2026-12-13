@@ -93,6 +93,7 @@ const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
 const DAMAGE_COLORS: Record<DamageKind, number> = { physical: 0xffe0a0, magic: 0xd090ff };
 const RESISTED_TEXT = '#a0a8b8';
 const IMMUNE_TEXT = '#f0e6a0';
+const AWAKENING_COLOR = 0xffc850;
 /** Seconds before the same hero shows Immune again, so standing in burning ground does not flood the screen. */
 const IMMUNE_TEXT_EVERY = 1;
 
@@ -1093,6 +1094,10 @@ export class GameRenderer {
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
       }
+      case 'awakening':
+        this.effects.awaken(e.x, e.y, AWAKENING_COLOR);
+        this.effects.floatText(t().buildings[e.tower].awakening?.name ?? '', `#${AWAKENING_COLOR.toString(16)}`, e.x, 2, e.y);
+        return;
       case 'immune': {
         if (this.elapsed - (this.immuneShown.get(e.target) ?? -Infinity) < IMMUNE_TEXT_EVERY) return;
         this.immuneShown.set(e.target, this.elapsed);

@@ -58,6 +58,8 @@ export interface Status {
   source?: number;
   /** Whole seconds the fire has burnt from a tower with Slag, counting towards its next Acid. */
   burnt?: number;
+  /** A Mark from a Hexbind, which no cleanse lifts. */
+  bound?: boolean;
 }
 
 export type UnitKind =
@@ -309,6 +311,13 @@ export interface Building {
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */
   rootTimer?: number;
+  /** Seconds until an Ancient tower's awakening with a timer can go off again. */
+  awakeningTimer?: number;
+  /** An awakening that goes off once a wave went off in this one; a wave starting clears it. */
+  awakeningSpent?: boolean;
+  /** Frenzy: shots fired in a row, and seconds since the tower last had a target. */
+  frenzy?: number;
+  idle?: number;
   /** Seconds a Burrow has been powered since its last gold payout. */
   payTimer?: number;
   /** Experience the tower earned fighting from its spot, apart from its crew's; it raises the tower's rank (`Game.towerRank`). */
@@ -331,6 +340,8 @@ export type GameEffect =
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
   /** An attack landed on the unit or building `target`, for `amount` after armor and ward; `resisted` when those took more than half of it. */
   | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean }
+  /** An Ancient tower of kind `tower` let its awakening loose at x/y. */
+  | { type: 'awakening'; tower: BuildingKind; x: number; y: number }
   /** The unit `target` shrugged off an effect it is immune to. */
   | { type: 'immune'; target: number; x: number; y: number }
   /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */

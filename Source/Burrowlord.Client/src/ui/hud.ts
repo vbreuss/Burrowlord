@@ -963,6 +963,7 @@ export class Hud {
       ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
       ${def.attack && own(b) ? `${label('<span data-c="rank" data-tip="c:rank"></span>', '<span class="dim" data-c="rankCap"></span>')}<div class="groove thin amber" data-tip="c:rank"><i data-c="xp"></i></div>` : ''}
       ${def.trait && own(b) ? '<div class="chips" data-c="trait"></div>' : ''}
+      ${def.awakening && own(b) ? '<div class="chips" data-c="awakening"></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
@@ -1028,6 +1029,11 @@ export class Hud {
     if (traitLine) {
       const locked = !game.towerTrait(b);
       setHtml(traitLine, `<span class="chip${locked ? ' dim' : ''}" data-tip="c:trait">${t().buildings[b.kind].trait!.name}</span>${locked ? `<span class="chip tag dim">${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>` : ''}`);
+    }
+    const awakeningLine = part('awakening');
+    if (awakeningLine) {
+      const locked = !game.towerAwakening(b);
+      setHtml(awakeningLine, `<span class="chip${locked ? ' dim' : ''}" data-tip="c:awakening">${t().buildings[b.kind].awakening!.name}</span>${locked ? `<span class="chip tag dim">${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>` : ''}`);
     }
     const ruinLine = part('ruin');
     if (ruinLine) {
@@ -1307,6 +1313,7 @@ export class Hud {
         priority: `<b>${ch.priorityTitle}</b><br>${ch.priorityText}`,
         rank: `<b>${ch.rankTitle(t().towerRanks[game.towerRank(b)], game.towerRank(b), CONFIG.towerRankXp.length)}</b><br>${ch.rankText(Math.round(CONFIG.towerRankDamage * 100), Math.round(CONFIG.towerRankHp * 100), CONFIG.towerRankHpAt.map((r) => t().towerRanks[r]), CONFIG.championTowerXp)}`,
         trait: names.trait ? `<b>${names.trait.name}</b><br>${names.trait.text}${game.towerTrait(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>`}` : '',
+        awakening: names.awakening ? `<b>${names.awakening.name}</b><br>${names.awakening.text}${game.towerAwakening(b) ? '' : `<br><span class="dim">${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>`}` : '',
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
@@ -1337,7 +1344,7 @@ export class Hud {
       const lock = buildLock(game, id as BuildingKind);
       const power = def.relay ? ` · ${icon('power')} ${tx.powerReach(def.relay.supply, def.relay.link)}` : '';
       const attack = def.attack
-        ? `<br><span class="dim">${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}<br>${counterParts(def.attack).join(' · ')}</span>${names.branches ? `<br><span class="dim">${tx.specialisesInto(names.branches.map((br) => br.name))}</span>` : ''}${names.trait ? `<br><span class="dim">${names.trait.name}: ${names.trait.text} · ${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>` : ''}`
+        ? `<br><span class="dim">${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}<br>${counterParts(def.attack).join(' · ')}</span>${names.branches ? `<br><span class="dim">${tx.specialisesInto(names.branches.map((br) => br.name))}</span>` : ''}${names.trait ? `<br><span class="dim">${names.trait.name}: ${names.trait.text} · ${tx.traitLocked(t().towerRanks[CONFIG.traitRank])}</span>` : ''}${names.awakening ? `<br><span class="dim">${names.awakening.name}: ${names.awakening.text} · ${tx.traitLocked(t().towerRanks[CONFIG.awakeningRank])}</span>` : ''}`
         : '';
       return `<b>${names.name}</b><br>${names.text}${attack}<div class="cost">${formatCost(def.cost, have)} · ${icon('time')} ${def.buildTime}s${power}</div>${lock ? warn(lock) : ''}`;
     }

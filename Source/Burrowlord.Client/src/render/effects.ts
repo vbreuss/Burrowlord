@@ -148,6 +148,12 @@ export class Effects {
     return m;
   }
 
+  /** An Ancient tower's awakening going off: a wide flat shockwave and a column of sparks. */
+  awaken(x: number, z: number, color: number): void {
+    this.burst(x, 0.3, z, color, { count: 48, speed: 6, up: 0.3, size: 0.12, life: 0.6, gravity: 0 });
+    this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2 });
+  }
+
   floatText(text: string, color: string, x: number, y: number, z: number): void {
     const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(`t:${text}:${color}`, () => drawText(text, color)), depthTest: false, transparent: true }));
     sprite.renderOrder = 11;

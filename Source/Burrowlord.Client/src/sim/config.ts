@@ -360,6 +360,8 @@ export interface BuildingDef {
   watch?: { reveal: number; rally: number };
   /** The passive the tower gains at rank `CONFIG.traitRank`, the same for both specialisations. */
   trait?: TowerTrait;
+  /** The ultimate the tower gains at rank `CONFIG.awakeningRank`, the same for both specialisations. */
+  awakening?: TowerAwakening;
 }
 
 /**
@@ -374,6 +376,26 @@ export interface TowerTrait {
   chain?: number;
   slag?: { seconds: number; acid: number };
   reveal?: boolean;
+}
+
+/**
+ * A tower's Ancient awakening. Those with `every` go off with one of its shots, at most once every `every` seconds: Hexbind Marks the hero in range with the most HP
+ * for `mark` seconds and no cleanse lifts it, Barrage fires `shells` shells at the densest groups, Torrent pushes every hero on foot in its splash `push.tiles` back
+ * along its road (siege `push.siege`), Caldera sets the ground within `burn.radius` of it burning for `burn.seconds`, and Sunburst blinds every hero in range for `blind`
+ * seconds. Frenzy cuts the cooldown by `frenzy.step` of it with every shot in a row, down to 1 / `frenzy.max` of it, until `frenzy.idle` seconds pass without a target.
+ * Pall of Terror fears every hero in range for `pall.seconds`, once a wave, as soon as `pall.heroes` stand there. Reaper's Gaze kills a hero it leaves below `execute`
+ * of its max HP, champions aside.
+ */
+export interface TowerAwakening {
+  every?: number;
+  frenzy?: { step: number; max: number; idle: number };
+  mark?: number;
+  shells?: number;
+  pall?: { heroes: number; seconds: number };
+  push?: { tiles: number; siege: number };
+  burn?: { radius: number; seconds: number };
+  blind?: number;
+  execute?: number;
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -416,6 +438,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'boneMastery',
     trait: { range: 2 },
+    awakening: { frenzy: { step: 0.1, max: 2.5, idle: 2 } },
     branches: [
       { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 4.5, acid: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { auraFirst: true } } },
       { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.5, ground: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { multi: 4 } } },
@@ -434,6 +457,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'arcaneMastery',
     trait: { ward: 0.1 },
+    awakening: { every: 20, mark: 6 },
     branches: [
       { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { markSpread: 3 } } },
       { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { chain: 4, wetMul: 2 } } },
@@ -453,6 +477,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     masteredBy: 'boneMastery',
     trait: { minRange: 2 },
+    awakening: { every: 25, shells: 3 },
     branches: [
       { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { poison: 3 } } },
       { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 6, acid: 1, siegeStun: 1 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { splash: 3 } } },
@@ -469,6 +494,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
     trait: { range: 2 },
+    awakening: { pall: { heroes: 4, seconds: 3 } },
     branches: [
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { fearedDamage: 0.15 } } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.1 } } },
@@ -487,6 +513,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
     trait: { wet: 2 },
+    awakening: { every: 20, push: { tiles: 2, siege: 1 } },
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { wet: 6 } } },
       { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { rootEvery: 6 } } },
@@ -505,6 +532,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     masteredBy: 'boneMastery',
     trait: { slag: { seconds: 3, acid: 1 } },
+    awakening: { every: 30, burn: { radius: 4, seconds: 5 } },
     branches: [
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 150 } } },
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 8 } } },
@@ -524,6 +552,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     masteredBy: 'arcaneMastery',
     trait: { chain: 1 },
+    awakening: { every: 20, blind: 3 },
     branches: [
       { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { blind: 3 } } },
       { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 4.5, range: 20, chain: 0, flyerMul: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { flyerMul: 3 } } },
@@ -542,6 +571,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     masteredBy: 'arcaneMastery',
     trait: { reveal: true },
+    awakening: { execute: 0.15 },
     branches: [
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 7.5 } } },
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
@@ -805,6 +835,8 @@ export const CONFIG = {
   towerRankHpAt: [2, 4],
   /** Rank from which a tower has its trait: Hardened. */
   traitRank: 3,
+  /** Rank from which a tower has its awakening: Ancient. */
+  awakeningRank: 5,
   /** Tower XP for every second a hero carries one of these statuses from the tower, or stands silenced in its range; several at once count once. */
   towerStatusXp: 0.05,
   towerXpStatuses: ['slow', 'root', 'blind', 'grounded', 'mark', 'fear'] as StatusKind[],
