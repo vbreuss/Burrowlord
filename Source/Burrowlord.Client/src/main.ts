@@ -5,7 +5,7 @@ import { PerfOverlay, stressScenario } from './debug-perf';
 import { isLanguage, setLanguage, type Language } from './i18n';
 import { fixedSteps, nextSpeed, STEP } from './loop';
 import { GameRenderer } from './render/renderer';
-import { clearSave, loadSave, peekSave, writeSave } from './save-slot';
+import { clearSave, deleteNamedSave, listSaves, loadNamedSave, loadSave, peekSave, snapshot, writeNamedSave, writeSave, type Snapshot } from './save-slot';
 import { Game } from './sim/game';
 import { DIFFICULTIES, type Difficulty } from './sim/types';
 import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
@@ -64,12 +64,19 @@ let paused = false;
 /** Seconds of game time between autosaves, on top of the one at every wave launch. */
 const AUTOSAVE_EVERY = 60;
 /** The run the intro card offers to continue; gone once a run has been continued or a new one has started. */
-let savedRun = peekSave(localStorage, __BUILD_ID__);
+let savedRun = peekSave(localStorage);
 let lastSave = { time: 0, wave: 0 };
+/** The run as its latest wave was sent, which is what a named save stores; null until the first wave is sent. */
+let waveStart: Snapshot | null = null;
+/** Called before and after every step, so the snapshot is taken before the first hero of a new wave comes out. */
+function trackWaveStart(): void {
+  const sent = game.waves?.sent ?? 0;
+  if (sent > 0 && waveStart?.wave !== sent) waveStart = snapshot(game);
+}
 /** A game still waiting behind the intro card is never saved, so it cannot overwrite the run the card offers to continue. */
 function autosave(): void {
   if (stress || game.status !== 'playing' || game.time === 0) return;
-  writeSave(localStorage, game, __BUILD_ID__);
+  writeSave(localStorage, game, waveStart);
   savedRun = null;
   lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
 }
@@ -106,6 +113,7 @@ const hudActions = {
     clearSave(localStorage);
     savedRun = null;
     lastSave = { time: 0, wave: 0 };
+    waveStart = null;
     game = createGame(seed, level);
     renderer.setGame(game);
     input.newGame();
@@ -144,19 +152,34 @@ const hudActions = {
   },
   savedRun: () => savedRun,
   continueRun: () => {
-    const restored = loadSave(localStorage, __BUILD_ID__);
     savedRun = null;
-    if (!restored) return;
-    game = restored;
-    showRun(game);
-    renderer.setGame(game);
-    input.newGame();
-    input.introOpen = false;
-    paused = true;
-    lastStatus = game.status;
-    lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
+    const restored = loadSave(localStorage);
+    if (restored) playRestored(restored.game, restored.waveStart);
   },
+  /** The wave and game time a named save made now would go back to: the latest wave's start, or now before the first wave. */
+  savePoint: () => ({ seed: game.seed, ...(waveStart ? { wave: waveStart.wave, time: waveStart.time } : { wave: game.waves?.sent ?? 0, time: game.time }) }),
+  saveGame: (name: string) => writeNamedSave(localStorage, name, waveStart ?? snapshot(game), Date.now()),
+  listSaves: () => listSaves(localStorage),
+  loadGame: (name: string) => {
+    const restored = loadNamedSave(localStorage, name);
+    if (restored) playRestored(restored, null);
+  },
+  deleteSave: (name: string) => deleteNamedSave(localStorage, name),
 };
+/** Swaps in a restored game, paused so the player can look around before it runs on. */
+function playRestored(restored: Game, start: Snapshot | null): void {
+  game = restored;
+  waveStart = start;
+  trackWaveStart();
+  showRun(game);
+  renderer.setGame(game);
+  input.newGame();
+  input.introOpen = false;
+  input.menuOpen = false;
+  paused = true;
+  lastStatus = game.status;
+  lastSave = { time: game.time, wave: game.waves?.sent ?? 0 };
+}
 let hud = new Hud(root, input, renderer, () => game, hudActions);
 void loadKeyboardLayout();
 
@@ -170,10 +193,14 @@ function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   const running = !paused && !input.menuOpen && !input.introOpen;
+  trackWaveStart();
   if (running) {
     const run = fixedSteps(acc, dt, speed);
     acc = run.acc;
-    for (let k = 0; k < run.steps; k++) game.step(STEP);
+    for (let k = 0; k < run.steps; k++) {
+      game.step(STEP);
+      trackWaveStart();
+    }
   }
   for (const e of game.effects.splice(0)) {
     renderer.effect(e);

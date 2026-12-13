@@ -189,12 +189,12 @@ export class WaveDirector {
       this.clearedAt ??= g.time;
       this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);
     }
+    if (this.queue.length > 0 && (this.spawnTimer -= dt) <= 0) {
+      this.spawnTimer = CONFIG.waveSpawnInterval;
+      this.spawn(g, this.queue.shift()!);
+    }
+    // Sent after spawning, so the step that sends a wave ends with none of its heroes out yet: the moment a save goes back to.
     if (g.time >= this.nextAt) this.launch(g);
-    if (this.queue.length === 0) return;
-    this.spawnTimer -= dt;
-    if (this.spawnTimer > 0) return;
-    this.spawnTimer = CONFIG.waveSpawnInterval;
-    this.spawn(g, this.queue.shift()!);
   }
 
   private launch(g: Game): void {
