@@ -779,7 +779,6 @@ export const de: Strings = {
     lastWaveText: 'Es kommen keine Wellen mehr. Besiege die Helden, die noch unterwegs sind, und der Kerker gehört dir.',
     wave: (n) => `Welle ${n}`,
     tougher: (pct) => `Helden haben +${pct} % LP.`,
-    followArrows: (core) => `Sie folgen den roten Pfeilen zu deinem ${core}.`,
     callTitle: 'Welle jetzt rufen',
     callText: (gold) =>
       `Schicke die nächste Welle sofort los, zusätzlich zu allen Helden, die noch unterwegs sind, und erhalte ${gold} Gold für jeden lebenden Helden der letzten Welle auf der Karte. In der Pause zwischen den Wellen gibt es nichts.`,

@@ -238,6 +238,8 @@ export class Hud {
   /** The best score as it stood before this run, so an endless run that ends later is still measured against it. */
   private result: { game: Game; status: Status; previous: number | null; best: number } | null = null;
   private scoutOpen = false;
+  /** The pointer rests on the wave in the status bar, or has moved on from it into the bar or the scout panel. */
+  private scoutHover = false;
   /** The refused action the resource bar last flashed for. */
   private refused: Game['shortage'] = null;
   /** This map's best score from earlier runs, until this run beats it; null once beaten or if there is none. */
@@ -296,9 +298,8 @@ export class Hud {
         <button class="ctl" data-el="pause" data-tip="ctl:pause"></button>
         ${SPEEDS.map((s) => `<button class="ctl" data-speed="${s}" data-tip="ctl:speed">${s}×</button>`).join('')}
         <span class="bar-sep"></span>
-        <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
         <span class="score" data-tip="r:score" data-el="scoreBox">${icon('score')}<b data-el="score"></b></span>
-        <span class="timer" data-tip="r:wave" data-el="timer"></span>
+        <span class="raid" data-tip="r:wave"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
       </div>
       <div id="scout" class="stone" data-el="scout">
         <div class="hd"><span data-el="scoutWave"></span><span data-el="scoutTime"></span></div>
@@ -399,6 +400,12 @@ export class Hud {
     this.el.status.addEventListener('click', (e) => {
       if (!(e.target as Element).closest('.ctl')) this.scoutOpen = !this.scoutOpen;
     });
+    root.addEventListener('pointerover', (e) => {
+      if (e.pointerType === 'touch') return;
+      const target = e.target as Element;
+      if (target.closest('#status .raid')) this.scoutHover = true;
+      else if (!target.closest('#status, #scout')) this.scoutHover = false;
+    });
     // Touch shows tooltips only on a long-press, so a tap does not flash one.
     root.addEventListener('pointerover', (e) => {
       if (e.pointerType === 'touch') return;
@@ -411,7 +418,10 @@ export class Hud {
     });
     root.addEventListener('pointerout', (e) => {
       if (this.tipMuted && !this.tipMuted.contains(e.relatedTarget as Node | null)) this.tipMuted = null;
-      if (e.pointerType !== 'touch' && !root.contains(e.relatedTarget as Node | null)) this.tip = this.tipSlot = this.tipAnchor = null;
+      if (e.pointerType !== 'touch' && !root.contains(e.relatedTarget as Node | null)) {
+        this.tip = this.tipSlot = this.tipAnchor = null;
+        this.scoutHover = false;
+      }
     });
     root.addEventListener('pointerdown', (e) => {
       this.swallowClick = false;
@@ -688,10 +698,8 @@ export class Hud {
       const now = raiders > 0 ? `${champions}<span class="warn">${tx.raidersLeft(raiders)}</span> · ` : '';
       const of = game.endless ? '' : `/${CONFIG.waveCount}`;
       const last = !game.endless && w.sent >= CONFIG.waveCount;
-      const timer = marching ? tx.whenCleared : formatTime(left);
       const finale = w.next.finale ? ` <span class="warn">${tx.finale}</span>` : '';
       setHtml(this.el.raid, last ? `${now}${tx.lastWave}` : `${now}<b>${w.next.number}${of}</b>${finale}${w.next.modifiers.map(modifierChip).join('')}`);
-      setText(this.el.timer, last ? '' : timer);
       const elapsed = Math.round(100 * fill(interval - left, interval));
       this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${elapsed}%, #ffffff18 0)`;
       this.updateScout(game, last, elapsed);
@@ -770,7 +778,7 @@ export class Hud {
     setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
     this.input.introPrimary = saved ? () => this.actions.continueRun() : () => (this.input.introOpen = false);
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
-    this.el.pausedChip.style.display = this.scoutOpen ? 'none' : '';
+    this.el.pausedChip.style.display = this.scoutOpen || this.scoutHover ? 'none' : '';
     this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
     if (!this.input.menuOpen) this.menuArm.cancel();
     const menuLabels: Record<string, string> = { restartMap: tx.restart, menuNewMap: tx.newMap, quit: tx.quit };
@@ -1217,15 +1225,7 @@ export class Hud {
     if (kind === 'hand') return tx.handHint;
     if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
-      if (id === 'wave' && game.waves) {
-        if (!game.endless && game.waves.sent >= CONFIG.waveCount) return `<b>${tx.lastWaveTitle}</b><br>${tx.lastWaveText}`;
-        const w = game.waves.next;
-        const rows = w.groups.map((g) => `<br>${UNIT_ICON[g.kind]} ${g.count}× <b>${t().units[g.kind].name}</b> · ${t().units[g.kind].text} ${UNIT_STATS[g.kind].breach ? `<span class="dim">(${icon('core')}-${UNIT_STATS[g.kind].breach})</span>` : ""} <span class="dim">${traitList(g.kind)}</span>`).join('');
-        const tough = w.hpMul > 1 ? `<br><span class="dim">${tx.tougher(Math.round((w.hpMul - 1) * 100))}</span>` : '';
-        const mods = w.modifiers.map((m) => `<br>${icon(m)} <b>${t().modifiers[m].name}</b> · ${t().modifiers[m].text}`).join('');
-        const warnings = waveWarnings(game, w).map((x) => warn(tx.waveWarnings[x])).join('');
-        return `<b>${tx.wave(w.number)}</b>${w.finale ? ` · ${tx.finale}` : ''}${rows}${tough}${mods}${warnings}<br><span class="dim">${tx.followArrows(game.coreName())}</span>`;
-      }
+      if (id === 'wave') return game.waves && !game.endless && game.waves.sent >= CONFIG.waveCount ? `<b>${tx.lastWaveTitle}</b><br>${tx.lastWaveText}` : null;
       if (id === 'call') return `<b>${tx.callTitle}</b><br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
       if (id === 'core') {
@@ -1384,8 +1384,9 @@ export class Hud {
   /** `elapsed`: percent of the wait for the next wave that has passed, as the ring in the status bar shows it. */
   private updateScout(game: Game, last: boolean, elapsed: number): void {
     const w = game.waves!;
-    this.el.scout.style.display = last || !this.scoutOpen ? 'none' : '';
-    this.el.status.classList.toggle('open', !last && this.scoutOpen);
+    const shown = !last && (this.scoutOpen || this.scoutHover);
+    this.el.scout.style.display = shown ? '' : 'none';
+    this.el.status.classList.toggle('open', shown);
     if (last) return;
     const tx = t().hud;
     const next = w.next;
@@ -1408,9 +1409,10 @@ export class Hud {
     const chips = [...next.modifiers.map(modifierChip), ...next.groups.filter((g) => heroTraits(g.kind).length).map((g) => heroChip(g.kind))];
     const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
     const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${tx.waveWarnings[x]}</div>`).join('');
+    const tough = next.hpMul > 1 ? `<div class="counter">${tx.tougher(Math.round((next.hpMul - 1) * 100))}</div>` : '';
     setText(this.el.scoutWave, tx.nextWave(next.number));
     setText(this.el.scoutTime, marching ? tx.whenCleared : tx.nextIn(formatTime(w.nextAt - game.time)));
-    setHtml(this.el.scoutBody, `${mods}${warnings}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
+    setHtml(this.el.scoutBody, `${mods}${warnings}${tough}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
     setHtml(this.el.scoutWhen, marching ? `${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}` : '');
     this.el.scoutWhen.style.display = marching ? '' : 'none';
     setAttr(this.el.scoutFill, 'style', `width:${elapsed}%`);
