@@ -1,22 +1,18 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
+import { applyStatus, hasStatus, statusStrength } from './status';
 import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
-  if (u.rootTimer > 0) return 0;
+  if (hasStatus(u, 'root')) return 0;
   const smoke = u.smokeTimer ? CHAMPIONS[u.champion!].smoke!.speedMul : 1;
   const hasted = u.modifiers?.includes('hasted') ? CONFIG.hastedSpeedMul : 1;
-  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  return (1 - statusStrength(u, 'slow')) * (u.speedMul ?? 1) * smoke * hasted * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
-/** Slows never stack: a stronger slow takes over, an equal one extends, and a weaker one waits until the current slow has worn off. */
 function slowDown(u: Unit, mul: number, seconds: number): void {
-  if (u.modifiers?.includes('unslowable')) return;
-  if (u.slowTimer <= 0 || mul < u.slowMul) {
-    u.slowMul = mul;
-    u.slowTimer = seconds;
-  } else if (mul === u.slowMul) u.slowTimer = Math.max(u.slowTimer, seconds);
+  applyStatus(u, 'slow', seconds, 1 - mul);
 }
 
 function setIdle(u: Unit): void {
@@ -373,7 +369,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   }
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.damage(u, g.towerDamage(b, false, u));
+    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic);
     slow(u);
   };
   for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
@@ -411,7 +407,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const victims = trap.radius > 0 ? heroes.filter((u) => Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius) : onTrap;
   for (const u of victims) {
     if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
-    if (trap.damage > 0) g.damage(u, Math.max(1, trap.damage - g.armorOf(u)));
+    if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
   }
   b.cooldown = trap.rearm;
   b.revealed = true;

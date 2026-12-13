@@ -256,6 +256,7 @@ const objectives: Record<ObjectiveId, string> = {
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
 export const en = {
   eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
+  resisted: 'Resisted',
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
   resourceText: {
