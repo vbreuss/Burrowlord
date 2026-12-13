@@ -77,6 +77,7 @@ describe('Bone Tower', () => {
   it('takes creatures inside, who add their strength and stay counted as population', () => {
     const g = game();
     const t = tower(g, 12, 4);
+    t.level = 2;
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
     const warlock = g.spawnUnit('warlock', g.grid.idx(18, 6));
     const pop = g.popUsed();
@@ -85,20 +86,21 @@ describe('Bone Tower', () => {
     expect(t.garrison).toEqual([gnasher, warlock]);
     expect(g.units.includes(gnasher)).toBe(false);
     expect(g.popUsed()).toBe(pop);
-    expect(g.towerDamage(t)).toBeCloseTo(base.damage + crew('gnasher') + crew('warlock'));
-    expect(g.towerRange(t), 'a mixed crew lends the Warlock range at the mixed share').toBeCloseTo(base.range + CONFIG.crewPerks.warlock!.range! * CONFIG.mixedCrewMul);
+    expect(g.towerDamage(t)).toBeCloseTo(base.damage * CONFIG.upgradeDamageMul + crew('gnasher') + crew('warlock'));
+    expect(g.towerRange(t), 'a mixed crew lends the Warlock range at the mixed share').toBeCloseTo(base.range + CONFIG.upgradeRange + CONFIG.crewPerks.warlock!.range! * CONFIG.mixedCrewMul);
   });
 
-  it('has limited room, releases its garrison on demand and when destroyed', () => {
+  it('has room for one creature per level, releases its garrison on demand and when destroyed', () => {
     const g = game();
     const t = tower(g, 12, 4);
     const ids = [16, 18, 20, 22].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 2)).id);
-    expect(g.orderGarrison(ids, t.id)).toBe(BUILDINGS.bonetower.garrison);
+    expect(g.orderGarrison(ids, t.id)).toBe(1);
     run(g, 6);
-    expect(t.garrison).toHaveLength(3);
-    expect(g.releaseGarrison(t.id)).toBe(3);
+    expect(t.garrison).toHaveLength(1);
+    expect(g.releaseGarrison(t.id)).toBe(1);
     expect(g.creatures()).toHaveLength(4);
-    g.orderGarrison(ids, t.id);
+    t.level = 4;
+    expect(g.orderGarrison(ids, t.id)).toBe(4);
     run(g, 6);
     g.damage(t, 1e6);
     expect(g.creatures()).toHaveLength(4);
@@ -137,9 +139,9 @@ describe('rallying to a tower', () => {
   it('sends fighters fresh from the Core straight into the tower, and next to it once it is full', () => {
     const g = makeGame(['##############', '#Hcccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '#ccccccccccc.#', '##############'], { resources: RICH, heroAI: false });
     const t = g.addBuilding('hextower', 10, 6, true);
-    expect(BUILDINGS.hextower.garrison, 'every tower can be manned').toBeGreaterThan(0);
+    expect(BUILDINGS.hextower.garrison, 'every tower can be manned').toBe(true);
     expect(g.setRally(g.heart.id, g.grid.idx(10, 6))).toBe(true);
-    const room = BUILDINGS.hextower.garrison!;
+    const room = g.crewSlots(t);
     for (let k = 0; k <= room; k++) {
       expect(g.queueUnit(g.heart.id, 'gnasher')).toBe(true);
       run(g, UNIT_STATS.gnasher.trainTime + 0.1);
@@ -155,11 +157,11 @@ describe('rallying to a tower', () => {
     const target = g.addBuilding('hextower', 12, 2, true);
     const near = g.addBuilding('hextower', 12, 6, true);
     const far = g.addBuilding('hextower', 24, 6, true);
-    const ids = [6, 8, 10, 18].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 8)).id);
-    expect(g.orderGarrison(ids, target.id)).toBe(4);
+    const ids = [6, 18].map((x) => g.spawnUnit('gnasher', g.grid.idx(x, 8)).id);
+    expect(g.orderGarrison(ids, target.id)).toBe(2);
     run(g, 10);
-    expect(target.garrison).toHaveLength(2);
-    expect(near.garrison, 'the overflow mans the closest open tower').toHaveLength(2);
+    expect(target.garrison).toHaveLength(1);
+    expect(near.garrison, 'the overflow mans the closest open tower').toHaveLength(1);
     expect(far.garrison).toHaveLength(0);
   });
 

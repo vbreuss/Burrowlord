@@ -1028,13 +1028,13 @@ export class Hud {
     const garrison = part('garrison');
     if (garrison) {
       const unmanned = b.garrison.length === 0;
-      setText(part('room')!, `· ${b.garrison.length} / ${def.garrison}`);
+      setText(part('room')!, `· ${b.garrison.length} / ${game.crewSlots(b)}`);
       setText(part('unmanned')!, unmanned ? tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100)) : '');
       const seats = b.garrison.map((u) => {
         const rank = game.crewRank(u);
         return `<span class="round small" title="${tx.crewRank(unitName(u), rank)}">${UNIT_ICON[u.kind]}<svg class="arc" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5" pathLength="100" transform="rotate(-90 21 21)"/></svg>${rank ? `<kbd>${ROMAN[rank]}</kbd>` : ''}</span>`;
       });
-      for (let k = b.garrison.length; k < def.garrison!; k++) seats.push(`<span class="round small seat${unmanned ? ' warn' : ''}" data-tip="c:garrison"></span>`);
+      for (let k = b.garrison.length; k < game.crewSlots(b); k++) seats.push(`<span class="round small seat${unmanned ? ' warn' : ''}" data-tip="c:garrison"></span>`);
       setHtml(garrison, `${seats.join('')}${b.garrison.length ? `<button class="btn danger" data-release="1">${tx.release}</button>` : ''}`);
       garrison.querySelectorAll('.arc').forEach((arc, k) => {
         const u = b.garrison[k];

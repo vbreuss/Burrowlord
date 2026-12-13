@@ -130,10 +130,10 @@ describe('Forge: crews', () => {
   it('Drilled Crews raise the share of their damage crews add', () => {
     const [before, after] = compare('drilledCrews', (g) => {
       const b = tower(g, 'bonetower');
-      man(g, b, 'gnasher', 'gnasher');
+      man(g, b, 'gnasher');
       return g.towerDamage(b);
     });
-    const crew = ((2 * UNIT_STATS.gnasher.damage) / UNIT_STATS.gnasher.cooldown) * BUILDINGS.bonetower.attack!.cooldown;
+    const crew = (UNIT_STATS.gnasher.damage / UNIT_STATS.gnasher.cooldown) * BUILDINGS.bonetower.attack!.cooldown;
     const own = BUILDINGS.bonetower.attack!.damage;
     expect(before).toBeCloseTo(own + crew * CONFIG.garrisonDamageShare);
     expect(after).toBeCloseTo(own + crew * (CONFIG.garrisonDamageShare + FX.drilledCrews.share));

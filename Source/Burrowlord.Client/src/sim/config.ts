@@ -342,8 +342,8 @@ export interface BuildingDef {
   /** Next to this terrain its attack spreads `splash` tiles wider and adds `poison` stacks to any poison it deals. */
   terrainBoost?: { near: Tile; splash: number; poison: number };
   souls?: number;
-  /** How many creatures fit inside. */
-  garrison?: number;
+  /** Creatures can man it, one per level it has reached. */
+  garrison?: boolean;
   /** Nearby towers of the same kind reinforce each other, so these are worth building in clusters. */
   links?: boolean;
   /** Level 2: always +HP (`CONFIG.upgradeHpMul`), plus the optional extra housing, healing reach and healing speed. */
@@ -383,7 +383,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 1,
     attack: { damage: 10, range: 10, cooldown: 2, air: true },
-    garrison: 3,
+    garrison: true,
     links: true,
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'boneMastery',
@@ -400,7 +400,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 1,
     attack: { damage: 14, range: 9, cooldown: 2.5, magic: true },
-    garrison: 2,
+    garrison: true,
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'arcaneMastery',
@@ -419,7 +419,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     requires: 'sporecraft',
     terrainBoost: { near: Tile.Mud, splash: 1, poison: 1 },
     attack: { damage: 26, range: 14, cooldown: 5, splash: 3, minRange: 4 },
-    garrison: 2,
+    garrison: true,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     masteredBy: 'boneMastery',
     branches: [
@@ -451,7 +451,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 2,
     on: Tile.Water,
     attack: { damage: 10, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
-    garrison: 2,
+    garrison: true,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
     branches: [
@@ -468,7 +468,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 3,
     on: Tile.Lava,
     attack: { damage: 60, range: 12, cooldown: 6, splash: 3, ignite: true },
-    garrison: 2,
+    garrison: true,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     masteredBy: 'boneMastery',
     branches: [
@@ -486,7 +486,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     on: Tile.CrystalFloor,
     requires: 'runecraft',
     attack: { damage: 22, range: 12, cooldown: 2.5, magic: true, air: true, chain: 2, blind: 2 },
-    garrison: 2,
+    garrison: true,
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     masteredBy: 'arcaneMastery',
     branches: [
@@ -503,7 +503,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 4,
     near: Tile.Chasm,
     attack: { damage: 60, range: 22, cooldown: 4.5, magic: true, air: true },
-    garrison: 2,
+    garrison: true,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     masteredBy: 'arcaneMastery',
     branches: [

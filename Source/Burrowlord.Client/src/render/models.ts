@@ -1204,11 +1204,11 @@ function boneSanctum(root: THREE.Group): BuildingModel {
 
 /** Garrisoned creatures shown as souls circling the tower. */
 function garrisonSouls(root: THREE.Group, y: number, radius: number): (t: number, b: Building) => void {
-  const souls = [0, 1, 2].map(() => add(root, part(geo(THREE.SphereGeometry, 0.06, 8, 6), glow(0xb070ff, 3))));
+  const souls = [0, 1, 2, 3].map(() => add(root, part(geo(THREE.SphereGeometry, 0.06, 8, 6), glow(0xb070ff, 3))));
   return (t, b) => {
     souls.forEach((s, k) => {
       s.visible = k < b.garrison.length;
-      const a = t * 1.5 + (k * Math.PI * 2) / 3;
+      const a = t * 1.5 + (k * Math.PI * 2) / souls.length;
       s.position.set(Math.cos(a) * radius, y + Math.sin(t * 2 + k) * 0.15, Math.sin(a) * radius);
     });
   };
