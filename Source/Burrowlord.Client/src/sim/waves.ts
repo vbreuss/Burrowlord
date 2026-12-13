@@ -82,7 +82,7 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const modifiers = waveModifiers(n);
   const armor = (modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + champions.reduce((s, c) => s + (CHAMPIONS[c].buff.status === 'bulwark' ? CHAMPIONS[c].buff.strength : 0), 0);
   const absorb = modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0;
-  const strength = (kind: UnitKind, mul = 1) => (UNIT_STATS[kind].hp * hpMul * mul * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + absorb;
+  const strength = (kind: UnitKind, mul = 1) => (UNIT_STATS[kind].hp * hpMul * mul * CONFIG.waveArmorHit) / Math.max(CONFIG.waveArmorHit / CONFIG.waveArmorMaxMul, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + absorb;
   let rest = waveTarget(n) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
   const thieves = n >= CONFIG.thievesFrom ? 1 + Math.floor((n - CONFIG.thievesFrom) / 5) : 0;
   rest -= thieves * strength('thief');
