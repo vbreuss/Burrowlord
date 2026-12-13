@@ -1,6 +1,6 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
-import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
 
 export interface BuildingText {
   name: string;
@@ -30,6 +30,7 @@ const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
 const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
 const watch = BUILDINGS.watch.watch!;
+const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
 const prism = BUILDINGS.prism.attack!;
@@ -64,8 +65,9 @@ const buildings: Record<BuildingKind, BuildingText> = {
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips.` },
   farm: { name: 'Fungus Farm', text: 'A Digling tends it and brings the fungus home.' },
   quarry: { name: 'Stone Quarry', text: 'A Digling hews stone from it and brings it home, without ever running dry.' },
-  archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, and the crafts that unlock the Spore Mortar and the Prism Tower.' },
-  forge: { name: 'Forge', text: 'Forges claws and hides for your creatures.' },
+  archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, the crafts that unlock the Spore Mortar and the Prism Tower, and the arcane, elemental and earthworks research for your towers, traps and Shrines.' },
+  forge: { name: 'Forge', text: 'Forges claws and hides for your creatures, and drills them to man towers.' },
+  sanctum: { name: 'Bone Sanctum', text: 'Researches the craft of the physical towers: bolts that pierce armor, wider shells and barbs for flyers.' },
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed; survive the last wave to win.' },
   bonetower: {
     name: 'Bone Tower',
@@ -309,6 +311,41 @@ const techs: Record<TechId, { name: string; text: string }> = {
   hide1: { name: 'Iron Hide', text: '+1 armor for creatures' },
   claws2: { name: 'Rending Claws', text: '+3 more damage for creatures' },
   hide2: { name: 'Obsidian Hide', text: '+2 more armor for creatures' },
+  drilledCrews: { name: 'Drilled Crews', text: `Crews lend ${percent(CONFIG.garrisonDamageShare + fx.drilledCrews.share)}% of their damage to their tower's shots instead of ${percent(CONFIG.garrisonDamageShare)}%` },
+  veterans: { name: 'Veterans', text: `Creatures manning a tower count as at least rank ${fx.veterans.rank}` },
+  bondedCrews: { name: 'Bonded Crews', text: `Crew perks are ${percent(fx.bondedCrews.perkMul - 1)}% stronger` },
+  serratedBolts: { name: 'Serrated Bolts', text: `Physical towers ignore ${fx.serratedBolts.armor} armor` },
+  heavyShells: { name: 'Heavy Shells', text: `The splash of physical towers reaches ${fx.heavyShells.splash} tiles further` },
+  skyBarbs: { name: 'Sky Barbs', text: `Physical towers deal ${percent(fx.skyBarbs.flyerMul - 1)}% more damage to flyers` },
+  focus: { name: 'Focus', text: `Magic towers reach ${fx.focus.range} tile further` },
+  unweaving: { name: 'Unweaving', text: `Magic towers ignore ${percent(fx.unweaving.ward)}% of ward` },
+  lingeringHex: { name: 'Lingering Hex', text: `Mark, poison and fire last ${percent(fx.lingeringHex.durationMul - 1)}% longer` },
+  venomBolts: { name: 'Venom Bolts', text: `Every Bone Tower hit adds ${fx.venomBolts.poison} poison stack` },
+  virulence: { name: 'Virulence', text: `Poison stacks up to ${fx.virulence.maxStacks} instead of ${poisonCap}` },
+  contagion: { name: 'Contagion', text: 'A poisoned hero that dies passes its poison stacks to the nearest hero' },
+  pitch: { name: 'Pitch', text: `Fire lasts ${fx.pitch.burnTime}s instead of ${CONFIG.burnTime}s` },
+  wildfire: { name: 'Wildfire', text: `Burning heroes set heroes up to ${fx.wildfire.burnSpread} tiles away alight instead of ${CONFIG.burnSpread}` },
+  inferno: { name: 'Inferno', text: `Burning heroes take ${percent(fx.inferno.damageMul - 1)}% more damage from physical towers` },
+  stormRods: { name: 'Storm Rods', text: `Every Hex Tower and Prism Tower hit stuns for ${fx.stormRods.stun}s` },
+  conductors: { name: 'Conductors', text: `Lightning towers jump on to ${fx.conductors.jumps} more hero` },
+  overcharge: { name: 'Overcharge', text: `A stunned hero can be stunned again after ${fx.overcharge.immunity}s instead of ${STATUSES.stun.immunity}s` },
+  corrodedSpikes: { name: 'Corroded Spikes', text: `Spike Traps put ${fx.corrodedSpikes.acid} Acid on every hero they hit` },
+  deepRot: { name: 'Deep Rot', text: `Acid eats up to ${fx.deepRot.cap} armor instead of ${acidCap}` },
+  soulHarvest: { name: 'Soul Harvest', text: 'Every magic tower reaps: it hits harder the more HP the target is missing, and reaps extra souls from the nearly dead' },
+  graveCall: { name: 'Grave Call', text: `Risen skeletons last ${fx.graveCall.raiseDeadTime}s instead of ${CONFIG.raiseDeadTime}s` },
+  deeperTar: { name: 'Deeper Tar', text: `Tar Pits slow heroes to ${percent(fx.deeperTar.slowMul)}% speed instead of ${percent(tarTrap.slowMul!)}%` },
+  resonance: { name: 'Resonance', text: `Ember Shrines reach ${fx.resonance.range} tiles further` },
+  quicksand: { name: 'Quicksand', text: `Every root lasts ${fx.quicksand.root}s longer` },
+  bedrock: { name: 'Bedrock', text: `Heroes take ${fx.bedrock.fortifiedDigMul}× as long to dig through fortified earth instead of ${CONFIG.fortifiedDigMul}×` },
+};
+
+/** Why an element line of research is still closed. */
+const requiresLine: Record<TowerLine, string> = {
+  poison: 'Build a poison tower first',
+  fire: 'Build a fire tower first',
+  lightning: 'Build a lightning tower first',
+  acid: 'Build an acid tower first',
+  reap: 'Build a reaping tower first',
 };
 
 const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare' };
@@ -743,6 +780,7 @@ export const en = {
     requiresEra: (era: string): string => `Requires the ${era}`,
     requiresResearch: (tech: string): string => `Requires ${tech} research`,
     requiresTech: (tech: string): string => `Requires ${tech}`,
+    requiresLine,
     requiresUpgrade: (upgrade: string): string => `Requires the ${upgrade} upgrade`,
     upgradeFirst: 'Upgrade it first',
 

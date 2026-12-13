@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -33,6 +33,7 @@ import {
   type Stance,
   type Status as UnitStatus,
   type TechId,
+  type TowerLine,
   type Unit,
   type UnitKind,
 } from './types';
@@ -368,8 +369,27 @@ export class Game {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
-    const attack = b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded;
+    const attack = this.researched(b.kind, b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded);
     return b.relic ? withRelic(attack, b.relic) : attack;
+  }
+
+  /** What your research adds to a tower's attack. */
+  private researched(kind: BuildingKind, attack: TowerAttack): TowerAttack {
+    const has = (tech: TechId) => this.techs.has(tech);
+    const a = { ...attack };
+    if (a.magic) {
+      if (has('focus')) a.range += TECH_EFFECTS.focus.range;
+      if (has('soulHarvest')) a.reap = true;
+    } else {
+      if (has('heavyShells') && a.splash) a.splash += TECH_EFFECTS.heavyShells.splash;
+      if (has('skyBarbs')) a.flyerMul = (a.flyerMul ?? 1) * TECH_EFFECTS.skyBarbs.flyerMul;
+    }
+    if (has('lingeringHex') && a.mark) a.mark *= TECH_EFFECTS.lingeringHex.durationMul;
+    if (has('venomBolts') && kind === 'bonetower') a.poison = (a.poison ?? 0) + TECH_EFFECTS.venomBolts.poison;
+    if (has('stormRods') && (kind === 'hextower' || kind === 'prism')) a.stun = Math.max(a.stun ?? 0, TECH_EFFECTS.stormRods.stun);
+    if (has('conductors') && a.stun) a.chain = (a.chain ?? 0) + TECH_EFFECTS.conductors.jumps;
+    if (a.root) a.root = this.rootTime(a.root);
+    return a;
   }
 
   /**
@@ -380,12 +400,17 @@ export class Game {
     const attack = this.towerAttack(b);
     const magic = this.towerShotMagic(b, primary);
     const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
-    const pierce = b.relic === 'piercer' && target && !isBuilding(target) && !magic ? Math.min(RELICS.piercer.armor, this.armorOf(target)) : 0;
-    const soak = (raw: number, magic?: boolean, ignored = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic) : raw * links);
+    const hero = target && !isBuilding(target) ? target : undefined;
+    const ignoredArmor = (b.relic === 'piercer' ? RELICS.piercer.armor : 0) + (this.techs.has('serratedBolts') ? TECH_EFFECTS.serratedBolts.armor : 0);
+    const pierce = hero && !magic ? Math.min(ignoredArmor, this.armorOf(hero)) : 0;
+    const unweave = this.techs.has('unweaving') ? TECH_EFFECTS.unweaving.ward : 0;
+    const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic, ward) : raw * links);
     const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
-    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce);
+    const inferno = hero && !magic && this.techs.has('inferno') && hasStatus(hero, 'fire') ? TECH_EFFECTS.inferno.damageMul : 1;
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno;
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
-    const crew = primary ? perSecond * this.towerCooldown(b) * CONFIG.garrisonDamageShare : 0;
+    const share = CONFIG.garrisonDamageShare + (this.techs.has('drilledCrews') ? TECH_EFFECTS.drilledCrews.share : 0);
+    const crew = primary ? perSecond * this.towerCooldown(b) * share : 0;
     return base + crew;
   }
 
@@ -404,10 +429,11 @@ export class Game {
   }
 
   /** The Shrine's blessing as it stands: a specialisation replaces the stats it names. */
-  shrineAura(b: Building): Shrine | null {
+  shrineAura(b: Pick<Building, 'kind' | 'branch'>): Shrine | null {
     const def = BUILDINGS[b.kind];
     if (!def.shrine) return null;
-    return b.branch >= 0 && def.branches ? { ...def.shrine, ...def.branches[b.branch].shrine } : def.shrine;
+    const aura = b.branch >= 0 && def.branches ? { ...def.shrine, ...def.branches[b.branch].shrine } : def.shrine;
+    return this.techs.has('resonance') ? { ...aura, range: aura.range + TECH_EFFECTS.resonance.range } : aura;
   }
 
   /** What every working Ember Shrine of yours whose range reaches the point lends. */
@@ -433,13 +459,15 @@ export class Game {
 
   /** 0 to 3: how far a creature has risen from the kills of the towers it manned. */
   crewRank(u: Unit): number {
-    return CONFIG.crewRankXp.filter((xp) => (u.xp ?? 0) >= xp).length;
+    const rank = CONFIG.crewRankXp.filter((xp) => (u.xp ?? 0) >= xp).length;
+    return this.techs.has('veterans') ? Math.max(TECH_EFFECTS.veterans.rank, rank) : rank;
   }
 
   /** What the crew lends the tower of one perk: each creature's share by its rank, all of it cut down when kinds are mixed. */
   crewPerk(b: Building, perk: keyof CrewPerk): number {
     const mixed = new Set(b.garrison.map((u) => u.kind)).size > 1 ? CONFIG.mixedCrewMul : 1;
-    return mixed * b.garrison.reduce((s, u) => s + (CONFIG.crewPerks[u.kind]?.[perk] ?? 0) * CONFIG.crewRankMul[this.crewRank(u)], 0);
+    const bonded = this.techs.has('bondedCrews') ? TECH_EFFECTS.bondedCrews.perkMul : 1;
+    return mixed * bonded * b.garrison.reduce((s, u) => s + (CONFIG.crewPerks[u.kind]?.[perk] ?? 0) * CONFIG.crewRankMul[this.crewRank(u)], 0);
   }
 
   /** Damage multiplier on the main shot about to be fired: heavy on every `fiendEvery`th shot. */
@@ -785,7 +813,43 @@ export class Game {
   canResearch(tech: TechId): boolean {
     const def = TECHS[tech];
     const queued = this.buildings.some((b) => [...b.queue, b.levelUp].some((q) => q?.type === 'tech' && q.tech === tech));
-    return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires));
+    return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires)) && (!def.line || this.hasTowerLine(def.line));
+  }
+
+  /** Whether a built tower of yours deals hits of this line. */
+  hasTowerLine(line: TowerLine): boolean {
+    return this.ownBuilt().some((b) => !!BUILDINGS[b.kind].attack && attackHasLine(this.towerAttack(b)!, line));
+  }
+
+  /** Seconds a new poison stack lasts. */
+  poisonDuration(): number {
+    return CONFIG.poisonDuration * (this.techs.has('lingeringHex') ? TECH_EFFECTS.lingeringHex.durationMul : 1);
+  }
+
+  /** Adds poison stacks to the unit, each restarting the poison's time. */
+  poison(u: Unit, stacks: number): void {
+    const cap = this.techs.has('virulence') ? TECH_EFFECTS.virulence.maxStacks : undefined;
+    for (let k = 0; k < stacks; k++) applyStatus(u, 'poison', this.poisonDuration(), 1, false, cap);
+  }
+
+  /** Puts Acid on the unit, up to the cap your research allows. */
+  corrode(u: Unit, acid: number): void {
+    applyStatus(u, 'acid', Infinity, acid, false, this.techs.has('deepRot') ? TECH_EFFECTS.deepRot.cap : undefined);
+  }
+
+  /** Seconds a fire lasts. */
+  burnTime(): number {
+    return (this.techs.has('pitch') ? TECH_EFFECTS.pitch.burnTime : CONFIG.burnTime) * (this.techs.has('lingeringHex') ? TECH_EFFECTS.lingeringHex.durationMul : 1);
+  }
+
+  /** Seconds a root of `seconds` lasts once your research has its say. */
+  rootTime(seconds: number): number {
+    return seconds + (this.techs.has('quicksand') ? TECH_EFFECTS.quicksand.root : 0);
+  }
+
+  /** How many times longer heroes take to tunnel through fortified earth. */
+  fortifiedDigMul(): number {
+    return this.techs.has('bedrock') ? TECH_EFFECTS.bedrock.fortifiedDigMul : CONFIG.fortifiedDigMul;
   }
 
   /** Queued Diglings count as owned, so queueing many at once doesn't lock in the low price. */
@@ -1231,7 +1295,7 @@ export class Game {
     const seconds = this.spellStat('snare', 'power');
     this.effect({ type: 'spell', spell: 'snare', x, y });
     for (const u of this.units) {
-      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', seconds);
+      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', this.rootTime(seconds));
     }
   }
 
@@ -1367,7 +1431,7 @@ export class Game {
         this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * weakness(u, 'poison') * dt);
         if (u.dead) continue;
       }
-      tickStatuses(u, dt);
+      tickStatuses(u, dt, this.techs.has('overcharge') ? { stun: TECH_EFFECTS.overcharge.immunity } : {});
       if (fire && burning > 0) {
         this.burn(u, fire, burning);
         if (u.dead) continue;
@@ -1410,9 +1474,9 @@ export class Game {
     for (let k = seconds(before) - seconds(fire.time); k > 0 && !u.dead; k--) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
       const next = this.units
-        .filter((o) => o !== u && !o.dead && o.faction === 'hero' && !hasStatus(o, 'fire') && accepts(o, 'fire') && near(o) <= CONFIG.burnSpread)
+        .filter((o) => o !== u && !o.dead && o.faction === 'hero' && !hasStatus(o, 'fire') && accepts(o, 'fire') && near(o) <= (this.techs.has('wildfire') ? TECH_EFFECTS.wildfire.burnSpread : CONFIG.burnSpread))
         .sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
-      if (next) ignite(next);
+      if (next) ignite(next, this.burnTime());
       this.land(u, amount, amount, false);
     }
   }
@@ -1437,7 +1501,7 @@ export class Game {
       else this.burningGround.set(i, left - dt);
     }
     if (this.burningGround.size === 0) return;
-    for (const u of this.units) if (!u.dead && u.faction === 'hero' && !this.isFlying(u) && this.burningGround.has(this.tileOf(u))) ignite(u);
+    for (const u of this.units) if (!u.dead && u.faction === 'hero' && !this.isFlying(u) && this.burningGround.has(this.tileOf(u))) ignite(u, this.burnTime());
   }
 
   /** Ends the run at the player's request, keeping the score reached so far. */
@@ -1613,9 +1677,10 @@ export class Game {
     this.damage(target, amount, soulMul, element);
   }
 
-  mitigate(target: Entity, raw: number, magic: boolean): number {
+  /** `wardIgnored` is the share of ward the hit goes through. */
+  mitigate(target: Entity, raw: number, magic: boolean, wardIgnored = 0): number {
     if (isBuilding(target)) return raw;
-    return magic ? raw * (1 - this.wardOf(target)) : Math.max(1, raw - this.armorOf(target));
+    return magic ? raw * (1 - Math.max(0, this.wardOf(target) - wardIgnored)) : Math.max(1, raw - this.armorOf(target));
   }
 
 /** A hero that reaches the Ember Core tears out a shard of it and runs for the portal; the Core only loses that HP if the shard gets through. Once all of the Core is out in shards, latecomers leave empty-handed. */
@@ -1812,6 +1877,7 @@ export class Game {
         this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'info', { x: target.x, y: target.y });
       }
       if (hasStatus(target, 'mark')) this.raiseDead(target);
+      if (hasStatus(target, 'poison') && this.techs.has('contagion')) this.passPoison(target);
     } else {
       if (target.relic) this.dropRelic(target, target.relic);
       this.log(t().log.creatureKilled(unitName(target)), 'routine', { x: target.x, y: target.y });
@@ -1824,7 +1890,14 @@ export class Game {
     const s = this.spawnUnit('skeleton', this.tileOf(hero));
     if (!this.grid.isWalkable(this.tileOf(s))) this.evict(s);
     s.hp = s.maxHp = hero.maxHp * CONFIG.raiseDeadShare;
-    s.raised = { damage: this.damageOf(hero) * CONFIG.raiseDeadShare, time: CONFIG.raiseDeadTime };
+    s.raised = { damage: this.damageOf(hero) * CONFIG.raiseDeadShare, time: this.techs.has('graveCall') ? TECH_EFFECTS.graveCall.raiseDeadTime : CONFIG.raiseDeadTime };
+  }
+
+  /** Contagion: the slain hero's poison stacks pass to the nearest living hero. */
+  private passPoison(dead: Unit): void {
+    const near = (o: Unit) => Math.hypot(o.x - dead.x, o.y - dead.y);
+    const next = this.heroes().sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
+    if (next) this.poison(next, dead.statuses.poison!.stacks);
   }
 
   private dropRelic(at: Point, kind: RelicKind): void {

@@ -1,4 +1,4 @@
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
@@ -13,10 +13,6 @@ function boost(g: Game, u: Unit): number {
 
 function slowDown(u: Unit, mul: number, seconds: number): void {
   applyStatus(u, 'slow', seconds, 1 - mul);
-}
-
-function poison(u: Unit, stacks: number): void {
-  for (let k = 0; k < stacks; k++) applyStatus(u, 'poison', CONFIG.poisonDuration);
 }
 
 /** A feared hero lets go of its Core shard and gives up its jam and its path, to turn back the way it came. */
@@ -78,7 +74,7 @@ function heroCostFor(g: Game, kind: UnitKind): CostFn {
 /** How many times longer than plain rock a tile takes heroes to tunnel through. */
 function hardness(g: Game, i: number): number {
   const t = g.grid.tiles[i];
-  return t === Tile.Fortified ? CONFIG.fortifiedDigMul : t === Tile.Granite ? CONFIG.graniteDigMul : 1;
+  return t === Tile.Fortified ? g.fortifiedDigMul() : t === Tile.Granite ? CONFIG.graniteDigMul : 1;
 }
 
 /** Seconds this hero needs to tunnel through the tile. */
@@ -537,16 +533,16 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   if (roots) b.rootTimer = attack.rootEvery;
   const afflict = (u: Unit) => {
     if (attack.slow) slowDown(u, attack.slowMul!, attack.slow);
-    if (attack.ignite) ignite(u);
+    if (attack.ignite) ignite(u, g.burnTime());
     if (roots) applyStatus(u, 'root', attack.root!);
     if (attack.stun) applyStatus(u, 'stun', attack.stun * (hasStatus(u, 'wet') ? CONFIG.wetStunMul : 1));
     if (attack.wet) applyStatus(u, 'wet', attack.wet);
-    if (attack.poison) poison(u, attack.poison);
+    if (attack.poison) g.poison(u, attack.poison);
     if (attack.ground) applyStatus(u, 'grounded', attack.ground);
     if (attack.blind) applyStatus(u, 'blind', attack.blind);
     if (attack.mark) applyStatus(u, 'mark', attack.mark);
     if (attack.fear) frighten(g, u, attack.fear);
-    if (attack.acid) applyStatus(u, 'acid', Infinity, attack.acid);
+    if (attack.acid) g.corrode(u, attack.acid);
     if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun, 1, UNIT_STATS[u.kind].siegeCountered);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
@@ -655,14 +651,17 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   const reaches = (u: Unit) => (trap.radius > 0 ? Math.hypot(u.x - c.x, u.y - c.y) <= trap.radius : tiles.includes(g.tileOf(u)));
   const victims = trap.radius > 0 ? heroes.filter(reaches) : onTrap;
   if (trap.slow || trap.tar || trap.ignite || trap.poison) for (const u of g.units) if (!u.dead && u.faction !== b.faction && immunities(u).includes('ground') && reaches(u)) u.shrugged = true;
+  const slowMul = trap.tar && g.techs.has('deeperTar') ? TECH_EFFECTS.deeperTar.slowMul : trap.slowMul!;
+  const acid = b.kind === 'spikes' && g.techs.has('corrodedSpikes') ? TECH_EFFECTS.corrodedSpikes.acid : 0;
   for (const u of victims) {
-    if (trap.slow) slowDown(u, trap.slowMul!, trap.slow);
+    if (trap.slow) slowDown(u, slowMul, trap.slow);
     if (trap.tar) applyStatus(u, 'tarred', CONFIG.tarredTime);
-    if (trap.ignite) ignite(u);
-    if (trap.poison) poison(u, trap.poison);
+    if (trap.ignite) ignite(u, g.burnTime());
+    if (trap.poison) g.poison(u, trap.poison);
+    if (acid) g.corrode(u, acid);
     if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
     if (trap.pit) {
-      applyStatus(u, 'root', trap.pit.root, 1, UNIT_STATS[u.kind].siegeCountered);
+      applyStatus(u, 'root', g.rootTime(trap.pit.root), 1, UNIT_STATS[u.kind].siegeCountered);
       g.land(u, u.maxHp * trap.pit.hpShare, u.maxHp * trap.pit.hpShare, false);
     }
   }

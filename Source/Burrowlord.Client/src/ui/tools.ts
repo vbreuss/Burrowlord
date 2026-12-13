@@ -215,11 +215,11 @@ export function rangeMarks(
   state: { placing: BuildingKind | null; moving: Building | null; tile: number; hovered: Building | null; selected: Building | null },
 ): RangeMark[] {
   const marks: RangeMark[] = [];
-  const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number }, x: number, y: number, towerRange: number, healRadius: number) => {
+  const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number; branch: number }, x: number, y: number, towerRange: number, healRadius: number) => {
     const half = (b.size - 1) / 2;
     const relay = BUILDINGS[b.kind].relay;
     if (BUILDINGS[b.kind].attack) marks.push({ x, y, r: towerRange + half, color: RANGE_COLORS[b.faction] });
-    const reach = BUILDINGS[b.kind].shrine?.range ?? BUILDINGS[b.kind].watch?.reveal;
+    const reach = game.shrineAura(b)?.range ?? BUILDINGS[b.kind].watch?.reveal;
     if (reach) marks.push({ x, y, r: reach + half, color: RANGE_COLORS[b.faction] });
     if (BUILDINGS[b.kind].heals && b.kind !== 'heart') marks.push({ x, y, r: healRadius + half, color: RANGE_COLORS.heal });
     if (relay) marks.push({ x, y, r: relay.supply, color: RANGE_COLORS.power, fill: POWER_FILL }, { x, y, r: relay.link, color: RANGE_COLORS.link, fill: 0 });
@@ -233,7 +233,7 @@ export function rangeMarks(
   if (state.placing && state.tile >= 0) {
     const r = placementRect(game, state.placing, state.tile);
     const def = BUILDINGS[state.placing];
-    const ghost = state.moving ?? { kind: state.placing, faction: 'keeper' as const, size: def.size };
+    const ghost = state.moving ?? { kind: state.placing, faction: 'keeper' as const, size: def.size, branch: -1 };
     const range = state.moving ? game.towerRange(state.moving) : (def.attack?.range ?? 0);
     const heal = state.moving ? game.healRadius(state.moving) : CONFIG.regenRadius;
     markFor(ghost, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, range, heal);

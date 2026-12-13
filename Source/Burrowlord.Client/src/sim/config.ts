@@ -1,4 +1,4 @@
-import { Tile, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Element, type Faction, type Immunity, type RelicKind, type Resource, type StatusKind, type TechId, type UnitKind, type WaveModifier } from './types';
+import { Tile, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Element, type Faction, type Immunity, type RelicKind, type Resource, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -340,8 +340,14 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   farm: { faction: 'keeper', size: 4, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
   quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
-  archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: ['tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft'] },
-  forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2'] },
+  archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: [
+      'tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft',
+      'focus', 'unweaving', 'lingeringHex',
+      'venomBolts', 'virulence', 'contagion', 'pitch', 'wildfire', 'inferno', 'stormRods', 'conductors', 'overcharge', 'corrodedSpikes', 'deepRot', 'soulHarvest', 'graveCall',
+      'deeperTar', 'resonance', 'quicksand', 'bedrock',
+    ] },
+  forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2', 'drilledCrews', 'veterans', 'bondedCrews'] },
+  sanctum: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, gold: 60, iron: 40 }, buildTime: 20, era: 2, researches: ['serratedBolts', 'heavyShells', 'skyBarbs'] },
   portal: { faction: 'hero', size: 6, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
     faction: 'keeper',
@@ -491,13 +497,15 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;
   time: number;
   era: number;
   requires?: TechId;
+  /** Researchable only while a built tower of yours deals hits of this line. */
+  line?: TowerLine;
 }
 
 export const TECHS: Record<TechId, TechDef> = {
@@ -513,6 +521,77 @@ export const TECHS: Record<TechId, TechDef> = {
   hide1: { cost: { iron: 120, gold: 80 }, time: 35, era: 2 },
   claws2: { cost: { gold: 200, crystal: 60 }, time: 45, era: 3, requires: 'claws1' },
   hide2: { cost: { gold: 150, crystal: 70 }, time: 45, era: 3, requires: 'hide1' },
+  drilledCrews: { cost: { iron: 120, gold: 100 }, time: 35, era: 2 },
+  veterans: { cost: { gold: 180, crystal: 50 }, time: 45, era: 3, requires: 'drilledCrews' },
+  bondedCrews: { cost: { souls: 60, gold: 150 }, time: 50, era: 4, requires: 'veterans' },
+  serratedBolts: { cost: { iron: 100, gold: 100 }, time: 35, era: 2 },
+  heavyShells: { cost: { iron: 120, stone: 100 }, time: 35, era: 2, requires: 'serratedBolts' },
+  skyBarbs: { cost: { gold: 150, crystal: 50 }, time: 45, era: 3, requires: 'heavyShells' },
+  focus: { cost: { gold: 120, iron: 60 }, time: 35, era: 2 },
+  unweaving: { cost: { gold: 150, crystal: 40 }, time: 45, era: 3, requires: 'focus' },
+  lingeringHex: { cost: { gold: 150, crystal: 60 }, time: 45, era: 3, requires: 'unweaving' },
+  venomBolts: { cost: { fungus: 150, iron: 40 }, time: 30, era: 2, line: 'poison' },
+  virulence: { cost: { fungus: 200, crystal: 40 }, time: 40, era: 3, requires: 'venomBolts' },
+  contagion: { cost: { souls: 50, fungus: 150 }, time: 45, era: 4, requires: 'virulence' },
+  pitch: { cost: { stone: 80, iron: 60 }, time: 30, era: 2, line: 'fire' },
+  wildfire: { cost: { gold: 150, crystal: 50 }, time: 40, era: 3, requires: 'pitch' },
+  inferno: { cost: { souls: 50, gold: 150 }, time: 45, era: 4, requires: 'wildfire' },
+  stormRods: { cost: { gold: 120, iron: 60 }, time: 30, era: 2, line: 'lightning' },
+  conductors: { cost: { gold: 150, crystal: 50 }, time: 40, era: 3, requires: 'stormRods' },
+  overcharge: { cost: { souls: 50, gold: 150 }, time: 45, era: 4, requires: 'conductors' },
+  corrodedSpikes: { cost: { iron: 100, stone: 80 }, time: 30, era: 2, line: 'acid' },
+  deepRot: { cost: { souls: 40, gold: 120 }, time: 40, era: 4, requires: 'corrodedSpikes' },
+  soulHarvest: { cost: { souls: 60, gold: 200 }, time: 45, era: 4, line: 'reap' },
+  graveCall: { cost: { souls: 60, gold: 150 }, time: 45, era: 4, requires: 'soulHarvest' },
+  deeperTar: { cost: { fungus: 100, stone: 80, iron: 30 }, time: 30, era: 2 },
+  resonance: { cost: { stone: 150, iron: 60 }, time: 35, era: 2, requires: 'deeperTar' },
+  quicksand: { cost: { gold: 150, crystal: 40 }, time: 40, era: 3, requires: 'resonance' },
+  bedrock: { cost: { stone: 200, crystal: 50 }, time: 45, era: 3, requires: 'quicksand' },
+};
+
+/** What each research does, by the number it changes. */
+export const TECH_EFFECTS = {
+  /** Added to `CONFIG.garrisonDamageShare`. */
+  drilledCrews: { share: 0.1 },
+  /** Creatures in a tower count as at least this rank. */
+  veterans: { rank: 1 },
+  /** Multiplier on every crew perk. */
+  bondedCrews: { perkMul: 1.5 },
+  /** Armour the hits of physical towers ignore. */
+  serratedBolts: { armor: 2 },
+  /** Tiles added to the splash of physical towers. */
+  heavyShells: { splash: 0.5 },
+  /** Damage multiplier of physical towers against flyers. */
+  skyBarbs: { flyerMul: 1.25 },
+  /** Tiles added to the range of magic towers. */
+  focus: { range: 1 },
+  /** Ward the hits of magic towers ignore. */
+  unweaving: { ward: 0.15 },
+  /** Multiplier on how long Mark, poison and fire last. */
+  lingeringHex: { durationMul: 1.5 },
+  /** Poison stacks every Bone Tower hit adds. */
+  venomBolts: { poison: 1 },
+  virulence: { maxStacks: 7 },
+  pitch: { burnTime: 4 },
+  wildfire: { burnSpread: 2.5 },
+  /** Damage multiplier of physical towers on burning heroes. */
+  inferno: { damageMul: 1.2 },
+  /** Seconds every Hex Tower and Prism Tower hit stuns. */
+  stormRods: { stun: 0.2 },
+  /** Jumps added to the chain of lightning towers. */
+  conductors: { jumps: 1 },
+  /** Seconds a stunned hero cannot be stunned again. */
+  overcharge: { immunity: 1.5 },
+  /** Acid every Spike Trap adds. */
+  corrodedSpikes: { acid: 2 },
+  deepRot: { cap: 7 },
+  graveCall: { raiseDeadTime: 25 },
+  deeperTar: { slowMul: 0.45 },
+  /** Tiles added to every Ember Shrine's range. */
+  resonance: { range: 2 },
+  /** Seconds added to every root. */
+  quicksand: { root: 1 },
+  bedrock: { fortifiedDigMul: 6 },
 };
 
 /** The element a tower's hits are made of: fire if they set heroes or ground alight, poison if they poison, lightning if they stun. */
@@ -521,6 +600,11 @@ export function attackElement(a: TowerAttack): Element | undefined {
   if (a.poison) return 'poison';
   if (a.stun) return 'lightning';
   return undefined;
+}
+
+/** Whether the attack deals hits of this line of research. */
+export function attackHasLine(a: TowerAttack, line: TowerLine): boolean {
+  return line === 'acid' ? !!a.acid : line === 'reap' ? !!a.reap : attackElement(a) === line;
 }
 
 /** Seconds a Digling needs to dig out a tile of this kind. */

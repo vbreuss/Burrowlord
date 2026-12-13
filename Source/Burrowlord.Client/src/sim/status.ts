@@ -35,12 +35,12 @@ function isWet(u: Unit): boolean {
   return hasStatus(u, 'wet');
 }
 
-/** Sets the unit on fire; tar on it burns away into a fire that burns hotter. */
-export function ignite(u: Unit): void {
+/** Sets the unit on fire for `seconds`; tar on it burns away into a fire that burns hotter. */
+export function ignite(u: Unit, seconds = CONFIG.burnTime): void {
   if (refuses(u, 'fire')) return;
   const mul = hasStatus(u, 'tarred') ? CONFIG.tarredFireMul : 1;
   clearStatus(u, 'tarred');
-  applyStatus(u, 'fire', CONFIG.burnTime, Math.max(mul, statusStrength(u, 'fire')));
+  applyStatus(u, 'fire', seconds, Math.max(mul, statusStrength(u, 'fire')));
 }
 
 /** Healing over time stops while burning; instant heals still land. */
@@ -48,10 +48,11 @@ export function regenerates(u: Unit): boolean {
   return !hasStatus(u, 'fire');
 }
 
-/** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says; a `piercing` source ignores the hero's immunity. */
-export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength = 1, piercing = false): void {
+/** Puts a status on the unit for `seconds`, meeting one already running as its `STATUSES` rule says; a `piercing` source ignores the hero's immunity, and `cap` replaces the rule's most stacks or cap. */
+export function applyStatus(u: Unit, kind: StatusKind, seconds: number, strength = 1, piercing = false, cap?: number): void {
   if (refuses(u, kind, piercing)) return;
-  const rule = STATUSES[kind];
+  const base = STATUSES[kind];
+  const rule = cap === undefined ? base : base.stacking === 'stack' ? { ...base, maxStacks: cap } : base.stacking === 'permanent' ? { ...base, cap } : base;
   const s = u.statuses[kind];
   if (!s || s.time <= 0) {
     const permanent = rule.stacking === 'permanent';
@@ -100,12 +101,13 @@ export function clearStatus(u: Unit, kind: StatusKind): void {
   delete u.statuses[kind];
 }
 
-export function tickStatuses(u: Unit, dt: number): void {
+/** `immunity` replaces the seconds a status ending keeps from returning, by kind. */
+export function tickStatuses(u: Unit, dt: number, immunity: Partial<Record<StatusKind, number>> = {}): void {
   for (const kind of Object.keys(u.statuses) as StatusKind[]) {
     const s = u.statuses[kind]!;
     if (s.time > 0) {
       s.time = Math.max(0, s.time - dt);
-      if (s.time === 0) s.immune = STATUSES[kind].immunity ?? 0;
+      if (s.time === 0) s.immune = immunity[kind] ?? STATUSES[kind].immunity ?? 0;
     } else s.immune = Math.max(0, s.immune - dt);
     if (s.time === 0 && s.immune === 0) delete u.statuses[kind];
   }
