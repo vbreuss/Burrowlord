@@ -226,10 +226,10 @@ const tiles: Record<Tile, string> = {
 
 const objectives: Record<ObjectiveId, string> = {
   dig: `Dig out ${DIG_GOAL} earth tiles near your Core`,
-  tower: 'Build a Bone Tower beside the red road',
+  tower: 'Build a Bone Tower beside the red road and man it with your Gnasher',
   burrow: 'Build a Burrow for gold and housing',
   gnasher: 'Train a Gnasher in the Core',
-  spell: 'Cast a spell: keys 4, 5 and 6',
+  spell: `Cast a ${spells.snare} on the red road: key 6`,
   wave: 'Survive the first wave',
 };
 
@@ -366,7 +366,6 @@ export const en = {
     close: 'Close',
     attack: 'Attack',
     guardHere: 'Guard here',
-    helpTitle: 'How to rule',
     help: [
       ['Drag over earth', 'mark it for digging · Diglings dig and haul'],
       ['Click a creature or drag over floor', 'select · right-click: move / attack / man a tower'],
@@ -384,7 +383,8 @@ export const en = {
       ['<kbd>Ctrl</kbd>+<kbd>7</kbd> … <kbd>0</kbd>', 'save the selection as a group · <kbd>7</kbd> … <kbd>0</kbd>: select it, twice quickly: jump to it'],
       ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'spells for mana, then click a target · right-click a spell button: empower it with souls'],
       ['WASD · arrows · screen edge · minimap', 'move the view · wheel: zoom'],
-      ['<kbd>Space</kbd> <kbd>Esc</kbd> <kbd>M</kbd> <kbd>⇧M</kbd> <kbd>H</kbd>', 'pause · menu · music · sounds · this help'],
+      ['<kbd>Space</kbd> <kbd>.</kbd>', 'pause · game speed 1× / 2× / 3×'],
+      ['<kbd>Esc</kbd> <kbd>M</kbd> <kbd>⇧M</kbd> <kbd>H</kbd>', 'menu · music · sounds · this help'],
     ],
     endless: 'Continue with endless waves',
     retry: 'Retry this map',
@@ -409,9 +409,22 @@ export const en = {
     wallText:
       'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the heroes\' road to force a detour; heroes can still tunnel through, just slowly. Diglings do the work; drag again to cancel. Right-click when done.',
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
-    hideGoals: 'Hide goals',
     goalsTitle: 'Rise, Burrowlord',
     goalsDone: 'Your dungeon stands.',
+    goalsTab: 'Goals',
+    helpTab: 'Help',
+    menu: 'Menu',
+    pause: 'Pause',
+    speedTitle: 'Game speed',
+    speedText: 'Runs the game up to three times as fast. Pausing keeps the speed.',
+    introGoal: (waves: number): string => `Protect your Core for ${waves} waves of heroes.`,
+    introKeys: [
+      ['Drag over earth', 'dig'],
+      ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'build'],
+      ['<kbd>4</kbd> <kbd>5</kbd> <kbd>6</kbd>', 'cast spells'],
+      ['<kbd>Space</kbd> · <kbd>H</kbd>', 'pause · goals and help'],
+    ],
+    begin: 'Begin',
     unpowered: (n: number): string => `${n} unpowered`,
     cut: (n: number): string => `${n} cut`,
     idle: (n: number): string => `${n} idle`,

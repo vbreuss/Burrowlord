@@ -2,7 +2,7 @@ import type { GameRenderer } from '../render/renderer';
 import type { Game } from '../sim/game';
 import { Tile } from '../sim/types';
 
-const SIZE = 168;
+const SIZE = 186;
 /** Seconds a critical alert keeps pinging its spot on the map. */
 const PING = 3;
 

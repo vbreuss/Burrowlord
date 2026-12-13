@@ -5,7 +5,7 @@ import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
 import { TwoStep } from './confirm';
-import { HOTKEYS, WALL_HOTKEY } from './text';
+import { HOTKEYS, SPEED_KEY, WALL_HOTKEY } from './text';
 import {
   applyTool,
   buildingActions,
@@ -75,7 +75,8 @@ export class Input {
   placementProblem: string | null = null;
   /** Index of the open build menu in TRAY_SECTIONS, or -1. */
   tray = -1;
-  helpOpen = false;
+  /** The side panel beside the hub and the tab it shows, or null while it is closed. */
+  side: 'goals' | 'help' | null = null;
   selectedBuildingId = -1;
   readonly demolishArm = new TwoStep<number>(DEMOLISH_CONFIRM);
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
@@ -88,16 +89,19 @@ export class Input {
   private press: { id: number; x: number; y: number; carrying: boolean } | null = null;
   private readonly keys = new Set<string>();
   private middleDrag: { x: number; y: number } | null = null;
-  private pointer = { x: 0, y: 0 };
+  pointer = { x: 0, y: 0 };
   private pointerInside = false;
-  private overHud = false;
+  overHud = false;
   /** The pause menu: while it is open the game stands still and only Esc and its buttons work. */
   menuOpen = false;
+  /** The card that starts each run: the game waits behind it until the player begins. */
+  introOpen = true;
 
   constructor(
     private readonly renderer: GameRenderer,
     private readonly getGame: () => Game,
     private readonly onTogglePause: () => void,
+    private readonly onCycleSpeed: () => void,
   ) {
     const canvas = renderer.canvas;
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -124,10 +128,33 @@ export class Input {
     return this.tray >= 0;
   }
 
-  /** Opens one of the build menus, or closes it if it is already open. */
+  /** Opens one of the build menus, or closes it if it is already open; a build menu, the side panel and the menu are never open together. */
   toggleTray(section: number): void {
     this.tray = this.tray === section ? -1 : section;
     this.placing = null;
+    if (this.trayOpen) this.closePanels('tray');
+  }
+
+  /** Opens the side panel on a tab, or closes it when it already shows that tab. */
+  toggleSide(tab: 'goals' | 'help'): void {
+    if (this.side === tab) this.side = null;
+    else this.showSide(tab);
+  }
+
+  showSide(tab: 'goals' | 'help'): void {
+    this.side = tab;
+    this.closePanels('side');
+  }
+
+  toggleMenu(): void {
+    this.menuOpen = !this.menuOpen;
+    if (this.menuOpen) this.closePanels('menu');
+  }
+
+  private closePanels(keep: 'tray' | 'side' | 'menu'): void {
+    if (keep !== 'tray') this.tray = -1;
+    if (keep !== 'side') this.side = null;
+    if (keep !== 'menu') this.menuOpen = false;
   }
 
   get selectedBuilding(): Building | null {
@@ -217,7 +244,7 @@ export class Input {
   }
 
   update(dt: number): void {
-    if (this.menuOpen) return;
+    if (this.menuOpen || this.introOpen) return;
     const game = this.getGame();
     for (const id of this.selection) if (game.commandable([id]).length === 0) this.selection.delete(id);
     if (this.selectedBuildingId >= 0 && !this.selectedBuilding) this.selectedBuildingId = -1;
@@ -258,7 +285,7 @@ export class Input {
   private onMove(e: PointerEvent): void {
     this.pointer = { x: e.clientX, y: e.clientY };
     this.pointerInside = true;
-    this.overHud = !(e.target instanceof HTMLCanvasElement);
+    this.overHud = e.target !== this.renderer.canvas;
     if (this.middleDrag) {
       this.renderer.pan(-(e.clientX - this.middleDrag.x) * 0.03, -(e.clientY - this.middleDrag.y) * 0.03);
       this.middleDrag = { x: e.clientX, y: e.clientY };
@@ -276,7 +303,7 @@ export class Input {
 
   private onDown(e: PointerEvent): void {
     const game = this.getGame();
-    if (this.menuOpen || game.status !== 'playing') return;
+    if (this.menuOpen || this.introOpen || game.status !== 'playing') return;
     this.pointer = { x: e.clientX, y: e.clientY };
     this.hover = this.renderer.pick(e.clientX, e.clientY);
     const { tile, unit, building } = this.hover;
@@ -359,12 +386,16 @@ export class Input {
   private onKey(e: KeyboardEvent): void {
     const game = this.getGame();
     if (game.status !== 'playing') return;
+    if (this.introOpen) {
+      if (e.code === 'Enter' || e.code === 'NumpadEnter') this.introOpen = false;
+      return;
+    }
     if (e.code === 'Escape') {
-      const busy = !!this.spell || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || this.helpOpen || this.tool !== 'dig';
+      const busy = !!this.spell || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
         this.reset();
-        this.helpOpen = false;
-      } else this.menuOpen = !this.menuOpen;
+        this.side = null;
+      } else this.toggleMenu();
       return;
     }
     if (this.menuOpen) return;
@@ -382,7 +413,11 @@ export class Input {
       this.select(fieldFighters(game));
       return;
     }
-    if (e.code === 'KeyH') this.helpOpen = !this.helpOpen;
+    if (e.code === 'KeyH') this.toggleSide('help');
+    if (e.code === SPEED_KEY) {
+      this.onCycleSpeed();
+      return;
+    }
     const spell = ['Digit4', 'Digit5', 'Digit6'].indexOf(e.code);
     if (spell >= 0) {
       this.toggleSpell(SPELL_KINDS[spell]);

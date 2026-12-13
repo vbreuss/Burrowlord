@@ -1,12 +1,12 @@
 import './style.css';
 import { Music } from './audio/music';
 import { isLanguage, setLanguage, type Language } from './i18n';
+import { fixedSteps, nextSpeed, STEP } from './loop';
 import { GameRenderer } from './render/renderer';
 import { Game } from './sim/game';
-import { GOALS_DONE_KEY, Hud } from './ui/hud';
+import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
 
-const STEP = 1 / 30;
 const root = document.getElementById('app')!;
 const randomSeed = () => 100000 + Math.floor(Math.random() * 900000);
 /** `?debug` on the dev server starts every map rich, to try out buildings and upgrades; never in a real build, where it would spoil shared scores. */
@@ -34,6 +34,8 @@ const linked = Number(new URLSearchParams(location.search).get('seed'));
 let game = createGame(Number.isInteger(linked) && linked > 0 ? linked : randomSeed());
 let paused = false;
 const togglePause = () => (paused = !paused);
+/** Game speed from SPEEDS; pausing leaves it as it is. */
+let speed = 1;
 
 const renderer = new GameRenderer(root);
 renderer.setGame(game);
@@ -49,17 +51,21 @@ window.addEventListener('keydown', (e) => {
 });
 renderer.onDigStrike = (x, y) => music.sounds()?.dig(x, y);
 root.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('#dock button, #menu button')) music.sounds()?.click();
+  if ((e.target as Element).closest('#hub .well, #hub button, #status button, #intro button')) music.sounds()?.click();
 });
 let lastStatus = game.status;
-const input = new Input(renderer, () => game, togglePause);
+const input = new Input(renderer, () => game, togglePause, () => (speed = nextSpeed(speed)));
+if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
 const hudActions = {
   newGame: (seed = randomSeed()) => {
     game = createGame(seed);
     renderer.setGame(game);
     input.newGame();
+    input.introOpen = true;
     paused = false;
   },
+  togglePause,
+  setSpeed: (n: number) => (speed = n),
   toggleMusic: () => {
     music.start();
     music.toggleMusic();
@@ -85,12 +91,10 @@ let acc = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!paused && !input.menuOpen) {
-    acc += dt;
-    while (acc >= STEP) {
-      game.step(STEP);
-      acc -= STEP;
-    }
+  if (!paused && !input.menuOpen && !input.introOpen) {
+    const run = fixedSteps(acc, dt, speed);
+    acc = run.acc;
+    for (let k = 0; k < run.steps; k++) game.step(STEP);
   }
   for (const e of game.effects.splice(0)) {
     renderer.effect(e);
@@ -102,7 +106,7 @@ function frame(now: number): void {
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
   renderer.render(dt, input.hover, input.selection, input.selectedBuilding);
-  hud.update(game, paused, music.settings);
+  hud.update(game, paused, speed, music.settings);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

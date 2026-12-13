@@ -25,24 +25,16 @@ function roadSpot(g: Game): { x: number; y: number } | null {
   return { x: g.grid.x(i), y: g.grid.y(i) };
 }
 
-/** The first-session goals, taught in order; each pays a small reward. */
+/**
+ * The first-session goals, taught in order; each pays a small reward. Only fighters man towers, so the Gnasher comes
+ * before the tower; the spell comes once the first wave is beaten, when the road may be empty.
+ */
 export const OBJECTIVES: Objective[] = [
   {
     id: 'dig',
     reward: { resource: 'stone', amount: 50 },
     done: (g) => g.tilesDug >= DIG_GOAL,
     focus: (g) => g.center(g.heart),
-  },
-  {
-    id: 'tower',
-    reward: { resource: 'gold', amount: 50 },
-    done: (g) => {
-      const towers = finished(g, 'bonetower');
-      if (towers.length === 0) return false;
-      const road = g.raidRoute().map((i) => ({ x: g.grid.x(i), y: g.grid.y(i) }));
-      return towers.some((b) => road.some((p) => g.distanceTo(p, b) <= ROAD_REACH));
-    },
-    focus: roadSpot,
   },
   {
     id: 'burrow',
@@ -57,15 +49,26 @@ export const OBJECTIVES: Objective[] = [
     focus: (g) => g.center(g.heart),
   },
   {
-    id: 'spell',
-    reward: { resource: 'souls', amount: 30 },
-    done: (g) => g.spellsCast > 0,
+    id: 'tower',
+    reward: { resource: 'gold', amount: 50 },
+    done: (g) => {
+      const towers = finished(g, 'bonetower').filter((b) => b.garrison.length > 0);
+      if (towers.length === 0) return false;
+      const road = g.raidRoute().map((i) => ({ x: g.grid.x(i), y: g.grid.y(i) }));
+      return towers.some((b) => road.some((p) => g.distanceTo(p, b) <= ROAD_REACH));
+    },
     focus: roadSpot,
   },
   {
     id: 'wave',
     reward: { resource: 'gold', amount: 60 },
     done: (g) => (g.waves?.cleared(g) ?? 0) >= 1,
+    focus: roadSpot,
+  },
+  {
+    id: 'spell',
+    reward: { resource: 'souls', amount: 30 },
+    done: (g) => g.spellsCast > 0,
     focus: roadSpot,
   },
 ];

@@ -21,6 +21,9 @@ export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', '
 /** B for barricade: W is taken by the camera, M by music. */
 export const WALL_HOTKEY = 'B';
 
+/** The key code that cycles the game speed: every letter and digit already has a job, and the full stop sits in the same place on English and German keyboards. */
+export const SPEED_KEY = 'Period';
+
 export const UPGRADE_ICON = icon('upgrade');
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };

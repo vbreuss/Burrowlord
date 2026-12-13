@@ -1,0 +1,109 @@
+import { icon } from './icons';
+
+/** Geometry of the minimap hub in SVG units, which the hub draws 1:1 in CSS pixels; taken from the approved mockup. */
+const M = { x: 110, y: 92, w: 186, h: 186 };
+const F = { x: 94, y: 76, w: 218, h: 218, r: 22 };
+const TOP = { x: 122, y: 34, w: 162, h: 56, r: 18 };
+const BOT = { x: 112, y: 270, w: 182, h: 84, r: 26 };
+const L = { cx: 92, cy: 132, r: 27 };
+const R = { cx: 312, cy: 294, r: 24 };
+const GEM_R = 19;
+const RUNES = ['ᚱ', 'ᚢ', 'ᚾ', 'ᛖ', 'ᛞ', 'ᛟ'];
+
+const HUB_SIZE = { w: 340, h: 372 };
+
+/** One button of the hub: its `data-tip`, its icon markup, the hotkey printed beside it and the data attribute it is found by. */
+export interface HubSlot {
+  tip: string;
+  icon: string;
+  key: string;
+  attr: string;
+}
+
+/** Spreads n buttons evenly between two x positions, or centres a single one. */
+const spread = (n: number, i: number, x0: number, x1: number) => (n === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (n - 1));
+
+export function gemCentre(i: number, n: number): { x: number; y: number } {
+  return { x: spread(n, i, BOT.x + 40, BOT.x + BOT.w - 40), y: BOT.y + 44 };
+}
+
+/** The dark wedge over a spell gem for the share of its cooldown still left. */
+export function sweepPath(x: number, y: number, left: number): string {
+  if (left <= 0) return '';
+  const f = Math.min(left, 0.9999);
+  const a = f * Math.PI * 2;
+  return `M${x} ${y}L${x} ${y - GEM_R}A${GEM_R} ${GEM_R} 0 ${f > 0.5 ? 1 : 0} 1 ${(x + GEM_R * Math.sin(a)).toFixed(2)} ${(y - GEM_R * Math.cos(a)).toFixed(2)}Z`;
+}
+
+/** Puts an icon of the game's family at a point; the HUD's own `.i` sizing would otherwise override the size. */
+function place(svg: string, x: number, y: number, s: number): string {
+  return svg.replace('<svg class="i"', `<svg class="ic" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}"`);
+}
+
+function well(x: number, y: number, r: number, gem = false): string {
+  return `<circle class="edge" cx="${x}" cy="${y}" r="${r + 3}"/><circle class="ring" cx="${x}" cy="${y}" r="${r + 1.5}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#hub-${gem ? 'gem' : 'well'})"/><ellipse cx="${x}" cy="${y - r * 0.45}" rx="${r * 0.6}" ry="${r * 0.25}" fill="#fff" opacity="${gem ? 0.12 : 0.05}"/>`;
+}
+
+function shapes(attrs: string): string {
+  return `<rect x="${F.x}" y="${F.y}" width="${F.w}" height="${F.h}" rx="${F.r}" ${attrs}/>
+    <path d="M${TOP.x} ${TOP.y + TOP.h}V${TOP.y + TOP.r}q0 -${TOP.r} ${TOP.r} -${TOP.r}H${TOP.x + TOP.w - TOP.r}q${TOP.r} 0 ${TOP.r} ${TOP.r}V${TOP.y + TOP.h}Z" ${attrs}/>
+    <path d="M${BOT.x} ${BOT.y}V${BOT.y + BOT.h - BOT.r}q0 ${BOT.r} ${BOT.r} ${BOT.r}H${BOT.x + BOT.w - BOT.r}q${BOT.r} 0 ${BOT.r} -${BOT.r}V${BOT.y}Z" ${attrs}/>
+    <circle cx="${L.cx}" cy="${L.cy}" r="${L.r}" ${attrs}/>
+    <circle cx="${R.cx}" cy="${R.cy}" r="${R.r}" ${attrs}/>`;
+}
+
+/** The stone frame under the minimap: rim, face, runes and the shared gradients and filters. */
+function base(): string {
+  const stop = (offset: number, v: string, opacity = 1) => `<stop offset="${offset}" style="stop-color:var(${v});stop-opacity:${opacity}"/>`;
+  const runes = RUNES.map((r, i) => `<text class="rune" x="${F.x + F.w - 8}" y="${F.y + 40 + i * 24}">${r}</text>`).join('');
+  return `<svg class="hub-base" viewBox="0 0 ${HUB_SIZE.w} ${HUB_SIZE.h}" aria-hidden="true">
+    <defs>
+      <linearGradient id="hub-face" x1="0" y1="0" x2="0" y2="1">${stop(0, '--bone-face1')}${stop(1, '--bone-face2')}</linearGradient>
+      <linearGradient id="hub-rim" x1="0" y1="0" x2="1" y2="1">${stop(0, '--bone-rim-hi')}${stop(0.35, '--bone-rim')}${stop(0.7, '--bone-edge')}${stop(1, '--bone-rim')}</linearGradient>
+      <radialGradient id="hub-well" cx=".5" cy=".38" r=".65">${stop(0, '--bone-well1')}${stop(1, '--bone-well2')}</radialGradient>
+      <radialGradient id="hub-gem" cx=".45" cy=".35" r=".7">${stop(0, '--mana-glow', 0.55)}${stop(0.5, '--bone-well1')}${stop(1, '--bone-well2')}</radialGradient>
+      <filter id="hub-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="hub-mglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      <filter id="hub-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".85"/></filter>
+    </defs>
+    <g filter="url(#hub-shadow)">${shapes('fill="url(#hub-rim)" stroke="url(#hub-rim)" stroke-width="7" stroke-linejoin="round"')}</g>
+    <g class="edge-fill">${shapes('stroke-width="3"')}</g>
+    ${shapes('fill="url(#hub-face)"')}
+    <rect class="inner-rim" x="${F.x + 4}" y="${F.y + 4}" width="${F.w - 8}" height="${F.h - 8}" rx="${F.r - 4}"/>
+    ${runes}
+  </svg>`;
+}
+
+/** The buttons, gems, mana groove and knobs, drawn above the minimap since the knobs reach over its edge. */
+function top(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: string; menu: string }): string {
+  const crestMarkup = crest
+    .map((s, i) => {
+      const x = spread(crest.length, i, TOP.x + 25, TOP.x + TOP.w - 25);
+      const y = TOP.y + 27;
+      return `<g class="well" ${s.attr} data-tip="${s.tip}">${well(x, y, 15)}${place(s.icon, x, y, 17)}<text class="hk" x="${x + 11}" y="${y + 17}">${s.key}</text></g>`;
+    })
+    .join('');
+  const gems = spells
+    .map((s, i) => {
+      const { x, y } = gemCentre(i, spells.length);
+      const pips = Array.from({ length: levels }, (_, p) => `<circle class="pip" cx="${x + (p - (levels - 1) / 2) * 7}" cy="${y + 27}" r="2"/>`).join('');
+      return `<g class="well gem" ${s.attr} data-tip="${s.tip}">${well(x, y, GEM_R, true)}${place(s.icon, x, y, 21)}<path class="cd"/><text class="cdt" x="${x}" y="${y + 4}"></text>${pips}<text class="hk" x="${x + 15}" y="${y - 13}">${s.key}</text></g>`;
+    })
+    .join('');
+  const arc = `M${BOT.x + 22} ${M.y + M.h + 7}Q${BOT.x + BOT.w / 2} ${M.y + M.h + 17} ${BOT.x + BOT.w - 22} ${M.y + M.h + 7}`;
+  return `<svg class="hub-top" viewBox="0 0 ${HUB_SIZE.w} ${HUB_SIZE.h}">
+    <rect class="map-edge" x="${M.x}" y="${M.y}" width="${M.w}" height="${M.h}" rx="10"/>
+    <g class="mana" data-tip="spell:mana"><path class="groove" d="${arc}"/><path class="fill" data-el="manaFill" d="${arc}" pathLength="100" stroke-dasharray="0 100"/><path class="hit" d="${arc}"/></g>
+    ${crestMarkup}
+    ${gems}
+    <g class="well knob" data-el="sideKnob" data-knob="side" data-tip="${knob.side}">${well(L.cx, L.cy, 17)}<g class="goals">${place(icon('goals'), L.cx, L.cy, 19)}</g><g class="help">${place(icon('help'), L.cx, L.cy, 19)}</g>
+      <circle class="pulse" cx="${L.cx}" cy="${L.cy}" r="21"><animate attributeName="r" values="19;24;19" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;.1;.8" dur="1.8s" repeatCount="indefinite"/></circle>
+      <g class="badge"><circle cx="${L.cx + 19}" cy="${L.cy - 18}" r="5.5"/><text data-el="goalBadge" x="${L.cx + 19}" y="${L.cy - 15.5}"></text></g></g>
+    <g class="well" data-el="menuKnob" data-knob="menu" data-tip="${knob.menu}">${well(R.cx, R.cy, 14)}${place(icon('menu'), R.cx, R.cy, 15)}</g>
+  </svg>`;
+}
+
+/** The whole hub frame; the minimap canvas goes into the `#mapwell` hole between the two layers. */
+export function hubMarkup(crest: HubSlot[], spells: HubSlot[], levels: number, knob: { side: string; menu: string }): string {
+  return `${base()}<div id="mapwell" data-el="mapframe" style="left:${M.x}px;top:${M.y}px;width:${M.w}px;height:${M.h}px"></div>${top(crest, spells, levels, knob)}`;
+}
