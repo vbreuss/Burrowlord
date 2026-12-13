@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
-import { BUILDINGS, CONFIG } from '../src/sim/config';
+import { BUILDINGS, CONFIG, type TowerAttack } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { Tile, type Building, type BuildingKind } from '../src/sim/types';
 import { buildingActions, runAction } from '../src/ui/tools';
@@ -166,6 +166,31 @@ describe('specialisation', () => {
       range: base.range + CONFIG.upgradeRange,
       ...BUILDINGS.mortar.branches![0].attack,
     });
+  });
+
+  /** Branches allowed below level-2 dps on their main target because they hit more heroes per shot instead. */
+  const TRADES_DPS_FOR_TARGETS = ['eye:1'];
+
+  it('never makes a specialisation weaker than plain level 2', () => {
+    const g = game();
+    const dps = (a: TowerAttack) => a.damage / a.cooldown;
+    const targets = (a: TowerAttack) => (a.multi ?? 1) * (1 + (a.chain ?? 0));
+    for (const kind of Object.keys(BUILDINGS) as BuildingKind[]) {
+      const branches = BUILDINGS[kind].branches;
+      if (!branches) continue;
+      const tower = g.addBuilding(kind, 0, 0, true);
+      tower.level = 2;
+      const level2 = g.towerAttack(tower)!;
+      branches.forEach((_, branch) => {
+        tower.level = 3;
+        tower.branch = branch;
+        const special = g.towerAttack(tower)!;
+        const id = `${kind}:${branch}`;
+        if (TRADES_DPS_FOR_TARGETS.includes(id)) expect(dps(special) * targets(special), id).toBeGreaterThan(dps(level2) * targets(level2));
+        else expect(dps(special), id).toBeGreaterThanOrEqual(dps(level2));
+      });
+      tower.dead = true;
+    }
   });
 });
 
