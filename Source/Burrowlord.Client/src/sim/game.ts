@@ -1026,15 +1026,6 @@ export class Game {
     return true;
   }
 
-  slap(id: number): boolean {
-    const u = this.units.find((o) => o.id === id);
-    if (!u || u.dead || u.faction !== 'keeper') return false;
-    u.hp = Math.max(1, u.hp - u.maxHp * CONFIG.slapDamageFrac);
-    u.slapTimer = CONFIG.slapDuration;
-    this.effect({ type: 'slap', x: u.x, y: u.y });
-    return true;
-  }
-
   // ---- simulation ----
 
   step(dt: number): void {
@@ -1051,7 +1042,6 @@ export class Game {
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
-      u.slapTimer = Math.max(0, u.slapTimer - dt);
       u.slowTimer = Math.max(0, u.slowTimer - dt);
       if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
@@ -1112,7 +1102,6 @@ export class Game {
       timer: 0,
       thinkTimer: 0,
       cargo: { gold: 0, stone: 0, iron: 0, fungus: 0, souls: 0, crystal: 0 },
-      slapTimer: 0,
       slowTimer: 0,
       slowMul: 1,
       digProgress: 0,

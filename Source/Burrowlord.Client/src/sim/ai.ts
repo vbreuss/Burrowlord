@@ -4,7 +4,7 @@ import { findPath, type CostFn } from './path';
 import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
-  return (u.slapTimer > 0 ? CONFIG.slapSpeedMul : 1) * (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
 /** Slows never stack: a stronger slow takes over, an equal one extends, and a weaker one waits until the current slow has worn off. */

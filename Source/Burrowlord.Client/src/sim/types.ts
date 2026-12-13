@@ -121,7 +121,6 @@ export interface Unit {
   timer: number;
   thinkTimer: number;
   cargo: Record<Resource, number>;
-  slapTimer: number;
   /** Seconds left of being slowed. */
   slowTimer: number;
   /** Speed multiplier of the current slow. */
@@ -196,7 +195,7 @@ export type GameEffect =
   | { type: 'walled'; tile: number; fortified: boolean }
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
-  | { type: 'pickup' | 'drop' | 'slap' | 'breach'; x: number; y: number }
+  | { type: 'pickup' | 'drop' | 'breach'; x: number; y: number }
   /** A unit attacked whatever stands at x/y. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number }
   | { type: 'spell'; spell: SpellKind; x: number; y: number };

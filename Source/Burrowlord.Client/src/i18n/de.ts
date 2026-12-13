@@ -311,7 +311,6 @@ export const de: Strings = {
       ['Über Erde ziehen', 'zum Graben markieren · Gräberlinge graben und schleppen'],
       ['Kreatur anklicken oder über Boden ziehen', 'auswählen · Rechtsklick: bewegen / angreifen / Turm besetzen'],
       ['Kreatur ziehen', 'in die Hand nehmen · auf rotem Boden loslassen zum Absetzen'],
-      ['Rechtsklick auf Kreatur', 'Klaps'],
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Baumenüs für Gebäude, Türme und Fallen'],
       ['Gebäude anklicken', 'ausbilden, erforschen, ausbauen, versetzen oder abreißen (<kbd>Entf</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'Plätze im Baumenü oder in der Gebäudekarte'],

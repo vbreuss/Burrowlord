@@ -337,7 +337,6 @@ export const en = {
       ['Drag over earth', 'mark it for digging · Diglings dig and haul'],
       ['Click a creature or drag over floor', 'select · right-click: move / attack / man a tower'],
       ['Drag a creature', 'carry it in your hand · release on red floor to drop'],
-      ['Right-click a creature', 'slap'],
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'build menus for buildings, towers and traps'],
       ['Click a building', 'train, research, upgrade, move or demolish (<kbd>Del</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'slots in the build menu or building card'],

@@ -116,23 +116,21 @@ describe('rightClickAction', () => {
     const g = game();
     const d = g.spawnUnit('digling', g.grid.idx(10, 4));
     g.pickUp(d.id);
-    expect(rightClickAction(g, { ...idle, building: g.heart }, null)).toBe('drop');
-    expect(rightClickAction(g, { ...idle, selected: 2 }, null)).toBe('drop');
-    expect(rightClickAction(g, { ...idle, placing: true }, null)).toBe('cancelPlacing');
+    expect(rightClickAction(g, { ...idle, building: g.heart })).toBe('drop');
+    expect(rightClickAction(g, { ...idle, selected: 2 })).toBe('drop');
+    expect(rightClickAction(g, { ...idle, placing: true })).toBe('cancelPlacing');
     expect(g.drop(g.grid.idx(10, 8))).toBe(true);
     expect(g.hand.length).toBe(0);
   });
 
-  it('otherwise ends a wall order, commands, sets a rally point, or slaps', () => {
+  it('otherwise ends a wall order, commands, or sets a rally point', () => {
     const g = game();
-    const c = g.spawnUnit('gnasher', g.grid.idx(10, 4));
-    expect(rightClickAction(g, { ...idle, tool: 'wall', selected: 1 }, null)).toBe('cancelTool');
-    expect(rightClickAction(g, { ...idle, selected: 1 }, null)).toBe('command');
-    expect(rightClickAction(g, { ...idle, building: g.heart }, null), 'the Core trains fighters').toBe('rally');
+    expect(rightClickAction(g, { ...idle, tool: 'wall', selected: 1 })).toBe('cancelTool');
+    expect(rightClickAction(g, { ...idle, selected: 1 })).toBe('command');
+    expect(rightClickAction(g, { ...idle, building: g.heart }), 'the Core trains fighters').toBe('rally');
     const burrow = g.addBuilding('burrow', 18, 2, true);
-    expect(rightClickAction(g, { ...idle, building: burrow }, null), 'a Burrow trains nothing').toBe('none');
-    expect(rightClickAction(g, { ...idle, building: g.portal }, c)).toBe('slap');
-    expect(rightClickAction(g, idle, null)).toBe('none');
+    expect(rightClickAction(g, { ...idle, building: burrow }), 'a Burrow trains nothing').toBe('none');
+    expect(rightClickAction(g, idle)).toBe('none');
   });
 });
 

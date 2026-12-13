@@ -60,7 +60,6 @@ export interface UnitPose {
   working: boolean;
   /** Seconds spent with nothing to do. */
   idleTime: number;
-  slapped: boolean;
 }
 
 export interface UnitModel {
@@ -79,11 +78,10 @@ function digling(seed: number): UnitModel {
   head.position.y = 0.5;
   body.add(head);
   head.add(part(geo(THREE.SphereGeometry, 0.15, 12, 10), mat(0xd9822b)));
-  const ears = [-1, 1].map((side) => {
+  [-1, 1].forEach((side) => {
     const ear = part(geo(THREE.ConeGeometry, 0.05, 0.18, 6), mat(0xd9822b), side * 0.13, 0.12, 0);
     ear.rotation.z = -side * 0.7;
     head.add(ear);
-    return ear;
   });
   const eyeGroup = new THREE.Group();
   eyes(eyeGroup, 0.02, 0.13, 0.055, 0.035, 0xff5533);
@@ -115,12 +113,8 @@ function digling(seed: number): UnitModel {
       head.rotation.x = 0;
       pick.visible = true;
       pick.rotation.set(0, 0, -0.35);
-      eyeGroup.scale.set(1, pose.slapped ? 0.3 : 1, 1);
-      ears.forEach((ear, k) => {
-        ear.rotation.x = pose.slapped ? -0.9 : 0;
-        ear.rotation.z = (k === 0 ? 1 : -1) * (pose.slapped ? 1.2 : 0.7);
-      });
-      mouth.scale.set(1, pose.slapped ? 0.7 : 0.2, 0.5);
+      eyeGroup.scale.set(1, 1, 1);
+      mouth.scale.set(1, 0.2, 0.5);
       if (!pose.working) {
         if (pose.activity !== 'idle' || pose.idleTime < 1.5) return false;
         body.position.y = -0.1;

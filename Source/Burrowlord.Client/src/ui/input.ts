@@ -264,7 +264,7 @@ export class Input {
     } else if (e.button === 2) {
       const selected = this.selectedBuilding;
       const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
-      switch (rightClickAction(game, state, unit)) {
+      switch (rightClickAction(game, state)) {
         case 'cancelPlacing':
           this.placing = null;
           break;
@@ -279,9 +279,6 @@ export class Input {
           break;
         case 'rally':
           if (!game.setRally(selected!.id, tile)) game.log(t().problems.rallySpot);
-          break;
-        case 'slap':
-          game.slap(unit!.id);
           break;
       }
     }

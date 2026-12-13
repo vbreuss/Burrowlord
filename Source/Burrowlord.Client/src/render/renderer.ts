@@ -673,9 +673,6 @@ export class GameRenderer {
       case 'drop':
         this.effects.burst(e.x, 0.05, e.y, DUST_COLOR, { count: 14, speed: 1.8, up: 0.3, size: 0.18, life: 0.6, gravity: 0 });
         return;
-      case 'slap':
-        this.effects.burst(e.x, 0.6, e.y, 0xffee66, { count: 12, speed: 2, up: 1.5, size: 0.07, life: 0.4, gravity: 0 });
-        return;
       case 'breach':
         this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
         return;
@@ -917,8 +914,6 @@ export class GameRenderer {
       view.group.visible = !this.game.isSheltered(u);
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
 
-      const squash = u.slapTimer > CONFIG.slapDuration - 0.3;
-      view.body.scale.set(squash ? 1.3 : 1, squash ? 0.65 : 1, squash ? 1.3 : 1);
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
       view.cargo.visible = carried !== null || !!u.shard;
       if (u.shard) view.cargo.material = SHARD_MATERIAL;
@@ -945,7 +940,7 @@ export class GameRenderer {
     view.idleTime = u.activity === 'idle' && !moving ? view.idleTime + dt : 0;
     const target = working ? workTarget(this.game, u) : null;
     if (target && (target.x !== u.x || target.y !== u.y)) view.group.rotation.y = Math.atan2(target.x - u.x, target.y - u.y);
-    const struck = view.model.animate?.(this.elapsed, { activity: u.activity, working, idleTime: view.idleTime, slapped: u.slapTimer > 0 }) ?? false;
+    const struck = view.model.animate?.(this.elapsed, { activity: u.activity, working, idleTime: view.idleTime }) ?? false;
 
     if (moving) {
       view.stepTimer -= dt;

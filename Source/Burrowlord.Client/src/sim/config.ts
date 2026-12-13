@@ -439,9 +439,6 @@ export const CONFIG = {
   /** Share of max HP an unpowered building loses per second. */
   unpoweredDecay: 0.004,
 
-  slapDuration: 8,
-  slapSpeedMul: 1.6,
-  slapDamageFrac: 0.05,
   handCapacity: 8,
 
   idleSearchInterval: 0.5,

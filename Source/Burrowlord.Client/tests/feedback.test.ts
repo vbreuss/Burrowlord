@@ -21,13 +21,12 @@ describe('game effects', () => {
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'harvest'), 30)).not.toBeNull();
   });
 
-  it('reports picking up, dropping and slapping creatures', () => {
+  it('reports picking up and dropping creatures', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
     const u = g.units[0];
-    g.slap(u.id);
     g.pickUp(u.id);
     g.drop(g.grid.idx(10, 6));
-    expect(g.effects.map((e) => e.type)).toEqual(['slap', 'pickup', 'drop']);
+    expect(g.effects.map((e) => e.type)).toEqual(['pickup', 'drop']);
   });
 
   it('reports who strikes whom, and whether from afar', () => {
@@ -43,7 +42,11 @@ describe('game effects', () => {
 
   it('keeps only the latest effects when nobody drains them', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
-    for (let k = 0; k < 500; k++) g.slap(g.units[0].id);
+    const u = g.units[0];
+    for (let k = 0; k < 250; k++) {
+      g.pickUp(u.id);
+      g.drop(g.grid.idx(10, 6));
+    }
     expect(g.effects.length).toBeLessThanOrEqual(200);
   });
 });

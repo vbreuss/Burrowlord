@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type UnitKind } from '../sim/types';
 import { icon } from './icons';
 
 /** What a left click or drag does: dig and select by default, or the wall order picked in the build menu. */
@@ -173,20 +173,18 @@ export function rangeMarks(
   return marks;
 }
 
-export type RightClick = 'cancelPlacing' | 'cancelTool' | 'drop' | 'rally' | 'command' | 'slap' | 'none';
+export type RightClick = 'cancelPlacing' | 'cancelTool' | 'drop' | 'rally' | 'command' | 'none';
 
 /** What a right-click means; units held in the hand always take precedence over orders. Only buildings that train fighters have a rally point. */
 export function rightClickAction(
   game: Game,
   state: { placing: boolean; tool: Tool; selected: number; building: Building | null },
-  unit: Unit | null,
 ): RightClick {
   if (state.placing) return 'cancelPlacing';
   if (game.hand.length > 0) return 'drop';
   if (state.tool !== 'dig') return 'cancelTool';
   if (state.selected > 0) return 'command';
   if (state.building && trainsFighters(state.building)) return 'rally';
-  if (unit && unit.faction === 'keeper') return 'slap';
   return 'none';
 }
 
