@@ -284,7 +284,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   watch: {
     name: 'Watch Post',
-    text: `When a thief comes within ${watch.reveal} tiles, every idle creature within ${watch.rally} tiles goes after it.`,
+    text: `When a thief comes within ${watch.reveal} tiles, every idle creature within ${watch.rally} tiles goes after it. Within that reach it also reveals stealthy heroes, the Shadow Queen too, so every tower can target them.`,
   },
 };
 
@@ -644,6 +644,7 @@ export const en = {
     waveMarching: (wave: number): string => `Wave ${wave} is marching on your dungeon!`,
     championWave: (wave: number, champions: string[]): string => `Wave ${wave} is marching on your dungeon, led by ${champions.join(' and ')}!`,
     modifiedWave: (modifiers: string): string => `This wave is ${modifiers}!`,
+    nextWaveWarning: (wave: number, warning: string): string => `Wave ${wave}: ${warning}`,
     linkFailed: (seed: number, href: string): string => `Could not copy the link. Share map #${seed}: ${href}`,
     relicDropped: (champion: string, relic: string): string => `${champion} dropped a relic: the ${relic}! A Digling carries it home once no hero is near.`,
     relicFetched: (relic: string, core: string): string => `A Digling brought the relic ${relic} into your ${core}. Select a tower to socket it.`,
@@ -920,7 +921,9 @@ export const en = {
       cantHit: "Can't hit",
     },
     waveWarnings: {
+      unhurt: (heroes: string): string => `Nothing you have can hurt these heroes: ${heroes}. Build a tower beside their road and man it, or train fighters.`,
       flyersUnguarded: 'Flyers are coming and no anti-air tower covers their road.',
+      stealthUnrevealed: 'The Shadow Queen is coming: your towers cannot see her or the heroes around her unless a Watch Post or a revealing tower stands near their road.',
       slowsWasted: 'This wave is Unslowable: your slowing towers and Tar Pits will do nothing.',
     },
 

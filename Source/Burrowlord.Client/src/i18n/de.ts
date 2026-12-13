@@ -291,7 +291,7 @@ export const de: Strings = {
     },
     watch: {
       name: 'Wachposten',
-      text: `Kommt ein Dieb auf ${watch.reveal} Felder heran, jagt ihm jede untätige Kreatur im Umkreis von ${watch.rally} Feldern nach.`,
+      text: `Kommt ein Dieb auf ${watch.reveal} Felder heran, jagt ihm jede untätige Kreatur im Umkreis von ${watch.rally} Feldern nach. In dieser Reichweite enthüllt er auch getarnte Helden, die Schattenkönigin eingeschlossen, sodass jeder Turm sie angreifen kann.`,
     },
   },
   units: {
@@ -598,6 +598,7 @@ export const de: Strings = {
     waveMarching: (wave) => `Welle ${wave} marschiert auf deinen Kerker zu!`,
     championWave: (wave, champions) => `Welle ${wave} marschiert auf deinen Kerker zu, angeführt von ${champions.join(' und ')}!`,
     modifiedWave: (modifiers) => `Diese Welle ist ${modifiers}!`,
+    nextWaveWarning: (wave, warning) => `Welle ${wave}: ${warning}`,
     linkFailed: (seed, href) => `Der Link konnte nicht kopiert werden. Teile Karte #${seed}: ${href}`,
     relicDropped: (champion, relic) => `${champion} hat ein Relikt fallen lassen: ${relic}! Ein Gräberling holt es heim, sobald kein Held in der Nähe ist.`,
     relicFetched: (relic, core) => `Ein Gräberling hat das Relikt ${relic} in deinen ${core} gebracht. Wähle einen Turm, um es einzusetzen.`,
@@ -874,7 +875,9 @@ export const de: Strings = {
       cantHit: 'Trifft nicht',
     },
     waveWarnings: {
+      unhurt: (heroes) => `Nichts, was du hast, kann diesen Helden schaden: ${heroes}. Bau einen Turm an ihrer Straße und bemanne ihn, oder bilde Kämpfer aus.`,
       flyersUnguarded: 'Flieger kommen, und kein Flugabwehrturm deckt ihre Straße.',
+      stealthUnrevealed: 'Die Schattenkönigin kommt: Deine Türme sehen weder sie noch die Helden um sie herum, solange kein Wachposten oder enthüllender Turm nahe ihrer Straße steht.',
       slowsWasted: 'Diese Welle ist unaufhaltsam: Deine bremsenden Türme und Teergruben bewirken nichts.',
     },
 

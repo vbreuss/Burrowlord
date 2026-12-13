@@ -842,8 +842,12 @@ export function silenced(g: Game, u: Unit): boolean {
 
 /** Stealthy heroes can only be targeted while within the range of a working tower whose trait reveals, like a Hardened Abyssal Eye, or the reveal reach of a Watch Post. */
 export function revealed(g: Game, u: Unit): boolean {
-  const reach = (b: Building) => (g.towerTrait(b)?.reveal ? g.towerRange(b) : (BUILDINGS[b.kind].watch?.reveal ?? -1));
-  return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= reach(b));
+  return g.buildings.some((b) => b.faction !== u.faction && b.built && !b.dead && !b.ruined && g.isPowered(b) && g.distanceTo(u, b) <= revealReach(g, b));
+}
+
+/** How far a building reveals stealthy heroes; below zero if it does not. */
+export function revealReach(g: Game, b: Building): number {
+  return g.towerTrait(b)?.reveal ? g.towerRange(b) : (BUILDINGS[b.kind].watch?.reveal ?? -1);
 }
 
 /** Every idle creature within rally reach of the Watch Post goes for the nearest thief within its reveal reach. */

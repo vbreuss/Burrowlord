@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from './config';
+import { warningText, waveWarnings } from './counters';
 import type { Game } from './game';
 import type { ChampionId, UnitKind, WaveModifier } from './types';
 
@@ -209,6 +210,8 @@ export class WaveDirector {
     const portal = start === undefined ? undefined : { x: g.grid.x(start), y: g.grid.y(start) };
     g.log(names.length ? t().log.championWave(wave.number, names) : t().log.waveMarching(wave.number), names.length ? 'critical' : 'info', portal);
     if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
+    const next = this.next;
+    for (const w of waveWarnings(g, next)) g.log(t().log.nextWaveWarning(next.number, warningText(g, next, w)), 'critical');
   }
 
   private spawn(g: Game, { kind, wave, hpMul, champion, modifiers }: Spawn): void {
