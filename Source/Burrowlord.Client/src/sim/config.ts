@@ -63,19 +63,19 @@ export interface ChampionDef {
 export interface SpellDef {
   mana: number[];
   cooldown: number[];
-  /** Damage for the Ember Bolt and the Cave-in. */
+  /** Damage for the Ember Bolt and the Cave-in; seconds of root for the Soul Snare. */
   power?: number[];
-  /** Cave-in reach in tiles from the target, counted in steps. */
+  /** Reach in tiles from the target: counted in steps for the Cave-in, straight-line for the Soul Snare. */
   radius?: number[];
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
   bolt: { mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
   cavein: { mana: [40, 35, 30], cooldown: [20, 17, 14], power: [150, 220, 300], radius: [2, 2, 4] },
-  call: { mana: [30, 25, 20], cooldown: [15, 12, 9] },
+  snare: { mana: [35, 30, 25], cooldown: [18, 15, 12], power: [3, 4, 5], radius: [2, 2.5, 3] },
 };
 
-export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'call'];
+export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
   aldric: { kind: 'knight', siegeMul: 2 },

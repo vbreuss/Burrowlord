@@ -58,7 +58,7 @@ export class Music {
     else if (e.type === 'drop') this.chirp(500, 220, t, 0.1, 0.12);
     else if (e.type === 'spell') {
       this.noise(t, e.spell === 'cavein' ? 0.4 : 0.15, 0.4);
-      this.chirp(e.spell === 'call' ? 300 : 1400, e.spell === 'call' ? 600 : 200, t, 0.3, 0.1);
+      this.chirp(e.spell === 'snare' ? 500 : 1400, e.spell === 'snare' ? 150 : 200, t, 0.3, 0.1);
     }
   }
 

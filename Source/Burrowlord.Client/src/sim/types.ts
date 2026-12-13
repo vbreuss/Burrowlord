@@ -24,7 +24,7 @@ export const RESOURCES = ['gold', 'stone', 'fungus', 'iron', 'crystal', 'souls']
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
-export type SpellKind = 'bolt' | 'cavein' | 'call';
+export type SpellKind = 'bolt' | 'cavein' | 'snare';
 
 export type ChampionId = 'aldric' | 'elune' | 'kestrel';
 
@@ -125,6 +125,8 @@ export interface Unit {
   slowTimer: number;
   /** Speed multiplier of the current slow. */
   slowMul: number;
+  /** Seconds left of being held in place by a Soul Snare. */
+  rootTimer: number;
   digProgress: number;
   stance: Stance;
   /** Tile a guarding unit holds, or -1. */

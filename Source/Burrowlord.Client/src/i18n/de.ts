@@ -167,12 +167,13 @@ export const de: Strings = {
     claws2: { name: 'Reißende Klauen', text: '+3 weiteren Schaden für Kämpfer' },
     hide2: { name: 'Obsidianhaut', text: '+2 weitere Rüstung für Kämpfer' },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', call: 'Ruf zu den Waffen' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
       `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen, und die Helden müssen sich durch die neue Erde graben.`,
-    call: 'Klicke auf eine Stelle: Jeder Kämpfer im Feld eilt dorthin und bewacht sie.',
+    snare: (seconds, radius) =>
+      `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, wird ${seconds} s lang festgehalten. Gefangene Helden schlagen weiter zu, was in ihrer Reichweite ist. Wirke sie vor ihnen, um sie auf dem Weg zu fangen.`,
   },
   activities: {
     idle: 'untätig',
@@ -239,8 +240,7 @@ export const de: Strings = {
     noMana: (spell) => `Nicht genug Mana für ${spell}.`,
     boltTarget: 'Der Glutblitz muss einen Helden treffen.',
     caveinTarget: 'Ein Einsturz braucht freien Boden ohne Gebäude.',
-    callTarget: 'Rufe deine Kämpfer auf offenen Boden.',
-    noFighters: 'Du hast keine Kämpfer, die du rufen kannst.',
+    snareTarget: 'Die Seelenschlinge muss auf offenen Boden gewirkt werden.',
     underConstruction: 'Es ist noch im Bau.',
     ruined: 'Es liegt in Trümmern, bis Gräberlinge es reparieren.',
     unpowered: 'Es hat keine Kraft.',
