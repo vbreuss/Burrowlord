@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BASS_PATTERNS, BEATS_PER_BAR, Composer, LEADS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { arpeggio, BASS_PATTERNS, BEATS_PER_BAR, Composer, LAYER_FADE, LAYER_START, layerGains, LEADS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { createRng } from '../src/sim/rng';
 
-function bars(seed: number, count: number, tension = (_: number) => false): Bar[] {
+function bars(seed: number, count: number, intensity = (_: number) => 0): Bar[] {
   const composer = new Composer(createRng(seed));
-  return Array.from({ length: count }, (_, k) => composer.next(tension(k)));
+  return Array.from({ length: count }, (_, k) => composer.next(intensity(k)));
 }
 
 const pitchClass = (midi: number) => ((midi % 12) + 12) % 12;
@@ -98,7 +98,7 @@ describe('Composer', () => {
   });
 
   it('keeps melodies in key, on distinct beats inside the bar', () => {
-    for (const bar of bars(2, 100, (k) => k % 3 === 0)) {
+    for (const bar of bars(2, 100, (k) => (k % 3) / 2)) {
       const beats = bar.melody.map((n) => n.beat);
       expect(new Set(beats).size).toBe(beats.length);
       expect([...beats].sort((a, b) => a - b)).toEqual(beats);
@@ -128,11 +128,42 @@ describe('Composer', () => {
     }
   });
 
-  it('plays busier melodies under tension and is reproducible', () => {
-    const count = (tense: boolean) => bars(5, 64, () => tense).reduce((sum, b) => sum + b.melody.length, 0);
-    expect(count(true)).toBeGreaterThan(count(false) * 1.5);
-    for (const bar of bars(5, 16, () => true)) expect(bar.melody.length).toBeGreaterThanOrEqual(3);
+  it('plays busier melodies as the intensity rises and is reproducible', () => {
+    const count = (intensity: number) => bars(5, 64, () => intensity).reduce((sum, b) => sum + b.melody.length, 0);
+    expect(count(0.2), 'below the drums the melody is left alone').toBe(count(0));
+    expect(count(0.4)).toBeGreaterThan(count(0) * 1.5);
+    expect(count(1)).toBeGreaterThan(count(0.4));
+    for (const bar of bars(5, 16, () => 1)) expect(bar.melody.length).toBeGreaterThanOrEqual(5);
     expect(bars(9, 12)).toEqual(bars(9, 12));
+  });
+});
+
+describe('threat layers', () => {
+  it('stay silent when calm, fade in one after another and are all full at the top', () => {
+    expect(Object.values(layerGains(0))).toEqual([0, 0, 0, 0]);
+    expect(Object.values(layerGains(1))).toEqual([1, 1, 1, 1]);
+    const halfway = layerGains(LAYER_START.drums + LAYER_FADE / 2);
+    expect(halfway.heartbeat).toBe(1);
+    expect(halfway.drums).toBeCloseTo(0.5);
+    expect([halfway.arpeggio, halfway.tremolo]).toEqual([0, 0]);
+  });
+
+  it('rise as raiders close in on the heart and with their number', () => {
+    expect(threatIntensity([])).toBe(0);
+    const far = threatIntensity([90]);
+    expect(far, 'a wave far off keeps only the heartbeat going').toBeGreaterThan(LAYER_START.heartbeat);
+    expect(far).toBeLessThan(LAYER_START.drums);
+    expect(threatIntensity([30])).toBeGreaterThan(far);
+    expect(threatIntensity([2]), 'at the door every layer plays').toBeGreaterThan(LAYER_START.tremolo);
+    expect(threatIntensity([30, 30, 30, 30, 30])).toBeGreaterThan(threatIntensity([30]));
+    expect(threatIntensity(Array(50).fill(0))).toBe(1);
+  });
+
+  it('arpeggiate the chord up and down in half beats across the whole bar', () => {
+    const notes = arpeggio([50, 53, 57]);
+    expect(notes).toHaveLength(BEATS_PER_BAR * 2);
+    expect(notes.slice(0, 6).map((n) => n.midi)).toEqual([74, 77, 81, 86, 81, 77]);
+    expect(notes.at(-1)!.beat).toBe(BEATS_PER_BAR - 0.5);
   });
 });
 

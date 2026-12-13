@@ -53,6 +53,36 @@ export const LEADS: readonly Lead[] = ['pluck', 'bell', 'flute'];
 export type BassPattern = 'held' | 'pulse' | 'octave' | 'walk';
 export const BASS_PATTERNS: readonly BassPattern[] = ['held', 'pulse', 'octave', 'walk'];
 
+/** Layers that fade in as the threat grows, by the intensity at which each starts; each reaches full volume LAYER_FADE later. */
+export const LAYER_START = { heartbeat: 0.05, drums: 0.3, arpeggio: 0.5, tremolo: 0.75 } as const;
+export const LAYER_FADE = 0.15;
+export type Layer = keyof typeof LAYER_START;
+
+/** How loud each threat layer plays at an intensity from 0 (calm) to 1 (the heart under siege). */
+export function layerGains(intensity: number): Record<Layer, number> {
+  const gains = {} as Record<Layer, number>;
+  for (const [layer, start] of Object.entries(LAYER_START) as [Layer, number][]) gains[layer] = clamp01((intensity - start) / LAYER_FADE);
+  return gains;
+}
+
+/** Tiles from the heart at which a raiding hero starts to raise the music, and at which it counts as at the door. */
+const FAR = 54;
+const NEAR = 4;
+
+/** The music's intensity from the distances of the raiding heroes to the heart: a wave far off keeps a quiet heartbeat going, and it builds as they close in. */
+export function threatIntensity(distances: number[]): number {
+  if (distances.length === 0) return 0;
+  const nearness = clamp01((FAR - Math.min(...distances)) / (FAR - NEAR));
+  return Math.min(1, 0.15 + 0.7 * nearness + Math.min(0.15, 0.015 * distances.length));
+}
+
+/** Chord tones climbing and falling in half beats, two octaves above the pad, as a restless ostinato. */
+export function arpeggio(chord: number[]): Note[] {
+  const up = [...chord, chord[0] + 12].map((m) => m + 24);
+  const line = [...up, ...up.slice(1, -1).reverse()];
+  return Array.from({ length: BEATS_PER_BAR * 2 }, (_, i) => ({ beat: i / 2, midi: line[i % line.length], length: 0.5 }));
+}
+
 export interface Bar {
   section: SectionName;
   lead: Lead;
@@ -118,7 +148,8 @@ export class Composer {
     this.motif = makeMotif(rng);
   }
 
-  next(tension: boolean): Bar {
+  /** The next bar; `intensity` (0–1) decides how busy the melody gets. */
+  next(intensity: number): Bar {
     const index = this.bar++;
     const inSection = index % SECTION_BARS;
     if (index > 0 && inSection === 0) this.enterSection(pick(this.rng, SECTIONS[this.section].next));
@@ -130,7 +161,7 @@ export class Composer {
     const melody = this.phrase
       .filter((n) => n.beat >= from && n.beat < from + BEATS_PER_BAR)
       .map((n) => ({ beat: n.beat - from, midi: note(fold(root + harmonise(n.step, n.beat)), root), length: n.length }));
-    if (tension) this.fill(melody, root);
+    if (intensity >= LAYER_START.drums) this.fill(melody, root, intensity);
     const chord = voicing(root);
     const next = progression[(inSection + 1) % progression.length];
     return { section: this.section, lead: this.lead, chord, bass: bassLine(this.bassPattern, chord, next), melody };
@@ -151,8 +182,8 @@ export class Composer {
   }
 
   /** Adds chord tones on free beats, so tension sounds busier while the motif still leads. */
-  private fill(melody: Note[], root: number): void {
-    const target = 3 + Math.floor(this.rng() * 3);
+  private fill(melody: Note[], root: number, intensity: number): void {
+    const target = 2 + Math.ceil(intensity * 3);
     while (melody.length < target) {
       const beat = Math.floor(this.rng() * BEATS_PER_BAR);
       if (melody.some((n) => n.beat === beat)) continue;
@@ -193,6 +224,10 @@ function bassLine(pattern: BassPattern, chord: number[], next: number): Note[] {
 function harmonise(step: number, beat: number): number {
   if (beat % STRONG_BEAT !== 0) return step;
   return step + [0, -1, 0, -1, 0, -1, 1][mod7(step)];
+}
+
+function clamp01(n: number): number {
+  return Math.min(1, Math.max(0, n));
 }
 
 function mod7(n: number): number {
