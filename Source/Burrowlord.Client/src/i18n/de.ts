@@ -142,7 +142,7 @@ export const de: Strings = {
     priest: 'Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er.',
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
-    dwarf: 'Zwerge graben sich schnell durch Erde. Befestige Wände nahe der Straße oder bewache ihre Abkürzung.',
+    dwarf: 'Zwerge graben sich schnell durch Erde. Fels auf der Straße hält sie kaum auf, also stoppe sie mit Türmen, nicht mit Wänden.',
     scout: 'Späher sind schnell und zerbrechlich. Teergruben bremsen sie lange genug für deine Türme.',
     archer: 'Bogenschützen schießen 9 Felder weit. Knochentürme reichen 10 und treffen zuerst.',
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen.',

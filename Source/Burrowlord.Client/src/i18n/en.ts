@@ -137,7 +137,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
-  dwarf: 'Dwarves tunnel through earth fast. Fortify walls near the road or guard their shortcut.',
+  dwarf: 'Dwarves tunnel through earth fast. Rock on the road barely slows them, so stop them with towers, not walls.',
   scout: 'Scouts are fast and fragile. Tar Pits slow them long enough for your towers.',
   archer: 'Archers shoot from 9 tiles. Bone Towers reach 10 and hit them first.',
   thief: 'Thieves ignore your creatures and raid your nearest store for your rarest resources. Put Storage Pits deep inside and keep fast Shades nearby to run them down.',
