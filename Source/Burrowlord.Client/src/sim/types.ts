@@ -189,6 +189,10 @@ export interface Unit {
   shard?: number;
   /** A skeleton risen by Raise Dead: the damage it took over from its hero and the seconds before it crumbles. */
   raised?: { damage: number; time: number };
+  /** Kills this creature shared in from inside a tower; they raise its rank there. */
+  xp?: number;
+  /** The tower a Shade leapt out of to chase a hero; it goes back inside once the chase is over. */
+  sortie?: number;
   /** A relic this Digling is carrying to the Core. */
   relic?: RelicKind;
   /** Game time each attacker last struck this unit, by attacker id. */
@@ -230,6 +234,8 @@ export interface Building {
   branch: number;
   /** Creatures sheltering inside; they are off the map until released. */
   garrison: Unit[];
+  /** Main shots fired, so a Fiend crew knows which one hits heavy. */
+  shots?: number;
   /** HP a moved building is rebuilt to: moving it never repairs it. */
   hpTarget?: number;
   /** A destroyed tower left standing as rubble: it does nothing until Diglings repair it to full HP. */

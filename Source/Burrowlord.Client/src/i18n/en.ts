@@ -569,6 +569,18 @@ export const en = {
     demolishAgain: (refund: string): string => `Click again to demolish (+${refund} refund)`,
     demolishText: (refund: string, pct: number): string => `Refunds ${refund}: ${pct}% of the building cost plus anything queued. Upgrades are not refunded. Click or press Del twice to confirm.`,
     release: 'Release',
+    crewRank: (unit: string, rank: number): string => (rank ? `${unit} · rank ${rank}` : unit),
+    perks: {
+      hp: (pct: number): string => `+${pct}% HP`,
+      repair: (pct: number): string => `repairs ${pct}%/s when no hero is near`,
+      haste: (pct: number): string => `+${pct}% attack speed`,
+      leap: 'chases fast heroes and thieves',
+      range: (r: number): string => `+${r} range`,
+      magic: 'magic main shot',
+      taunt: 'draws siege engines',
+      heavy: (every: number, mul: number): string => `every ${every}th shot ×${mul}`,
+      mixed: (pct: number): string => `mixed crew · perks at ${pct}%`,
+    },
     rearming: (s: number): string => ` · re-arming ${s}s`,
     armed: ' · armed',
     sprung: ' · sprung: a Digling must dig it out',
@@ -626,6 +638,9 @@ export const en = {
       seatTitle: 'Empty seat',
       seatText: (pct: number): string =>
         `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
+      crewTitle: 'Crew perks',
+      crewText: (pct: number, ranks: number[]): string =>
+        `Each creature inside lends the tower its own perk, and creatures of the same kind add up. A crew of mixed kinds lends each perk at ${pct}%. Creatures share in the tower's kills and rise a rank at ${ranks.join(', ')} kills; each rank strengthens their perk.`,
     },
 
     traits: {

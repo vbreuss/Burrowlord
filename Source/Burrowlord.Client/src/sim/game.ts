@@ -1,6 +1,6 @@
 import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type Shrine, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -369,24 +369,29 @@ export class Game {
    */
   towerDamage(b: Building, primary = true, target?: Entity): number {
     const attack = this.towerAttack(b);
+    const magic = this.towerShotMagic(b, primary);
     const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
-    const pierce = b.relic === 'piercer' && target && !isBuilding(target) && !attack?.magic ? Math.min(RELICS.piercer.armor, this.armorOf(target)) : 0;
+    const pierce = b.relic === 'piercer' && target && !isBuilding(target) && !magic ? Math.min(RELICS.piercer.armor, this.armorOf(target)) : 0;
     const soak = (raw: number, magic?: boolean, ignored = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic) : raw * links);
     const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
-    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), attack?.magic, pierce);
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce);
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
-    const crew = primary ? perSecond * (attack?.cooldown ?? 0) * CONFIG.garrisonDamageShare : 0;
+    const crew = primary ? perSecond * this.towerCooldown(b) * CONFIG.garrisonDamageShare : 0;
     return base + crew;
   }
 
-  towerRange(b: Building): number {
-    const ranged = b.garrison.filter((u) => UNIT_STATS[u.kind].range > 4).length;
-    return (this.towerAttack(b)?.range ?? 0) + ranged * CONFIG.garrisonRangedRange + this.shrineBonus(b).reach;
+  /** A Warlock in the crew turns the tower's main shot magic; splash, chains and extra volleys keep the tower's own kind. */
+  towerShotMagic(b: Building, primary = true): boolean {
+    return !!this.towerAttack(b)?.magic || (primary && b.garrison.some((u) => u.kind === 'warlock'));
   }
 
-  /** Seconds between the tower's shots, shortened by the best Ember Shrine haste around it. */
+  towerRange(b: Building): number {
+    return (this.towerAttack(b)?.range ?? 0) + this.crewPerk(b, 'range') + this.shrineBonus(b).reach;
+  }
+
+  /** Seconds between the tower's shots, shortened by Shades in the crew and the best Ember Shrine haste around it. */
   towerCooldown(b: Building): number {
-    return (this.towerAttack(b)?.cooldown ?? 0) / (1 + this.shrineBonus(b).haste);
+    return (this.towerAttack(b)?.cooldown ?? 0) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste);
   }
 
   /** The Shrine's blessing as it stands: a specialisation replaces the stats it names. */
@@ -415,6 +420,52 @@ export class Game {
   /** Gold per soul for a hero killed here: the best Shrine of Plunder reaching the spot. */
   plunderAt(p: Point): number {
     return Math.max(0, ...this.shrinesReaching(p).map((a) => a.plunder));
+  }
+
+  /** 0 to 3: how far a creature has risen from the kills of the towers it manned. */
+  crewRank(u: Unit): number {
+    return CONFIG.crewRankXp.filter((xp) => (u.xp ?? 0) >= xp).length;
+  }
+
+  /** What the crew lends the tower of one perk: each creature's share by its rank, all of it cut down when kinds are mixed. */
+  crewPerk(b: Building, perk: keyof CrewPerk): number {
+    const mixed = new Set(b.garrison.map((u) => u.kind)).size > 1 ? CONFIG.mixedCrewMul : 1;
+    return mixed * b.garrison.reduce((s, u) => s + (CONFIG.crewPerks[u.kind]?.[perk] ?? 0) * CONFIG.crewRankMul[this.crewRank(u)], 0);
+  }
+
+  /** Damage multiplier on the main shot about to be fired: heavy on every `fiendEvery`th shot. */
+  heavyShotMul(b: Building): number {
+    return (b.shots ?? 0) % CONFIG.fiendEvery === 0 ? 1 + this.crewPerk(b, 'heavy') : 1;
+  }
+
+  /** Every creature inside shares in the tower's kills. */
+  creditKills(b: Building, kills: number): void {
+    if (kills <= 0 || b.garrison.length === 0) return;
+    for (const u of b.garrison) u.xp = (u.xp ?? 0) + kills;
+    this.crewChanged(b);
+  }
+
+  /** Rescales max HP to the crew's HP perk, keeping the share of HP left, so swapping crews never heals or wounds the tower. */
+  private crewChanged(b: Building): void {
+    const max = BUILDINGS[b.kind].hp * CONFIG.upgradeHpMul ** this.reachedUpgrades(b).length * (1 + this.crewPerk(b, 'hp'));
+    b.hp *= max / b.maxHp;
+    b.maxHp = max;
+  }
+
+  /** A Shade leaps out of its tower beside the hero it chases. */
+  sortie(b: Building, u: Unit, prey: Unit): void {
+    b.garrison.splice(b.garrison.indexOf(u), 1);
+    const near = (i: number) => Math.hypot(this.grid.x(i) - prey.x, this.grid.y(i) - prey.y);
+    const tile = this.tilesAround(b).sort((p, q) => near(p) - near(q))[0] ?? this.nearestWalkable(this.grid.idx(b.x, b.y));
+    u.x = this.grid.x(tile);
+    u.y = this.grid.y(tile);
+    u.path = [];
+    u.activity = 'fight';
+    u.attackTarget = prey.id;
+    u.sortie = b.id;
+    u.thinkTimer = 0;
+    this.units.push(u);
+    this.crewChanged(b);
   }
 
   /**
@@ -989,7 +1040,9 @@ export class Game {
     u.path = [];
     u.activity = 'idle';
     u.target = -1;
+    u.sortie = undefined;
     b.garrison.push(u);
+    this.crewChanged(b);
     return true;
   }
 
@@ -1195,6 +1248,7 @@ export class Game {
       u.stance = 'guard';
       u.anchor = tile;
       u.attackTarget = -1;
+      u.sortie = undefined;
       u.activity = 'guard';
       u.path = findPath(this.grid, this.tileOf(u), (i) => i === tile, walkCost(this)) ?? [];
     }
@@ -1207,6 +1261,7 @@ export class Game {
     const units = this.commandable(ids);
     for (const u of units) {
       u.attackTarget = targetId;
+      u.sortie = undefined;
       u.activity = 'idle';
       u.path = [];
       u.thinkTimer = 0;
@@ -1219,6 +1274,7 @@ export class Game {
     for (const u of units) {
       u.stance = stance;
       u.anchor = stance === 'guard' ? this.tileOf(u) : -1;
+      u.sortie = undefined;
       u.activity = 'idle';
       u.path = [];
       u.thinkTimer = 0;
@@ -1480,9 +1536,9 @@ export class Game {
     this.earned[r] += amount;
   }
 
-  /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. `primary` is false for a tower's extra volleys. */
-  hit(attacker: Unit | Building, target: Entity, primary = true): void {
-    let raw = isBuilding(attacker) ? this.towerDamage(attacker, primary) : this.damageOf(attacker);
+  /** Resolves one attack: armor soaks physical damage (at least 1 gets through), ward soaks magic; ranged attackers leave a visible projectile. `primary` is false for a tower's extra volleys; `heavy` multiplies a tower's shot. */
+  hit(attacker: Unit | Building, target: Entity, primary = true, heavy = 1): void {
+    let raw = isBuilding(attacker) ? this.towerDamage(attacker, primary) * heavy : this.damageOf(attacker);
     if (raw <= 0) return;
     if (!isBuilding(target)) (target.struckBy ??= new Map()).set(attacker.id, this.time);
     if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
@@ -1495,8 +1551,8 @@ export class Game {
     }
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     if (!isBuilding(attacker) && misses(attacker)) return;
-    const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;
-    const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) : this.mitigate(target, raw, magic);
+    const magic = isBuilding(attacker) ? this.towerShotMagic(attacker, primary) : !!UNIT_STATS[attacker.kind].magic;
+    const amount = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
     const reaped = isBuilding(attacker) && this.towerAttack(attacker)?.reap && !isBuilding(target) ? target : null;
     if (!reaped) return this.land(target, raw, amount, magic);
     const mul = this.reapMul(reaped);
@@ -1809,6 +1865,7 @@ export class Game {
 
   /** Puts every sheltered creature back on the ground next to the building. */
   private ejectGarrison(b: Building): void {
+    if (b.garrison.length === 0) return;
     const spots = this.tilesAround(b);
     b.garrison.forEach((u, k) => {
       const tile = spots.length ? spots[k % spots.length] : this.nearestWalkable(this.grid.idx(b.x, b.y));
@@ -1820,6 +1877,7 @@ export class Game {
       this.units.push(u);
     });
     b.garrison = [];
+    this.crewChanged(b);
   }
 
   private nearestWalkable(from: number): number {

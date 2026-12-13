@@ -2,7 +2,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
-import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
+import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
   if (hasStatus(u, 'root')) return 0;
@@ -395,10 +395,18 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   if (u.stance === 'guard' && u.anchor >= 0) {
     const anchor = { x: g.grid.x(u.anchor), y: g.grid.y(u.anchor) };
     if (engage(g, u, dt, Infinity, cost, (e) => g.distanceTo(anchor, e) <= CONFIG.guardRadius)) return true;
+  } else if (UNIT_STATS[u.kind].siege && drawnByHorror(g, u, dt, cost)) {
+    return true;
   } else if (u.faction === 'hero' ? engage(g, u, dt, CONFIG.heroAggroRange, cost, (e) => worthLeavingRouteFor(g, u, e)) : engage(g, u, dt, CONFIG.aggroRange, cost)) {
     return true;
   }
   return false;
+}
+
+/** A tower manned by a Horror draws siege engines in reach to it before anything else. */
+function drawnByHorror(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
+  const tower = nearestEnemy(g, u, CONFIG.heroAggroRange, (e) => isBuilding(e) && e.garrison.some((c) => c.kind === 'horror'));
+  return !!tower && pursue(g, u, dt, tower, cost);
 }
 
 /** Siege engines go for every building in reach; other heroes only for what struck them lately or stands in plain sight beside their way, so they never tunnel to a decoy. */
@@ -419,6 +427,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     const rate = (u.modifiers?.includes('regenerating') ? CONFIG.regeneratingRate : 0) + statusStrength(u, 'mending');
     if (rate > 0 && !u.shard && regenerates(u)) g.heal(u, u.maxHp * rate * dt);
   }
+  if (u.sortie !== undefined && chaseOver(g, u)) returnToTower(g, u);
   if (u.activity === 'enter') return enterTower(g, u, dt);
   if (u.faction === 'hero' && hasStatus(u, 'fear')) return cower(g, u, dt, cost);
   if (u.faction === 'hero') widenJam(g, u, dt);
@@ -509,9 +518,10 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const attack = g.towerAttack(b)!;
   b.cooldown = Math.max(0, b.cooldown - dt);
   if (b.rootTimer) b.rootTimer = Math.max(0, b.rootTimer - dt);
-  if (b.cooldown > 0) return;
   const from = g.center(b);
   const range = g.towerRange(b);
+  crewDuties(g, b, dt, range);
+  if (b.cooldown > 0) return;
   const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
   const targets = g.units
     .filter((u) => {
@@ -544,13 +554,18 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     targets.forEach(afflict);
     return;
   }
+  const victims = new Set<Unit>();
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
     g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic);
+    victims.add(u);
     afflict(u);
   };
+  b.shots = (b.shots ?? 0) + 1;
+  const heavy = g.heavyShotMul(b);
   for (const [k, target] of targets.slice(0, attack.multi ?? 1).entries()) {
-    g.hit(b, target, k === 0);
+    g.hit(b, target, k === 0, k === 0 ? heavy : 1);
+    victims.add(target);
     afflict(target);
     if (attack.burningGround) g.scorch(target, attack.splash ?? 0, attack.burningGround);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
@@ -568,6 +583,39 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       last = next;
     }
   }
+  g.creditKills(b, [...victims].filter((u) => u.dead).length);
+}
+
+/** Gnashers patch the tower up while no hero is near; Shades leap out after fast heroes and thieves in range, one Shade per hero. */
+function crewDuties(g: Game, b: Building, dt: number, range: number): void {
+  const repair = g.crewPerk(b, 'repair');
+  if (repair > 0 && b.hp < b.maxHp && !g.heroes().some((h) => g.distanceTo(h, b) <= CONFIG.crewRepairSafeRange)) b.hp = Math.min(b.maxHp, b.hp + b.maxHp * repair * dt);
+  for (const shade of b.garrison.filter((u) => u.kind === 'shade')) {
+    const chased = new Set(g.units.filter((u) => u.sortie === b.id).map((u) => u.attackTarget));
+    const prey = g
+      .heroes()
+      .filter((h) => (UNIT_STATS[h.kind].speed > CONFIG.fastSpeed || h.kind === 'thief') && !chased.has(h.id) && g.canHit(shade, h) && g.distanceTo(h, b) <= range && g.canSee(g.center(b), h))
+      .sort((p, q) => g.distanceTo(p, b) - g.distanceTo(q, b))[0];
+    if (prey) g.sortie(b, shade, prey);
+  }
+}
+
+/** A Shade's chase ends once its prey is gone or has left its tower's range. */
+function chaseOver(g: Game, u: Unit): boolean {
+  const tower = g.building(u.sortie!);
+  const prey = g.entity(u.attackTarget);
+  return !tower || tower.dead || !prey || prey.dead || g.distanceTo(prey, tower) > g.towerRange(tower);
+}
+
+/** Sends a Shade whose chase is over back into its tower. */
+function returnToTower(g: Game, u: Unit): void {
+  const tower = g.building(u.sortie!);
+  u.sortie = undefined;
+  u.attackTarget = -1;
+  if (!tower || tower.dead) return setIdle(u);
+  u.activity = 'enter';
+  u.target = tower.id;
+  u.path = [];
 }
 
 /** Priests standing in a Hush Totem's range cannot heal. */
