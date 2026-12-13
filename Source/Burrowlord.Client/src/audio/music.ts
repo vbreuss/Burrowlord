@@ -16,7 +16,7 @@ const INTENSITY_STEP = 0.2;
 /** Stretches the piano's overtones slightly sharp, as a stiff steel string does; perfectly harmonic partials sound like an organ. */
 const INHARMONICITY = 0.0004;
 /** Gain of a recorded piano note at full velocity, matched by ear to the rest of the mix. */
-const PIANO_LEVEL = 0.35;
+const PIANO_LEVEL = 0.3;
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {

@@ -856,7 +856,7 @@ export class Hud {
     return lines.join('');
   }
 
-  /** Shows the tooltip beside its element (below for the top bars, measured from the bar's edge so every tip in a bar sits at the same height; left of the stacked goals knob and its tabs, so a tip never covers the next button; above elsewhere), or beside the pointer over the map, kept on screen. */
+  /** Shows the tooltip beside its element (below for the top bars, measured from the bar's edge so every tip in a bar sits at the same height, and for the pause menu, whose buttons sit above its credits; left of the stacked goals knob and its tabs, so a tip never covers the next button; above elsewhere), or beside the pointer over the map, kept on screen. */
   private placeTip(html: string): void {
     const el = this.el.tip;
     setHtml(el, html);
@@ -873,7 +873,7 @@ export class Hud {
     const box = { left: screen.left / s, top: edge.top / s, bottom: edge.bottom / s, width: screen.width / s };
     const width = this.root.clientWidth;
     const height = this.root.clientHeight;
-    const below = !!bar;
+    const below = !!bar || (!!anchor && !!this.tipAnchor!.closest('#menu'));
     const above = box.top - h - TIP_GAP;
     const under = box.bottom + TIP_GAP;
     const left = !!anchor && !!this.tipAnchor!.closest(SIDE_COLUMN);
