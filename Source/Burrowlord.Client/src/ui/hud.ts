@@ -7,6 +7,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TEC
 import type { Game } from '../sim/game';
 import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { OBJECTIVES } from '../sim/objectives';
+import { nextTip, type Tip } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
 import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
@@ -28,6 +29,12 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV'];
 export const GOALS_DONE_KEY = 'burrowlord.objectivesDone';
 /** localStorage key set once the goals knob has been clicked; until then the side panel opens on load and the knob pulses. */
 export const HUB_SEEN_KEY = 'burrowlord.hubSeen';
+/** localStorage keys: the ids of the tips already shown, whether tips are switched off, and whether the "How it works" pages have been read. */
+const TIPS_SEEN_KEY = 'burrowlord.tipsSeen';
+const TIPS_OFF_KEY = 'burrowlord.tipsOff';
+const HOW_SEEN_KEY = 'burrowlord.howSeen';
+/** Seconds of play after a tip is closed before the next may show, so they never pile up. */
+const ADVICE_GAP = 30;
 /** Seconds the finished goal list lingers before fading away. */
 const GOALS_LINGER = 6;
 /** Seconds without a job before a Digling counts as idle. */
@@ -246,6 +253,18 @@ export class Hud {
   private game!: Game;
   private cardFor = -1;
   private goalsKey = '';
+  private tipsSeen = new Set<string>(JSON.parse(localStorage.getItem(TIPS_SEEN_KEY) ?? '[]') as string[]);
+  private tipsOff = localStorage.getItem(TIPS_OFF_KEY) === '1';
+  /** The tip on show, the game it is for, and when in that game the last one was closed. */
+  private advice: Tip | null = null;
+  private adviceGame: Game | null = null;
+  private adviceClosedAt = -Infinity;
+  private adviceKey = '';
+  /** The whole second of play the tips were last looked through: finding a spot on terrain is too costly for every frame. */
+  private adviceCheckedAt = -1;
+  /** The "How it works" page the intro card shows, or null for the intro itself; the pages open by themselves until read once. */
+  private howPage: number | null = localStorage.getItem(HOW_SEEN_KEY) === '1' ? null : 0;
+  private howKey = '';
   private goalsDoneAt = -1;
   /** Set once finished goals have lingered and closed the side panel, so it is closed only once. */
   private goalsClosed = false;
@@ -340,6 +359,7 @@ export class Hud {
         <div class="groove thin"><i data-el="scoutFill"></i></div>
         <button class="btn primary call" data-el="callNow" data-tip="r:call"></button>
       </div>
+      <div id="advice" class="stone" data-el="advice"></div>
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
       <div id="card" class="plaque" data-el="card"></div>
@@ -359,6 +379,9 @@ export class Hud {
           <h4 data-el="sideTitle"></h4>
           <div class="goals" data-el="goals"></div>
           <div class="keys" data-el="help">
+            <h5>${tx.howTitle}</h5>
+            ${tx.how.map(([title, text]) => `<b>${title}</b><span>${text}</span>`).join('\n            ')}
+            <h5>${tx.controlsTitle}</h5>
             ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n            ')}
             <h5 class="touch">${tx.touchHelpTitle}</h5>
             ${tx.touchHelp.map(([gesture, what]) => `<b class="touch">${gesture}</b><span class="touch">${what}</span>`).join('\n            ')}
@@ -375,10 +398,10 @@ export class Hud {
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
       </div>
-      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
+      <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span>${tx.tips}</span><button class="btn" data-el="menuTips"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
       <div id="overlay" data-el="overlay"><div class="stone card lost"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
       <div id="tip" class="stone" data-el="tip"></div>
-      <div id="intro" data-el="intro"><div class="stone card"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button></div></div>
+      <div id="intro" data-el="intro"><div class="stone card"><div class="how" data-el="how"></div><div class="part" data-el="introMain"><h2>${tx.goalsTitle}</h2><p>${tx.introGoal}</p><div class="keys">${tx.introKeys.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}</div><button class="btn" data-el="introSeed" title="${tx.seedTitle}"></button><div class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="ctl ${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</div><button class="btn primary" data-el="continueRun"></button><button class="btn primary" data-el="begin"></button><button class="btn link" data-el="howOpen">${tx.howTitle}</button></div></div></div>
       <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -517,6 +540,26 @@ export class Hud {
     this.el.musicVolume.addEventListener('input', () => this.actions.setVolume('music', Number((this.el.musicVolume as HTMLInputElement).value) / 100));
     this.el.sfxVolume.addEventListener('input', () => this.actions.setVolume('sfx', Number((this.el.sfxVolume as HTMLInputElement).value) / 100));
     this.el.menuScale.addEventListener('click', () => this.actions.cycleUiScale());
+    this.el.menuTips.addEventListener('click', () => {
+      this.tipsOff = !this.tipsOff;
+      localStorage.setItem(TIPS_OFF_KEY, this.tipsOff ? '1' : '0');
+    });
+    this.el.advice.addEventListener('click', (e) => {
+      const action = (e.target as HTMLElement).closest<HTMLElement>('[data-advice]')?.dataset.advice;
+      const game = getGame();
+      if (!this.advice || !action) return;
+      const spot = this.advice.focus(game);
+      if (action === 'show' && spot) return this.renderer.focus(spot.x, spot.y);
+      this.tipsSeen.add(this.advice.id);
+      localStorage.setItem(TIPS_SEEN_KEY, JSON.stringify([...this.tipsSeen]));
+      this.advice = null;
+      this.adviceClosedAt = game.time;
+    });
+    this.el.how.addEventListener('click', (e) => {
+      const step = (e.target as HTMLElement).closest<HTMLElement>('[data-how]')?.dataset.how;
+      if (step) this.turnHow(step === 'skip' ? Infinity : step === 'back' ? -1 : 1);
+    });
+    this.el.howOpen.addEventListener('click', () => (this.howPage = 0));
     this.el.menuLanguage.addEventListener('click', () => {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
@@ -575,6 +618,62 @@ export class Hud {
       const kind = (e.target as Element).closest<HTMLElement>('[data-kind]')?.dataset.kind;
       if (kind) this.input.selectKind(kind as UnitKind);
     });
+  }
+
+  /** Moves through the "How it works" pages; past the last one, or on skipping, they count as read and the intro card returns. */
+  private turnHow(step: number): void {
+    const page = Math.max(0, (this.howPage ?? 0) + step);
+    if (page < t().hud.how.length) {
+      this.howPage = page;
+      return;
+    }
+    this.howPage = null;
+    localStorage.setItem(HOW_SEEN_KEY, '1');
+  }
+
+  private renderHow(): void {
+    const tx = t().hud;
+    const page = this.howPage!;
+    const key = `${page}:${language()}`;
+    if (key === this.howKey) return;
+    this.howKey = key;
+    const [title, text] = tx.how[page];
+    const last = page === tx.how.length - 1;
+    const dots = tx.how.map((_, k) => `<i class="${k === page ? 'on' : ''}"></i>`).join('');
+    setHtml(
+      this.el.how,
+      `<small>${tx.howTitle}</small><h2>${title}</h2><p>${text}</p><div class="dots">${dots}</div><div class="row"><button class="btn" data-how="back"${page === 0 ? ' disabled' : ''}>${tx.howBack}</button><button class="btn primary" data-how="next">${last ? tx.howDone : tx.howNext} <kbd>Enter</kbd></button></div><button class="btn link" data-how="skip">${tx.howSkip}</button>`,
+    );
+  }
+
+  /** One tip at a time beside the map, the next only a while after the last was closed, none while tips are off or the game is not running. */
+  private updateAdvice(game: Game): void {
+    if (game !== this.adviceGame) {
+      this.adviceGame = game;
+      this.advice = null;
+      this.adviceClosedAt = -Infinity;
+    }
+    const live = !this.tipsOff && game.status === 'playing' && !this.input.introOpen;
+    const second = Math.floor(game.time);
+    if (live && !this.advice && game.time - this.adviceClosedAt >= ADVICE_GAP && second !== this.adviceCheckedAt) {
+      this.adviceCheckedAt = second;
+      this.advice = nextTip(game, this.tipsSeen) ?? null;
+    }
+    const tip = live ? this.advice : null;
+    this.el.advice.style.display = tip ? '' : 'none';
+    const key = tip ? `${tip.id}:${language()}` : '';
+    if (key === this.adviceKey) return;
+    this.adviceKey = key;
+    if (tip) setHtml(this.el.advice, this.adviceHtml(game, tip));
+  }
+
+  private adviceHtml(game: Game, tip: Tip): string {
+    const tx = t().hud.advice;
+    const kind = tip.building!;
+    const attack = BUILDINGS[kind].attack;
+    const counters = attack ? counterParts(attack).map((p) => `<div class="counter">${p}</div>`).join('') : '';
+    const show = tip.focus(game) ? `<button class="btn" data-advice="show">${tx.showMe}</button>` : '';
+    return `<small>${icon('hint')} ${tx.newDefence}</small><b>${BUILDING_ICON[kind] ?? ''} ${t().buildings[kind].name}</b><p>${t().buildings[kind].text}</p>${counters}<div class="row">${show}<button class="btn primary" data-advice="ok">${tx.gotIt}</button></div>`;
   }
 
   private updateGoals(game: Game): void {
@@ -664,6 +763,7 @@ export class Hud {
       this.bestBefore = bestScore(localStorage, game.seed);
     }
     this.updateGoals(game);
+    this.updateAdvice(game);
     this.game = game;
     this.paused = paused;
     this.updateHeld(game);
@@ -777,6 +877,7 @@ export class Hud {
     setHtml(this.el.menuMusic, `${icon(audio.musicMuted || !audio.music ? 'mute' : 'sound')} ${tx.music}`);
     setHtml(this.el.menuSfx, `${icon(audio.sfxMuted || !audio.sfx ? 'mute' : 'sound')} ${tx.sounds}`);
     setHtml(this.el.menuScale, `‹ ${Math.round(100 * this.uiScale())}% ›`);
+    setText(this.el.menuTips, this.tipsOff ? tx.tipsOff : tx.tipsOn);
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
       const value = String(audio[`${bus}Muted`] ? 0 : Math.round(audio[bus] * 100));
@@ -811,6 +912,13 @@ export class Hud {
     this.el.begin.classList.toggle('primary', !saved);
     setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
     this.input.introPrimary = saved ? () => this.actions.continueRun() : () => (this.input.introOpen = false);
+    const how = intro && this.howPage !== null;
+    this.el.how.style.display = how ? '' : 'none';
+    this.el.introMain.style.display = how ? 'none' : '';
+    if (how) {
+      this.input.introPrimary = () => this.turnHow(1);
+      this.renderHow();
+    }
     this.el.paused.style.display = paused && !this.input.menuOpen && !intro && game.status === 'playing' ? 'block' : 'none';
     this.el.pausedChip.style.display = this.scoutOpen || this.scoutHover ? 'none' : '';
     this.el.menuBackdrop.style.display = this.input.menuOpen && game.status === 'playing' ? 'flex' : 'none';
