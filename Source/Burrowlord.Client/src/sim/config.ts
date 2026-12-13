@@ -47,35 +47,35 @@ const melee = 2.6;
 
 export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   digling: { faction: 'keeper', hp: 60, damage: 0, armor: 0, range: melee, speed: 5.2, cooldown: 1, pop: 0, cost: { fungus: 50 }, trainTime: 10, souls: 0 },
-  gnasher: { faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 3.8, cooldown: 1.1, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
-  shade: { faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 6, cooldown: 0.8, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
-  warlock: { faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 9, speed: 3.4, cooldown: 1.6, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
-  horror: { faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 3, speed: 2.8, cooldown: 1.8, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
-  fiend: { faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 4.8, cooldown: 1, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
+  gnasher: { faction: 'keeper', hp: 200, damage: 18, armor: 2, range: melee, speed: 2.7, cooldown: 1.6, pop: 1, cost: { fungus: 60, gold: 20 }, trainTime: 14, souls: 0 },
+  shade: { faction: 'keeper', hp: 120, damage: 22, armor: 0, range: melee, speed: 4.2, cooldown: 1.1, pop: 1, cost: { fungus: 40, gold: 40, iron: 20 }, trainTime: 14, souls: 0 },
+  warlock: { faction: 'keeper', hp: 90, damage: 14, armor: 0, range: 9, speed: 2.4, cooldown: 2.3, pop: 1, cost: { gold: 50, iron: 30 }, trainTime: 18, souls: 0, magic: true },
+  horror: { faction: 'keeper', hp: 600, damage: 40, armor: 4, range: 3, speed: 2, cooldown: 2.6, pop: 3, cost: { fungus: 150, gold: 50, crystal: 30 }, trainTime: 30, souls: 0 },
+  fiend: { faction: 'keeper', hp: 500, damage: 45, armor: 3, range: melee, speed: 3.4, cooldown: 1.4, pop: 2, cost: { souls: 40, gold: 100 }, trainTime: 30, souls: 0 },
   /** Risen by Raise Dead; its HP and damage are set from the hero it rose from. */
-  skeleton: { faction: 'keeper', hp: 1, damage: 1, armor: 0, range: melee, speed: 3.6, cooldown: 1, pop: 0, cost: {}, trainTime: 0, souls: 0 },
-  squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 3.2, cooldown: 1, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
-  archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 3.6, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
-  priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 3.2, cooldown: 1.5, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
-  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 4, cooldown: 1, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, immune: ['fire'], weak: ['poison'] },
-  paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
-  knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 2.5, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
-  scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 6.8, cooldown: 0.9, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
-  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 4.8, cooldown: 1.1, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10, immune: ['ground'], weak: ['lightning'] },
-  thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 6, cooldown: 1, pop: 1, cost: {}, trainTime: 8, souls: 3 },
-  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.8, cooldown: 2.5, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
-  shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
-  standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 5.4, cooldown: 1.1, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
+  skeleton: { faction: 'keeper', hp: 1, damage: 1, armor: 0, range: melee, speed: 2.5, cooldown: 1.4, pop: 0, cost: {}, trainTime: 0, souls: 0 },
+  squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 2.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
+  archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 2.5, cooldown: 2, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
+  priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
+  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, immune: ['fire'], weak: ['poison'] },
+  paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
+  knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.8, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
+  scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
+  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10, immune: ['ground'], weak: ['lightning'] },
+  thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 4.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 8, souls: 3 },
+  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.3, cooldown: 3.6, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
+  shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
+  standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 3.8, cooldown: 1.6, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
   battlemage: {
-    faction: 'hero', hp: 160, damage: 14, armor: 0, range: 7, speed: 3.2, cooldown: 1.5, pop: 1, cost: {}, trainTime: 18, souls: 8, magic: true, ward: 0.3, heal: 8, breach: 8,
+    faction: 'hero', hp: 160, damage: 14, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 18, souls: 8, magic: true, ward: 0.3, heal: 8, breach: 8,
     immune: ['fear'], cleanse: { every: 6, radius: 4, statuses: ['slow', 'mark', 'poison', 'fire'] },
   },
-  salamander: { faction: 'hero', hp: 280, damage: 20, armor: 3, range: melee, speed: 3, cooldown: 1.2, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, immune: ['fire'], weak: ['poison'] },
+  salamander: { faction: 'hero', hp: 280, damage: 20, armor: 3, range: melee, speed: 2.1, cooldown: 1.7, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, immune: ['fire'], weak: ['poison'] },
   plaguedoctor: {
-    faction: 'hero', hp: 150, damage: 10, armor: 1, range: melee, speed: 3.2, cooldown: 1.2, pop: 1, cost: {}, trainTime: 15, souls: 6, breach: 6,
+    faction: 'hero', hp: 150, damage: 10, armor: 1, range: melee, speed: 2.2, cooldown: 1.7, pop: 1, cost: {}, trainTime: 15, souls: 6, breach: 6,
     immune: ['poison'], weak: ['fire'], cleanse: { every: 5, radius: 3, statuses: ['poison'] },
   },
-  golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.6, cooldown: 2.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, immune: ['stun'] },
+  golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.1, cooldown: 3.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, immune: ['stun'] },
 };
 
 export interface ChampionDef {
@@ -112,8 +112,8 @@ export interface SpellDef {
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
   bolt: { mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
-  cavein: { mana: [40, 35, 30], cooldown: [20, 17, 14], power: [150, 220, 300], radius: [2, 2, 4] },
-  snare: { mana: [35, 30, 25], cooldown: [18, 15, 12], power: [3, 4, 5], radius: [2, 2.5, 3] },
+  cavein: { mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4] },
+  snare: { mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
 };
 
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
@@ -350,13 +350,13 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, gold: 40 },
     buildTime: 15,
     era: 1,
-    attack: { damage: 10, range: 10, cooldown: 1.5, air: true },
+    attack: { damage: 10, range: 10, cooldown: 2, air: true },
     garrison: 3,
     links: true,
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
     branches: [
-      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 3, acid: 2 } },
-      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.2, ground: 3 } },
+      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 4.5, acid: 2 } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.5, ground: 3 } },
     ],
   },
   hextower: {
@@ -366,7 +366,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 60, gold: 70 },
     buildTime: 15,
     era: 1,
-    attack: { damage: 14, range: 9, cooldown: 1.6, magic: true },
+    attack: { damage: 14, range: 9, cooldown: 2.5, magic: true },
     garrison: 2,
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
@@ -383,12 +383,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 22,
     era: 2,
     requires: 'sporecraft',
-    attack: { damage: 26, range: 14, cooldown: 3.5, splash: 3, minRange: 4 },
+    attack: { damage: 26, range: 14, cooldown: 5, splash: 3, minRange: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
       { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 } },
-      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 4.5, acid: 1, siegeStun: 1 } },
+      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 6, acid: 1, siegeStun: 1 } },
     ],
   },
   totem: {
@@ -398,10 +398,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, iron: 30 },
     buildTime: 12,
     era: 2,
-    attack: { damage: 0, range: 7, cooldown: 8, aura: true, fear: 1.5, air: true },
+    attack: { damage: 0, range: 7, cooldown: 12, aura: true, fear: 1.5, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 5 } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
     ],
   },
@@ -413,12 +413,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 2,
     near: Tile.Water,
-    attack: { damage: 10, range: 9, cooldown: 3, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
+    attack: { damage: 10, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 6 } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 } },
     ],
   },
   magma: {
@@ -429,7 +429,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 30,
     era: 3,
     near: Tile.Lava,
-    attack: { damage: 60, range: 12, cooldown: 4, splash: 3, ignite: true },
+    attack: { damage: 60, range: 12, cooldown: 6, splash: 3, ignite: true },
     garrison: 2,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
     branches: [
@@ -446,12 +446,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 3,
     near: Tile.Crystal,
     requires: 'runecraft',
-    attack: { damage: 22, range: 12, cooldown: 1.8, magic: true, air: true, chain: 2, blind: 2 },
+    attack: { damage: 22, range: 12, cooldown: 2.5, magic: true, air: true, chain: 2, blind: 2 },
     garrison: 2,
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
     branches: [
       { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true } },
-      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 3, range: 20, chain: 0, flyerMul: 2 } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 4.5, range: 20, chain: 0, flyerMul: 2 } },
     ],
   },
   eye: {
@@ -461,11 +461,11 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { souls: 60, gold: 150 },
     buildTime: 35,
     era: 4,
-    attack: { damage: 60, range: 22, cooldown: 3, magic: true, air: true },
+    attack: { damage: 60, range: 22, cooldown: 4.5, magic: true, air: true },
     garrison: 2,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
     branches: [
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 6, global: true, reap: true } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true } },
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 } },
     ],
   },
@@ -681,11 +681,11 @@ export const CONFIG = {
   shardCarrierSpeedMul: 0.7,
   /** How close any hero, archers included, must come to the Ember Core to tear a shard out of it. */
   breachReach: melee,
-  waveFirst: 240,
+  waveFirst: 300,
   /** Seconds of calm between a cleared wave and the next. */
-  waveBreak: 10,
+  waveBreak: 30,
   /** The next wave comes at the latest this many seconds after the previous one, so a straggler cannot stall the game. */
-  waveMaxInterval: 90,
+  waveMaxInterval: 120,
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
   waveHpGrowth: 0.08,
@@ -743,7 +743,7 @@ export const CONFIG = {
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,
   /** Heroes walking faster than this count as fast in the trait icons. */
-  fastSpeed: 5,
+  fastSpeed: 3.5,
   /** Hero weight one tile holds: heroes on foot queue up where the way is narrow. */
   crowdCapacity: 2,
   /** A hero that waited this many seconds within the last `crowdedWindow` seconds counts as crowded. */

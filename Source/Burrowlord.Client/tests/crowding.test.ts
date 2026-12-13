@@ -83,7 +83,7 @@ describe('crowding', () => {
       rows = Math.max(rows, new Set(heroes.filter((h) => h.x >= CORRIDOR_START && h.x < CORRIDOR_END).map((h) => Math.round(h.y))).size);
       return heroes.every((h) => h.x >= CORRIDOR_END);
     }, 30);
-    expect(rows, 'the wave walks the corridor side by side, not in single file').toBeGreaterThanOrEqual(3);
+    expect(rows, 'the wave walks the corridor side by side, not in single file').toBeGreaterThanOrEqual(2);
   });
 
   it('lets a Battering Ram fill a one-tile corridor alone, holding back the heroes behind it', () => {

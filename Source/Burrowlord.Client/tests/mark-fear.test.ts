@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCrowded, updateTower } from '../src/sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, STATUSES } from '../src/sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, STATUSES, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii } from '../src/sim/map';
 import { applyStatus, hasStatus, ignite } from '../src/sim/status';
@@ -134,22 +134,22 @@ function raider(g: Game, x: number, kind: UnitKind = 'squire'): Unit {
 const totemAt = (g: Game, x: number) => g.addBuilding('totem', x, MID + 2, true);
 
 describe('Fear', () => {
-  it('is what the Gloom Totem puts on every hero in reach every 8 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears every 5 s over 10 tiles', () => {
+  it('is what the Gloom Totem puts on every hero in reach every 12 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears every 7 s over 10 tiles', () => {
     const g = hall();
     const totem = totemAt(g, 24);
-    expect(g.towerAttack(totem)).toMatchObject({ damage: 0, cooldown: 8, range: 7, fear: 1.5, aura: true, air: true });
+    expect(g.towerAttack(totem)).toMatchObject({ damage: 0, cooldown: 12, range: 7, fear: 1.5, aura: true, air: true });
     expect(g.towerAttack(totem)!.slow, 'no slow any more').toBeUndefined();
     const heroes = [raider(g, 22), raider(g, 26), raider(g, 24, 'gryphon')];
     fire(g, totem);
     expect(heroes.map((u) => hasStatus(u, 'fear'))).toEqual([true, true, true]);
-    expect(totem.cooldown).toBe(8);
+    expect(totem.cooldown).toBe(12);
     totem.level = 2;
     expect(g.towerRange(totem)).toBe(9);
     totem.level = 3;
     totem.branch = 0;
-    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 5, range: 10, fear: 1.5 });
+    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 7, range: 10, fear: 1.5 });
     totem.branch = 1;
-    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 8, silence: true, fear: 1.5 });
+    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 12, silence: true, fear: 1.5 });
     expect(g.towerAttack(totem)!.slow, 'the Hush Totem keeps its silence but loses the slow').toBeUndefined();
   });
 
@@ -213,7 +213,7 @@ describe('Fear', () => {
     const u = raider(g, 30, 'knight');
     u.shard = 10;
     u.escaping = true;
-    run(g, 0.5);
+    run(g, 1.25 / UNIT_STATS.knight.speed);
     const at = { x: u.x, y: u.y };
     fire(g, totemAt(g, 30));
     expect(u.shard).toBe(0);

@@ -111,14 +111,14 @@ describe('Reaping', () => {
 describe('Doom Gaze', () => {
   const doomGaze = BUILDINGS.eye.branches![DOOM_GAZE].attack;
 
-  it('fires one 180 magic shot every 6 s and reaps', () => {
-    expect(doomGaze).toMatchObject({ damage: 180, cooldown: 6, global: true, reap: true });
+  it('fires one 180 magic shot every 9 s and reaps', () => {
+    expect(doomGaze).toMatchObject({ damage: 180, cooldown: 9, global: true, reap: true });
     const g = game();
     const b = eye(g, DOOM_GAZE);
     expect(g.towerAttack(b)!.magic).toBe(true);
     hero(g, 'knight', 30, 8);
     fire(g, b);
-    expect(b.cooldown).toBe(6);
+    expect(b.cooldown).toBe(9);
   });
 
   it('shoots the hero with the most HP left anywhere on the map, beyond its range and behind walls', () => {
