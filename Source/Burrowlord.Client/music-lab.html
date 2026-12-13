@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Burrowlord · Music lab</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <style>
+      body { margin: 0; min-height: 100vh; background: #0d0f14; color: #d8d4c8; font: 15px/1.5 system-ui, sans-serif; display: flex; justify-content: center; }
+      main { width: min(760px, 92vw); padding: 32px 0 64px; }
+      h1 { font-weight: 500; letter-spacing: 0.04em; margin: 0 0 4px; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.12em; color: #8a8576; margin: 28px 0 10px; font-weight: 600; }
+      p.hint { color: #8a8576; margin: 0; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; }
+      button, select { background: #1a1d25; color: inherit; border: 1px solid #2c303b; border-radius: 6px; padding: 8px 14px; font: inherit; cursor: pointer; }
+      button:hover { border-color: #5a6070; }
+      button.on { border-color: #c9a85c; color: #f0dca8; background: #262218; }
+      #start { font-size: 17px; padding: 12px 24px; }
+      .style { text-align: left; flex: 1 1 220px; }
+      .style small { display: block; color: #8a8576; }
+      input[type='range'] { width: 100%; accent-color: #c9a85c; }
+      .layers span { padding: 2px 8px; border-radius: 4px; background: #1a1d25; color: #5a6070; font-size: 13px; }
+      .layers span.live { color: #f0dca8; background: #3a321e; }
+      #now { font-family: ui-monospace, monospace; font-size: 13px; color: #a9a493; background: #13151b; border: 1px solid #22252e; border-radius: 6px; padding: 10px 14px; min-height: 3em; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Music lab</h1>
+      <p class="hint">The real, generative soundtrack, never the same twice. Switch directions and urgency while it plays; changes come in at the next bar (a few seconds), and the urgency eases in over a few bars as in the game.</p>
+      <h2>Play</h2>
+      <div class="row"><button id="start">▶ Start</button></div>
+      <h2>Direction</h2>
+      <div class="row" id="styles"></div>
+      <h2>Urgency <span id="urgencyValue"></span></h2>
+      <div class="row" id="presets"></div>
+      <p><input type="range" id="urgency" min="0" max="1" step="0.01" value="0" /></p>
+      <div class="row layers" id="layers"></div>
+      <h2>Events</h2>
+      <div class="row">
+        <button id="cleared">Wave cleared</button>
+        <select id="champion"></select>
+        <button id="arrive">Champion arrives</button>
+        <button id="leave">Champions leave</button>
+      </div>
+      <h2>Volume</h2>
+      <p><input type="range" id="volume" min="0" max="1" step="0.01" /></p>
+      <h2>Now playing</h2>
+      <div id="now">—</div>
+    </main>
+    <script type="module" src="/src/lab/musicLab.ts"></script>
+  </body>
+</html>

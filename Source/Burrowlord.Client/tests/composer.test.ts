@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { arpeggio, BASS_PATTERNS, BEATS_PER_BAR, Composer, LAYER_FADE, LAYER_START, layerGains, LEADS, LEITMOTIFS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, LEITMOTIFS, makeMotif, midiToFreq, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, threatIntensity, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
-function bars(seed: number, count: number, intensity = (_: number) => 0): Bar[] {
-  const composer = new Composer(createRng(seed));
+function bars(seed: number, count: number, intensity = (_: number) => 0, style?: Style): Bar[] {
+  const composer = new Composer(createRng(seed), style);
   return Array.from({ length: count }, (_, k) => composer.next(intensity(k)));
 }
 
@@ -40,11 +41,21 @@ describe('note and voicing', () => {
 
 describe('makeMotif', () => {
   it('opens on the downbeat and stays within its two bars', () => {
+    for (const shape of ['lyrical', 'scattered'] as const) {
+      for (let seed = 0; seed < 30; seed++) {
+        const motif = makeMotif(createRng(seed), shape);
+        expect(motif[0].beat).toBe(0);
+        expect(motif.length).toBeGreaterThanOrEqual(3);
+        for (const n of motif) expect(n.beat).toBeLessThan(BEATS_PER_BAR * MOTIF_BARS);
+      }
+    }
+  });
+
+  it('shapes a lyrical motif as one rise and then mostly falling steps, with notes that do not overlap', () => {
     for (let seed = 0; seed < 30; seed++) {
       const motif = makeMotif(createRng(seed));
-      expect(motif[0].beat).toBe(0);
-      expect(motif.length).toBeGreaterThanOrEqual(3);
-      for (const n of motif) expect(n.beat).toBeLessThan(BEATS_PER_BAR * MOTIF_BARS);
+      for (let i = 2; i < motif.length; i++) expect(Math.abs(motif[i].step - motif[i - 1].step)).toBeLessThanOrEqual(2);
+      for (let i = 1; i < motif.length; i++) expect(motif[i].beat).toBe(motif[i - 1].beat + motif[i - 1].length);
     }
   });
 });
@@ -62,16 +73,17 @@ describe('Composer', () => {
     });
   });
 
-  it('changes the lead instrument with every section and lets the bass move in its own patterns', () => {
-    const all = bars(4, 8 * 40);
+  it('lets the piano lead, relieved for a section at a time by the other leads, and lets the bass move in its own patterns', () => {
+    const all = bars(4, 8 * 40, () => 0, STYLES.piano);
     const leads = new Set(all.map((b) => b.lead));
     const patterns = new Set(all.map((b) => b.bass.length));
-    expect(all[0].lead).toBe('pluck');
-    expect([...leads].sort()).toEqual([...LEADS].sort());
+    expect(all[0].lead).toBe('piano');
+    expect([...leads].sort()).toEqual([...STYLES.piano.leads].sort());
+    expect(all.filter((b) => b.lead === 'piano').length, 'the piano carries most sections').toBeGreaterThan(all.length / 2);
     expect(patterns.size, 'held, pulse, walk and octave have different note counts').toBe(BASS_PATTERNS.length);
     all.forEach((bar, k) => {
-      if (k % SECTION_BARS === 0 && k > 0) expect(bar.lead).not.toBe(all[k - 1].lead);
-      else if (k > 0) expect(bar.lead).toBe(all[k - 1].lead);
+      if (k % SECTION_BARS === 0 && k > 0 && all[k - 1].lead !== 'piano') expect(bar.lead, 'back to the piano after a guest lead').toBe('piano');
+      else if (k % SECTION_BARS !== 0) expect(bar.lead).toBe(all[k - 1].lead);
       if (bar.section === 'hollow') expect(bar.bass).toHaveLength(1);
       expect(bar.bass.reduce((end, n) => (expect(n.beat).toBe(end), n.beat + n.length), 0), 'bass notes fill the bar without overlapping').toBe(BEATS_PER_BAR);
       for (const n of bar.bass) expect(n.midi, 'the bass stays at or below the pad').toBeLessThanOrEqual(bar.chord[0]);
@@ -93,8 +105,60 @@ describe('Composer', () => {
     expect([...seen].sort()).toEqual(Object.keys(SECTIONS).sort());
   });
 
-  it('leaves the hollow section to the drone and pad', () => {
-    for (const bar of bars(3, 8 * 40).filter((b) => b.section === 'hollow')) expect(bar.melody).toEqual([]);
+  it('leaves the hollow section to the drone, the pad and a slowly rolled chord', () => {
+    for (const bar of bars(3, 8 * 40, () => 0, STYLES.piano).filter((b) => b.section === 'hollow')) {
+      expect(bar.melody).toEqual([]);
+      expect(bar.accompaniment.map((n) => n.beat)).toEqual(brokenChord('rolled', 0).map((n) => n.beat));
+    }
+  });
+
+  it('breaks each chord in the left hand in key, from the pad’s lowest note', () => {
+    for (const bar of bars(7, 8 * 20)) {
+      expect(bar.accompaniment[0].midi).toBe(bar.chord[0]);
+      for (const n of bar.accompaniment) {
+        expect([...SCALE, 73].map(pitchClass)).toContain(pitchClass(n.midi));
+        if (pitchClass(n.midi) === 1) expect(bar.chord, 'C♯ only over A').toEqual([45, 49, 52]);
+        expect(n.beat + n.length, 'rings to the end of the bar, as if pedalled').toBe(BEATS_PER_BAR);
+      }
+    }
+    expect(new Set(bars(7, 8 * 40).map((b) => b.accompaniment.length)).size, 'every pattern turns up').toBe(ACCOMPANIMENTS.length);
+  });
+
+  it('follows a style without a left hand and with its own leads', () => {
+    for (const bar of bars(2, 8 * 20, () => 0, STYLES.before)) {
+      expect(bar.accompaniment).toEqual([]);
+      expect(STYLES.before.leads).toContain(bar.lead);
+    }
+    for (const bar of bars(2, 8 * 20, () => 0, STYLES.musicbox)) expect(bar.lead).toBe('bell');
+  });
+
+  it('lets the dark drone come and go: always under the hollow and pedal sections, only sometimes elsewhere', () => {
+    const all = bars(5, 8 * 60);
+    all.forEach((bar, k) => {
+      expect(bar.drone).toBe(all[k - (k % SECTION_BARS)].drone);
+      if (bar.section === 'hollow' || bar.section === 'pedal') expect(bar.drone).toBe(true);
+    });
+    const others = all.filter((b, k) => k % SECTION_BARS === 0 && b.section !== 'hollow' && b.section !== 'pedal');
+    expect(others.some((b) => b.drone)).toBe(true);
+    expect(others.filter((b) => b.drone).length).toBeLessThan(others.length / 2);
+  });
+
+  it('changes the drum style with every section', () => {
+    const all = bars(6, 8 * 40);
+    expect(new Set(all.map((b) => b.drums)).size).toBe(DRUM_STYLES.length);
+    all.forEach((bar, k) => {
+      if (k % SECTION_BARS !== 0) expect(bar.drums).toBe(all[k - 1].drums);
+      else if (k > 0) expect(bar.drums).not.toBe(all[k - 1].drums);
+    });
+  });
+
+  it('moves a mix on to its next part at every section change', () => {
+    const all = bars(2, SECTION_BARS * 4, () => 0, STYLES.mix);
+    expect(all.filter((_, k) => k % SECTION_BARS === 0).map((b) => b.style)).toEqual([STYLES.musicbox, STYLES.piano, STYLES.strings, STYLES.musicbox]);
+    all.forEach((bar, k) => {
+      expect(bar.style).toBe(all[k - (k % SECTION_BARS)].style);
+      expect(bar.style.leads).toContain(bar.lead);
+    });
   });
 
   it('keeps melodies in key, on distinct beats inside the bar', () => {
@@ -214,6 +278,33 @@ describe('threat layers', () => {
     expect(threatIntensity([2]), 'at the door every layer plays').toBeGreaterThan(LAYER_START.tremolo);
     expect(threatIntensity([30, 30, 30, 30, 30])).toBeGreaterThan(threatIntensity([30]));
     expect(threatIntensity(Array(50).fill(0))).toBe(1);
+  });
+
+  it('beat a drum that quickens as raiders close in, loudest on the downbeats', () => {
+    expect(drumBeats(0), 'a soft pulse each half bar even when calm').toEqual([
+      { beat: 0, strength: CALM_DRUM, voice: 'low' },
+      { beat: 4, strength: CALM_DRUM, voice: 'low' },
+    ]);
+    expect([0, 0.4, 0.65, 0.85, 1].map((i) => drumBeats(i).length)).toEqual([2, 4, 8, 16, 16]);
+    expect(drumBeats(1)[0].strength).toBe(1);
+    for (const { beat, strength } of drumBeats(1)) if (beat % 4 !== 0) expect(strength).toBeLessThan(1);
+    expect(drumBeats(threatIntensity([30])).length, 'closing in').toBeLessThan(drumBeats(threatIntensity([2])).length);
+  });
+
+  it('drum in different styles that all quicken the same way', () => {
+    for (const intensity of [0, 0.5, 0.7, 1]) {
+      const war = drumBeats(intensity, 'war');
+      for (const style of DRUM_STYLES) {
+        const strokes = drumBeats(intensity, style);
+        expect(strokes.filter((s) => s.beat % 4 === 0).map((s) => s.voice), `${style} keeps a low downbeat`).toEqual(['low', 'low']);
+        expect([...strokes].sort((a, b) => a.beat - b.beat)).toEqual(strokes);
+        if (style !== 'taiko') expect(strokes.map((s) => s.beat)).toEqual(war.map((s) => s.beat));
+      }
+    }
+    expect(drumBeats(0.5, 'frame').filter((s) => s.beat % 4 !== 0).every((s) => s.voice === 'tek')).toBe(true);
+    expect(drumBeats(0.7, 'toms').map((s) => s.voice).slice(0, 4)).toEqual(['low', 'mid', 'low', 'mid']);
+    expect(drumBeats(0, 'taiko').map((s) => s.beat), 'a pickup into each half bar').toEqual([0, 3.5, 4, 7.5]);
+    expect(drumBeats(1, 'taiko')).toHaveLength(16);
   });
 
   it('arpeggiate the chord up and down in half beats across the whole bar', () => {
