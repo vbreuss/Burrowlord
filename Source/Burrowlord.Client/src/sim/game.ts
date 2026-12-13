@@ -1,6 +1,6 @@
 import { frighten, raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -563,7 +563,8 @@ export class Game {
     const magic = this.towerShotMagic(b, primary);
     const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
     const hero = target && !isBuilding(target) ? target : undefined;
-    const ignoredArmor = (b.relic === 'piercer' ? RELICS.piercer.armor : 0) + (this.techs.has('serratedBolts') ? TECH_EFFECTS.serratedBolts.armor : 0);
+    const surging = b.surge ? (this.spellTwist('surge').pierce ?? 0) : 0;
+    const ignoredArmor = (b.relic === 'piercer' ? RELICS.piercer.armor : 0) + (this.techs.has('serratedBolts') ? TECH_EFFECTS.serratedBolts.armor : 0) + surging;
     const pierce = hero && !magic ? Math.min(ignoredArmor, this.armorOf(hero)) : 0;
     const unweave = (this.techs.has('unweaving') ? TECH_EFFECTS.unweaving.ward : 0) + (this.towerTrait(b)?.ward ?? 0);
     const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic, ward) : raw * links);
@@ -1575,6 +1576,11 @@ export class Game {
     return SPELLS[kind][stat]?.[this.spellLevel[kind] - 1] ?? 0;
   }
 
+  /** What the spell does differently at its current level: its twist from level 3 on, nothing before. */
+  spellTwist(kind: SpellKind): SpellTwist {
+    return this.spellLevel[kind] >= 3 ? SPELLS[kind].level3 : {};
+  }
+
   /** The plain floor a Cave-in at this tile buries: none unless the target itself is free floor. */
   caveInTiles(center: number): number[] {
     const free = (i: number) => this.grid.isGround(i) && this.grid.occupant[i] < 0;
@@ -1617,7 +1623,9 @@ export class Game {
     if (kind === 'bolt') {
       const u = this.units.find((x) => x.id === target)!;
       this.effect({ type: 'spell', spell: kind, x: u.x, y: u.y });
-      this.damage(u, this.mitigate(u, this.spellStat(kind, 'power'), true));
+      const fire = this.spellTwist('bolt').ignite;
+      this.damage(u, this.mitigate(u, this.spellStat(kind, 'power'), true), 1, fire ? 'fire' : undefined);
+      if (fire && !u.dead) ignite(u, this.burnTime());
     } else if (kind === 'cavein') this.caveIn(target);
     else if (kind === 'unveil') this.unveil(target);
     else if (kind === 'reclaim') this.reclaim(target);
@@ -1650,10 +1658,13 @@ export class Game {
     const x = this.grid.x(center);
     const y = this.grid.y(center);
     const r = this.spellStat('snare', 'radius');
-    const seconds = this.spellStat('snare', 'power');
+    const seconds = this.rootTime(this.spellStat('snare', 'power'));
+    const hush = this.spellTwist('snare').hush;
     this.effect({ type: 'spell', spell: 'snare', x, y });
     for (const u of this.units) {
-      if (!u.dead && u.faction === 'hero' && Math.hypot(u.x - x, u.y - y) <= r) applyStatus(u, 'root', this.rootTime(seconds));
+      if (u.dead || u.faction !== 'hero' || Math.hypot(u.x - x, u.y - y) > r) continue;
+      applyStatus(u, 'root', seconds);
+      if (hush && hasStatus(u, 'root')) applyStatus(u, 'hushed', seconds);
     }
   }
 
@@ -1678,10 +1689,11 @@ export class Game {
     const y = this.grid.y(center);
     const r = this.spellStat('upheaval', 'radius');
     const tiles = this.spellStat('upheaval', 'power');
+    const stun = this.spellTwist('upheaval').stun;
     this.effect({ type: 'spell', spell: 'upheaval', x, y });
     for (const h of this.heroes()) {
       if (this.isFlying(h) || Math.hypot(h.x - x, h.y - y) > r) continue;
-      washBack(this, h, UNIT_STATS[h.kind].siege ? Math.floor(tiles / 2) : tiles);
+      if (washBack(this, h, UNIT_STATS[h.kind].siege ? Math.floor(tiles / 2) : tiles) && stun) applyStatus(h, 'stun', stun);
     }
   }
 
@@ -1689,7 +1701,9 @@ export class Game {
   private heartfire(): void {
     const c = this.center(this.heart);
     const r = this.spellStat('heartfire', 'radius');
+    const burn = this.spellTwist('heartfire').burningGround;
     this.effect({ type: 'spell', spell: 'heartfire', x: c.x, y: c.y });
+    if (burn) this.scorch(c, r, burn);
     for (const h of this.heroes()) {
       if (Math.hypot(h.x - c.x, h.y - c.y) > r) continue;
       this.damage(h, this.mitigate(h, this.spellStat('heartfire', 'power') + CONFIG.heartfireHpShare * h.maxHp, true));
@@ -1706,7 +1720,7 @@ export class Game {
     for (const h of this.heroes()) {
       if (Math.hypot(h.x - x, h.y - y) > r) continue;
       applyStatus(h, 'wet', this.spellStat('deluge', 'power'));
-      applyStatus(h, 'slow', this.spellStat('deluge', 'seconds'), CONFIG.delugeSlow);
+      applyStatus(h, 'slow', this.spellStat('deluge', 'seconds'), this.spellTwist('deluge').slow ?? CONFIG.delugeSlow);
     }
   }
 
@@ -1715,9 +1729,12 @@ export class Game {
     const x = this.grid.x(center);
     const y = this.grid.y(center);
     const r = this.spellStat('unveil', 'radius');
+    const mark = this.spellTwist('unveil').mark;
     this.effect({ type: 'spell', spell: 'unveil', x, y });
     for (const h of this.heroes()) {
-      if (hasStatus(h, 'shroud') && Math.hypot(h.x - x, h.y - y) <= r) applyStatus(h, 'unveiled', this.spellStat('unveil', 'power'));
+      if (!hasStatus(h, 'shroud') || Math.hypot(h.x - x, h.y - y) > r) continue;
+      applyStatus(h, 'unveiled', this.spellStat('unveil', 'power'));
+      if (mark) applyStatus(h, 'mark', mark);
     }
   }
 
@@ -1735,19 +1752,23 @@ export class Game {
       applyStatus(h, 'stun', this.spellStat('reclaim', 'power'));
       this.recover(h);
     }
+    const bonus = this.spellTwist('reclaim').shardBonus ?? 0;
     for (let k = this.shards.length - 1; k >= 0; k--) {
-      if (Math.hypot(this.shards[k].x - x, this.shards[k].y - y) <= r) this.shardHome(k);
+      if (Math.hypot(this.shards[k].x - x, this.shards[k].y - y) > r) continue;
+      this.heart.hp = Math.min(this.heart.maxHp, this.heart.hp + this.shards[k].amount * bonus);
+      this.shardHome(k);
     }
   }
 
   /** Brings the ceiling down: the floor turns back to earth, heroes caught under it are crushed and the survivors shoved aside. */
   private caveIn(center: number): void {
     const tiles = new Set(this.caveInTiles(center));
+    const fortified = !!this.spellTwist('cavein').fortify;
     for (const i of tiles) {
-      this.grid.setTile(i, Tile.Rock);
+      this.grid.setTile(i, fortified ? Tile.Fortified : Tile.Rock);
       this.grid.setWalled(i, false);
       this.grid.setMarked(i, false);
-      this.effect({ type: 'walled', tile: i, fortified: false });
+      this.effect({ type: 'walled', tile: i, fortified });
     }
     this.effect({ type: 'spell', spell: 'cavein', x: this.grid.x(center), y: this.grid.y(center) });
     for (const u of [...this.units]) {
@@ -2411,8 +2432,9 @@ export class Game {
     this.relicDrops.push({ id: this.nextRelicId++, x: at.x, y: at.y, kind });
   }
 
-  /** Poison halves every heal the unit receives. */
+  /** Poison halves every heal the unit receives; a hushed unit receives none. */
   heal(u: Unit, amount: number): void {
+    if (hasStatus(u, 'hushed')) return;
     u.hp = Math.min(u.maxHp, u.hp + amount * (hasStatus(u, 'poison') ? CONFIG.poisonHealMul : 1));
   }
 

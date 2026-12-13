@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
@@ -463,14 +463,25 @@ export const de: Strings = {
       `Klicke auf offenen Boden: Jeder getarnte Held im Umkreis von ${radius} Feldern ist ${seconds} s lang enthüllt, wohin er auch geht, sodass deine Türme und Zauber ihn treffen können, als stünde ein Wachposten daneben.`,
     reclaim: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, der einen Kernsplitter oder Beute trägt, wird ${seconds} s lang betäubt und lässt alles fallen; Beute geht sofort zurück in deine Lager. Danach fliegt jeder Kernsplitter, der in Reichweite liegt, sofort heim zum Kern. Rammböcke und Eisengolems schütteln die Betäubung ab, lassen aber trotzdem fallen, was sie tragen.`,
-    deluge: (wet, radius, slow) =>
-      `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, ist ${wet} s lang nass und ${slow} s lang um ${percent(CONFIG.delugeSlow)} % gebremst. Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter, die Meisterschaft des Sturmsaugers macht ihnen doppelten Schaden, und sie fangen kein Feuer.`,
+    deluge: (wet, radius, slow, share) =>
+      `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, ist ${wet} s lang nass und ${slow} s lang um ${percent(share)} % gebremst. Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter, die Meisterschaft des Sturmsaugers macht ihnen doppelten Schaden, und sie fangen kein Feuer.`,
     surge: (haste, seconds) =>
       `Klicke auf einen deiner angreifenden Türme: ${seconds} s lang feuert er ${percent(haste)} % schneller und sammelt ${CONFIG.surgeXpMul}× so viel Erfahrung. Nicht für Fallen, den Glutschrein oder den Wachposten.`,
     upheaval: (tiles, radius) =>
       `Klicke auf offenen Boden: Jeder Held zu Fuß im Umkreis von ${radius} Feldern wird ${tiles} Felder seine Straße zurückgeworfen, Rammböcke und Eisengolems halb so weit. Ein Held, der mit einem Kernsplitter oder Beute heimläuft, wird stattdessen zurück zum Kern geworfen. Flieger trifft sie nicht.`,
     heartfire: (power, radius, fear) =>
       `Drücke seine Taste oder klicke auf den Kern: Der Kern bricht aus. Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, erleidet ${power} magischen Schaden plus ${percent(CONFIG.heartfireHpShare)} % seiner maximalen LP und ist ${fear} s lang verängstigt. Wieder bereit, sobald die zweite Welle nach dem Wirken beginnt.`,
+  },
+  spellLevel3: {
+    bolt: 'Stufe 3: Der Blitz ist echtes Feuer und setzt den Helden in Brand. Feuerimmunität und -schwäche zählen, Teer lässt ihn heißer brennen, und deine Feuerforschung wirkt.',
+    cavein: `Stufe 3: Die Erde stürzt befestigt ein, sodass Helden ${CONFIG.fortifiedDigMul}× so lange brauchen, um sich hindurchzugraben.`,
+    snare: 'Stufe 3: Solange sie gefangen sind, können Helden weder heilen noch geheilt werden, als hätte ein Schweigetotem sie verstummen lassen.',
+    unveil: `Stufe 3: Jeder Held, den sie enthüllt, ist außerdem ${SPELLS.unveil.level3.mark} s lang markiert.`,
+    reclaim: `Stufe 3: Jeder Splitter, den sie heimholt, heilt den Kern zusätzlich um ${percent(SPELLS.reclaim.level3.shardBonus!)} % seines Werts.`,
+    deluge: `Stufe 3: Die Bremse nimmt einem Helden ${percent(SPELLS.deluge.level3.slow!)} % statt ${percent(CONFIG.delugeSlow)} % seines Tempos.`,
+    surge: `Stufe 3: Solange er wogt, ignorieren die Treffer des Turms außerdem ${SPELLS.surge.level3.pierce} Rüstung.`,
+    upheaval: `Stufe 3: Jeder Held, den sie wirft, ist bei der Landung ${SPELLS.upheaval.level3.stun} s lang betäubt, sofern er Betäubungen nicht abschüttelt.`,
+    heartfire: `Stufe 3: Der Boden in seiner Reichweite brennt ${SPELLS.heartfire.level3.burningGround} s lang und setzt Helden zu Fuß in Brand; Flieger ziehen darüber hinweg.`,
   },
   activities: {
     idle: 'untätig',

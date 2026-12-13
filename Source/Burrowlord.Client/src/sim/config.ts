@@ -114,18 +114,42 @@ export interface SpellDef {
   seconds?: number[];
   /** Counts the cooldown in wave starts instead of seconds: the spell is ready again when this many waves have started since the cast. */
   cooldownWaves?: number;
+  /** What level 3 adds on top of its numbers. */
+  level3: SpellTwist;
+}
+
+/** What a spell does differently at level 3, as a tower's mastery does; each spell has one twist. */
+export interface SpellTwist {
+  /** The Ember Bolt is a real fire hit: the hero's fire weakness counts and it catches fire. */
+  ignite?: boolean;
+  /** The Cave-in's earth comes down fortified. */
+  fortify?: boolean;
+  /** Snared heroes cannot heal or be healed while the Soul Snare holds them, as if silenced by a Hush Totem. */
+  hush?: boolean;
+  /** Seconds of Mark on every hero the Unveil reveals. */
+  mark?: number;
+  /** Share of a shard's worth the Reclaim heals the Core for, on top of bringing it home. */
+  shardBonus?: number;
+  /** Share of speed the Deluge's slow takes instead of `CONFIG.delugeSlow`. */
+  slow?: number;
+  /** Armour the surging tower's hits ignore. */
+  pierce?: number;
+  /** Seconds a hero the Upheaval throws is stunned as it lands. */
+  stun?: number;
+  /** Seconds the ground within Heartfire's radius burns. */
+  burningGround?: number;
 }
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
-  bolt: { era: 1, mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170] },
-  cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4] },
-  snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3] },
-  unveil: { era: 2, mana: [15, 13, 10], cooldown: [20, 18, 15], power: [15, 18, 22], radius: [8, 9, 10] },
-  reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8] },
-  deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4] },
-  surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10] },
-  upheaval: { era: 3, mana: [50, 45, 40], cooldown: [35, 32, 28], power: [5, 6, 7], radius: [3, 3.5, 4] },
-  heartfire: { era: 4, mana: [80, 80, 80], cooldown: [0, 0, 0], cooldownWaves: 2, power: [300, 400, 500], radius: [10, 11, 12], seconds: [3, 3, 4] },
+  bolt: { era: 1, mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170], level3: { ignite: true } },
+  cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 25, 20], power: [150, 220, 300], radius: [2, 2, 4], level3: { fortify: true } },
+  snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3], level3: { hush: true } },
+  unveil: { era: 2, mana: [15, 13, 10], cooldown: [20, 18, 15], power: [15, 18, 22], radius: [8, 9, 10], level3: { mark: 4 } },
+  reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8], level3: { shardBonus: 0.25 } },
+  deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4], level3: { slow: 0.4 } },
+  surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10], level3: { pierce: 3 } },
+  upheaval: { era: 3, mana: [50, 45, 40], cooldown: [35, 32, 28], power: [5, 6, 7], radius: [3, 3.5, 4], level3: { stun: 1 } },
+  heartfire: { era: 4, mana: [80, 80, 80], cooldown: [0, 0, 0], cooldownWaves: 2, power: [300, 400, 500], radius: [10, 11, 12], seconds: [3, 3, 4], level3: { burningGround: 4 } },
 };
 
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare', 'unveil', 'reclaim', 'deluge', 'surge', 'upheaval', 'heartfire'];
@@ -205,6 +229,8 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   shaken: { stacking: 'refresh' },
   /** Seen through stealth, as if a Watch Post stood by. */
   unveiled: { stacking: 'refresh' },
+  /** Cannot heal or be healed, as under a Hush Totem: a level-3 Soul Snare's hold. */
+  hushed: { stacking: 'refresh' },
 };
 
 /** A creature's perk for the tower it mans: extra max HP share, max HP share repaired per second, extra attack speed share, extra range, and extra damage share of a heavy shot. */
