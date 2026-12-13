@@ -619,7 +619,7 @@ export class GameRenderer {
     this.torch.intensity = 22 + Math.sin(this.elapsed * 13) * 1.5 + Math.sin(this.elapsed * 7.3) * 1.2;
 
     const offset = new THREE.Vector3(0, 15, 10).multiplyScalar(this.zoom);
-    const shake = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(this.trauma ** 2 * 0.4 * this.zoom);
+    const shake = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(dt > 0 ? this.trauma ** 2 * 0.4 * this.zoom : 0);
     this.trauma = Math.max(0, this.trauma - dt * 2.5);
     this.camera.position.copy(this.target).add(offset).add(shake);
     this.camera.lookAt(shake.add(this.target));

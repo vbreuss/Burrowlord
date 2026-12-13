@@ -43,6 +43,11 @@ let paused = false;
 const togglePause = () => (paused = !paused);
 /** Game speed from SPEEDS; pausing leaves it as it is. */
 let speed = 1;
+/** Picking a speed means the player wants the game running. */
+const setSpeed = (n: number) => {
+  speed = n;
+  paused = false;
+};
 
 const renderer = new GameRenderer(root);
 renderer.setGame(game);
@@ -61,7 +66,7 @@ root.addEventListener('click', (e) => {
   if ((e.target as Element).closest('#hub .well, #hub button, #status button, #intro button')) music.sounds()?.click();
 });
 let lastStatus = game.status;
-const input = new Input(renderer, () => game, togglePause, () => (speed = nextSpeed(speed)));
+const input = new Input(renderer, () => game, togglePause, () => setSpeed(nextSpeed(speed)));
 if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
 const hudActions = {
   newGame: (seed = randomSeed()) => {
@@ -72,7 +77,7 @@ const hudActions = {
     paused = false;
   },
   togglePause,
-  setSpeed: (n: number) => (speed = n),
+  setSpeed,
   toggleMusic: () => {
     music.start();
     music.toggleMusic();
@@ -103,7 +108,8 @@ let acc = 0;
 function frame(now: number): void {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  if (!paused && !input.menuOpen && !input.introOpen) {
+  const running = !paused && !input.menuOpen && !input.introOpen;
+  if (running) {
     const run = fixedSteps(acc, dt, speed);
     acc = run.acc;
     for (let k = 0; k < run.steps; k++) game.step(STEP);
@@ -117,7 +123,7 @@ function frame(now: number): void {
   lastStatus = game.status;
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
-  renderer.render(dt, input.hover, input.selection, input.selectedBuilding);
+  renderer.render(running ? dt : 0, input.hover, input.selection, input.selectedBuilding);
   hud.update(game, paused, speed, music.settings);
   requestAnimationFrame(frame);
 }
