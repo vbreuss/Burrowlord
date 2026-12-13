@@ -28,6 +28,10 @@ const sunLance = BUILDINGS.prism.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
+const curse = BUILDINGS.hextower.branches![0].attack;
+const totem = BUILDINGS.totem.attack!;
+const dread = BUILDINGS.totem.branches![0].attack;
+const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
 
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
@@ -66,7 +70,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Greater Hex'],
     branches: [
-      { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.' },
+      { name: 'Curse Spire', text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike.` },
       { name: 'Storm Siphon', text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
@@ -84,11 +88,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   totem: {
     name: 'Gloom Totem',
-    text: 'Deals no damage, but slows every hero in reach, flyers too.',
+    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach, flyers too, and works on Unslowable waves. ${fearRule}`,
     upgrades: ['Deep Gloom'],
     branches: [
-      { name: 'Dread Totem', text: 'A far wider pall of slowing dread.' },
-      { name: 'Hush Totem', text: 'Priests in range cannot heal.' },
+      { name: 'Dread Totem', text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
+      { name: 'Hush Totem', text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
     ],
   },
   geyser: {
@@ -164,7 +168,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 const counterHints: Partial<Record<UnitKind, string>> = {
   ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
   gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, other anti-air towers, ranged creatures and the Ember Bolt can hit them.',
-  priest: `The Priest heals the others. Kill it first: the Hex Tower outranges it. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Priests, champions and Regenerating waves alike.`,
+  priest: `The Priest heals the others. Kill it first: the Hex Tower outranges it. A Hush Totem stops Priests healing in its range, Mother Elune included. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Priests, champions and Regenerating waves alike.`,
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
   dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, and when jammed they break a choke point open by digging its sides away, so stop them with towers, not walls.',
@@ -601,6 +605,8 @@ export const en = {
       blind: (s: number): string => `blinds ${s}s`,
       flyerMul: (m: number): string => `${m}× vs flyers`,
       preferFlyers: 'leaps to flyers first',
+      mark: (s: number): string => `marks ${s}s`,
+      fear: (s: number): string => `fears ${s}s`,
     },
 
     heroTraits: {

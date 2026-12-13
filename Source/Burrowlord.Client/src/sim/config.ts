@@ -130,6 +130,8 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   grounded: { stacking: 'strongest', immunity: 4 },
   /** Stacks count the attacks swung while blind, so every second one misses. */
   blind: { stacking: 'refresh' },
+  mark: { stacking: 'refresh' },
+  fear: { stacking: 'strongest', immunity: 4 },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -178,6 +180,10 @@ export interface TowerAttack {
   flyerMul?: number;
   /** Chain jumps go to flyers before heroes on foot. */
   preferFlyers?: boolean;
+  /** Seconds the hit heroes stay Marked, taking `CONFIG.markDamageMul` damage from everything. */
+  mark?: number;
+  /** Seconds the hit heroes stay Feared, walking back along their road. */
+  fear?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -273,7 +279,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, slow: 2.5, slowMul: 0.35 } },
+      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 } },
       { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 } },
     ],
   },
@@ -300,10 +306,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, iron: 30 },
     buildTime: 12,
     era: 2,
-    attack: { damage: 0, range: 7, cooldown: 1, aura: true, slow: 1.2, slowMul: 0.75, air: true },
+    attack: { damage: 0, range: 7, cooldown: 8, aura: true, fear: 1.5, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     branches: [
-      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 12, slow: 2 } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 5 } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
     ],
   },
@@ -584,6 +590,8 @@ export const CONFIG = {
   poisonDuration: 6,
   /** Share of every heal a poisoned hero still receives. */
   poisonHealMul: 0.5,
+  /** Damage multiplier on a Marked hero, for every source. */
+  markDamageMul: 1.25,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,

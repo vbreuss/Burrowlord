@@ -1,4 +1,4 @@
-import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
+import { raidCost, silenced, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
 import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
@@ -1515,7 +1515,7 @@ export class Game {
     const grid = this.grid;
     for (let k = this.shards.length - 1; k >= 0; k--) {
       const s = this.shards[k];
-      const thief = this.heroes().find((h) => !h.shard && Math.hypot(h.x - s.x, h.y - s.y) <= CONFIG.shardPickupRange);
+      const thief = this.heroes().find((h) => !h.shard && !hasStatus(h, 'fear') && Math.hypot(h.x - s.x, h.y - s.y) <= CONFIG.shardPickupRange);
       if (thief) {
         this.shards.splice(k, 1);
         thief.shard = s.amount;
@@ -1578,14 +1578,19 @@ export class Game {
 
   /** A slain carrier drops what it took: the shard falls where it died, stolen resources go straight back into your stores. */
   private recover(u: Unit): void {
-    if (u.shard) {
-      this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard, path: [], pathVersion: -1 });
-      this.log(t().log.shardDropped(unitName(u)), 'info', { x: u.x, y: u.y });
-    }
+    this.dropShard(u);
     for (const r of RESOURCES) {
       if (u.cargo[r] <= 0) continue;
       this.resources[r] += u.cargo[r];
       this.effect({ type: 'deliver', x: u.x, y: u.y, resource: r, amount: u.cargo[r] });
+    }
+  }
+
+  /** The hero lets its Core shard fall where it stands, to drift home unless another hero snatches it up. */
+  dropShard(u: Unit): void {
+    if (u.shard) {
+      this.shards.push({ id: this.nextShardId++, x: u.x, y: u.y, amount: u.shard, path: [], pathVersion: -1 });
+      this.log(t().log.shardDropped(unitName(u)), 'info', { x: u.x, y: u.y });
     }
     u.shard = 0;
   }
@@ -1614,6 +1619,7 @@ export class Game {
   damage(target: Entity, amount: number): void {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
+    if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
     target.hp -= amount;
     if (target === this.heart) this.effect({ type: 'coreHit', amount });
     if (target.hp > 0) {
@@ -1658,10 +1664,10 @@ export class Game {
     u.hp = Math.min(u.maxHp, u.hp + amount * (hasStatus(u, 'poison') ? CONFIG.poisonHealMul : 1));
   }
 
-  /** A healing champion, at half health, heals every hero around her once. */
+  /** A healing champion, at half health, heals every hero around her once; silenced, she saves it for a later hit. */
   private championRally(u: Unit): void {
     const radius = u.champion && CHAMPIONS[u.champion].healRadius;
-    if (!radius || u.championSpent || u.hp > u.maxHp / 2) return;
+    if (!radius || u.championSpent || u.hp > u.maxHp / 2 || silenced(this, u)) return;
     u.championSpent = true;
     for (const h of this.heroes()) {
       if (Math.hypot(h.x - u.x, h.y - u.y) > radius) continue;
@@ -1678,6 +1684,10 @@ export class Game {
     if (every === undefined) return;
     u.abilityTimer = (u.abilityTimer ?? every) - dt;
     if (u.abilityTimer > 0) return;
+    if (mendingLight && silenced(this, u)) {
+      u.abilityTimer = 0;
+      return;
+    }
     u.abilityTimer += every;
     const near = (radius: number) => this.heroes().filter((h) => Math.hypot(h.x - u.x, h.y - u.y) <= radius);
     if (shieldWall) {

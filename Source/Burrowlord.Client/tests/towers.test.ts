@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { updateTower } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, UNIT_STATS, type TowerAttack } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
+import { hasStatus } from '../src/sim/status';
 import { Tile, type Building, type BuildingKind, type TargetMode, type UnitKind } from '../src/sim/types';
 import { buildingActions, runAction } from '../src/ui/tools';
 import { makeGame, RICH, run, runUntil } from './helpers';
@@ -127,12 +128,12 @@ describe('tower roster', () => {
     expect(heroes.every((u) => u.hp < u.maxHp)).toBe(true);
   });
 
-  it('slows every hero near a Gloom Totem without hurting them', () => {
+  it('fears every hero near a Gloom Totem without hurting or slowing them', () => {
     const g = game();
     const totem = g.addBuilding('totem', 12, 6, true);
     const heroes = [14, 16].map((x) => g.spawnUnit('squire', g.grid.idx(x, 6)));
     fire(g, totem);
-    expect(heroes.every((u) => u.slowTimer > 0 && u.hp === u.maxHp)).toBe(true);
+    expect(heroes.every((u) => hasStatus(u, 'fear') && !hasStatus(u, 'slow') && u.hp === u.maxHp)).toBe(true);
   });
 
   it('stops priests healing near a Hush Totem', () => {
@@ -344,7 +345,7 @@ describe('targeting modes', () => {
     const heroes = [14, 16].map((x) => g.spawnUnit('squire', g.grid.idx(x, 6)));
     heroes[0].hp = 50;
     fire(g, totem);
-    expect(heroes.every((u) => u.slowTimer > 0)).toBe(true);
+    expect(heroes.every((u) => hasStatus(u, 'fear'))).toBe(true);
   });
 
   it('gives traps no mode', () => {

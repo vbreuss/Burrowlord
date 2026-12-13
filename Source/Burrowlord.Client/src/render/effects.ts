@@ -38,7 +38,7 @@ export class Effects {
   private readonly spare: Particle[] = [];
   private silence: THREE.SpriteMaterial | null = null;
   private readonly poison = new Map<number, THREE.SpriteMaterial>();
-  private readonly marks = new Map<'grounded' | 'blind', THREE.SpriteMaterial>();
+  private readonly marks = new Map<MarkKind, THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -114,11 +114,11 @@ export class Effects {
     return m;
   }
 
-  /** One material per status, shared by every grounded or blind unit's marker. */
-  markMaterial(kind: 'grounded' | 'blind'): THREE.SpriteMaterial {
+  /** One material per status, shared by every grounded, blind, Marked or Feared unit's marker. */
+  markMaterial(kind: MarkKind): THREE.SpriteMaterial {
     let m = this.marks.get(kind);
     if (!m) {
-      m = new THREE.SpriteMaterial({ map: this.texture(`mark:${kind}`, () => (kind === 'grounded' ? drawGrounded() : drawBlind())), depthTest: false, transparent: true });
+      m = new THREE.SpriteMaterial({ map: this.texture(`mark:${kind}`, () => DRAW_MARK[kind]()), depthTest: false, transparent: true });
       this.marks.set(kind, m);
     }
     return m;
@@ -312,6 +312,34 @@ function drawBlind(): HTMLCanvasElement {
   ctx.stroke();
   return c;
 }
+
+/** A crosshair. */
+function drawMark(): HTMLCanvasElement {
+  const { c, ctx } = markCanvas('rgba(70, 8, 8, 0.9)', '#ff4040');
+  ctx.beginPath();
+  ctx.arc(32, 32, 12, 0, Math.PI * 2);
+  ctx.moveTo(32, 12);
+  ctx.lineTo(32, 52);
+  ctx.moveTo(12, 32);
+  ctx.lineTo(52, 32);
+  ctx.stroke();
+  return c;
+}
+
+/** An exclamation mark. */
+function drawFear(): HTMLCanvasElement {
+  const { c, ctx } = markCanvas('rgba(40, 16, 60, 0.9)', '#c890ff');
+  ctx.font = 'bold 40px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#f0e0ff';
+  ctx.fillText('!', 32, 35);
+  return c;
+}
+
+type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear';
+
+const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = { grounded: drawGrounded, blind: drawBlind, mark: drawMark, fear: drawFear };
 
 function drawSilence(loaded: () => void): HTMLCanvasElement {
   const c = document.createElement('canvas');

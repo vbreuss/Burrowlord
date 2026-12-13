@@ -1,7 +1,7 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, UNIT_STATS } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
-import { applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
+import { accepts, applyStatus, hasStatus, ignite, regenerates, statusStrength } from './status';
 import { RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
 
 function boost(u: Unit): number {
@@ -17,6 +17,26 @@ function slowDown(u: Unit, mul: number, seconds: number): void {
 
 function poison(u: Unit, stacks: number): void {
   for (let k = 0; k < stacks; k++) applyStatus(u, 'poison', CONFIG.poisonDuration);
+}
+
+/** A feared hero lets go of its Core shard and gives up its jam and its path, to turn back the way it came. */
+function frighten(g: Game, u: Unit, seconds: number): void {
+  if (!accepts(u, 'fear')) return;
+  applyStatus(u, 'fear', seconds);
+  g.dropShard(u);
+  u.jam = undefined;
+  u.path = [];
+}
+
+/** Raiders walk back towards their portal, heroes running home back towards the Core; thinking again the moment the fear ends. */
+function cower(g: Game, u: Unit, dt: number, cost: CostFn): void {
+  const goal = u.escaping ? g.heart : g.portal;
+  u.activity = 'flee';
+  u.thinkTimer = 0;
+  if (!goal) return;
+  const grid = g.grid;
+  if (u.path.length === 0) u.path = findPath(grid, g.tileOf(u), (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, goal) <= 2, cost)?.slice(1) ?? [];
+  moveAlongPath(g, u, dt);
 }
 
 function setIdle(u: Unit): void {
@@ -129,14 +149,16 @@ function crowds(u: Unit): boolean {
 
 /**
  * Whether the hero may step onto the tile without overfilling it. Heroes there that are heading onto the hero's own tile
- * don't count, so two heroes meeting head-on in a tunnel swap places instead of blocking each other for good.
+ * don't count, so two heroes meeting head-on in a tunnel swap places instead of blocking each other for good. A feared hero
+ * gets no such pass, so turning back in a narrow way jams the heroes behind it.
  */
 function hasRoom(g: Game, u: Unit, tile: number): boolean {
   const from = g.tileOf(u);
   if (tile === from) return true;
+  const feared = hasStatus(u, 'fear');
   let load = UNIT_STATS[u.kind].crowd ?? 1;
   for (const o of g.units) {
-    if (o !== u && !o.dead && crowds(o) && g.tileOf(o) === tile && o.path[0] !== from) load += UNIT_STATS[o.kind].crowd ?? 1;
+    if (o !== u && !o.dead && crowds(o) && g.tileOf(o) === tile && (o.path[0] !== from || feared || hasStatus(o, 'fear'))) load += UNIT_STATS[o.kind].crowd ?? 1;
   }
   return load <= CONFIG.crowdCapacity;
 }
@@ -397,6 +419,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
     g.heal(u, u.maxHp * CONFIG.regeneratingRate * dt);
   }
   if (u.activity === 'enter') return enterTower(g, u, dt);
+  if (u.faction === 'hero' && hasStatus(u, 'fear')) return cower(g, u, dt, cost);
   if (u.faction === 'hero') widenJam(g, u, dt);
   if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);
   if (u.kind === 'thief' && u.stance === 'aggressive') return raidStores(g, u, dt, cost);
@@ -509,6 +532,8 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.poison) poison(u, attack.poison);
     if (attack.ground) applyStatus(u, 'grounded', attack.ground);
     if (attack.blind) applyStatus(u, 'blind', attack.blind);
+    if (attack.mark) applyStatus(u, 'mark', attack.mark);
+    if (attack.fear) frighten(g, u, attack.fear);
   };
   const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
