@@ -28,7 +28,7 @@ export type Difficulty = (typeof DIFFICULTIES)[number];
 export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
-export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim' | 'deluge' | 'surge';
+export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim' | 'deluge' | 'surge' | 'upheaval';
 
 export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
 export type RelicKind = (typeof RELIC_KINDS)[number];

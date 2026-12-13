@@ -452,7 +452,7 @@ export const de: Strings = {
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge', upheaval: 'Erdwelle' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
@@ -467,6 +467,8 @@ export const de: Strings = {
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, ist ${wet} s lang nass und ${slow} s lang um ${percent(CONFIG.delugeSlow)} % gebremst. Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter, die Meisterschaft des Sturmsaugers macht ihnen doppelten Schaden, und sie fangen kein Feuer.`,
     surge: (haste, seconds) =>
       `Klicke auf einen deiner angreifenden Türme: ${seconds} s lang feuert er ${percent(haste)} % schneller und sammelt ${CONFIG.surgeXpMul}× so viel Erfahrung. Nicht für Fallen, den Glutschrein oder den Wachposten.`,
+    upheaval: (tiles, radius) =>
+      `Klicke auf offenen Boden: Jeder Held zu Fuß im Umkreis von ${radius} Feldern wird ${tiles} Felder seine Straße zurückgeworfen, Rammböcke und Eisengolems halb so weit. Ein Held, der mit einem Kernsplitter oder Beute heimläuft, wird stattdessen zurück zum Kern geworfen. Flieger trifft sie nicht.`,
   },
   activities: {
     idle: 'untätig',
