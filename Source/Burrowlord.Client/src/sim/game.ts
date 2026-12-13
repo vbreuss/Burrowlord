@@ -637,7 +637,12 @@ export class Game {
 
   /** 0 to 5, Raw to Ancient: how far the tower has risen on its own XP, at most one rank above the Core's era. */
   towerRank(b: Building): number {
-    return Math.min(this.era() + 1, CONFIG.towerRankXp.filter((xp) => (b.xp ?? 0) >= xp).length);
+    return Math.min(this.towerRankCap(), CONFIG.towerRankXp.filter((xp) => (b.xp ?? 0) >= xp).length);
+  }
+
+  /** The highest rank a tower can hold in the Core's current era. */
+  towerRankCap(): number {
+    return Math.min(this.era() + 1, CONFIG.towerRankXp.length);
   }
 
   /** Adds tower XP, half as much again with Battle Lore; only towers that attack earn it. */

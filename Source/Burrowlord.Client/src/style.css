@@ -1263,6 +1263,90 @@ button {
   white-space: nowrap;
 }
 
+/* The rank banner hangs over the card's left edge like a ribbon, beside the rank and its XP. */
+#card .rank {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 62px;
+  margin: 14px 0 6px;
+  padding-left: 22px;
+  font-size: 11.5px;
+}
+#card .rank .banner {
+  position: absolute;
+  left: -26px;
+  top: -8px;
+  filter: drop-shadow(0 4px 6px #000c);
+}
+#card .rank .banner svg {
+  display: block;
+}
+#card .rank .nm {
+  font-size: 15px;
+  font-variant: small-caps;
+  letter-spacing: 1.5px;
+  color: var(--amber);
+}
+#card .rank .nm.raw {
+  color: var(--text-dim);
+}
+#card .rank .dim {
+  font-size: 10.5px;
+}
+#card .rank .lock,
+#tip .ladder .locked span:last-child {
+  color: var(--amber);
+}
+#card .rank .lock .i,
+#tip .ladder .i {
+  width: 11px;
+  height: 11px;
+  vertical-align: -1px;
+}
+
+#tip .ladder {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 6px 0 8px;
+}
+#tip .ladder div {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  font-size: 11.5px;
+  color: #8a8474;
+  box-shadow: inset 0 0 0 1px #ffffff12;
+}
+#tip .ladder span {
+  position: relative;
+}
+#tip .ladder i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(90deg, #f0b45a33, #f0b45a66);
+  border-right: 1px solid var(--amber);
+}
+#tip .ladder .done {
+  color: var(--text);
+  background: #f0b45a14;
+}
+#tip .ladder .done span:first-child {
+  color: var(--amber);
+}
+#tip .ladder .cur {
+  box-shadow: inset 0 0 0 1px #f0b45a88;
+}
+#tip .ladder .locked {
+  color: #5a5548;
+}
+
 #card .hint {
   margin: -4px 0 10px;
   font-size: 11px;

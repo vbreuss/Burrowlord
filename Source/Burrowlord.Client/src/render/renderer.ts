@@ -9,13 +9,14 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
-import { BUILDINGS, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
+import { bannerState } from '../ui/banner';
 import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Crowd } from './crowd';
-import { Effects, type BurstOptions } from './effects';
+import { BANNER_CANVAS, Effects, type BurstOptions } from './effects';
 import {
   buildBuildingModel,
   buildingStage,
@@ -100,10 +101,10 @@ const ROT_BREATH = [0x70b030, 0xc0f060];
 /** Seconds before the same hero shows Immune again, so standing in burning ground does not flood the screen. */
 const IMMUNE_TEXT_EVERY = 1;
 
+/** World height of a tower's rank banner from the foot of its pole to the tip: well below the tower, which stays the main shape. */
+const BANNER_HEIGHT = 0.75;
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
-const PIP_GEOMETRY = new THREE.CircleGeometry(0.045, 10);
-const PIP_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffd060, depthTest: false });
 /** Hero bars sit in a dark frame, so they stay apart from your own once both turn orange and red. */
 const BAR_FRAME = new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false });
 const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasicMaterial({ color, depthTest: false }));
@@ -266,8 +267,8 @@ interface BuildingView {
   stage: number;
   /** Floats above a tower with a socketed relic. */
   gem?: THREE.Mesh;
-  /** One gold pip per rank the tower has earned, just above its HP bar. */
-  pips?: THREE.Group;
+  /** The rank banner, planted at the tower's front right corner once it has risen above Raw. */
+  banner?: THREE.Sprite;
   /** Drawn with its glow dimmed, for lack of power. */
   dark: boolean;
 }
@@ -1308,24 +1309,20 @@ export class GameRenderer {
         view.gem.position.set(0, view.model.height + 0.1 + Math.sin(this.elapsed * 3 + b.id) * 0.05, 0);
         view.gem.rotation.y = this.elapsed * 1.5;
       }
-      const rank = b.built ? this.game.towerRank(b) : 0;
-      if (rank && !view.pips) {
-        view.pips = new THREE.Group();
-        for (let k = 0; k < CONFIG.towerRankXp.length; k++) {
-          const pip = new THREE.Mesh(PIP_GEOMETRY, PIP_MATERIAL);
-          pip.renderOrder = 12;
-          view.pips.add(pip);
-        }
-        view.group.add(view.pips);
+      const banner = b.built && BUILDINGS[b.kind].attack ? bannerState(this.game, b) : null;
+      if (banner?.rank && !view.banner) {
+        view.banner = new THREE.Sprite();
+        view.banner.center.set(0.5, 0);
+        view.banner.scale.set((BANNER_HEIGHT * BANNER_CANVAS[0]) / BANNER_CANVAS[1], BANNER_HEIGHT, 1);
+        const corner = (b.size * TILE_SIZE) / 2 - 0.06;
+        view.banner.position.set(corner, 0, corner);
+        view.banner.raycast = () => {};
+        view.group.add(view.banner);
       }
-      if (view.pips) {
-        view.pips.visible = rank > 0;
-        view.pips.children.forEach((pip, k) => {
-          pip.visible = k < rank;
-          pip.position.x = (k - (rank - 1) / 2) * 0.12;
-        });
-        view.pips.position.y = view.model.height + 0.47;
-        view.pips.quaternion.copy(view.group.quaternion).invert().multiply(this.camera.quaternion);
+      if (view.banner) {
+        view.banner.visible = !!banner?.rank;
+        // Quarter steps keep the number of banner textures small.
+        if (banner?.rank) view.banner.material = this.effects.bannerMaterial({ ...banner, fill: Math.floor(banner.fill * 4) / 4 });
       }
       updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera, b.built || !!b.ruined);
     }

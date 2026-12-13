@@ -758,7 +758,11 @@ export const de: Strings = {
     rebuildPaid: 'Wiederaufbau bezahlt',
     rebuildShort: 'Gräberlinge warten, bis du zahlen kannst',
     unmanned: (pct) => `unbesetzt · ${pct} % Schaden`,
-    towerXp: (xp, next) => (next === undefined ? `${xp} EP` : `${xp} / ${next} EP`),
+    rankProgress: (xp, next, rank) => `${xp} / ${next} EP bis ${rank}`,
+    rankEnough: (xp, rank) => `${xp} EP · genug für ${rank}`,
+    rankMax: (xp) => `${xp} EP`,
+    rankBonus: (damage, hp) => (hp ? `+${damage} % Schaden · +${hp} % LP` : `+${damage} % Schaden`),
+    rankNoBonus: 'noch kein Bonus',
     rankCapped: 'das nächste Zeitalter hebt die Grenze',
     traitLocked: (rank) => `Freigeschaltet ab ${rank}`,
     linesCut: (n) => `${n} ${n > 1 ? 'Leitungen' : 'Leitung'} gekappt`,
@@ -814,6 +818,7 @@ export const de: Strings = {
       seatText: (pct) =>
         `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
       rankTitle: (rank, n, max) => `${rank} · Rang ${n} von ${max}`,
+      rankNextEra: 'nächstes Zeitalter',
       rankText: (damage, hp, hpRanks, champion) =>
         `Der Turm lernt seinen Wegabschnitt kennen. Er sammelt EP für den Schaden, den er austeilt (die ganzen LP eines Helden sind 1 EP), für jede Sekunde, die seine Zustände einen Helden festhalten, und ${champion} EP für jeden Champion, den er mit erschlagen hat. Jeder Rang gibt +${damage} % Schaden; ${hpRanks.join(' und ')} geben zudem +${hp} % max. LP. Ein Turm steigt höchstens einen Rang über das Zeitalter des Kerns. Versetzen halbiert seine EP; eine Ruine behält sie alle.`,
       crewTitle: 'Besatzungsvorteile',

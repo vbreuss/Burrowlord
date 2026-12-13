@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { bannerSvg, type BannerState } from '../ui/banner';
 import { iconUrl, type IconName } from '../ui/icons';
 import type { ChampionBuff } from '../sim/types';
 
@@ -6,6 +7,8 @@ const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
 const RING_SEGMENTS = 28;
 const PULSE_LIFE = 0.6;
+/** Pixels of the banner texture, in the proportions of the banner on its pole. */
+export const BANNER_CANVAS = [54, 196];
 
 interface Particle {
   x: number;
@@ -43,6 +46,7 @@ export class Effects {
   private readonly acid = new Map<number, THREE.SpriteMaterial>();
   private readonly marks = new Map<MarkKind, THREE.SpriteMaterial>();
   private readonly immune = new Map<IconName, THREE.SpriteMaterial>();
+  private readonly banners = new Map<string, THREE.SpriteMaterial>();
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -194,6 +198,17 @@ export class Effects {
     this.group.add(mesh);
     this.pulses.push({ mesh, age: 0, radius: radius * this.tile });
     this.burst(x, 0.1, z, 0x8a7060, { count: strong ? 32 : 14, speed: 2.4, up: 1.5, size: 0.12, life: 0.5, gravity: 4 });
+  }
+
+  /** One material per look of the rank banner, shared by every tower showing it. */
+  bannerMaterial(state: BannerState): THREE.SpriteMaterial {
+    const key = `banner:${state.rank}:${state.fill}:${state.cap}`;
+    let m = this.banners.get(key);
+    if (!m) {
+      m = new THREE.SpriteMaterial({ map: this.texture(key, () => drawBanner(state, () => (this.textures.get(key)!.needsUpdate = true))), transparent: true, depthWrite: false });
+      this.banners.set(key, m);
+    }
+    return m;
   }
 
   floatText(text: string, color: string, x: number, y: number, z: number): void {
@@ -566,6 +581,20 @@ function drawCrossed(icon: IconName, loaded: () => void): HTMLCanvasElement {
     loaded();
   };
   image.src = iconUrl(icon, '#c8f0d0');
+  return c;
+}
+
+/** The banner is an SVG image that loads after the canvas is made, so `loaded` must refresh the texture. */
+function drawBanner(state: BannerState, loaded: () => void): HTMLCanvasElement {
+  const c = document.createElement('canvas');
+  c.width = BANNER_CANVAS[0];
+  c.height = BANNER_CANVAS[1];
+  const image = new Image();
+  image.onload = () => {
+    c.getContext('2d')!.drawImage(image, 0, 0, c.width, c.height);
+    loaded();
+  };
+  image.src = `data:image/svg+xml,${encodeURIComponent(bannerSvg(state, c.width, true))}`;
   return c;
 }
 

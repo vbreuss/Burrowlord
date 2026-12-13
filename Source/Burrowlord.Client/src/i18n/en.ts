@@ -804,7 +804,11 @@ export const en = {
     rebuildPaid: 'Rebuild paid',
     rebuildShort: 'Diglings wait until you can pay',
     unmanned: (pct: number): string => `unmanned · ${pct}% damage`,
-    towerXp: (xp: number, next: number | undefined): string => (next === undefined ? `${xp} XP` : `${xp} / ${next} XP`),
+    rankProgress: (xp: number, next: number, rank: string): string => `${xp} / ${next} XP to ${rank}`,
+    rankEnough: (xp: number, rank: string): string => `${xp} XP · enough for ${rank}`,
+    rankMax: (xp: number): string => `${xp} XP`,
+    rankBonus: (damage: number, hp: number): string => (hp ? `+${damage}% damage · +${hp}% HP` : `+${damage}% damage`),
+    rankNoBonus: 'no bonus yet',
     rankCapped: 'the next era raises the cap',
     traitLocked: (rank: string): string => `Unlocks at ${rank}`,
     linesCut: (n: number): string => `${n} line${n > 1 ? 's' : ''} cut`,
@@ -860,6 +864,7 @@ export const en = {
       seatText: (pct: number): string =>
         `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
       rankTitle: (rank: string, n: number, max: number): string => `${rank} · rank ${n} of ${max}`,
+      rankNextEra: 'next era',
       rankText: (damage: number, hp: number, hpRanks: string[], champion: number): string =>
         `The tower learns its stretch of road. It gains XP for the damage it deals (a hero's whole HP is 1 XP), for every second its statuses hold a hero, and ${champion} XP for every champion it helped slay. Each rank adds +${damage}% damage; ${hpRanks.join(' and ')} also add +${hp}% max HP. A tower ranks at most one above the Core's era. Moving it halves its XP; a ruin keeps it all.`,
       crewTitle: 'Crew perks',
