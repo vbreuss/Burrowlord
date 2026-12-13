@@ -11,9 +11,10 @@ import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
 import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
+import { Crowd } from './crowd';
 import { Effects, type BurstOptions } from './effects';
 import {
   buildBuildingModel,
@@ -205,6 +206,10 @@ interface UnitView {
   /** A sphere above the unit's feet holding all its parts in any facing, so picking only raycasts units the ray comes near. */
   pickY: number;
   pickRadius: number;
+  /** The kind the crowd draws this unit as, or null when the model is the unit's own meshes. */
+  crowdKind: UnitKind | null;
+  /** The body's main colour, for the burst it leaves on death. */
+  color: number;
 }
 
 const STRIKE_DURATION = 0.35;
@@ -391,6 +396,7 @@ export class GameRenderer {
   private tileSlot = new Int32Array(0);
   private shaken = new Set<number>();
   private readonly effects = new Effects(TILE_SIZE);
+  private readonly crowd = new Crowd(FLASH_MATERIAL);
   private readonly projectiles = new Projectiles(this.effects, TILE_SIZE);
   private readonly towerHeight = (id: number) => this.buildingViews.get(id)?.model.height;
   private tilesKey = '';
@@ -472,7 +478,7 @@ export class GameRenderer {
     this.rallyMarker.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
     this.board.add(this.cursor, this.outline, this.selection.group, this.rallyMarker);
-    this.scene.add(this.dust, this.effects.group, this.projectiles.group);
+    this.scene.add(this.dust, this.effects.group, this.projectiles.group, this.crowd.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
@@ -592,22 +598,23 @@ export class GameRenderer {
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
     this.raycaster.setFromCamera(ndc, this.camera);
     let unit: Unit | null = null;
-    const near: THREE.Object3D[] = [];
-    for (const view of this.unitViews.values()) {
+    let nearest = Infinity;
+    const hits: THREE.Intersection[] = [];
+    for (const [id, view] of this.unitViews) {
       if (!view.group.visible) continue;
       this.pickSphere.center.setFromMatrixPosition(view.group.matrixWorld);
       this.pickSphere.center.y += view.pickY;
       this.pickSphere.radius = view.pickRadius;
-      if (this.raycaster.ray.intersectsSphere(this.pickSphere)) near.push(view.group);
-    }
-    for (const hit of this.raycaster.intersectObjects(near, true)) {
-      let o: THREE.Object3D | null = hit.object;
-      while (o && o.userData.unitId === undefined) o = o.parent;
-      const found = o && o.visible && this.game.units.find((u) => u.id === o!.userData.unitId);
-      if (found) {
-        unit = found;
-        break;
-      }
+      if (!this.raycaster.ray.intersectsSphere(this.pickSphere)) continue;
+      hits.length = 0;
+      this.raycaster.intersectObject(view.group, true, hits);
+      if (view.crowdKind) this.crowd.raycast(view.crowdKind, view.body, this.raycaster, hits);
+      const distance = Math.min(...hits.map((h) => h.distance));
+      if (distance >= nearest) continue;
+      const found = this.game.units.find((u) => u.id === id);
+      if (!found) continue;
+      unit = found;
+      nearest = distance;
     }
     const tileHit = this.pickTile(this.raycaster.ray);
     let tile = tileHit?.tile ?? -1;
@@ -742,6 +749,7 @@ export class GameRenderer {
     this.fog.near = offset.length();
     this.fog.far = this.fog.near + 24;
     this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
+    this.crowd.update();
     this.renderer.info.reset();
     this.composer.render(dt);
   }
@@ -1098,7 +1106,7 @@ export class GameRenderer {
           this.effects.burst(e.x, 0.3, e.y, DUST_COLOR, { count: 30, speed: 2, up: 1, size: 0.3, life: 1, gravity: 1 });
           this.effects.burst(e.x, 0.6, e.y, CHIP_COLORS[Tile.Rock]!, { count: 16, speed: 2.4, up: 3, size: 0.12, life: 0.8, gravity: 9 });
         } else {
-          this.effects.burst(e.x, 0.5, e.y, view ? bodyColor(view.model.root) : DUST_COLOR, { count: 18, speed: 2, up: 2.2, size: 0.1, life: 0.6, gravity: 6 });
+          this.effects.burst(e.x, 0.5, e.y, this.unitViews.get(e.id)?.color ?? DUST_COLOR, { count: 18, speed: 2, up: 2.2, size: 0.1, life: 0.6, gravity: 6 });
         }
         if (e.souls > 0) this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
         return;
@@ -1164,6 +1172,7 @@ export class GameRenderer {
       return;
     }
     const parts: [THREE.Mesh, THREE.Mesh['material']][] = [];
+    root.userData.flashing = true;
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh) || o.userData.effect) return;
       parts.push([o, o.material]);
@@ -1174,6 +1183,7 @@ export class GameRenderer {
 
   private unflash(root: THREE.Object3D): void {
     for (const [mesh, material] of this.flashes.get(root)?.parts ?? []) mesh.material = material;
+    root.userData.flashing = false;
     this.flashes.delete(root);
   }
 
@@ -1463,7 +1473,8 @@ export class GameRenderer {
       view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       view.poison.visible = hasStatus(u, 'poison');
       if (view.poison.visible) view.poison.material = this.effects.poisonMaterial(u.statuses.poison!.stacks);
-      const lost = u.faction === 'hero' ? this.game.armorLost(u) : 0;
+      // Only acid takes armour; skipping the rest saves an aura scan over every hero for every hero, each frame.
+      const lost = u.faction === 'hero' && hasStatus(u, 'acid') ? this.game.armorLost(u) : 0;
       view.acid.visible = lost > 0;
       if (lost > 0) view.acid.material = this.effects.acidMaterial(lost);
       view.grounded.visible = hasStatus(u, 'grounded');
@@ -1531,7 +1542,8 @@ export class GameRenderer {
   }
 
   private createView(u: Unit): UnitView {
-    const model = buildUnitModel(u.kind, u.id);
+    const template = this.crowd.template(u.kind);
+    const model = template ? { root: new THREE.Group(), height: template.model.height } : buildUnitModel(u.kind, u.id);
     const group = new THREE.Group();
     group.userData.unitId = u.id;
     const body = new THREE.Group();
@@ -1616,9 +1628,12 @@ export class GameRenderer {
     acid.position.y = poison.position.y + 0.35;
     for (const s of Object.values(buffs)) s.position.y = acid.position.y + 0.35;
     // Measured before the squeeze-undoing scale, so the box is in world units; the margin covers a strike's lean.
-    const bounds = new THREE.Box3().setFromObject(group).getBoundingSphere(new THREE.Sphere());
+    const box = new THREE.Box3().setFromObject(group);
+    if (template) box.union(template.bounds.clone().applyMatrix4(body.matrix.compose(body.position, body.quaternion, body.scale)));
+    const bounds = box.getBoundingSphere(new THREE.Sphere());
     const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
     group.scale.copy(UNSQUEEZE);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius };
+    if (template) this.crowd.add(u.kind, group, body, model.root);
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: template ? u.kind : null, color: bodyColor(template?.model.root ?? model.root) };
   }
 }
