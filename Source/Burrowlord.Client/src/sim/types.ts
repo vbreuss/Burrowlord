@@ -34,7 +34,7 @@ export type ChampionAbility = 'shieldWall' | 'mendingLight' | 'smoke';
 
 export type WaveModifier = 'armored' | 'warded' | 'unslowable' | 'regenerating' | 'hasted';
 
-export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred';
+export type StatusKind = 'slow' | 'root' | 'fire' | 'tarred' | 'stun' | 'wet';
 export type DamageKind = 'physical' | 'magic';
 
 /** One status on a unit: active while `time` is above 0, after which `immune` counts down the seconds it cannot return. */
@@ -232,6 +232,8 @@ export interface Building {
   revealed?: boolean;
   /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
   relic?: RelicKind;
+  /** Seconds until a rooting tower can root again. */
+  rootTimer?: number;
   /** Seconds a Burrow has been powered since its last gold payout. */
   payTimer?: number;
   dead: boolean;

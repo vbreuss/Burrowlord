@@ -16,6 +16,9 @@ const percent = (share: number): number => Math.round(share * 100);
 const linkBonus = percent(CONFIG.towerLinkBonus);
 const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
+const geyser = BUILDINGS.geyser.attack!;
+const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
+const siphon = BUILDINGS.hextower.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -55,7 +58,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     upgrades: ['Greater Hex'],
     branches: [
       { name: 'Curse Spire', text: 'Its hexes also slow heroes to a crawl.' },
-      { name: 'Soul Siphon', text: `Bolts arc between up to ${BUILDINGS.hextower.branches![1].attack.chain! + 1} heroes.` },
+      { name: 'Storm Siphon', text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
   mortar: {
@@ -78,11 +81,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   geyser: {
     name: 'Geyser Tower',
-    text: 'Must stand next to water. Blasts groups with scalding water and slows them for a long while. Cannot hit flyers.',
+    text: `Must stand next to water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
     upgrades: ['Great Geyser'],
     branches: [
       { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.' },
-      { name: 'Whirlpool', text: 'Bogs a whole column down for ages.' },
+      { name: 'Whirlpool', text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
     ],
   },
   magma: {
@@ -109,7 +112,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     upgrades: ['Open Eye'],
     branches: [
       { name: 'Doom Gaze', text: 'Annihilates one hero at a time.' },
-      { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave.' },
+      { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
     ],
   },
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
@@ -573,6 +576,9 @@ export const en = {
       chain: (n: number): string => `chains to ${n} more`,
       multi: (n: number): string => `${n} targets`,
       slow: (s: number): string => `slows ${s}s`,
+      root: (s: number): string => `roots ${s}s`,
+      stun: (s: number): string => `stuns ${s}s`,
+      wet: (s: number): string => `wets ${s}s`,
       minRange: (r: number): string => `not within ${r}`,
       aura: 'affects everyone in range',
       silence: 'stops healing',

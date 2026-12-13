@@ -480,6 +480,7 @@ function targetOrder(g: Game, b: Building): (p: Unit, q: Unit) => number {
 export function updateTower(g: Game, b: Building, dt: number): void {
   const attack = g.towerAttack(b)!;
   b.cooldown = Math.max(0, b.cooldown - dt);
+  if (b.rootTimer) b.rootTimer = Math.max(0, b.rootTimer - dt);
   if (b.cooldown > 0) return;
   const from = g.center(b);
   const range = g.towerRange(b);
@@ -493,10 +494,16 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     .sort(targetOrder(g, b));
   if (targets.length === 0) return;
   b.cooldown = attack.cooldown;
+  const roots = !!attack.root && !b.rootTimer;
+  if (roots) b.rootTimer = attack.rootEvery;
   const afflict = (u: Unit) => {
     if (attack.slow) slowDown(u, attack.slowMul!, attack.slow);
     if (attack.ignite) ignite(u);
+    if (roots) applyStatus(u, 'root', attack.root!);
+    if (attack.stun) applyStatus(u, 'stun', attack.stun * (hasStatus(u, 'wet') ? CONFIG.wetStunMul : 1));
+    if (attack.wet) applyStatus(u, 'wet', attack.wet);
   };
+  const extraJumps = (u: Unit) => (attack.stun && hasStatus(u, 'wet') ? CONFIG.wetExtraJumps : 0);
   if (attack.aura) {
     targets.forEach(afflict);
     return;
@@ -513,9 +520,11 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;
     const struck = new Set([target]);
-    for (let k = 0; k < (attack.chain ?? 0); k++) {
+    let jumps = (attack.chain ?? 0) + extraJumps(target);
+    for (let k = 0; k < jumps; k++) {
       const next = g.units.find((o) => !struck.has(o) && enemy(o) && Math.hypot(o.x - last.x, o.y - last.y) <= CONFIG.chainJump);
       if (!next) break;
+      jumps += extraJumps(next);
       g.shots.push({ fromX: last.x, fromY: last.y, toX: next.x, toY: next.y, time: g.time, kind: 'bolt', tower: b.kind });
       splashOrChain(next);
       struck.add(next);

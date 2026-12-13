@@ -9,6 +9,9 @@ const percent = (share: number): number => Math.round(share * 100);
 const linkBonus = percent(CONFIG.towerLinkBonus);
 const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
+const geyser = BUILDINGS.geyser.attack!;
+const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
+const siphon = BUILDINGS.hextower.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -61,7 +64,7 @@ export const de: Strings = {
       upgrades: ['Großer Fluch'],
       branches: [
         { name: 'Bannspitze', text: 'Seine Flüche bremsen Helden zusätzlich fast bis zum Stillstand.' },
-        { name: 'Seelensauger', text: `Blitze springen zwischen bis zu ${BUILDINGS.hextower.branches![1].attack.chain! + 1} Helden über.` },
+        { name: 'Sturmsauger', text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
     mortar: {
@@ -84,11 +87,11 @@ export const de: Strings = {
     },
     geyser: {
       name: 'Geysirturm',
-      text: 'Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser und bremst sie lange. Trifft keine Flieger.',
+      text: `Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
       upgrades: ['Großer Geysir'],
       branches: [
         { name: 'Dampfschlot', text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
-        { name: 'Strudel', text: 'Bremst eine ganze Kolonne ewig aus.' },
+        { name: 'Strudel', text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
       ],
     },
     magma: {
@@ -115,7 +118,7 @@ export const de: Strings = {
       upgrades: ['Offenes Auge'],
       branches: [
         { name: 'Todesblick', text: 'Vernichtet einen Helden nach dem anderen.' },
-        { name: 'Sturmauge', text: 'Blitze, die durch eine ganze Welle springen.' },
+        { name: 'Sturmauge', text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
       ],
     },
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
@@ -541,6 +544,9 @@ export const de: Strings = {
       chain: (n) => `springt auf ${n} weitere über`,
       multi: (n) => `${n} Ziele`,
       slow: (s) => `bremst ${s} s`,
+      root: (s) => `hält ${s} s fest`,
+      stun: (s) => `betäubt ${s} s`,
+      wet: (s) => `nässt ${s} s`,
       minRange: (r) => `nicht näher als ${r}`,
       aura: 'wirkt auf alle in Reichweite',
       silence: 'verhindert Heilung',

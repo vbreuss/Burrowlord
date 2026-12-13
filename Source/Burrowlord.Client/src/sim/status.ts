@@ -8,9 +8,9 @@ export function accepts(u: Unit, kind: StatusKind): boolean {
   return (u.statuses[kind]?.immune ?? 0) <= 0;
 }
 
-/** Wet heroes cannot catch fire. There is no Wet status yet, so nobody is wet until one is added. */
-function isWet(_u: Unit): boolean {
-  return false;
+/** Wet heroes cannot catch fire. */
+function isWet(u: Unit): boolean {
+  return hasStatus(u, 'wet');
 }
 
 /** Sets the unit on fire; tar on it burns away into a fire that burns hotter. */
