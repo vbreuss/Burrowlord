@@ -59,6 +59,29 @@ describe('construction', () => {
   });
 });
 
+describe('moving buildings', () => {
+  it('charges a quarter of the base cost in basic resources only', () => {
+    const game = makeGame(HOME, { resources: RICH });
+    const archive = game.addBuilding('archive', 10, 2, true);
+    expect(game.moveCost(archive)).toEqual({ stone: 25, gold: 25 });
+    expect(game.moveBuilding(archive.id, 12, 6)).toBe(true);
+    expect(game.resources.stone).toBe(RICH.stone - 25);
+    expect(game.resources.gold).toBe(RICH.gold - 25);
+    expect(game.resources.iron, 'iron is rare, so moving never charges it').toBe(RICH.iron);
+  });
+
+  it('refuses a move the player cannot afford', () => {
+    const game = makeGame(HOME, { resources: { stone: 10 } });
+    const burrow = game.addBuilding('burrow', 10, 2, true);
+    expect(game.placementProblem('burrow', 12, 6, burrow)).toMatch(/move/);
+    expect(game.moveBuilding(burrow.id, 12, 6)).toBe(false);
+    expect(game.messages.at(-1)?.text).toMatch(/move/);
+    expect(burrow.x).toBe(10);
+    expect(burrow.built).toBe(true);
+    expect(game.resources.stone).toBe(10);
+  });
+});
+
 describe('losing buildings', () => {
   it('demolishing refunds half the cost and frees the ground', () => {
     const game = makeGame(HOME, { resources: RICH });

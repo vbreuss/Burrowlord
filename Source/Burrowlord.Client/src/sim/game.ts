@@ -1,6 +1,6 @@
 import { raidCost, updateDigling, updateFighter, updateTower, updateTrap, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_TECHS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
+import { BUILDINGS, CHAMPIONS, CONFIG, SPELLS, ERA_TECHS, RESOURCE_ERA, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -58,6 +58,17 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
   return Math.hypot(a.x + t * dx - p.x, a.y + t * dy - p.y);
 }
 
+/** The share of the summed costs in basic resources, rounded up; rare resources are left out. */
+function basicShare(costs: Cost[], share: number): Cost {
+  const out: Cost = {};
+  for (const r of RESOURCES) {
+    const total = costs.reduce((s, c) => s + (c[r] ?? 0), 0);
+    // The epsilon keeps float noise such as 54.000000000001 from rounding up a whole unit.
+    if (RESOURCE_ERA[r] === 1 && total > 0) out[r] = Math.ceil(total * share - 1e-9);
+  }
+  return out;
+}
+
 export class Game {
   readonly rng: Rng;
   /** The map seed: the same seed gives the same map and waves, so players can compare scores. */
@@ -101,6 +112,7 @@ export class Game {
   private upkeepDebt = 0;
   private goldOwed = 0;
   private stoneFullAt = -Infinity;
+  private rebuildWarnedAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
@@ -560,7 +572,7 @@ export class Game {
     return this.era() >= (UNIT_ERA[kind] ?? 1);
   }
 
-  /** Why the building cannot go there, or null if it can. A building being moved may overlap its own spot and costs nothing. */
+  /** Why the building cannot go there, or null if it can. A building being moved may overlap its own spot and costs its move cost instead. */
   placementProblem(kind: BuildingKind, x: number, y: number, moving?: Building): string | null {
     const def = BUILDINGS[kind];
     if (def.faction !== 'keeper' || kind === 'heart') return t().problems.cannotBuild;
@@ -578,8 +590,31 @@ export class Game {
     if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return t().problems.near[def.near]!;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
     if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower(this.coreName());
+    if (moving && !this.canAfford(this.moveCost(moving))) return t().problems.noMoveResources;
     if (!moving && !this.canAfford(def.cost)) return t().problems.noResources;
     return null;
+  }
+
+  /** What moving the building costs: a share of its base cost, in basic resources only. */
+  moveCost(b: Building): Cost {
+    return basicShare([BUILDINGS[b.kind].cost], CONFIG.moveCostShare);
+  }
+
+  /** What rebuilding the ruined tower costs: a share of the basic resources invested in it, upgrades and specialisation included. */
+  rebuildCost(b: Building): Cost {
+    const def = BUILDINGS[b.kind];
+    const branch = b.branch >= 0 ? [def.branches![b.branch].cost] : [];
+    return basicShare([def.cost, ...this.reachedUpgrades(b).map((u) => u.cost), ...branch], CONFIG.rebuildCostShare);
+  }
+
+  /** Whether Diglings may start on the tower: a ruin not yet paid for needs its rebuild cost, and warns now and then while it is short. */
+  canRebuild(b: Building): boolean {
+    if (!b.ruined || b.rebuildPaid || this.canAfford(this.rebuildCost(b))) return true;
+    if (this.time - this.rebuildWarnedAt > 20) {
+      this.rebuildWarnedAt = this.time;
+      this.log(t().log.cannotAffordRebuild(t().buildings[b.kind].name));
+    }
+    return false;
   }
 
   /** Whether any tile touching the footprint's sides or corners is of the given kind. */
@@ -677,7 +712,7 @@ export class Game {
   }
 
   /**
-   * Relocates a building for free: it becomes a construction site at the new spot that Diglings must rebuild.
+   * Relocates a building for its move cost, paid up front: it becomes a construction site at the new spot that Diglings must rebuild.
    * It keeps its upgrade level and queue (paused until rebuilt); the garrison steps out.
    */
   moveBuilding(id: number, x: number, y: number): boolean {
@@ -688,6 +723,7 @@ export class Game {
       this.log(problem);
       return false;
     }
+    this.pay(this.moveCost(b));
     this.ejectGarrison(b);
     for (const i of this.footprint(b)) this.grid.setOccupant(i, -1);
     for (const u of this.units) {
@@ -1418,14 +1454,19 @@ export class Game {
     b.hp = 0;
     b.built = false;
     b.ruined = true;
+    b.rebuildPaid = false;
     b.cooldown = 0;
     for (const i of this.footprint(b)) this.grid.setOccupant(i, b.id, true);
     this.refreshPower();
     this.log(t().log.towerRuined(t().buildings[b.kind].name));
   }
 
-  /** Diglings patch up a damaged tower; a ruin rises again once it is whole. */
+  /** Diglings patch up a damaged tower for free; a ruin is charged its rebuild cost on the first work and rises again once it is whole. */
   mend(b: Building, amount: number): void {
+    if (b.ruined && !b.rebuildPaid) {
+      if (!this.pay(this.rebuildCost(b))) return;
+      b.rebuildPaid = true;
+    }
     b.hp = Math.min(b.maxHp, b.hp + amount);
     if (!b.ruined || b.hp < b.maxHp) return;
     b.ruined = false;

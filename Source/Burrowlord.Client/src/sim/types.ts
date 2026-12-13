@@ -186,6 +186,8 @@ export interface Building {
   hpTarget?: number;
   /** A destroyed tower left standing as rubble: it does nothing until Diglings repair it to full HP. */
   ruined?: boolean;
+  /** The ruin's rebuild cost has been paid, so Diglings finish it without charging again. */
+  rebuildPaid?: boolean;
   /** A trap that went off: heroes know where it is and fight it. */
   revealed?: boolean;
   dead: boolean;

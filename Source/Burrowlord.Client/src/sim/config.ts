@@ -384,6 +384,10 @@ export const CONFIG = {
   stonePerPit: 500,
   maxBuilders: 3,
   demolishRefund: 0.5,
+  /** Share of a building's base cost, basic resources only, that moving it costs. */
+  moveCostShare: 0.25,
+  /** Share of the basic resources invested in a ruined tower that rebuilding it costs. */
+  rebuildCostShare: 0.3,
 
   aggroRange: 12,
   heroAggroRange: 10,

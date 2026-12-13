@@ -615,10 +615,11 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return tendFarm();
 }
 
-/** A damaged or ruined tower of yours with no hero close enough to make the repair work dangerous. */
+/** A damaged or ruined tower of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
 export function mendable(g: Game, b: Building): boolean {
   if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack || b.hp >= b.maxHp) return false;
-  return !threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
+  if (threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange)) return false;
+  return g.canRebuild(b);
 }
 
 /** Heroes running home with spoils no longer fight, so Diglings may work right in their path. */
