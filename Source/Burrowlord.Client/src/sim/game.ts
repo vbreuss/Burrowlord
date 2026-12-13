@@ -223,6 +223,7 @@ export class Game {
     const heart = this.buildings.find((b) => b.kind === 'heart');
     if (!heart) throw new Error('Map has no Ember Core');
     this.heart = heart;
+    heart.hp = heart.maxHp = DIFFICULTY[this.difficulty].coreHp;
     this.portal = this.buildings.find((b) => b.kind === 'portal') ?? null;
     this.waves = this.portal && options.heroAI !== false ? new WaveDirector(this.difficulty) : null;
     this.refreshPower();

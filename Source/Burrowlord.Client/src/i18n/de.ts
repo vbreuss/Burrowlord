@@ -750,7 +750,7 @@ export const de: Strings = {
     begin: 'Los geht’s',
     difficulty: 'Schwierigkeit',
     difficulties: {
-      easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr, neben einer längeren Goldader. Zum Kennenlernen des Spiels.` },
+      easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, dein Glutkern hat ${DIFFICULTY.easy.coreHp} LP statt ${DIFFICULTY.medium.coreHp}, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr, neben einer längeren Goldader. Zum Kennenlernen des Spiels.` },
       medium: { name: 'Mittel', text: 'Wellen und Start so, wie das Spiel abgestimmt ist.' },
       hard: { name: 'Schwer', text: `Helden haben ${percent(DIFFICULTY.hard.heroHp - 1)} % mehr LP und schlagen schneller härter zu, und du startest mit ${percent(1 - DIFFICULTY.hard.resources)} % weniger, neben einer kürzeren Goldader.` },
     },
