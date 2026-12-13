@@ -16,6 +16,14 @@
   --stone-1: #1d1417f6;
   --stone-2: #0c0709f6;
   --stone-border: #3a4038;
+  --amber: #f0b45a;
+  --amber-ring: #f0b45a99;
+  --amber-halo: #f0a03a33;
+  --ember: #ff5a3c;
+  --ember-ring: #ff5a3caa;
+  --ember-halo: #ff3a2a44;
+  --text: #e4dcc6;
+  --text-dim: #9a9484;
 }
 
 html,
@@ -102,13 +110,17 @@ body {
 }
 
 kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 4px;
   font-family: inherit;
   font-size: 10px;
-  padding: 0 4px;
-  border: 1px solid #8a6a40;
-  border-radius: 3px;
-  background: #1a0c0a;
-  color: #ffd890;
+  background: #050605;
+  color: var(--soul);
+  box-shadow: inset 0 1px 2px #000, 0 0 0 1px #2c3a32;
 }
 
 .i {
@@ -124,7 +136,6 @@ kbd {
 }
 
 .pill .i,
-.round .i,
 .bcard .ic .i,
 #card h3 .i {
   color: #ffd890;
@@ -492,14 +503,20 @@ button {
   display: grid;
   place-items: center;
   font-size: 21px;
-  background: radial-gradient(#4a2418, #1e0e0a);
-  border: 2px solid #7a5030;
+  color: var(--bone-icon);
+  background: radial-gradient(circle at 50% 30%, var(--bone-well1), var(--bone-well2) 70%);
+  border: none;
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1px var(--bone-rim), 0 0 0 3px var(--bone-edge), 0 1px 0 3px #d8d0b818;
   padding: 0;
 }
 
 .round:hover:not(:disabled) {
-  border-color: #ffb066;
-  box-shadow: 0 0 10px #ff7a3a88;
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1px var(--bone-rim-hi), 0 0 0 3px var(--bone-edge);
+}
+
+.round.on {
+  color: #fff0d8;
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--soul), 0 0 0 3px var(--bone-edge), 0 0 14px var(--soul-halo);
 }
 
 .round:disabled {
@@ -551,8 +568,8 @@ button {
   top: 4px;
   left: 5px;
   padding: 0;
-  border: none;
   background: none;
+  box-shadow: none;
   font-size: 9px;
   color: var(--soul);
   opacity: 0.8;
@@ -603,57 +620,46 @@ button {
 .btn {
   padding: 8px 18px;
   font-size: 15px;
-  color: #ecdcc4;
-  background: linear-gradient(#3e2018, #26130f);
-  border: 1px solid #8a6a40;
-  border-radius: 7px;
-  box-shadow: inset 0 1px 0 #ffffff12;
+  color: #c8c0a8;
+  background: #0a0b0a;
+  border: none;
+  border-radius: 16px;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2c302a;
   transition:
-    border-color 0.12s,
+    color 0.12s,
     box-shadow 0.12s,
     background 0.12s;
 }
 
 .btn:hover:not(:disabled) {
-  color: #fff3dc;
-  border-color: #ffb066;
-  background: linear-gradient(#55291c, #331811);
-  box-shadow:
-    inset 0 1px 0 #ffffff1a,
-    0 0 10px #ff7a3a55;
+  color: #fff0d8;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--bone-rim);
 }
 
 .btn.primary {
-  color: #fff0d0;
-  background: linear-gradient(#a0461c, #64230f);
-  border-color: #ffb066;
+  color: #e8fff4;
+  background: linear-gradient(#10241c, #06100c);
+  box-shadow: inset 0 1px 0 #7af0c022, 0 0 0 1px var(--soul-ring), 0 0 14px var(--soul-halo);
 }
 
-.btn.primary:hover {
-  background: linear-gradient(#bc5624, #7a2c12);
-  box-shadow:
-    inset 0 1px 0 #ffffff24,
-    0 0 14px #ff7a3a99;
+.btn.primary:hover:not(:disabled) {
+  box-shadow: inset 0 1px 0 #7af0c022, 0 0 0 1px var(--soul), 0 0 16px var(--soul-halo);
 }
 
 .btn.danger {
   color: #ffb4a4;
-  border-color: #a8402f;
 }
 
-.btn.danger:hover {
+.btn.danger:hover:not(:disabled) {
   color: #fff;
-  background: linear-gradient(#6a2014, #3e120c);
-  border-color: #ff6a4a;
-  box-shadow: 0 0 10px #ff4a3a55;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember-ring);
 }
 
 .btn.armed,
-.btn.armed:hover {
+.btn.armed:hover:not(:disabled) {
   color: #fff;
-  background: linear-gradient(#b8301c, #6e1a0e);
-  border-color: #ff6a4a;
-  box-shadow: 0 0 12px #ff4a3a88;
+  background: #2a0a06;
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember), 0 0 14px var(--ember-halo);
 }
 
 .btn kbd {
@@ -752,8 +758,9 @@ button {
 }
 
 #card .seat {
-  border-style: dashed;
+  border: 1px dashed #4a4a40;
   background: none;
+  box-shadow: none;
   opacity: 0.6;
   cursor: help;
 }
@@ -1031,7 +1038,6 @@ button {
   padding: 2px 10px;
   font-size: 16px;
   color: #ffe6b0;
-  border-color: #d8a040;
 }
 
 #card .lvl .btn:not(:disabled) {
@@ -1079,6 +1085,91 @@ button {
   border: 1px solid var(--stone-border);
   border-radius: 12px;
   box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d;
+}
+
+.plaque {
+  position: relative;
+  background: linear-gradient(180deg, var(--bone-face1), var(--bone-face2));
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px var(--bone-rim), 0 0 0 3px var(--bone-edge), 0 1px 0 3px #d8d0b822, 0 14px 34px #000e, inset 0 1px 0 #ffffff14;
+}
+
+.plaque::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 9px;
+  border: 1px solid #7af0c014;
+  pointer-events: none;
+}
+
+.plaque.won {
+  box-shadow: 0 0 0 1px var(--soul), 0 0 0 3px var(--bone-edge), 0 0 26px var(--soul-halo), 0 14px 34px #000e;
+}
+
+.plaque.lost {
+  box-shadow: 0 0 0 1px var(--ember-ring), 0 0 0 3px var(--bone-edge), 0 0 26px var(--ember-halo), 0 14px 34px #000e;
+}
+
+.groove {
+  position: relative;
+  height: 9px;
+  border-radius: 5px;
+  background: var(--bone-edge);
+  box-shadow: inset 0 1px 3px #000, 0 1px 0 #ffffff10;
+}
+
+.groove i {
+  position: absolute;
+  left: 2px;
+  top: 2.5px;
+  bottom: 2.5px;
+  border-radius: 3px;
+  background: var(--soul);
+  box-shadow: 0 0 8px var(--soul);
+}
+
+.groove.amber i {
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+
+.groove.ember i {
+  background: var(--ember);
+  box-shadow: 0 0 8px var(--ember);
+}
+
+.groove.mana i {
+  background: var(--mana);
+  box-shadow: 0 0 8px var(--mana-glow);
+}
+
+.groove.thin {
+  height: 6px;
+}
+
+.groove.thin i {
+  top: 1.5px;
+  bottom: 1.5px;
+}
+
+.pips {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+}
+
+.pips b {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--bone-edge);
+  box-shadow: 0 0 0 0.8px var(--bone-rim);
+}
+
+.pips b.on {
+  background: var(--soul);
+  box-shadow: 0 0 6px var(--soul);
 }
 
 #res,
@@ -1527,30 +1618,7 @@ button {
 #side .btn,
 #intro .btn {
   padding: 6px 8px;
-  border: none;
-  border-radius: 7px;
   font-size: 12.5px;
-  color: #e6d6bc;
-  background: #0a0507;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--stone-border);
-}
-
-#menu .btn:hover,
-#side .btn:hover,
-#intro .btn:hover {
-  color: #fff3dc;
-  background: #120c0d;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--bone-rim);
-}
-
-#menu .btn.primary,
-#intro .btn.primary {
-  color: #ffe0b8;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
-}
-
-#menu .btn.danger {
-  color: #ff9a7a;
 }
 
 #tip {
@@ -1565,10 +1633,6 @@ button {
 
 #tip .cost {
   margin-top: 4px;
-}
-
-#tip kbd {
-  color: var(--soul);
 }
 
 #intro {
