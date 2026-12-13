@@ -7,7 +7,8 @@ export interface BuildingText {
   text: string;
   /** One name per upgrade step, in the order of the building's upgrades. */
   upgrades?: string[];
-  branches?: { name: string; text: string }[];
+  /** Each specialisation's name and text, and what its mastery changes. */
+  branches?: { name: string; text: string; mastery?: string }[];
 }
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
@@ -48,6 +49,11 @@ const mageCleanse = UNIT_STATS.battlemage.cleanse!;
 const cure = UNIT_STATS.plaguedoctor.cleanse!;
 const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
 
+/** What the mastery of a tower's specialisation changes. */
+const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
+const masteredAttack = (kind: BuildingKind, branch: number) => mastered(kind, branch).attack!;
+const masteredShrine = (kind: BuildingKind, branch: number) => mastered(kind, branch).shrine!;
+
 const buildings: Record<BuildingKind, BuildingText> = {
   heart: {
     name: 'Ember Core',
@@ -74,9 +80,9 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength. Each other Bone Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Bone Spire'],
     branches: [
-      { name: 'Marrow Sniper', text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
+      { name: 'Marrow Sniper', mastery: 'Shoots heroes that lend an aura, like Shieldbearers and Standard-bearers, before any other.', text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
       {
-        name: 'Splinter Volley',
+        name: 'Splinter Volley', mastery: `Showers ${masteredAttack('bonetower', 1).multi} heroes at once.`,
         text: `Showers ${volley.multi} heroes at once and grounds every flyer it hits for ${volley.ground}s: grounded flyers count as heroes on foot, so every tower, trap and slow reaches them. A flyer cannot be grounded again for ${STATUSES.grounded.immunity}s after.`,
       },
     ],
@@ -86,8 +92,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
     upgrades: ['Greater Hex'],
     branches: [
-      { name: 'Curse Spire', text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
-      { name: 'Storm Siphon', text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
+      { name: 'Curse Spire', mastery: `Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
+      { name: 'Storm Siphon', mastery: `Its lightning jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
   mortar: {
@@ -96,11 +102,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
     upgrades: ['Heavy Mortar'],
     branches: [
       {
-        name: 'Plague Mortar',
+        name: 'Plague Mortar', mastery: `Every hit puts ${masteredAttack('mortar', 0).poison} poison stacks on each hero.`,
         text: `Wide spore clouds that poison everyone caught with ${BUILDINGS.mortar.branches![0].attack.poison} stacks. ${poisonRule}`,
       },
       {
-        name: 'Boulder Thrower',
+        name: 'Boulder Thrower', mastery: `Its splash reaches ${masteredAttack('mortar', 1).splash} tiles.`,
         text: `Crushing shells for packed, armored columns: every hero hit takes ${boulder.acid} Acid, and siege engines are stunned for ${boulder.siegeStun}s. ${acidRule}`,
       },
     ],
@@ -110,8 +116,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach, flyers too, and works on Unslowable waves. ${fearRule}`,
     upgrades: ['Deep Gloom'],
     branches: [
-      { name: 'Dread Totem', text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
-      { name: 'Hush Totem', text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
+      { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
+      { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
     ],
   },
   geyser: {
@@ -119,8 +125,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Must stand next to water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
     upgrades: ['Great Geyser'],
     branches: [
-      { name: 'Steam Vent', text: 'Scalding blasts that ignore armor.' },
-      { name: 'Whirlpool', text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
+      { name: 'Steam Vent', mastery: `Heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
+      { name: 'Whirlpool', mastery: `Roots heroes every ${masteredAttack('geyser', 1).rootEvery}s.`, text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
     ],
   },
   magma: {
@@ -128,8 +134,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Must stand next to lava. Fires molten shells into groups and sets every hero hit on fire: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight, so it is strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers.`,
     upgrades: ['Magma Battery'],
     branches: [
-      { name: 'Eruption', text: 'Huge molten blasts.' },
-      { name: 'Lava Flow', text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
+      { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
+      { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
     ],
   },
   prism: {
@@ -137,8 +143,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Must stand next to a crystal vein. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
     upgrades: ['Focused Prism'],
     branches: [
-      { name: 'Refractor', text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes, leaping to flyers first.` },
-      { name: 'Sun Lance', text: `A searing beam that fells the mightiest from ${sunLance.range} tiles away, dealing ${sunLance.flyerMul}× damage to flyers.` },
+      { name: 'Refractor', mastery: `Blinds every hero it hits for ${masteredAttack('prism', 0).blind}s.`, text: `Light splits across up to ${BUILDINGS.prism.branches![0].attack.chain! + 1} heroes, leaping to flyers first.` },
+      { name: 'Sun Lance', mastery: `Deals ${masteredAttack('prism', 1).flyerMul}× damage to flyers.`, text: `A searing beam that fells the mightiest from ${sunLance.range} tiles away, dealing ${sunLance.flyerMul}× damage to flyers.` },
     ],
   },
   eye: {
@@ -147,10 +153,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
     upgrades: ['Open Eye'],
     branches: [
       {
-        name: 'Doom Gaze',
+        name: 'Doom Gaze', mastery: `Blasts every ${masteredAttack('eye', 0).cooldown}s.`,
         text: `Sees the whole map: every ${doomGaze.cooldown}s it blasts the hero with the most HP left, wherever it is, for ${doomGaze.damage} magic damage. It reaps: +1% damage for every 1% of HP the target is missing, and a kill on a hero below ${percent(CONFIG.reapSoulBelow)}% HP yields ${percent(CONFIG.reapSoulMul - 1)}% more souls.`,
       },
-      { name: 'Storm Eye', text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
+      { name: 'Storm Eye', mastery: `Stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
     ],
   },
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
@@ -169,8 +175,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Does not attack and needs no crew. Powered towers within ${shrine.range} tiles fire ${percent(shrine.haste)}% faster. Several Shrines never add up on one tower: it takes only the best of what they lend. Bone and Hex Towers keep their link bonus.`,
     upgrades: ['Greater Shrine'],
     branches: [
-      { name: 'Shrine of Reach', text: `Instead of the speed, towers within ${shrine.range} tiles reach ${reach} tiles further.` },
-      { name: 'Shrine of Plunder', text: `Instead of the speed, every hero killed within ${shrine.range} tiles also pays ${plunder} gold for each soul it is worth.` },
+      { name: 'Shrine of Reach', mastery: `Towers in range reach ${masteredShrine('shrine', 0).reach} tiles further.`, text: `Instead of the speed, towers within ${shrine.range} tiles reach ${reach} tiles further.` },
+      { name: 'Shrine of Plunder', mastery: `Every soul a hero killed in range is worth ${masteredShrine('shrine', 1).plunder} gold.`, text: `Instead of the speed, every hero killed within ${shrine.range} tiles also pays ${plunder} gold for each soul it is worth.` },
     ],
   },
   watch: {
@@ -336,6 +342,9 @@ const techs: Record<TechId, { name: string; text: string }> = {
   deeperTar: { name: 'Deeper Tar', text: `Tar Pits slow heroes to ${percent(fx.deeperTar.slowMul)}% speed instead of ${percent(tarTrap.slowMul!)}%` },
   resonance: { name: 'Resonance', text: `Ember Shrines reach ${fx.resonance.range} tiles further` },
   quicksand: { name: 'Quicksand', text: `Every root lasts ${fx.quicksand.root}s longer` },
+  boneMastery: { name: 'Bone Mastery', text: 'Lets specialised Bone Towers, Spore Mortars and Magma Cannons be mastered' },
+  arcaneMastery: { name: 'Arcane Mastery', text: 'Lets specialised Hex Towers, Prism Towers and Abyssal Eyes be mastered' },
+  earthMastery: { name: 'Earth Mastery', text: 'Lets specialised Gloom Totems, Geyser Towers and Ember Shrines be mastered' },
   bedrock: { name: 'Bedrock', text: `Heroes take ${fx.bedrock.fortifiedDigMul}× as long to dig through fortified earth instead of ${CONFIG.fortifiedDigMul}×` },
 };
 
@@ -405,6 +414,7 @@ export const en = {
   buffBroken: 'Buff broken!',
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
+  masteryName: (branch: string): string => `${branch} Mastery`,
   resourceText: {
     gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (glowing yellow) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
@@ -509,6 +519,7 @@ export const en = {
     popLimit: 'Population limit reached. Build more Burrows.',
     upgraded: (building: string, upgrade: string): string => `${building} upgraded to ${upgrade}.`,
     specialised: (building: string, branch: string): string => `${building} became a ${branch}.`,
+    mastered: (building: string, mastery: string): string => `${building} reached ${mastery}.`,
     newEra: (era: string): string => `Your Core has grown into the ${era}!`,
     researched: (tech: string): string => `${tech} researched.`,
     diglingGrown: (core: string): string => `The ${core} grew a new Digling.`,
@@ -640,6 +651,7 @@ export const en = {
     trainX: (name: string): string => `Train ${name}`,
     researchX: (name: string): string => `Research ${name}`,
     specialiseInto: (name: string): string => `Specialise into ${name}`,
+    master: (name: string): string => `Master as ${name}`,
     garrison: 'Garrison',
     train: 'Train',
     rallyHint: 'right-click ground or a tower: rally point · this building: clear it',
@@ -698,6 +710,7 @@ export const en = {
       levelTitle: (level: number, max: number): string => `Level ${level} of ${max}`,
       fullyUpgraded: 'Fully upgraded.',
       specialiseToFinish: 'Specialise it into one of two kinds to finish it.',
+      masterToFinish: 'Master its specialisation to finish it.',
       upgradeForStrength: 'Upgrade it to make it stronger.',
       damageTitle: 'Damage',
       damageText: 'Per shot, with upgrades, crew and links included.',

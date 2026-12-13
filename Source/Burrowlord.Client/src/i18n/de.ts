@@ -1,6 +1,6 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
-import { Tile, type Resource } from '../sim/types';
+import { Tile, type BuildingKind, type Resource } from '../sim/types';
 import type { Strings } from './en';
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
@@ -43,6 +43,11 @@ const weakness = String(CONFIG.weaknessMul).replace('.', ',');
 const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
 const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist erschüttert und ${CONFIG.shakenTime} s lang ${percent(CONFIG.shakenSlow)} % langsamer.`;
 
+/** What the mastery of a tower's specialisation changes. */
+const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
+const masteredAttack = (kind: BuildingKind, branch: number) => mastered(kind, branch).attack!;
+const masteredShrine = (kind: BuildingKind, branch: number) => mastered(kind, branch).shrine!;
+
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
   resisted: 'Abgewehrt',
@@ -50,6 +55,7 @@ export const de: Strings = {
   buffBroken: 'Stärkung gebrochen!',
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
+  masteryName: (branch) => `Meisterschaft: ${branch}`,
   resourceText: {
     gold: 'Jeder Bau mit Kraft bringt Gold, solange er steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
@@ -84,9 +90,9 @@ export const de: Strings = {
       text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen. Jeder andere Knochenturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Knochenspitze'],
       branches: [
-        { name: 'Markschütze', text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
+        { name: 'Markschütze', mastery: 'Beschießt Helden mit einer Aura, etwa Schildträger und Bannerträger, vor allen anderen.', text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
         {
-          name: 'Splittersalve',
+          name: 'Splittersalve', mastery: `Beschießt ${masteredAttack('bonetower', 1).multi} Helden auf einmal.`,
           text: `Trifft ${volley.multi} Helden auf einmal und holt jeden getroffenen Flieger ${volley.ground} s lang vom Himmel: Am Boden gehaltene Flieger zählen als Helden zu Fuß, also erreicht sie jeder Turm, jede Falle und jede Bremse. Danach kann der Flieger ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden geholt werden.`,
         },
       ],
@@ -96,8 +102,8 @@ export const de: Strings = {
       text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
       upgrades: ['Großer Fluch'],
       branches: [
-        { name: 'Bannspitze', text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
-        { name: 'Sturmsauger', text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
+        { name: 'Bannspitze', mastery: `Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
+        { name: 'Sturmsauger', mastery: `Sein Blitz springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
     mortar: {
@@ -106,11 +112,11 @@ export const de: Strings = {
       upgrades: ['Schwerer Mörser'],
       branches: [
         {
-          name: 'Seuchenmörser',
+          name: 'Seuchenmörser', mastery: `Jeder Treffer gibt jedem Helden ${masteredAttack('mortar', 0).poison} Giftladungen.`,
           text: `Weite Sporenwolken, die alle darin mit ${BUILDINGS.mortar.branches![0].attack.poison} Ladungen vergiften. ${poisonRule}`,
         },
         {
-          name: 'Felsschleuder',
+          name: 'Felsschleuder', mastery: `Die Flächenwirkung reicht ${masteredAttack('mortar', 1).splash} Felder.`,
           text: `Vernichtende Geschosse für dichte, gepanzerte Kolonnen: Jeder getroffene Held bekommt ${boulder.acid} Säure, und Belagerungsgeräte werden ${boulder.siegeStun} s lang betäubt. ${acidRule}`,
         },
       ],
@@ -120,8 +126,8 @@ export const de: Strings = {
       text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
       upgrades: ['Tiefe Düsternis'],
       branches: [
-        { name: 'Grauentotem', text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
-        { name: 'Schweigetotem', text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
+        { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
+        { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
       ],
     },
     geyser: {
@@ -129,8 +135,8 @@ export const de: Strings = {
       text: `Muss neben Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
       upgrades: ['Großer Geysir'],
       branches: [
-        { name: 'Dampfschlot', text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
-        { name: 'Strudel', text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
+        { name: 'Dampfschlot', mastery: `Getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
+        { name: 'Strudel', mastery: `Fesselt Helden alle ${masteredAttack('geyser', 1).rootEvery} s.`, text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
       ],
     },
     magma: {
@@ -138,8 +144,8 @@ export const de: Strings = {
       text: `Muss neben Lava stehen. Feuert Lavageschosse in Gruppen und setzt jeden getroffenen Helden in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Brennende Helden regenerieren nicht und entzünden Helden, die dicht an ihnen stehen, daher am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger.`,
       upgrades: ['Magmabatterie'],
       branches: [
-        { name: 'Eruption', text: 'Gewaltige Lavaexplosionen.' },
-        { name: 'Lavastrom', text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
+        { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
+        { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       ],
     },
     prism: {
@@ -147,8 +153,8 @@ export const de: Strings = {
       text: `Muss neben einer Kristallader stehen. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
       upgrades: ['Gebündeltes Prisma'],
       branches: [
-        { name: 'Lichtbrecher', text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf und springt zuerst zu Fliegern.` },
-        { name: 'Sonnenlanze', text: `Ein sengender Strahl, der selbst die Mächtigsten aus ${sunLance.range} Feldern Entfernung fällt und Fliegern ${sunLance.flyerMul}× Schaden macht.` },
+        { name: 'Lichtbrecher', mastery: `Blendet jeden getroffenen Helden ${masteredAttack('prism', 0).blind} s lang.`, text: `Das Licht teilt sich auf bis zu ${BUILDINGS.prism.branches![0].attack.chain! + 1} Helden auf und springt zuerst zu Fliegern.` },
+        { name: 'Sonnenlanze', mastery: `Macht ${masteredAttack('prism', 1).flyerMul}× Schaden an Fliegern.`, text: `Ein sengender Strahl, der selbst die Mächtigsten aus ${sunLance.range} Feldern Entfernung fällt und Fliegern ${sunLance.flyerMul}× Schaden macht.` },
       ],
     },
     eye: {
@@ -157,10 +163,10 @@ export const de: Strings = {
       upgrades: ['Offenes Auge'],
       branches: [
         {
-          name: 'Todesblick',
+          name: 'Todesblick', mastery: `Schlägt alle ${masteredAttack('eye', 0).cooldown} s zu.`,
           text: `Sieht die ganze Karte: Alle ${doomGaze.cooldown} s trifft er den Helden mit den meisten verbliebenen LP, wo immer er ist, mit ${doomGaze.damage} magischem Schaden. Er erntet: +1 % Schaden für jedes 1 % LP, das dem Ziel fehlt, und ein Todesstoß gegen einen Helden unter ${percent(CONFIG.reapSoulBelow)} % LP bringt ${percent(CONFIG.reapSoulMul - 1)} % mehr Seelen.`,
         },
-        { name: 'Sturmauge', text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
+        { name: 'Sturmauge', mastery: `Betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
       ],
     },
     spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
@@ -179,8 +185,8 @@ export const de: Strings = {
       text: `Greift nicht an und braucht keine Besatzung. Türme mit Kraft im Umkreis von ${shrine.range} Feldern feuern ${percent(shrine.haste)} % schneller. Mehrere Schreine addieren sich auf einem Turm nie: Er nimmt nur das Beste, was sie ihm geben. Knochen- und Fluchtürme behalten ihren Verbundbonus.`,
       upgrades: ['Großer Glutschrein'],
       branches: [
-        { name: 'Schrein der Weite', text: `Statt des Tempos reichen Türme im Umkreis von ${shrine.range} Feldern ${reach} Felder weiter.` },
-        { name: 'Schrein der Plünderung', text: `Statt des Tempos zahlt jeder Held, der im Umkreis von ${shrine.range} Feldern fällt, zusätzlich ${plunder} Gold für jede Seele, die er wert ist.` },
+        { name: 'Schrein der Weite', mastery: `Türme im Umkreis reichen ${masteredShrine('shrine', 0).reach} Felder weiter.`, text: `Statt des Tempos reichen Türme im Umkreis von ${shrine.range} Feldern ${reach} Felder weiter.` },
+        { name: 'Schrein der Plünderung', mastery: `Jede Seele eines im Umkreis getöteten Helden bringt ${masteredShrine('shrine', 1).plunder} Gold.`, text: `Statt des Tempos zahlt jeder Held, der im Umkreis von ${shrine.range} Feldern fällt, zusätzlich ${plunder} Gold für jede Seele, die er wert ist.` },
       ],
     },
     watch: {
@@ -338,6 +344,9 @@ export const de: Strings = {
     deeperTar: { name: 'Zäherer Teer', text: `Teergruben bremsen Helden auf ${percent(fx.deeperTar.slowMul)} % Tempo statt ${percent(tarTrap.slowMul!)} %` },
     resonance: { name: 'Resonanz', text: `Glutschreine reichen ${fx.resonance.range} Felder weiter` },
     quicksand: { name: 'Treibsand', text: `Jede Fesselung hält ${fx.quicksand.root} s länger` },
+    boneMastery: { name: 'Knochenmeisterschaft', text: 'Spezialisierte Knochentürme, Sporenmörser und Magmakanonen können gemeistert werden' },
+    arcaneMastery: { name: 'Arkane Meisterschaft', text: 'Spezialisierte Fluchtürme, Prismentürme und Abgrundaugen können gemeistert werden' },
+    earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
   spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
@@ -468,6 +477,7 @@ export const de: Strings = {
     popLimit: 'Bevölkerungsgrenze erreicht. Baue mehr Baue.',
     upgraded: (building, upgrade) => `${building} ausgebaut zu ${upgrade}.`,
     specialised: (building, branch) => `${building} wurde zu ${branch}.`,
+    mastered: (building, mastery) => `${building} erreicht ${mastery}.`,
     newEra: (era) => `Dein Kern ist zum ${era} herangewachsen!`,
     researched: (tech) => `${tech} erforscht.`,
     diglingGrown: (core) => `Der ${core} hat einen neuen Gräberling hervorgebracht.`,
@@ -599,6 +609,7 @@ export const de: Strings = {
     trainX: (name) => `${name} ausbilden`,
     researchX: (name) => `${name} erforschen`,
     specialiseInto: (name) => `Zu ${name} spezialisieren`,
+    master: (name) => `${name} meistern`,
     garrison: 'Besatzung',
     train: 'Ausbilden',
     rallyHint: 'Rechtsklick auf Boden oder Turm: Sammelpunkt · auf dieses Gebäude: aufheben',
@@ -657,6 +668,7 @@ export const de: Strings = {
       levelTitle: (level, max) => `Stufe ${level} von ${max}`,
       fullyUpgraded: 'Voll ausgebaut.',
       specialiseToFinish: 'Spezialisiere es zu einer von zwei Arten, um es zu vollenden.',
+      masterToFinish: 'Meistere seine Spezialisierung, um es zu vollenden.',
       upgradeForStrength: 'Baue es aus, um es stärker zu machen.',
       damageTitle: 'Schaden',
       damageText: 'Pro Schuss, mit Ausbauten, Besatzung und Verbund.',

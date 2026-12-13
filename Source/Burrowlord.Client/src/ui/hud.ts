@@ -94,7 +94,7 @@ const TIP_GAP = 8;
 const SIDE_COLUMN = '[data-knob="side"], [data-tab]';
 
 function actionKey(a: BuildingAction): string {
-  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : 'up:';
+  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : a.type === 'mastery' ? 'ms:' : 'up:';
 }
 
 /** Matches the ring colour the tower model shows for each specialisation. */
@@ -201,7 +201,7 @@ const own = (b: Building) => b.faction === 'keeper';
 function levels(game: Game, b: Building): { level: number; max: number } {
   if (b.kind === 'heart') return { level: game.era(), max: ERA_TECHS.length + 1 };
   const def = BUILDINGS[b.kind];
-  return { level: b.level, max: 1 + (def.upgrades?.length ?? 0) + (def.branches ? 1 : 0) };
+  return { level: b.level, max: 1 + (def.upgrades?.length ?? 0) + (def.branches ? 1 : 0) + (def.masteredBy ? 1 : 0) };
 }
 
 export class Hud {
@@ -917,7 +917,7 @@ export class Hud {
     const actions = buildingActions(b);
     const units = actions.filter((a) => a.type === 'unit');
     const techs = actions.filter((a) => a.type === 'tech');
-    const upgrades = actions.filter((a) => a.type === 'upgrade' || a.type === 'advance');
+    const upgrades = actions.filter((a) => a.type === 'upgrade' || a.type === 'advance' || a.type === 'mastery');
     const era = this.game.nextEra();
     const branches = actions.filter((a) => a.type === 'branch');
     const slot = (a: BuildingAction) => {
@@ -966,7 +966,8 @@ export class Hud {
     setAttr(part('hpBar')!, 'class', `groove hp ${b.built || b.ruined ? hpTone(ratio) : 'soul'}`);
     setAttr(part('hp')!, 'style', `width:${Math.round(100 * ratio)}%`);
     const reachedUpgrade = game.reachedUpgrades(b).at(-1);
-    part('name')!.textContent = b.kind === 'heart' ? game.coreName() : b.branch >= 0 && names.branches ? names.branches[b.branch].name : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
+    const branchName = b.branch >= 0 && names.branches ? names.branches[b.branch].name : '';
+    part('name')!.textContent = b.kind === 'heart' ? game.coreName() : branchName ? (b.level >= 4 ? t().masteryName(branchName) : branchName) : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
     const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
     part('status')!.textContent = b.built ? `${Math.ceil(b.hp)} / ${Math.round(b.maxHp)}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
@@ -1060,7 +1061,12 @@ export class Hud {
           button.disabled = !b.built || !era || !game.canResearch(era) || !game.canAfford(TECHS[era].cost);
         } else if (a.type === 'branch') {
           button.disabled = !game.canBranch(b, a.branch) || !game.canAfford(def.branches![a.branch].cost);
+        } else if (a.type === 'mastery') {
+          const mastery = game.nextMastery(b);
+          button.style.display = mastery ? '' : 'none';
+          button.disabled = !mastery || !game.canMaster(b) || !game.canAfford(mastery.cost);
         } else {
+          button.style.display = b.level >= 3 && def.masteredBy ? 'none' : '';
           const up = game.nextUpgrade(b);
           button.disabled = !up || !game.canUpgrade(b) || !game.canAfford(up.cost);
         }
@@ -1068,10 +1074,10 @@ export class Hud {
       }
     });
     const itemTime = (q: QueueItem) =>
-      q.type === 'unit' ? UNIT_STATS[q.unit].trainTime : q.type === 'tech' ? TECHS[q.tech].time : q.type === 'branch' ? def.branches![q.branch].time : (game.nextUpgrade(b)?.time ?? 1);
+      q.type === 'unit' ? UNIT_STATS[q.unit].trainTime : q.type === 'tech' ? TECHS[q.tech].time : q.type === 'branch' ? def.branches![q.branch].time : q.type === 'mastery' ? (game.nextMastery(b)?.time ?? 1) : (game.nextUpgrade(b)?.time ?? 1);
     const sweep = (well: Element, q: QueueItem) => setAttr(well.querySelector('.sweep path')!, 'd', sweepPath(19, 19, q.remaining / itemTime(q)));
     const upgradeRow = part('upgrade');
-    if (upgradeRow) upgradeRow.style.display = !b.levelUp && (game.nextUpgrade(b) || (actions.some((a) => a.type === 'advance') && game.nextEra())) ? '' : 'none';
+    if (upgradeRow) upgradeRow.style.display = !b.levelUp && (game.nextUpgrade(b) || game.nextMastery(b) || (actions.some((a) => a.type === 'advance') && game.nextEra())) ? '' : 'none';
     const branchRow = part('branch');
     if (branchRow) branchRow.style.display = !b.levelUp && b.level === 2 && b.branch < 0 ? '' : 'none';
     const levelUpSlot = part('levelUp');
@@ -1180,6 +1186,7 @@ export class Hud {
     if (kind === 't') return ERA_TECHS.includes(id as TechId) ? t().techs[id as TechId].name : tx.researchX(t().techs[id as TechId].name);
     if (kind === 'up' && b) return tx.upgradeTo(upgradeName(b.kind, this.selectedUpgrade()!));
     if (kind === 'br' && b) return tx.specialiseInto(t().buildings[b.kind].branches![Number(id)].name);
+    if (kind === 'ms' && b && b.branch >= 0) return tx.master(t().masteryName(t().buildings[b.kind].branches![b.branch].name));
     return '';
   }
 
@@ -1254,7 +1261,7 @@ export class Hud {
         level:
           b.kind === 'heart'
             ? `<b>${ch.eraTitle(ROMAN[level], ROMAN[max], t().eras[level])}</b><br>${ch.eraText}`
-            : `<b>${ch.levelTitle(level, max)}</b><br>${level >= max ? ch.fullyUpgraded : def.branches && level === max - 1 ? ch.specialiseToFinish : ch.upgradeForStrength}`,
+            : `<b>${ch.levelTitle(level, max)}</b><br>${level >= max ? ch.fullyUpgraded : def.masteredBy && level === 3 ? ch.masterToFinish : def.branches && level === 2 ? ch.specialiseToFinish : ch.upgradeForStrength}`,
         damage: `<b>${ch.damageTitle}</b><br>${ch.damageText}`,
         range: `<b>${ch.rangeTitle}</b><br>${ch.rangeText(+game.towerRange(b).toFixed(1))}`,
         links: `<b>${ch.linksTitle(names.name)}</b><br>${ch.linksText(names.name, Math.round(CONFIG.towerLinkBonus * 100))}`,
@@ -1308,6 +1315,15 @@ export class Hud {
       const lock = choice.era > game.era() ? warn(tx.requiresEra(t().eras[choice.era])) : b.level < 2 ? warn(tx.upgradeFirst) : '';
       const stats = after ? `<br><span class="dim">${tx.damageRange(after.damage, after.range)} · ${attackTraits(after).join(' · ')}</span>` : '';
       return `<b>${BRANCH_ICON[Number(id)]} ${text.name}</b><br>${text.text}${stats}<div class="cost">${formatCost(choice.cost, have)} · ${icon('time')} ${choice.time}s</div>${lock}`;
+    }
+    if (kind === 'ms') {
+      const b = this.input.selectedBuilding;
+      if (!b || b.branch < 0) return null;
+      const tech = BUILDINGS[b.kind].masteredBy!;
+      const text = t().buildings[b.kind].branches![b.branch];
+      const mastery = BUILDINGS[b.kind].branches![b.branch].mastery!;
+      const lock = mastery.era > game.era() ? warn(tx.requiresEra(t().eras[mastery.era])) : !game.techs.has(tech) ? warn(tx.requiresResearch(t().techs[tech].name)) : '';
+      return `<b>${tx.master(t().masteryName(text.name))}</b><br>${text.mastery}<div class="cost">${formatCost(mastery.cost, have)} · ${icon('time')} ${mastery.time}s</div>${lock}`;
     }
     if (kind === 'u') {
       const s = UNIT_STATS[id as UnitKind];

@@ -162,7 +162,7 @@ export function commandAt(game: Game, ids: number[], tile: number, target: Entit
 }
 
 /** `advance` is the Ember Core's single slot for researching the next era. */
-export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'advance' } | { type: 'branch'; branch: number };
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'advance' } | { type: 'branch'; branch: number } | { type: 'mastery' };
 
 /**
  * A building's slots in a fixed order, so each keeps its hotkey: the upgrade (or the Core's next era) always comes
@@ -176,6 +176,7 @@ export function buildingActions(b: Building): BuildingAction[] {
     ...(def.upgrades ? [{ type: 'upgrade' as const }] : []),
     ...(def.researches?.some((t) => ERA_TECHS.includes(t)) ? [{ type: 'advance' as const }] : []),
     ...(def.branches ?? []).map((_, branch) => ({ type: 'branch' as const, branch })),
+    ...(def.masteredBy ? [{ type: 'mastery' as const }] : []),
     ...trains.map((unit) => ({ type: 'unit' as const, unit })),
     ...(def.researches ?? []).filter((t) => !ERA_TECHS.includes(t)).map((tech) => ({ type: 'tech' as const, tech })),
   ];
@@ -185,6 +186,7 @@ export function runAction(game: Game, b: Building, action: BuildingAction): bool
   if (action.type === 'unit') return game.queueUnit(b.id, action.unit);
   if (action.type === 'tech') return game.queueTech(b.id, action.tech);
   if (action.type === 'branch') return game.queueBranch(b.id, action.branch);
+  if (action.type === 'mastery') return game.queueMastery(b.id);
   if (action.type === 'advance') {
     const era = game.nextEra();
     return !!era && game.queueTech(b.id, era);
@@ -215,7 +217,7 @@ export function rangeMarks(
   state: { placing: BuildingKind | null; moving: Building | null; tile: number; hovered: Building | null; selected: Building | null },
 ): RangeMark[] {
   const marks: RangeMark[] = [];
-  const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number; branch: number }, x: number, y: number, towerRange: number, healRadius: number) => {
+  const markFor = (b: { kind: BuildingKind; faction: 'keeper' | 'hero'; size: number; branch: number; level: number }, x: number, y: number, towerRange: number, healRadius: number) => {
     const half = (b.size - 1) / 2;
     const relay = BUILDINGS[b.kind].relay;
     if (BUILDINGS[b.kind].attack) marks.push({ x, y, r: towerRange + half, color: RANGE_COLORS[b.faction] });
@@ -233,7 +235,7 @@ export function rangeMarks(
   if (state.placing && state.tile >= 0) {
     const r = placementRect(game, state.placing, state.tile);
     const def = BUILDINGS[state.placing];
-    const ghost = state.moving ?? { kind: state.placing, faction: 'keeper' as const, size: def.size, branch: -1 };
+    const ghost = state.moving ?? { kind: state.placing, faction: 'keeper' as const, size: def.size, branch: -1, level: 1 };
     const range = state.moving ? game.towerRange(state.moving) : (def.attack?.range ?? 0);
     const heal = state.moving ? game.healRadius(state.moving) : CONFIG.regenRadius;
     markFor(ghost, (r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2, range, heal);

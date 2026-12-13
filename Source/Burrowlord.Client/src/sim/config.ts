@@ -253,6 +253,16 @@ export interface TowerAttack {
   acid?: number;
   /** Seconds every hit siege hero stays stunned. */
   siegeStun?: number;
+  /** Shoots heroes that lend an aura before any other. */
+  auraFirst?: boolean;
+  /** A Mark it puts on a hero also lands on the nearest other hero within this many tiles. */
+  markSpread?: number;
+  /** Damage multiplier on Wet heroes. */
+  wetMul?: number;
+  /** Share of extra damage feared heroes take from everything while this tower stands. */
+  fearedDamage?: number;
+  /** Share of extra damage heroes it silences take from everything. */
+  silencedDamage?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -261,6 +271,16 @@ export interface Branch {
   time: number;
   era: number;
   attack: Partial<TowerAttack>;
+  shrine?: Partial<Shrine>;
+  /** Level 4, once the tree's Mastery is researched: its stats replace the specialisation's. */
+  mastery?: Mastery;
+}
+
+export interface Mastery {
+  cost: Cost;
+  time: number;
+  era: number;
+  attack?: Partial<TowerAttack>;
   shrine?: Partial<Shrine>;
 }
 
@@ -313,6 +333,8 @@ export interface BuildingDef {
   branches?: [Branch, Branch];
   /** Research needed before it can be built. */
   requires?: TechId;
+  /** Research that lets its specialisations be mastered. */
+  masteredBy?: TechId;
   /** Must stand next to this terrain. */
   near?: Tile;
   souls?: number;
@@ -342,12 +364,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: [
       'tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft',
-      'focus', 'unweaving', 'lingeringHex',
+      'focus', 'unweaving', 'lingeringHex', 'arcaneMastery',
       'venomBolts', 'virulence', 'contagion', 'pitch', 'wildfire', 'inferno', 'stormRods', 'conductors', 'overcharge', 'corrodedSpikes', 'deepRot', 'soulHarvest', 'graveCall',
-      'deeperTar', 'resonance', 'quicksand', 'bedrock',
+      'deeperTar', 'resonance', 'quicksand', 'bedrock', 'earthMastery',
     ] },
   forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2', 'drilledCrews', 'veterans', 'bondedCrews'] },
-  sanctum: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, gold: 60, iron: 40 }, buildTime: 20, era: 2, researches: ['serratedBolts', 'heavyShells', 'skyBarbs'] },
+  sanctum: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, gold: 60, iron: 40 }, buildTime: 20, era: 2, researches: ['serratedBolts', 'heavyShells', 'skyBarbs', 'boneMastery'] },
   portal: { faction: 'hero', size: 6, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
     faction: 'keeper',
@@ -360,9 +382,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 3,
     links: true,
     upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
+    masteredBy: 'boneMastery',
     branches: [
-      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 4.5, acid: 2 } },
-      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.5, ground: 3 } },
+      { cost: { iron: 120, gold: 80 }, time: 30, era: 2, attack: { damage: 75, range: 19, cooldown: 4.5, acid: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { auraFirst: true } } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: { damage: 15, multi: 3, cooldown: 1.5, ground: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { multi: 4 } } },
     ],
   },
   hextower: {
@@ -376,9 +399,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
+    masteredBy: 'arcaneMastery',
     branches: [
-      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 } },
-      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 } },
+      { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { markSpread: 3 } } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { chain: 4, wetMul: 2 } } },
     ],
   },
   mortar: {
@@ -392,9 +416,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 26, range: 14, cooldown: 5, splash: 3, minRange: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
+    masteredBy: 'boneMastery',
     branches: [
-      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 } },
-      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 6, acid: 1, siegeStun: 1 } },
+      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { poison: 3 } } },
+      { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 6, acid: 1, siegeStun: 1 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { splash: 3 } } },
     ],
   },
   totem: {
@@ -406,9 +431,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 2,
     attack: { damage: 0, range: 7, cooldown: 12, aura: true, fear: 1.5, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
+    masteredBy: 'earthMastery',
     branches: [
-      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 } },
-      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { fearedDamage: 0.15 } } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.1 } } },
     ],
   },
   geyser: {
@@ -422,9 +448,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 10, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
     garrison: 2,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
+    masteredBy: 'earthMastery',
     branches: [
-      { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 } },
+      { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 28, splash: 4, magic: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { wet: 6 } } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { rootEvery: 6 } } },
     ],
   },
   magma: {
@@ -438,9 +465,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 60, range: 12, cooldown: 6, splash: 3, ignite: true },
     garrison: 2,
     upgrades: [{ cost: { gold: 100, crystal: 60 }, time: 35, era: 3 }],
+    masteredBy: 'boneMastery',
     branches: [
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 } },
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 150 } } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 8 } } },
     ],
   },
   prism: {
@@ -455,9 +483,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 22, range: 12, cooldown: 2.5, magic: true, air: true, chain: 2, blind: 2 },
     garrison: 2,
     upgrades: [{ cost: { crystal: 100, gold: 100 }, time: 30, era: 3 }],
+    masteredBy: 'arcaneMastery',
     branches: [
-      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true } },
-      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 4.5, range: 20, chain: 0, flyerMul: 2 } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { chain: 6, preferFlyers: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { blind: 3 } } },
+      { cost: { crystal: 150, gold: 150 }, time: 35, era: 3, attack: { damage: 95, cooldown: 4.5, range: 20, chain: 0, flyerMul: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { flyerMul: 3 } } },
     ],
   },
   eye: {
@@ -470,9 +499,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 60, range: 22, cooldown: 4.5, magic: true, air: true },
     garrison: 2,
     upgrades: [{ cost: { souls: 80, gold: 100 }, time: 35, era: 4 }],
+    masteredBy: 'arcaneMastery',
     branches: [
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true } },
-      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 7.5 } } },
+      { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
     ],
   },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
@@ -489,9 +519,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 2,
     shrine: { range: 6, haste: 0.15, reach: 0, plunder: 0 },
     upgrades: [{ cost: { stone: 100, iron: 50 }, time: 25, era: 2 }],
+    masteredBy: 'earthMastery',
     branches: [
-      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, reach: 2 } },
-      { cost: { gold: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, plunder: 5 } },
+      { cost: { stone: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, reach: 2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, shrine: { reach: 3 } } },
+      { cost: { gold: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, plunder: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, shrine: { plunder: 8 } } },
     ],
   },
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
@@ -547,6 +578,9 @@ export const TECHS: Record<TechId, TechDef> = {
   resonance: { cost: { stone: 150, iron: 60 }, time: 35, era: 2, requires: 'deeperTar' },
   quicksand: { cost: { gold: 150, crystal: 40 }, time: 40, era: 3, requires: 'resonance' },
   bedrock: { cost: { stone: 200, crystal: 50 }, time: 45, era: 3, requires: 'quicksand' },
+  boneMastery: { cost: { souls: 80, gold: 200 }, time: 60, era: 4, requires: 'skyBarbs' },
+  arcaneMastery: { cost: { souls: 80, gold: 200 }, time: 60, era: 4, requires: 'lingeringHex' },
+  earthMastery: { cost: { souls: 80, stone: 200 }, time: 60, era: 4, requires: 'bedrock' },
 };
 
 /** What each research does, by the number it changes. */

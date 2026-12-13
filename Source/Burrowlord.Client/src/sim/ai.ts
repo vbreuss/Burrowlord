@@ -527,6 +527,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
     })
     .sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
+  if (attack.auraFirst) targets.sort((p, q) => Number(!!UNIT_STATS[q.kind].aura) - Number(!!UNIT_STATS[p.kind].aura));
   if (targets.length === 0) return;
   b.cooldown = g.towerCooldown(b);
   const roots = !!attack.root && !b.rootTimer;
@@ -541,6 +542,11 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.ground) applyStatus(u, 'grounded', attack.ground);
     if (attack.blind) applyStatus(u, 'blind', attack.blind);
     if (attack.mark) applyStatus(u, 'mark', attack.mark);
+    if (attack.mark && attack.markSpread) {
+      const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
+      const next = g.heroes().filter((o) => o !== u && near(o) <= attack.markSpread!).sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
+      if (next) applyStatus(next, 'mark', attack.mark);
+    }
     if (attack.fear) frighten(g, u, attack.fear);
     if (attack.acid) g.corrode(u, attack.acid);
     if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun, 1, UNIT_STATS[u.kind].siegeCountered);

@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Shrine, type TowerAttack, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -364,12 +364,14 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation replaces only the stats it names, keeping the rest of level 2; a socketed relic comes on top. */
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; a socketed relic comes on top. */
   towerAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
-    const attack = this.researched(b.kind, b.branch >= 0 && def.branches ? { ...upgraded, ...def.branches[b.branch].attack } : upgraded);
+    const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
+    const mastered = b.level >= 4 ? branch?.mastery?.attack : undefined;
+    const attack = this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded);
     return b.relic ? withRelic(attack, b.relic) : attack;
   }
 
@@ -407,7 +409,8 @@ export class Game {
     const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic, ward) : raw * links);
     const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
     const inferno = hero && !magic && this.techs.has('inferno') && hasStatus(hero, 'fire') ? TECH_EFFECTS.inferno.damageMul : 1;
-    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno;
+    const wet = hero && attack?.wetMul && hasStatus(hero, 'wet') ? attack.wetMul : 1;
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno * wet;
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const share = CONFIG.garrisonDamageShare + (this.techs.has('drilledCrews') ? TECH_EFFECTS.drilledCrews.share : 0);
     const crew = primary ? perSecond * this.towerCooldown(b) * share : 0;
@@ -428,11 +431,12 @@ export class Game {
     return (this.towerAttack(b)?.cooldown ?? 0) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste);
   }
 
-  /** The Shrine's blessing as it stands: a specialisation replaces the stats it names. */
-  shrineAura(b: Pick<Building, 'kind' | 'branch'>): Shrine | null {
+  /** The Shrine's blessing as it stands: a specialisation, then its mastery, replace the stats they name. */
+  shrineAura(b: Pick<Building, 'kind' | 'branch' | 'level'>): Shrine | null {
     const def = BUILDINGS[b.kind];
     if (!def.shrine) return null;
-    const aura = b.branch >= 0 && def.branches ? { ...def.shrine, ...def.branches[b.branch].shrine } : def.shrine;
+    const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
+    const aura = branch ? { ...def.shrine, ...branch.shrine, ...(b.level >= 4 ? branch.mastery?.shrine : undefined) } : def.shrine;
     return this.techs.has('resonance') ? { ...aura, range: aura.range + TECH_EFFECTS.resonance.range } : aura;
   }
 
@@ -546,6 +550,18 @@ export class Game {
   canBranch(b: Building, branch: number): boolean {
     const choice = BUILDINGS[b.kind].branches?.[branch];
     return !!choice && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && b.level === 2 && !b.levelUp && this.era() >= choice.era;
+  }
+
+  /** The mastery a specialised tower can take next, if its kind has one and it has not taken it yet. */
+  nextMastery(b: Building): Mastery | undefined {
+    return b.level === 3 && b.branch >= 0 ? BUILDINGS[b.kind].branches?.[b.branch].mastery : undefined;
+  }
+
+  /** Mastering needs the tree's Mastery research on top of the mastery's era. */
+  canMaster(b: Building): boolean {
+    const mastery = this.nextMastery(b);
+    const tech = BUILDINGS[b.kind].masteredBy;
+    return !!mastery && !!tech && this.techs.has(tech) && b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && !b.levelUp && this.era() >= mastery.era;
   }
 
   popCap(): number {
@@ -894,7 +910,8 @@ export class Game {
   /** What rebuilding the ruined tower costs: a share of the basic resources invested in it, upgrades and specialisation included. */
   rebuildCost(b: Building): Cost {
     const def = BUILDINGS[b.kind];
-    const branch = b.branch >= 0 ? [def.branches![b.branch].cost] : [];
+    const choice = b.branch >= 0 ? def.branches![b.branch] : undefined;
+    const branch = choice ? [choice.cost, ...(b.level >= 4 && choice.mastery ? [choice.mastery.cost] : [])] : [];
     return basicShare([def.cost, ...this.reachedUpgrades(b).map((u) => u.cost), ...branch], CONFIG.rebuildCostShare);
   }
 
@@ -1097,6 +1114,15 @@ export class Game {
     return (BUILDINGS[b.kind].garrison ?? 0) - b.garrison.length - coming;
   }
 
+  queueMastery(buildingId: number): boolean {
+    const b = this.building(buildingId);
+    if (!b || !this.canMaster(b)) return false;
+    const mastery = this.nextMastery(b)!;
+    if (!this.pay(mastery.cost)) return false;
+    b.levelUp = { type: 'mastery', remaining: mastery.time };
+    return true;
+  }
+
   /** Towers with free crew slots, nearest to the given one first (itself included). */
   openTowersNear(b: Building): Building[] {
     const c = this.center(b);
@@ -1187,6 +1213,7 @@ export class Game {
     if (q.type === 'unit') return q.paid;
     if (q.type === 'tech') return TECHS[q.tech].cost;
     if (q.type === 'branch') return BUILDINGS[b.kind].branches![q.branch].cost;
+    if (q.type === 'mastery') return this.nextMastery(b)?.cost ?? {};
     return this.nextUpgrade(b)?.cost ?? {};
   }
 
@@ -1836,6 +1863,7 @@ export class Game {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
+    if (!isBuilding(target) && target.faction === 'hero') amount *= 1 + this.exposure(target);
     if (!isBuilding(target) && element) amount *= weakness(target, element);
     if (!isBuilding(target) && target.barrier) {
       const soaked = Math.min(target.barrier, amount);
@@ -1891,6 +1919,21 @@ export class Game {
     if (!this.grid.isWalkable(this.tileOf(s))) this.evict(s);
     s.hp = s.maxHp = hero.maxHp * CONFIG.raiseDeadShare;
     s.raised = { damage: this.damageOf(hero) * CONFIG.raiseDeadShare, time: this.techs.has('graveCall') ? TECH_EFFECTS.graveCall.raiseDeadTime : CONFIG.raiseDeadTime };
+  }
+
+  /** Extra share of damage the hero takes from everything: feared under a mastered Dread Totem, silenced by a mastered Hush Totem. */
+  private exposure(u: Unit): number {
+    const feared = hasStatus(u, 'fear');
+    let fear = 0;
+    let silence = 0;
+    for (const b of this.buildings) {
+      if (b.level < 4 || b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b)) continue;
+      const a = this.towerAttack(b);
+      if (!a) continue;
+      if (feared && a.fearedDamage) fear = Math.max(fear, a.fearedDamage);
+      if (a.silence && a.silencedDamage && this.distanceTo(u, b) <= this.towerRange(b)) silence = Math.max(silence, a.silencedDamage);
+    }
+    return fear + silence;
   }
 
   /** Contagion: the slain hero's poison stacks pass to the nearest living hero. */
@@ -2123,6 +2166,10 @@ export class Game {
       b.branch = item.branch;
       this.effect({ type: 'upgraded', building: b.id, ...this.center(b) });
       this.log(t().log.specialised(t().buildings[b.kind].name, t().buildings[b.kind].branches![item.branch].name));
+    } else if (item.type === 'mastery') {
+      b.level = 4;
+      this.effect({ type: 'upgraded', building: b.id, ...this.center(b) });
+      this.log(t().log.mastered(t().buildings[b.kind].name, t().masteryName(t().buildings[b.kind].branches![b.branch].name)));
     } else {
       this.techs.add(item.tech);
       this.log(item.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[item.tech].name));
