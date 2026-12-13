@@ -1,4 +1,5 @@
 import type { Game } from './sim/game';
+import type { Difficulty } from './sim/types';
 import { restoreGame, serializeGame, type SaveData } from './sim/save';
 
 export const SAVE_KEY = 'burrowlord.save';
@@ -12,12 +13,14 @@ interface Stored {
   build: string;
   seed: number;
   wave: number;
+  /** Missing from saves made before there were difficulties, which were all medium. */
+  difficulty?: Difficulty;
   data: SaveData;
 }
 
 /** Overwrites the one save slot; false if the browser refused to store it, so the game just carries on unsaved. */
 export function writeSave(storage: SaveStorage, game: Game, build: string): boolean {
-  const stored: Stored = { version: SAVE_VERSION, build, seed: game.seed, wave: game.waves?.sent ?? 0, data: serializeGame(game) };
+  const stored: Stored = { version: SAVE_VERSION, build, seed: game.seed, wave: game.waves?.sent ?? 0, difficulty: game.level(), data: serializeGame(game) };
   try {
     storage.setItem(SAVE_KEY, JSON.stringify(stored));
     return true;
@@ -27,10 +30,10 @@ export function writeSave(storage: SaveStorage, game: Game, build: string): bool
   }
 }
 
-/** The saved run's map and wave, without restoring it; null if there is none this build can load. */
-export function peekSave(storage: SaveStorage, build: string): { seed: number; wave: number } | null {
+/** The saved run's map, wave and difficulty, without restoring it; null if there is none this build can load. */
+export function peekSave(storage: SaveStorage, build: string): { seed: number; wave: number; difficulty: Difficulty } | null {
   const stored = read(storage, build);
-  return stored && { seed: stored.seed, wave: stored.wave };
+  return stored && { seed: stored.seed, wave: stored.wave, difficulty: stored.difficulty ?? 'medium' };
 }
 
 /** The saved game, or null; a save that cannot be restored is thrown away. */

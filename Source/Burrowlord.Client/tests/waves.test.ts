@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '../src/i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, DIFFICULTY, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
 import { restoreGame, serializeGame } from '../src/sim/save';
 import { hasStatus, statusStrength } from '../src/sim/status';
-import type { UnitKind } from '../src/sim/types';
+import { DIFFICULTIES, type Difficulty, type UnitKind } from '../src/sim/types';
 import { heroesSent, ROSTER, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
@@ -24,8 +24,8 @@ const WORLD = [
 const world = () => new Game(upscale(parseAscii(WORLD), 2), { diglings: 0 });
 
 /** A wave's total HP, champions included, each hero's weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs. */
-function effectiveHp(n: number): number {
-  const wave = waveFor(n);
+function effectiveHp(n: number, difficulty: Difficulty = 'medium'): number {
+  const wave = waveFor(n, difficulty);
   const armor = (wave.modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + (wave.champions.includes('aldric') ? CHAMPIONS.aldric.buff.strength : 0);
   const one = (kind: UnitKind, hpMul: number) =>
     (Math.round(UNIT_STATS[kind].hp * hpMul) * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + (wave.modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0);
@@ -82,6 +82,66 @@ describe('wave plan', () => {
   it('keeps climbing faster in the long run, so any defence is overrun in the end', () => {
     expect(effectiveHp(60) - effectiveHp(50)).toBeGreaterThan(effectiveHp(50) - effectiveHp(40));
     expect(effectiveHp(100) / effectiveHp(90)).toBeGreaterThan(1.5);
+  });
+});
+
+describe('difficulty', () => {
+  it('keeps the curve smooth and every wave harder than the last on every level', () => {
+    for (const d of DIFFICULTIES)
+      for (let n = 2; n <= 80; n++) {
+        expect(effectiveHp(n, d), `${d}, wave ${n}`).toBeGreaterThan(effectiveHp(n - 1, d));
+        expect(effectiveHp(n, d) / effectiveHp(n - 1, d), `${d}, wave ${n}`).toBeLessThanOrEqual(1.4);
+      }
+  });
+
+  it('brings the same heroes on every level, only with less or more HP', () => {
+    for (let n = 1; n <= 80; n++) {
+      const medium = waveFor(n);
+      for (const d of DIFFICULTIES) {
+        const wave = waveFor(n, d);
+        expect({ ...wave, hpMul: 0 }, `${d}, wave ${n}`).toEqual({ ...medium, hpMul: 0 });
+        expect(wave.hpMul).toBeCloseTo(medium.hpMul * DIFFICULTY[d].heroHp);
+      }
+    }
+  });
+
+  it('makes every wave weaker on Easy and stronger on Hard than on Medium', () => {
+    for (let n = 1; n <= 80; n++) {
+      expect(effectiveHp(n, 'easy'), `wave ${n}`).toBeLessThan(effectiveHp(n, 'medium'));
+      expect(effectiveHp(n, 'hard'), `wave ${n}`).toBeGreaterThan(effectiveHp(n, 'medium'));
+    }
+  });
+
+  it('scales the resources a run starts with, unless they are given', () => {
+    for (const d of DIFFICULTIES) {
+      const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: d });
+      expect(g.resources.gold, d).toBe(Math.round(CONFIG.startResources.gold * DIFFICULTY[d].resources));
+    }
+    expect(DIFFICULTY.easy.resources).toBeGreaterThan(1);
+    expect(DIFFICULTY.hard.resources).toBeLessThan(1);
+    expect(new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: 'hard', resources: { gold: 999 } }).resources.gold).toBe(999);
+  });
+
+  it('lets heroes come to hit harder more slowly on Easy and sooner on Hard', () => {
+    const hit = (d: Difficulty) => {
+      const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: d });
+      g.time = 1200;
+      return g.damageOf(g.spawnUnit('squire', g.grid.idx(40, 12)));
+    };
+    expect(hit('easy')).toBeLessThan(hit('medium'));
+    expect(hit('hard')).toBeGreaterThan(hit('medium'));
+    expect(hit('medium')).toBe(UNIT_STATS.squire.damage + Math.floor(1200 * CONFIG.heroDamageGrowth));
+  });
+
+  it('sends exactly the previewed wave of its own level', () => {
+    const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: 'hard' });
+    const w = g.waves!;
+    expect(w.next).toEqual(waveFor(1, 'hard'));
+    w.nextAt = 0;
+    run(g, CONFIG.waveSpawnInterval * 20);
+    const raiders = g.heroes().filter((h) => h.stance === 'aggressive');
+    for (const group of waveFor(1, 'hard').groups) expect(raiders.filter((h) => h.kind === group.kind).length).toBe(group.count);
+    expect(raiders.every((h) => h.maxHp === Math.round(UNIT_STATS[h.kind].hp * waveFor(1, 'hard').hpMul))).toBe(true);
   });
 });
 

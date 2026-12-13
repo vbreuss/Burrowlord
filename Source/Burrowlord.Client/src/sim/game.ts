@@ -1,6 +1,6 @@
 import { raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -10,6 +10,7 @@ import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
 import { accepts, applyStatus, clearStatus, hasStatus, ignite, misses, statusStrength, tickStatuses, weakness, withStatusViews } from './status';
 import {
+  type Difficulty,
   isBuilding,
   RELIC_KINDS,
   RESOURCES,
@@ -59,6 +60,7 @@ export interface GameOptions {
   heroAI?: boolean;
   /** Teaches the first-session goals; off by default so tests and replays stay free of rewards. */
   objectives?: boolean;
+  difficulty?: Difficulty;
 }
 
 /** `units` split by side, and the units that carry an aura, in `units` order; rebuilt whenever `units` changes. */
@@ -180,6 +182,8 @@ export class Game {
   /** The latest action refused for lack of resources, so the resource bar can flash what was missing. */
   shortage: { time: number; cost: Cost } | null = null;
   status: Status = 'playing';
+  /** Missing from saves made before there were difficulties, which were all played as medium: read it through `level()`. */
+  difficulty: Difficulty = 'medium';
   /** Set when the player quits: the run ends with the score reached so far. */
   abandoned = false;
   private nextId = 1;
@@ -207,18 +211,25 @@ export class Game {
     this.grid = map.grid;
     this.seed = options.seed ?? 1;
     this.rng = createRng(this.seed);
-    this.resources = { ...CONFIG.startResources, ...options.resources };
+    this.difficulty = options.difficulty ?? 'medium';
+    const scale = DIFFICULTY[this.difficulty].resources;
+    const start = Object.fromEntries(Object.entries(CONFIG.startResources).map(([r, n]) => [r, Math.round(n * scale)])) as Record<Resource, number>;
+    this.resources = { ...start, ...options.resources };
     for (const p of map.buildings) this.addBuilding(p.kind, p.x, p.y, true);
     const heart = this.buildings.find((b) => b.kind === 'heart');
     if (!heart) throw new Error('Map has no Ember Core');
     this.heart = heart;
     this.portal = this.buildings.find((b) => b.kind === 'portal') ?? null;
-    this.waves = this.portal && options.heroAI !== false ? new WaveDirector() : null;
+    this.waves = this.portal && options.heroAI !== false ? new WaveDirector(this.difficulty) : null;
     this.refreshPower();
     const spots = this.tilesAround(heart);
     this.objective = options.objectives ? 0 : -1;
     this.diglingFloor = options.diglings ?? CONFIG.startDiglings;
     for (let k = 0; k < this.diglingFloor && spots.length > 0; k++) this.spawnUnit('digling', spots[k % spots.length]);
+  }
+
+  level(): Difficulty {
+    return this.difficulty ?? 'medium';
   }
 
   static create(seed: number, options: GameOptions = {}): Game {
@@ -994,7 +1005,7 @@ export class Game {
     if (u.raised) return u.raised.damage;
     const base = UNIT_STATS[u.kind].damage;
     if (base <= 0) return 0;
-    if (u.faction === 'hero') return base + Math.floor(this.time * CONFIG.heroDamageGrowth);
+    if (u.faction === 'hero') return base + Math.floor(this.time * CONFIG.heroDamageGrowth * DIFFICULTY[this.level()].heroDamage);
     const fed = this.hungry && u.kind !== 'digling' ? CONFIG.hungryDamageMul : 1;
     return (base + (this.techs.has('claws1') ? 3 : 0) + (this.techs.has('claws2') ? 3 : 0)) * fed;
   }

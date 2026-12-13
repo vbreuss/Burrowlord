@@ -1,8 +1,8 @@
 import { t } from '../i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG, UNIT_STATS, WAVE_MODIFIERS } from './config';
+import { CHAMPION_ORDER, CHAMPIONS, CONFIG, DIFFICULTY, UNIT_STATS, WAVE_MODIFIERS } from './config';
 import { warningText, waveWarnings } from './counters';
 import type { Game } from './game';
-import type { ChampionId, UnitKind, WaveModifier } from './types';
+import type { ChampionId, Difficulty, UnitKind, WaveModifier } from './types';
 
 export interface WaveGroup {
   kind: UnitKind;
@@ -76,7 +76,7 @@ export function waveTarget(n: number): number {
  * afterwards a rotation through everything unlocked but the Squire) takes half the budget, archers a third of what is left of it, though neither more than
  * that share of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its theme, champions or modifiers.
  */
-export function waveFor(n: number): Wave {
+export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const hpMul = hpMulFor(n);
   const champions = championsFor(n);
   const modifiers = waveModifiers(n);
@@ -100,7 +100,7 @@ export function waveFor(n: number): Wave {
   if (n >= 2) add('archer', Math.min(Math.floor((waveBudget(n) - themed * theme.cost) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
   add('squire', Math.floor(rest / strength('squire')));
   add('thief', thieves);
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul, champions, modifiers };
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMul * DIFFICULTY[difficulty].heroHp, champions, modifiers };
 }
 
 /** How many champions of `CHAMPION_ORDER` wave `n` brings. */
@@ -147,8 +147,11 @@ export class WaveDirector {
   /** How many cleared waves have been announced as effects. */
   private reported = 0;
 
+  /** Missing from saves made before there were difficulties; `waveFor` then plays medium. */
+  constructor(readonly difficulty: Difficulty = 'medium') {}
+
   get next(): Wave {
-    return waveFor(this.sent + 1);
+    return waveFor(this.sent + 1, this.difficulty);
   }
 
   /** Waves sent none of whose heroes are still alive, swallowed ones included, or waiting to come through the portal. */

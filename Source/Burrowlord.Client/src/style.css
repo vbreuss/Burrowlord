@@ -2038,7 +2038,7 @@ button {
 #tray::before,
 #side::before,
 #menu::before,
-#intro .card::before,
+#intro .how::before,
 #overlay .card::before {
   content: '';
   position: absolute;
@@ -2341,7 +2341,6 @@ button {
   margin-top: 4px;
 }
 
-#intro,
 #overlay {
   position: absolute;
   inset: 0;
@@ -2351,24 +2350,20 @@ button {
   background: radial-gradient(#0004, #000a);
 }
 
-#intro .card,
-#overlay .card {
+#overlay .card,
+#intro .how {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
-  width: 380px;
+  width: 440px;
   padding: 22px 26px;
   text-align: center;
 }
 
-#overlay .card {
-  width: 440px;
-}
-
-#intro h2,
-#overlay h2 {
+#overlay h2,
+#intro .how h2 {
   margin: 0;
   font-size: 26px;
   font-weight: normal;
@@ -2378,29 +2373,226 @@ button {
   text-shadow: 0 0 18px var(--soul-halo);
 }
 
-#intro p {
-  margin: 0;
+#overlay .btn.primary {
+  padding: 8px 28px;
   font-size: 15px;
+}
+
+/* ---- start screen: the map stays in view, the Core lit to the right of a left-aligned column ---- */
+
+#hud.starting > :not(#intro) {
+  visibility: hidden;
+}
+
+#intro {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  background: linear-gradient(90deg, #050308f2 0, #050308d9 36%, #05030800 64%);
+}
+
+#intro.how-open {
+  background: radial-gradient(#0006, #000c);
+}
+
+#intro .start {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 110px;
+  width: 560px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 22px;
+}
+
+#intro h1 {
+  margin: 0;
+  font-size: 84px;
+  font-weight: normal;
+  font-variant: small-caps;
+  letter-spacing: 3px;
+  line-height: 0.9;
+  color: var(--bone-rim-hi);
+  text-shadow: 0 0 40px #ff3a2a33;
+}
+
+#intro .lead {
+  margin: 0;
+  font-size: 26px;
   color: #ffe0b8;
 }
 
-#intro .keys {
-  font-size: 13px;
+#intro .saved {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  margin-top: 6px;
 }
 
-#intro .keys > b {
-  max-width: none;
+#intro .meta,
+#intro .or {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-dim);
 }
 
-#intro .part {
-  display: contents;
+#intro .or {
+  font-style: italic;
+}
+
+#intro .gates {
+  display: flex;
+  align-items: flex-end;
+  gap: 30px;
+  margin-top: 6px;
+}
+
+#intro .gate {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 116px;
+  padding: 0 0 14px;
+  border: 2px solid var(--bone-rim);
+  border-bottom: none;
+  border-radius: 58px 58px 0 0;
+  background: linear-gradient(#1a1214, #0c0709);
+  box-shadow: inset 0 -24px 34px #000a;
+  font-size: 19px;
+  font-family: inherit;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+#intro .gate::after {
+  content: '';
+  position: absolute;
+  right: -10px;
+  bottom: -2px;
+  left: -10px;
+  height: 2px;
+  background: var(--bone-rim);
+}
+
+#intro .gate.easy {
+  height: 128px;
+}
+
+#intro .gate.medium {
+  height: 162px;
+}
+
+#intro .gate.hard {
+  height: 196px;
+  border-color: #8a5a4a;
+}
+
+#intro .start.has-saved .gate {
+  width: 96px;
+  padding-bottom: 11px;
+  font-size: 17px;
+}
+
+#intro .start.has-saved .gate.easy {
+  height: 100px;
+}
+
+#intro .start.has-saved .gate.medium {
+  height: 126px;
+}
+
+#intro .start.has-saved .gate.hard {
+  height: 152px;
+}
+
+#intro .gate:hover {
+  color: var(--text);
+  border-color: var(--bone-rim-hi);
+}
+
+#intro .gate.on {
+  border-color: var(--soul);
+  color: #eafff6;
+  background: radial-gradient(ellipse at 50% 85%, #7af0c055, #10221c 60%, #0c0709);
+  box-shadow: 0 0 26px var(--soul-halo), inset 0 -20px 36px #7af0c033;
+}
+
+#intro .gate:focus-visible,
+#intro .start-foot button:focus-visible {
+  outline: 1px solid var(--soul);
+  outline-offset: 4px;
+}
+
+#intro .level-text {
+  max-width: 30em;
+  margin: -4px 0 2px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+}
+
+#intro .btn {
+  padding: 9px 24px;
+  font-size: 16px;
+}
+
+#intro .btn.primary {
+  padding: 11px 30px;
+  font-size: 19px;
+}
+
+#intro .btn.primary.big {
+  padding: 14px 38px;
+  font-size: 22px;
+}
+
+#intro .start-foot {
+  position: absolute;
+  bottom: 44px;
+  left: 110px;
+  display: flex;
+  align-items: center;
+  gap: 30px;
+  font-size: 14px;
+}
+
+#intro .start-foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font: inherit;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+#intro .start-foot button:hover,
+#intro .start-foot button.on {
+  color: var(--soul);
+}
+
+#intro .langs {
+  display: flex;
+  gap: 12px;
 }
 
 #intro .how {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+
+#intro .how p {
+  margin: 0;
+  font-size: 15px;
+  color: #ffe0b8;
 }
 
 #intro .how small {
@@ -2436,7 +2628,7 @@ button {
   gap: 8px;
 }
 
-#intro .btn.link {
+#intro .how .btn.link {
   border: none;
   background: none;
   box-shadow: none;
@@ -2445,15 +2637,21 @@ button {
   text-decoration: underline;
 }
 
-#intro .langs {
-  display: flex;
-  gap: 6px;
-}
+@media (max-width: 760px) {
+  #intro .start,
+  #intro .start-foot {
+    right: 24px;
+    left: 24px;
+    width: auto;
+  }
 
-#intro .btn.primary,
-#overlay .btn.primary {
-  padding: 8px 28px;
-  font-size: 15px;
+  #intro h1 {
+    font-size: 56px;
+  }
+
+  #intro .gates {
+    gap: 16px;
+  }
 }
 
 @media (min-height: 1000px) {
