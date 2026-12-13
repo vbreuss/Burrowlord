@@ -521,8 +521,9 @@ export class Hud {
       if (def.heals && b.kind !== 'heart') bits.push(chip('heals', `${icon('heal')} ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
       if (b.kind === 'heart' || def.relay) {
         const cut = game.links.filter((l) => (l.a === b.id || l.b === b.id) && l.hp <= 0).length;
-        bits.push(chip('power', `${icon('power')} ${game.supplyRadius(b)}`));
-        if (cut) bits.push(`<span class="chip warn" data-tip="c:power">${tx.linesCut(cut)}</span>`);
+        const tip = b.kind === 'heart' ? 'domain' : 'power';
+        bits.push(chip(tip, `${icon(b.kind === 'heart' ? 'core' : 'power')} ${game.supplyRadius(b)}`));
+        if (cut) bits.push(`<span class="chip warn" data-tip="c:${tip}">${tx.linesCut(cut)}</span>`);
       }
       if (b.kind !== 'heart' && !game.isPowered(b)) bits.push(`<span class="chip warn" data-tip="c:unpowered">${icon('power')} ${tx.noPower}${b.built ? tx.crumbling : ''}</span>`);
       setHtml(powerLine, bits.join(''));
@@ -709,7 +710,8 @@ export class Hud {
         links: `<b>${ch.linksTitle(names.name)}</b><br>${ch.linksText(names.name, Math.round(CONFIG.towerLinkBonus * 100))}`,
         houses: `<b>${ch.housingTitle}</b><br>${ch.housingText}`,
         heals: `<b>${ch.healingTitle}</b><br>${ch.healingText(game.healRadius(b))}`,
-        power: `<b>${ch.powerTitle}</b><br>${ch.powerText(game.supplyRadius(b), def.relay?.link, lines.length, cut)}${def.heals ? ` ${ch.healingText(game.healRadius(b))}` : ''}`,
+        power: `<b>${ch.powerTitle}</b><br>${ch.powerText(game.supplyRadius(b), def.relay?.link, lines.length, cut)}`,
+        domain: `<b>${ch.domainTitle}</b><br>${ch.domainText(game.supplyRadius(b), lines.length, cut)}`,
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
       };
