@@ -366,7 +366,7 @@ export const CONFIG = {
   queueLimit: 5,
 
   digWork: { rock: 0.75, gold: 1, iron: 1.25, fortified: 3, granite: 3.75, crystal: 1.5 },
-  digYield: { rock: 1.25, gold: 15, iron: 22.5, crystal: 10 },
+  digYield: { rock: 1, gold: 15, iron: 20, crystal: 10 },
   carry: { gold: 60, stone: 15, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
   /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
   fighterUpkeep: 0.4,
