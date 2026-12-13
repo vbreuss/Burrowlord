@@ -51,8 +51,10 @@ export function workProgress(game: Game, u: Unit): number | null {
       return done(CONFIG.fillWork);
     case 'fortify':
       return done(CONFIG.fortifyWork);
-    case 'farm':
-      return done(CONFIG.farmWork);
+    case 'farm': {
+      const b = game.building(u.target);
+      return b ? done(game.farmWork(b)) : null;
+    }
     case 'build': {
       const b = game.building(u.target);
       return b ? Math.min(1, b.progress / BUILDINGS[b.kind].buildTime) : null;

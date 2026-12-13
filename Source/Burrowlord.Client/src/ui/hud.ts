@@ -943,6 +943,7 @@ export class Hud {
       ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
+      ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
       ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
       ${units.length ? `${label(tx.train, `<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
       ${techs.length ? `${label(tx.research, units.length ? '' : `<span data-c="queueCount"></span>`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
@@ -989,6 +990,8 @@ export class Hud {
     if (counters) setHtml(counters, counterParts(game.towerAttack(b)!).map((c) => `<span class="chip tag">${c}</span>`).join(''));
     const target = part('target');
     if (target) setHtml(target, `${tx.targetModes[b.target].name} <kbd>B</kbd>`);
+    const priority = part('priority');
+    if (priority) setHtml(priority, tx.priority(!!b.priority));
     const ruinLine = part('ruin');
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
@@ -1139,9 +1142,10 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close, target, socket } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
     else if (target) this.game.cycleTargetMode(b.id);
+    else if (priority) this.game.togglePriority(b.id);
     else if (socket) this.game.socketRelic(b.id, socket as RelicKind);
     else if (slot) runAction(this.game, b, buildingActions(b)[Number(slot)]);
     else if (move) this.input.startMoving(b);
@@ -1271,6 +1275,7 @@ export class Hud {
         domain: `<b>${ch.domainTitle}</b><br>${ch.domainText(game.supplyRadius(b), lines.length, cut)}`,
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
+        priority: `<b>${ch.priorityTitle}</b><br>${ch.priorityText}`,
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
@@ -1345,6 +1350,7 @@ export class Hud {
         ...(up.pop ? [tx.gains.housing(up.pop)] : []),
         ...(up.healRadius ? [tx.gains.healReach(up.healRadius)] : []),
         ...(up.healMul ? [tx.gains.healing(Math.round((up.healMul - 1) * 100))] : []),
+        ...(up.harvestMul ? [tx.gains.harvest(Math.round((up.harvestMul - 1) * 100))] : []),
         tx.gains.hp(Math.round((CONFIG.upgradeHpMul - 1) * 100)),
       ];
       return `<b>${tx.upgradeTo(upgradeName(b.kind, up))}</b><br>${gains.join(', ')}. ${tx.keepsWorking}<div class="cost">${formatCost(up.cost, have)} · ${icon('time')} ${up.time}s</div>${lock}`;

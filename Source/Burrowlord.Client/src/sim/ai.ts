@@ -706,6 +706,12 @@ function cargoFull(g: Game, u: Unit): boolean {
   return RESOURCES.some((r) => g.carryCap(r) > 0 && u.cargo[r] >= g.carryCap(r));
 }
 
+/** A harvest that would overfill the pack is cut short and takes only the share of the time it brings in. */
+function harvestTime(g: Game, u: Unit, b: Building): number {
+  const r = BUILDINGS[b.kind].farm!;
+  return g.farmWork(b) * Math.min(1, (g.carryCap(r) - u.cargo[r]) / g.farmYield(r));
+}
+
 function hasCargo(u: Unit): boolean {
   return RESOURCES.some((r) => u.cargo[r] > 0);
 }
@@ -782,9 +788,10 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       u.timer -= work;
       if (u.timer <= 0) {
         const r = BUILDINGS[b.kind].farm!;
-        u.cargo[r] += g.farmYield(r);
+        u.cargo[r] += Math.min(g.farmYield(r), g.carryCap(r) - u.cargo[r]);
         g.effect({ type: 'harvest', x: u.x, y: u.y });
-        setIdle(u);
+        if (cargoFull(g, u)) return setIdle(u);
+        u.timer = harvestTime(g, u, b);
       }
       return;
     }
@@ -849,7 +856,7 @@ function nearRelic(g: Game, i: number, drop: RelicDrop): boolean {
 }
 
 /**
- * Picks the nearest job by priority: construction, then fetching relics no hero is near, then farms (one tender each, at most half the diglings),
+ * Picks the nearest job by priority: farms given priority, then construction, then fetching relics no hero is near, then farms (one tender each, at most half the diglings),
  * then digging and wall work, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
  */
 function findDiglingJob(g: Game, u: Unit): boolean {
@@ -858,16 +865,19 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const cost = walkCost(g);
   const others = g.units.filter((o) => o !== u && !o.dead && o.kind === 'digling');
   const count = (activity: string, target: number) => others.filter((o) => o.activity === activity && o.target === target).length;
-  const tendFarm = (): boolean => {
+  const tendFarm = (priorityOnly = false): boolean => {
     const farmAt = new Map<number, number>();
     for (const b of g.buildings) {
-      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0) continue;
+      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0 || (priorityOnly && !b.priority)) continue;
       for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
     }
     if (farmAt.size === 0) return false;
     const farmPath = findPath(grid, start, (i) => farmAt.has(i), cost);
-    return !!farmPath && assign(u, 'farm', farmAt.get(farmPath[farmPath.length - 1])!, farmPath, CONFIG.farmWork);
+    if (!farmPath) return false;
+    const farm = farmAt.get(farmPath[farmPath.length - 1])!;
+    return assign(u, 'farm', farm, farmPath, harvestTime(g, u, g.building(farm)!));
   };
+  if (tendFarm(true)) return true;
 
   const siteAt = new Map<number, number>();
   for (const b of g.buildings) {

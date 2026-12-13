@@ -114,6 +114,7 @@ export type TechId =
   | 'era4'
   | 'tireless'
   | 'bigPacks'
+  | 'ladenPacks'
   | 'fungalBloom'
   | 'claws1'
   | 'claws2'
@@ -295,6 +296,8 @@ export interface Building {
   revealed?: boolean;
   /** A single-use trap that went off: it stays harmless until a Digling digs it out again. */
   sprung?: boolean;
+  /** A farm or quarry that always keeps a Digling at work, ahead of every other job. */
+  priority?: boolean;
   /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */

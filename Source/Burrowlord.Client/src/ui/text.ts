@@ -107,6 +107,7 @@ export const TECH_ICON: Record<TechId, string> = {
   era4: icon('era4'),
   tireless: icon('tireless'),
   bigPacks: icon('packs'),
+  ladenPacks: icon('packs'),
   fungalBloom: icon('sprout'),
   claws1: icon('claws'),
   claws2: icon('claws2'),

@@ -101,6 +101,39 @@ describe('fungus farms', () => {
     expect(maxFarmers).toBe(1);
   });
 
+  it.each(['farm', 'quarry'] as const)('each upgrade of a %s makes harvesting faster, the last one twice as fast', (kind) => {
+    const harvestTime = (level: number) => {
+      const game = makeGame(BASE.map((row) => row.replace('F', 'c')), { diglings: 1 });
+      game.addBuilding(kind, 16, 4, true).level = level;
+      const u = game.units.find((o) => o.kind === 'digling')!;
+      expect(runUntil(game, () => u.activity === 'farm' && u.path.length === 0, 30)).not.toBeNull();
+      return runUntil(game, () => u.cargo[BUILDINGS[kind].farm!] > 0, 30)!;
+    };
+    const times = [1, 2, 3, 4].map(harvestTime);
+    for (let k = 1; k < times.length; k++) expect(times[k]).toBeLessThan(times[k - 1]);
+    expect(times[3]).toBeCloseTo(times[0] / 2, 0);
+  });
+
+  it('a tender keeps harvesting until its pack is full', () => {
+    const game = makeGame(BASE, { diglings: 1, resources: { fungus: 0 } });
+    game.techs.add('bigPacks');
+    expect(runUntil(game, () => game.resources.fungus > 0, 60)).not.toBeNull();
+    expect(game.resources.fungus).toBe(game.carryCap('fungus'));
+  });
+
+  it('a farm with priority is tended before anything gets built', () => {
+    const tended = (priority: boolean) => {
+      const game = makeGame(BASE, { diglings: 1, resources: RICH });
+      game.buildings.find((b) => b.kind === 'farm')!.priority = priority;
+      game.addBuilding('storage', 14, 10, false);
+      const u = game.units.find((o) => o.kind === 'digling')!;
+      run(game, 2);
+      return u.activity;
+    };
+    expect(tended(false)).toBe('build');
+    expect(tended(true)).toBe('farm');
+  });
+
   it('a farm takes only one worker at a time', () => {
     const game = makeGame(BASE, { diglings: 3 });
     run(game, 15);

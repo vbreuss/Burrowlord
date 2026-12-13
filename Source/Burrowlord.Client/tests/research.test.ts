@@ -71,6 +71,14 @@ describe('upgrade effects', () => {
     expect(game.farmYield('fungus')).toBe(before[1] * 1.5);
   });
 
+  it('laden packs double what diglings carry', () => {
+    const game = makeGame(HOME);
+    const before = game.carryCap('fungus');
+    research(game, 'bigPacks');
+    research(game, 'ladenPacks');
+    expect(game.carryCap('fungus')).toBe(before * 2);
+  });
+
   it('forge upgrades add damage and armor to fighters but not diglings', () => {
     const game = makeGame(HOME);
     const g = game.spawnUnit('gnasher', game.grid.idx(10, 4));

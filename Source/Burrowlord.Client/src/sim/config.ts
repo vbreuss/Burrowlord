@@ -302,6 +302,8 @@ export interface UpgradeDef {
   pop?: number;
   healRadius?: number;
   healMul?: number;
+  /** How many times faster a Digling harvests the farm. */
+  harvestMul?: number;
   /** Creatures the building can train from this step on. */
   trains?: UnitKind[];
 }
@@ -363,11 +365,21 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   burrow: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 60 }, buildTime: 15, era: 1, pop: 5, heals: true,
     upgrades: [{ cost: { stone: 70, gold: 20 }, time: 20, era: 1, pop: 4, healRadius: 2, healMul: 1.25 }] },
   storage: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 50 }, buildTime: 12, era: 1, storage: true },
-  farm: { faction: 'keeper', size: 4, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus' },
-  quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone' },
+  farm: { faction: 'keeper', size: 4, hp: 300, cost: { stone: 40 }, buildTime: 10, era: 1, farm: 'fungus',
+    upgrades: [
+      { cost: { stone: 200, gold: 150 }, time: 30, era: 2, harvestMul: 1.25 },
+      { cost: { stone: 300, gold: 250, souls: 30 }, time: 40, era: 3, harvestMul: 1.5 },
+      { cost: { stone: 400, gold: 400, souls: 60 }, time: 50, era: 4, harvestMul: 2 },
+    ] },
+  quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone',
+    upgrades: [
+      { cost: { gold: 200, fungus: 150 }, time: 30, era: 2, harvestMul: 1.25 },
+      { cost: { gold: 300, fungus: 250, souls: 30 }, time: 40, era: 3, harvestMul: 1.5 },
+      { cost: { gold: 450, fungus: 350, souls: 60 }, time: 50, era: 4, harvestMul: 2 },
+    ] },
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: [
-      'tireless', 'bigPacks', 'fungalBloom', 'sporecraft', 'runecraft',
+      'tireless', 'bigPacks', 'ladenPacks', 'fungalBloom', 'sporecraft', 'runecraft',
       'focus', 'unweaving', 'lingeringHex', 'arcaneMastery',
       'venomBolts', 'virulence', 'contagion', 'pitch', 'wildfire', 'inferno', 'stormRods', 'conductors', 'overcharge', 'corrodedSpikes', 'deepRot', 'soulHarvest', 'graveCall',
       'deeperTar', 'resonance', 'quicksand', 'bedrock', 'earthMastery',
@@ -551,6 +563,7 @@ export const TECHS: Record<TechId, TechDef> = {
   era4: { cost: { gold: 1000, crystal: 120 }, time: 80, era: 3, requires: 'era3' },
   tireless: { cost: { fungus: 150, gold: 100, iron: 30 }, time: 30, era: 2 },
   bigPacks: { cost: { fungus: 100, stone: 100, iron: 20 }, time: 25, era: 2 },
+  ladenPacks: { cost: { fungus: 200, gold: 150, crystal: 40 }, time: 40, era: 3, requires: 'bigPacks' },
   fungalBloom: { cost: { fungus: 150, gold: 50, iron: 20 }, time: 30, era: 2 },
   sporecraft: { cost: { fungus: 200, gold: 100, iron: 30 }, time: 35, era: 2 },
   runecraft: { cost: { crystal: 50, gold: 200 }, time: 45, era: 3 },
