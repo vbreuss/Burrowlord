@@ -38,7 +38,7 @@ describe('languages', () => {
   it('make the game speak German once switched', () => {
     setLanguage('de');
     const game = makeGame(HOME, { resources: RICH });
-    expect(game.placementProblem('archive', 5, 1)).toBe('Erfordert die Ära Gangwerk.');
+    expect(game.placementProblem('archive', 5, 1)).toBe('Erfordert den Flammenkern.');
     game.placeBuilding('burrow', 8, 1);
     expect(game.messages.at(-1)?.text).toBe('Braucht freien, offenen Boden.');
     expect(upgradeName('warpit', BUILDINGS.warpit.upgrades![1])).toBe('Bestienhöhle');

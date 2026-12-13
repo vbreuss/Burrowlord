@@ -149,7 +149,7 @@ describe('War Pit upgrades', () => {
     const finish = (time: number) => run(game, time + 0.5);
     const cap = game.popCap();
     expect(game.queueUnit(pit.id, 'shade'), 'Shades need the Shadow Spire').toBe(false);
-    expect(game.queueUpgrade(pit.id), 'the Spire needs the Warren').toBe(false);
+    expect(game.queueUpgrade(pit.id), 'the Spire needs the Blaze Core').toBe(false);
 
     game.techs.add('era2');
     expect(game.queueUpgrade(pit.id)).toBe(true);
@@ -157,7 +157,7 @@ describe('War Pit upgrades', () => {
     expect(pit.level).toBe(2);
     expect(game.trainable(pit)).toEqual(['gnasher', 'shade', 'warlock']);
     expect(game.popCap()).toBe(cap + spire.pop!);
-    expect(game.queueUpgrade(pit.id), 'the Den needs the Deep Hold').toBe(false);
+    expect(game.queueUpgrade(pit.id), 'the Den needs the Inferno Core').toBe(false);
 
     game.techs.add('era3');
     expect(game.queueUpgrade(pit.id)).toBe(true);

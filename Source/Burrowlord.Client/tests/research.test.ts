@@ -10,13 +10,15 @@ describe('eras', () => {
   it('the heart researches the next era, which unlocks new buildings', () => {
     const game = makeGame(HOME, { resources: RICH });
     expect(game.era()).toBe(1);
+    expect(game.coreName()).toBe('Ember Core');
     expect(game.placementProblem('archive', 5, 1)).not.toBeNull();
     expect(game.queueTech(game.heart.id, 'era2')).toBe(true);
     expect(game.resources.gold).toBe(RICH.gold - TECHS.era2.cost.gold!);
     run(game, TECHS.era2.time + 0.5);
     expect(game.era()).toBe(2);
+    expect(game.coreName(), 'the Core is renamed as it grows').toBe('Blaze Core');
     expect(game.placementProblem('archive', 5, 1)).toBeNull();
-    expect(game.messages.some((m) => m.text.includes('Warren'))).toBe(true);
+    expect(game.messages.some((m) => m.text.includes('Blaze Core'))).toBe(true);
   });
 
   it('eras must be taken in order and only once', () => {
@@ -40,7 +42,7 @@ describe('eras', () => {
     expect(game.queueTech(forge.id, 'claws2')).toBe(true);
   });
 
-  it('the fiend needs the Abyss', () => {
+  it('the fiend needs the Abyssal Core', () => {
     const game = makeGame(HOME, { resources: RICH });
     expect(game.canTrain('fiend')).toBe(false);
     ['era2', 'era3', 'era4'].forEach((t) => research(game, t as TechId));

@@ -8,7 +8,7 @@ const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron
 const retreatStates = { on: 'an', some: 'teils', off: 'aus' };
 
 export const de: Strings = {
-  eras: ['', 'Bau', 'Gangwerk', 'Tiefenfeste', 'Abgrund'],
+  eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
   resources,
   resourceAmount: (amount, r) => `${amount} ${resources[r]}`,
   resourceText: {
@@ -22,7 +22,7 @@ export const de: Strings = {
   buildings: {
     heart: {
       name: 'Glutkern',
-      text: 'Das Herz deines Kerkers. Bildet Gräberlinge aus und bringt dich in die nächste Ära. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
+      text: 'Das Herz deines Kerkers. Bildet Gräberlinge aus und wächst zu einem stärkeren Kern heran. Jeder Held, der ihn erreicht, reißt einen Splitter heraus und rennt zu seinem Portal: Der Kern verliert nur LP, wenn der Splitter durchkommt.',
     },
     burrow: {
       name: 'Bau',
@@ -31,7 +31,7 @@ export const de: Strings = {
     },
     relay: {
       name: 'Glutbecken',
-      text: 'Leitet Kraft vom Glutkern weiter. Versorgt Gebäude in der Nähe und verbindet sich mit jedem Glutbecken und dem Kern in Reichweite; zusätzliche Verbindungen halten das Netz am Leben, wenn Helden eine Leitung kappen.',
+      text: 'Leitet Kraft vom Kern weiter. Versorgt Gebäude in der Nähe und verbindet sich mit jedem Glutbecken und dem Kern in Reichweite; zusätzliche Verbindungen halten das Netz am Leben, wenn Helden eine Leitung kappen.',
     },
     storage: { name: 'Vorratsgrube', text: `Gräberlinge lagern hier ihre Beute ab: Bau sie nahe an deinen Grabungen für kürzere Wege. Fasst ${CONFIG.stonePerPit} Stein mehr.` },
     farm: { name: 'Pilzfarm', text: 'Ein Gräberling pflegt sie und bringt die Pilze nach Hause.' },
@@ -159,9 +159,9 @@ export const de: Strings = {
     kestrel: { name: 'Flinke Kestrel', trait: 'Ihre ganze Welle marschiert 40 % schneller.' },
   },
   techs: {
-    era2: { name: 'Aufstieg zum Gangwerk', text: 'Schaltet das Archiv, die Schmiede und den Ausbau der Kriegsgrube zum Schattenturm frei' },
-    era3: { name: 'Aufstieg zur Tiefenfeste', text: 'Schaltet den Ausbau der Kriegsgrube zur Bestienhöhle und stärkere Turmausbauten frei' },
-    era4: { name: 'Aufstieg zum Abgrund', text: 'Schaltet den Unhold frei' },
+    era2: { name: 'Wachstum zum Flammenkern', text: 'Schaltet das Archiv, die Schmiede und den Ausbau der Kriegsgrube zum Schattenturm frei' },
+    era3: { name: 'Wachstum zum Infernokern', text: 'Schaltet den Ausbau der Kriegsgrube zur Bestienhöhle und stärkere Turmausbauten frei' },
+    era4: { name: 'Wachstum zum Abgrundkern', text: 'Schaltet den Unhold frei' },
     tireless: { name: 'Unermüdliche Gräberlinge', text: 'Gräberlinge arbeiten 25 % schneller' },
     bigPacks: { name: 'Größere Säcke', text: 'Gräberlinge tragen 50 % mehr' },
     fungalBloom: { name: 'Pilzblüte', text: 'Farmen bringen 50 % mehr Pilze' },
@@ -230,7 +230,7 @@ export const de: Strings = {
 
   problems: {
     cannotBuild: 'Das kannst du nicht bauen.',
-    requiresEra: (era) => `Erfordert die Ära ${era}.`,
+    requiresEra: (era) => `Erfordert den ${era}.`,
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}.`,
     needsFloor: 'Braucht freien, offenen Boden.',
     near: {
@@ -238,7 +238,7 @@ export const de: Strings = {
       [Tile.Lava]: 'Muss neben Lava stehen.',
       [Tile.Crystal]: 'Muss neben einer Kristallader stehen.',
     },
-    noPower: 'Braucht Kraft: Baue nahe am Glutkern oder an einem Glutbecken.',
+    noPower: (core) => `Braucht Kraft: Baue nahe am ${core} oder an einem Glutbecken.`,
     noResources: 'Nicht genug Rohstoffe.',
     spellNotReady: (spell, seconds) => `${spell} ist noch nicht bereit (${seconds} s).`,
     noMana: (spell) => `Nicht genug Mana für ${spell}.`,
@@ -251,13 +251,13 @@ export const de: Strings = {
     unpowered: 'Es hat keine Kraft.',
     queueFull: 'Die Warteschlange ist voll.',
     researched: 'Bereits erforscht.',
-    lastEra: 'Du hast die letzte Ära erreicht.',
+    lastEra: 'Dein Kern ist voll ausgewachsen.',
     locked: 'Noch nicht freigeschaltet oder nicht genug Rohstoffe.',
     handFull: 'Deine Hand ist voll. Lass zuerst jemanden fallen.',
     dropFloor: 'Du kannst Einheiten nur auf freiem rotem Boden absetzen.',
     dropFloorHint: 'Du kannst Einheiten nur auf freiem rotem Boden absetzen. Rechtsklicke dort, um sie abzusetzen.',
     rallySpot: 'Sammelpunkte müssen auf offenem Boden oder einem deiner Türme liegen.',
-    coreDemolish: 'Der Glutkern kann nicht abgerissen werden.',
+    coreDemolish: (core) => `Der ${core} kann nicht abgerissen werden.`,
     towerFull: 'Kein Turm in der Nähe hat Platz für sie.',
     cannotGo: 'Deine Kreaturen können dort nicht hin.',
   },
@@ -269,18 +269,18 @@ export const de: Strings = {
     spellMaxed: (spell) => `${spell} ist bereits voll verstärkt.`,
     empowerCost: (spell, souls) => `${spell} zu verstärken kostet ${souls} Seelen.`,
     empowered: (spell, level) => `${spell} wird stärker (Stufe ${level}).`,
-    coreDestroyed: 'Dein Glutkern wurde zerstört!',
+    coreDestroyed: (core) => `Dein ${core} wurde zerstört!`,
     won: 'Die letzte Welle ist gebrochen. Die Unterwelt gehört dir!',
     abandoned: 'Du hast deinen Kerker den Helden überlassen.',
     endless: 'Das Portal speit weiter Helden aus. Wie lange hältst du durch?',
     completed: (building) => `${building} fertiggestellt.`,
     stoneFull: 'Das Steinlager ist voll: Baue eine Vorratsgrube, um mehr zu fassen.',
-    shardTorn: (hero, amount) => `${hero} hat einen Splitter aus dem Glutkern gerissen! Töte ihn, bevor er entkommt, sonst verliert der Kern ${amount}.`,
+    shardTorn: (hero, amount, core) => `${hero} hat einen Splitter aus dem ${core} gerissen! Töte ihn, bevor er entkommt, sonst verliert der Kern ${amount}.`,
     thiefStole: (loot) => `Ein Dieb hat ${loot.join(' und ')} gestohlen! Fang ihn, bevor er entkommt!`,
     thiefEmpty: 'Ein Dieb fand deine Lager leer und schleicht davon.',
     shardSnatched: (hero) => `${hero} hat den Kernsplitter geschnappt und rennt zum Portal!`,
-    shardHome: 'Ein Splitter ist sicher in deinen Glutkern zurückgekehrt.',
-    shardEscaped: (hero, amount) => `${hero} ist mit einem Splitter deines Glutkerns entkommen! (-${amount})`,
+    shardHome: (core) => `Ein Splitter ist sicher in deinen ${core} zurückgekehrt.`,
+    shardEscaped: (hero, amount, core) => `${hero} ist mit einem Splitter deines ${core}s entkommen! (-${amount})`,
     thiefEscaped: (loot) => `Ein Dieb ist mit ${loot.join(' und ')} entkommen.`,
     shardDropped: (hero) => `${hero} hat den Kernsplitter fallen lassen! Er treibt langsam heim; halte andere Helden von ihm fern.`,
     heroBuildingDestroyed: (building) => `${building} der Helden wurde zerstört!`,
@@ -294,9 +294,9 @@ export const de: Strings = {
     popLimit: 'Bevölkerungsgrenze erreicht. Baue mehr Baue.',
     upgraded: (building, upgrade) => `${building} ausgebaut zu ${upgrade}.`,
     specialised: (building, branch) => `${building} wurde zu ${branch}.`,
-    newEra: (era) => `Du hast die Ära ${era} erreicht!`,
+    newEra: (era) => `Dein Kern ist zum ${era} herangewachsen!`,
     researched: (tech) => `${tech} erforscht.`,
-    diglingGrown: 'Der Glutkern hat einen neuen Gräberling hervorgebracht.',
+    diglingGrown: (core) => `Der ${core} hat einen neuen Gräberling hervorgebracht.`,
     goalReached: (goal, reward) => `Ziel erreicht: ${goal}. +${reward}`,
     goalsDone: 'Dein Kerker steht. Jetzt halte ihn gegen jede Welle!',
     starving: 'Deine Kämpfer hungern! Ohne Pilze schlagen sie nur halb so hart zu.',
@@ -362,7 +362,7 @@ export const de: Strings = {
     defeat: 'Niederlage',
     wonText: (waves) => `Du hast alle ${waves} Wellen überstanden. Weiterspielen für mehr Punkte?`,
     abandonedText: 'Du hast deinen Kerker den Helden überlassen.',
-    lostText: 'Die Helden haben deinen Glutkern zerstört.',
+    lostText: (core) => `Die Helden haben deinen ${core} zerstört.`,
     stats: { score: 'Punkte', waves: 'Wellen', time: 'Zeit', map: 'Karte' },
 
     heroes: 'Helden',
@@ -386,8 +386,8 @@ export const de: Strings = {
     crumbling: ' · zerfällt',
 
     chips: {
-      eraTitle: (level, max, era) => `Ära ${level} von ${max} · ${era}`,
-      eraText: 'Den Glutkern auszubauen bringt dich in die nächste Ära und schaltet neue Gebäude, Türme und Kreaturen frei.',
+      eraTitle: (level, max, era) => `Stufe ${level} von ${max} · ${era}`,
+      eraText: 'Wächst der Kern, schaltet er neue Gebäude, Türme und Kreaturen frei.',
       levelTitle: (level, max) => `Stufe ${level} von ${max}`,
       fullyUpgraded: 'Voll ausgebaut.',
       specialiseToFinish: 'Spezialisiere es zu einer von zwei Arten, um es zu vollenden.',
@@ -406,7 +406,7 @@ export const de: Strings = {
       powerText: (supply, link, lines, cut) =>
         `Versorgt Gebäude im Umkreis von ${supply} Feldern${link ? ` und verbindet sich mit Glutbecken im Umkreis von ${link}` : ''}. ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.`,
       unpoweredTitle: 'Keine Kraft',
-      unpoweredText: (built) => `Außer Reichweite des Glutkerns und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
+      unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
         `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle eine Kriegsgrube und rechtsklicke diesen Turm, um ihre Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
@@ -425,7 +425,7 @@ export const de: Strings = {
       silence: 'verhindert Heilung',
     },
 
-    requiresEra: (era) => `Erfordert die Ära ${era}`,
+    requiresEra: (era) => `Erfordert den ${era}`,
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}`,
     requiresTech: (tech) => `Erfordert ${tech}`,
     requiresUpgrade: (upgrade) => `Erfordert den Ausbau ${upgrade}`,
@@ -435,11 +435,11 @@ export const de: Strings = {
     lastWaveText: 'Es kommen keine Wellen mehr. Besiege die Helden, die noch unterwegs sind, und der Kerker gehört dir.',
     wave: (n) => `Welle ${n}`,
     tougher: (pct) => `Helden haben +${pct} % Gesundheit.`,
-    followArrows: 'Sie folgen den roten Pfeilen zu deinem Glutkern. Klicke, um die Wellendetails ein- oder auszublenden.',
+    followArrows: (core) => `Sie folgen den roten Pfeilen zu deinem ${core}. Klicke, um die Wellendetails ein- oder auszublenden.`,
     callTitle: 'Welle jetzt rufen',
     callText: (gold, max) => `Schicke die nächste Welle sofort los und erhalte ${gold} Gold für jede verbleibende Sekunde des Zeitgebers (bis zu ${max}).`,
     scoreTitle: 'Punkte',
-    scoreText: '100 für jede besiegte Welle, plus was von deinem Glutkern übrig ist. Gleiche Karte, gleiche Wellen: Vergleiche dich mit Freunden.',
+    scoreText: (core) => `100 für jede besiegte Welle, plus was von deinem ${core} übrig ist. Gleiche Karte, gleiche Wellen: Vergleiche dich mit Freunden.`,
     coreText:
       'Jeder Held, der den Kern erreicht, reißt einen Splitter heraus und rennt zurück zu seinem Portal. Kommt er durch, verliert der Kern so viel für immer. Töte ihn, und er lässt den Splitter fallen, der langsam heimtreibt; andere Helden können ihn unterwegs schnappen. Bei null fällt der Kerker.',
     shardsAtLarge: (n, amount) => `${n} ${n > 1 ? 'Splitter sind' : 'Splitter ist'} unterwegs: Der Kern verliert ${amount}, wenn sie das Portal erreichen.`,
@@ -448,14 +448,14 @@ export const de: Strings = {
     popTitle: 'Bevölkerung',
     popText: 'Jede Kreatur braucht Platz. Errichte oder vertiefe Baue, um mehr unterzubringen.',
     powerTitle: 'Kraft',
-    powerText:
-      'Der Glutkern versorgt alles in seiner Nähe mit Kraft; seine Reichweite wächst mit jeder Ära. Glutbecken leiten sie weiter und verbinden sich mit jedem Glutbecken in Reichweite, sodass zusätzliche Verbindungen das Netz schwerer zu kappen machen. Helden hacken auf Kraftleitungen ein; Gräberlinge reparieren sie. Gebäude ohne Kraft arbeiten nicht und zerfallen langsam.',
+    powerText: (core) =>
+      `Der ${core} versorgt alles in seiner Nähe mit Kraft; seine Reichweite wächst mit dem Kern. Glutbecken leiten sie weiter und verbinden sich mit jedem Glutbecken in Reichweite, sodass zusätzliche Verbindungen das Netz schwerer zu kappen machen. Helden hacken auf Kraftleitungen ein; Gräberlinge reparieren sie. Gebäude ohne Kraft arbeiten nicht und zerfallen langsam.`,
     basicResource: 'Grundrohstoff: geht nie aus.',
-    rareResource: (roman, era) => `Seltener Rohstoff: gebraucht ab Ära ${roman} (${era}).`,
+    rareResource: (era) => `Seltener Rohstoff: gebraucht ab dem ${era}.`,
     stoneStored: (stored, cap, perPit) => `Gelagert: <b>${stored} / ${cap}</b>. Jede Vorratsgrube fasst ${perPit} mehr; Stein darüber hinaus geht verloren.`,
     incomeNote: (fungus) => `Zahl nach der Menge: Einkommen pro Minute${fungus ? ', dann was deine Kämpfer pro Minute essen' : ''}.`,
     manaTitle: 'Mana',
-    manaText: (regen) => `Der Glutkern erzeugt ${regen} Mana pro Sekunde, in jeder Ära mehr. Gib es für Zauber aus (Tasten 4, 5, 6).`,
+    manaText: (regen, core) => `Der ${core} erzeugt ${regen} Mana pro Sekunde, mehr, je weiter er wächst. Gib es für Zauber aus (Tasten 4, 5, 6).`,
     fullyEmpowered: 'Voll verstärkt.',
     empower: (level, cost, text) => `Rechtsklick: auf Stufe ${level} verstärken für ${cost}: ${text}`,
     level: (n) => `Stufe ${n}`,
