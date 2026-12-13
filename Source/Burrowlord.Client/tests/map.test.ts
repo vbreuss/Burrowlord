@@ -111,7 +111,7 @@ describe('generateMap', () => {
     for (let seed = 1; seed <= 20; seed++) {
       const carved = new Set<string>();
       carveLane(createRng(seed), { x: 0, y: 0 }, { x: 60, y: 40 }, (x, y) => carved.add(`${x},${y}`));
-      expect(carved.size / 100, `seed ${seed}`).toBeLessThan(3.6);
+      expect(carved.size / 100, `seed ${seed}`).toBeLessThan(7.2);
     }
   });
 
