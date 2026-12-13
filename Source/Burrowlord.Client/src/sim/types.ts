@@ -225,8 +225,8 @@ export type GameEffect =
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
   | { type: 'pickup' | 'drop' | 'breach'; x: number; y: number }
-  /** A unit attacked whatever stands at x/y. */
-  | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number }
+  /** A unit, or a tower of kind `tower`, attacked whatever stands at x/y; `unit` is the attacker's id. */
+  | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number; tower?: BuildingKind }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
   /** An attack landed on the unit or building `target`, for `amount` after armor and ward. */

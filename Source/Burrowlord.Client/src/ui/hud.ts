@@ -1,4 +1,5 @@
 import { language, LANGUAGES, t, unitName, upgradeName, type Language } from '../i18n';
+import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
@@ -121,7 +122,13 @@ export class Hud {
     private readonly input: Input,
     private readonly renderer: GameRenderer,
     getGame: () => Game,
-    private readonly actions: { newGame: (seed?: number) => void; toggleMusic: () => void; setLanguage: (lang: Language) => void },
+    private readonly actions: {
+      newGame: (seed?: number) => void;
+      toggleMusic: () => void;
+      toggleSfx: () => void;
+      setVolume: (bus: 'music' | 'sfx', volume: number) => void;
+      setLanguage: (lang: Language) => void;
+    },
   ) {
     const root = this.root;
     const tx = t().hud;
@@ -174,7 +181,7 @@ export class Hud {
         </div>
       </div>
       <div id="overlay" data-el="overlay"><div class="panel leather" data-el="overlayPanel"><h1 data-el="overlayTitle"></h1><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.retry}</button><button class="btn" data-el="newMap">${tx.newMap}</button></div></div></div>
-      <div id="menu" data-el="menu"><div class="panel leather"><button class="close" data-el="menuClose" title="${tx.resume}">×</button><h2>${tx.paused}</h2><button class="btn primary" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTitle} <kbd>H</kbd></button><button class="btn" data-el="menuMusic"></button><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger" data-el="quit">${tx.quit}</button></div></div>
+      <div id="menu" data-el="menu"><div class="panel leather"><button class="close" data-el="menuClose" title="${tx.resume}">×</button><h2>${tx.paused}</h2><button class="btn primary" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTitle} <kbd>H</kbd></button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger" data-el="quit">${tx.quit}</button></div></div>
       <div id="paused" class="leather" data-el="paused">${tx.pausedBanner}<small>${tx.spaceToResume}</small></div>`,
     );
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
@@ -227,6 +234,9 @@ export class Hud {
     this.el.resume.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuClose.addEventListener('click', () => (this.input.menuOpen = false));
     this.el.menuMusic.addEventListener('click', () => this.actions.toggleMusic());
+    this.el.menuSfx.addEventListener('click', () => this.actions.toggleSfx());
+    this.el.musicVolume.addEventListener('input', () => this.actions.setVolume('music', Number((this.el.musicVolume as HTMLInputElement).value) / 100));
+    this.el.sfxVolume.addEventListener('input', () => this.actions.setVolume('sfx', Number((this.el.sfxVolume as HTMLInputElement).value) / 100));
     this.el.menuLanguage.addEventListener('click', () => {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
@@ -312,7 +322,7 @@ export class Hud {
     banner.classList.add('show');
   }
 
-  update(game: Game, paused: boolean, musicOn: boolean): void {
+  update(game: Game, paused: boolean, audio: AudioSettings): void {
     if (this.game !== game) {
       this.cardFor = -1;
       this.goalsKey = '';
@@ -384,7 +394,13 @@ export class Hud {
       b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || game.spellCooldown[kind] > 0);
     }
     this.el.tray.querySelectorAll<HTMLElement>('.tsec').forEach((sec) => (sec.style.display = Number(sec.dataset.section) === this.input.tray ? '' : 'none'));
-    this.el.menuMusic.innerHTML = `${tx.music(musicOn)} <kbd>M</kbd>`;
+    setHtml(this.el.menuMusic, `${tx.music(!audio.musicMuted)} <kbd>M</kbd>`);
+    setHtml(this.el.menuSfx, `${tx.sounds(!audio.sfxMuted)} <kbd>⇧M</kbd>`);
+    for (const bus of ['music', 'sfx'] as const) {
+      const slider = this.el[`${bus}Volume`] as HTMLInputElement;
+      const value = String(Math.round(audio[bus] * 100));
+      if (slider.value !== value) slider.value = value;
+    }
     this.el.help.style.display = this.input.helpOpen ? 'block' : 'none';
 
     this.el.tray.style.display = this.input.trayOpen ? 'flex' : 'none';

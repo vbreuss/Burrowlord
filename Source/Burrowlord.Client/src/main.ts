@@ -35,16 +35,23 @@ let game = createGame(Number.isInteger(linked) && linked > 0 ? linked : randomSe
 let paused = false;
 const togglePause = () => (paused = !paused);
 
-const music = new Music();
+const renderer = new GameRenderer(root);
+renderer.setGame(game);
+
+const music = new Music((x, y) => renderer.hearing(x, y));
 const startMusic = () => music.start();
 window.addEventListener('pointerdown', startMusic, { once: true });
 window.addEventListener('keydown', startMusic, { once: true });
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'KeyM') music.toggleMute();
+  if (e.code !== 'KeyM' || e.repeat) return;
+  if (e.shiftKey) music.toggleSfx();
+  else music.toggleMusic();
 });
-
-const renderer = new GameRenderer(root);
-renderer.setGame(game);
+renderer.onDigStrike = (x, y) => music.sounds()?.dig(x, y);
+root.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('#dock button, #menu button')) music.sounds()?.click();
+});
+let lastStatus = game.status;
 const input = new Input(renderer, () => game, togglePause);
 const hudActions = {
   newGame: (seed = randomSeed()) => {
@@ -55,8 +62,13 @@ const hudActions = {
   },
   toggleMusic: () => {
     music.start();
-    music.toggleMute();
+    music.toggleMusic();
   },
+  toggleSfx: () => {
+    music.start();
+    music.toggleSfx();
+  },
+  setVolume: (bus: 'music' | 'sfx', volume: number) => music.setVolume(bus, volume),
   setLanguage: (lang: Language) => {
     applyLanguage(lang);
     localStorage.setItem(LANGUAGE_KEY, lang);
@@ -82,13 +94,15 @@ function frame(now: number): void {
   }
   for (const e of game.effects.splice(0)) {
     renderer.effect(e);
-    music.effect(e);
+    music.effect(e, game.grid);
     hud.effect(e);
   }
+  if (game.status !== lastStatus && game.status !== 'playing') music.sounds()?.sting(game.status === 'won');
+  lastStatus = game.status;
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
   renderer.render(dt, input.hover, input.selection, input.selectedBuilding);
-  hud.update(game, paused, !music.muted);
+  hud.update(game, paused, music.settings);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

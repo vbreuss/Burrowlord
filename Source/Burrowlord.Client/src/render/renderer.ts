@@ -6,6 +6,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { BUILDINGS, CHAMPIONS, CONFIG } from '../sim/config';
+import type { Hearing } from '../audio/mix';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Shot, type Unit } from '../sim/types';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
@@ -237,6 +238,8 @@ export class GameRenderer {
   private readonly target = new THREE.Vector3();
   private zoom = 1;
   private elapsed = 0;
+  /** Called when a Digling's pick lands on rock, so the tick is heard in time with the swing. */
+  onDigStrike: ((x: number, y: number) => void) | null = null;
   private game!: Game;
   /** Holds everything placed in tile coordinates and squeezes them to world units across the ground; heights stay as they are. */
   private readonly board = new THREE.Group();
@@ -432,6 +435,12 @@ export class GameRenderer {
     const v = new THREE.Vector3(x * TILE_SIZE, height, y * TILE_SIZE).project(this.camera);
     const rect = this.canvas.getBoundingClientRect();
     return { x: rect.left + ((v.x + 1) / 2) * rect.width, y: rect.top + ((1 - v.y) / 2) * rect.height };
+  }
+
+  /** Where a tile position sits for the listener: on screen, and how far from the centre of view. */
+  hearing(x: number, y: number): Hearing {
+    const v = new THREE.Vector3(x * TILE_SIZE, 0, y * TILE_SIZE).project(this.camera);
+    return { screenX: v.x, screenY: v.y, distance: Math.hypot(x * TILE_SIZE - this.target.x, y * TILE_SIZE - this.target.z) / TILE_SIZE, zoom: this.zoom };
   }
 
   /** Where the four screen corners hit the ground, in tile coordinates. */
@@ -1244,7 +1253,10 @@ export class GameRenderer {
     const mid = { x: (u.x + target.x) / 2, y: (u.y + target.y) / 2 };
     switch (u.activity) {
       case 'dig':
-        if (struck) this.effects.burst(mid.x, 0.45, mid.y, CHIP_COLORS[this.game.grid.tiles[u.target] as Tile] ?? 0x5a4a40, { count: 5, speed: 1.4, up: 2.2, size: 0.07, life: 0.5, gravity: 9 });
+        if (struck) {
+          this.effects.burst(mid.x, 0.45, mid.y, CHIP_COLORS[this.game.grid.tiles[u.target] as Tile] ?? 0x5a4a40, { count: 5, speed: 1.4, up: 2.2, size: 0.07, life: 0.5, gravity: 9 });
+          this.onDigStrike?.(mid.x, mid.y);
+        }
         if (progress > 0.6) shaking.set(u.target, (progress - 0.6) / 0.4);
         this.effects.ring(target.x, WALL_HEIGHT + 0.4, target.y, progress, 0xffd27a, this.camera);
         return;

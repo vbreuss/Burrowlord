@@ -1081,6 +1081,16 @@ button {
   width: 260px;
 }
 
+#menu .vol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#menu .vol input {
+  accent-color: #ffd890;
+}
+
 #menu h2 {
   margin: 0 0 8px;
   font-size: 28px;
