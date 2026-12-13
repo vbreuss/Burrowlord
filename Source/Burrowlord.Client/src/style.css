@@ -1367,6 +1367,17 @@ button {
   white-space: nowrap;
 }
 
+.raid .champ-hp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: 10px;
+}
+
+.raid .champ-hp .groove {
+  width: 54px;
+}
+
 .raid .timer {
   margin-left: 12px;
   padding-left: 12px;

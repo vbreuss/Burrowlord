@@ -3,6 +3,7 @@ import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
+import { hasStatus, statusStrength } from '../src/sim/status';
 import { heroesSent, ROSTER, waveBudget, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
@@ -257,7 +258,7 @@ describe('champion waves', () => {
     expect(heroesSent(5) - heroesSent(4), 'the end screen scales heroes slain against this').toBe(heroes.length);
   });
 
-  it('puts a named champion at the head of every fifth wave, in rotation', () => {
+  it('puts a named champion into every fifth wave, in rotation', () => {
     expect(waveFor(4).champions).toEqual([]);
     expect([5, 10, 15, 20].map((n) => waveFor(n).champions)).toEqual([['aldric'], ['elune'], ['kestrel'], ['aldric']]);
   });
@@ -291,13 +292,26 @@ describe('champion waves', () => {
     for (const group of plan.groups) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length).toBe(group.count);
   });
 
-  it('spawns the champion on top of the previewed wave, much tougher than its kind', () => {
+  it('spawns the champion on top of the previewed wave, with three times the HP of its kind', () => {
     const { plan, heroes } = launch(5);
     const champs = heroes.filter((h) => h.champion);
     expect(champs).toHaveLength(1);
     expect(champs[0].kind).toBe(CHAMPIONS.aldric.kind);
-    expect(champs[0].maxHp).toBe(Math.round(UNIT_STATS.knight.hp * plan.hpMul * CONFIG.championHpMul));
+    expect(champs[0].maxHp, 'the wave buff makes up for the old ×4').toBe(Math.round(UNIT_STATS.knight.hp * plan.hpMul * 3));
     for (const group of plan.groups) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length).toBe(group.count);
+  });
+
+  it('sends the champion out in the middle of its wave, not at its head', () => {
+    const { heroes } = launch(5);
+    const order = [...heroes].sort((a, b) => a.id - b.id);
+    expect(order.findIndex((h) => h.champion)).toBe(Math.floor((heroes.length - 1) / 2));
+  });
+
+  it('sends the three champions of the finale together in the middle of their wave', () => {
+    const { heroes } = launch(CONFIG.waveCount);
+    const order = [...heroes].sort((a, b) => a.id - b.id);
+    const escort = heroes.length - 3;
+    expect(order.slice(Math.floor(escort / 2), Math.floor(escort / 2) + 3).map((h) => h.champion)).toEqual(['aldric', 'elune', 'kestrel']);
   });
 
   it('Sir Aldric hits buildings twice as hard as a plain knight', () => {
@@ -330,10 +344,15 @@ describe('champion waves', () => {
     expect(squire.hp, 'only once per life').toBe(10);
   });
 
-  it('Swift Kestrel speeds up her whole wave', () => {
+  it('Swift Kestrel speeds up her whole wave, the heroes sent out before her too', () => {
     const { heroes } = launch(15);
     expect(heroes.length).toBeGreaterThan(1);
-    expect(heroes.every((h) => h.speedMul === CHAMPIONS.kestrel.waveSpeedMul)).toBe(true);
+    expect(heroes.every((h) => statusStrength(h, 'swift') === CHAMPIONS.kestrel.buff.strength)).toBe(true);
+  });
+
+  it('hands each wave only the buffs of its own champions', () => {
+    const { heroes } = launch(5);
+    expect(heroes.every((h) => hasStatus(h, 'bulwark') && !hasStatus(h, 'mending') && !hasStatus(h, 'swift'))).toBe(true);
   });
 
   it('pays a big bounty of souls when a champion falls', () => {

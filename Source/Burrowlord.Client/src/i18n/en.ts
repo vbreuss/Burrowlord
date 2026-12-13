@@ -212,20 +212,24 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
 
-const champions: Record<ChampionId, { name: string; trait: string; ability: string }> = {
+const shaken = `Kill the champion and the buff breaks: the wave is Shaken, ${percent(CONFIG.shakenSlow)}% slower for ${CONFIG.shakenTime} s.`;
+
+const champions: Record<ChampionId, { name: string; trait?: string; buff: string; ability: string }> = {
   aldric: {
     name: 'Sir Aldric the Siege-breaker',
     trait: `Smashes walls and buildings ${CHAMPIONS.aldric.siegeMul}× as fast.`,
+    buff: `While he lives, every hero of his wave has +${CHAMPIONS.aldric.buff.strength} armour. ${shaken}`,
     ability: `Shield Wall: every ${shieldWall.every} s, he and the heroes within ${shieldWall.radius} tiles take ${percent(1 - shieldWall.damageMul)}% less damage for ${shieldWall.duration} s.`,
   },
   elune: {
     name: 'Mother Elune',
     trait: 'Once, at half HP, fully heals every hero around her.',
+    buff: `While she lives, every hero of her wave regenerates ${Math.round(CHAMPIONS.elune.buff.strength * 1000) / 10}% of its max HP a second. ${shaken}`,
     ability: `Mending Light: every ${mendingLight.every} s, heals the heroes around her by ${percent(mendingLight.heal)}% of their max HP.`,
   },
   kestrel: {
     name: 'Swift Kestrel',
-    trait: `Her whole wave marches ${percent(CHAMPIONS.kestrel.waveSpeedMul! - 1)}% faster.`,
+    buff: `While she lives, her whole wave marches ${percent(CHAMPIONS.kestrel.buff.strength)}% faster. ${shaken}`,
     ability: `Smoke: the first time she drops below ${percent(smoke.below)}% HP, nothing can target her for ${smoke.duration} s and she runs ${percent(smoke.speedMul - 1)}% faster.`,
   },
 };
@@ -315,6 +319,7 @@ const objectives: Record<ObjectiveId, string> = {
 export const en = {
   eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
   resisted: 'Resisted',
+  buffBroken: 'Buff broken!',
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
   resourceText: {

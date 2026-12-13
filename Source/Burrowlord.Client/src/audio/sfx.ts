@@ -101,6 +101,15 @@ export class Sfx {
         this.horn(v, 220, t + 0.05);
         return;
       }
+      case 'buffBroken': {
+        const v = this.voice('buffBroken', 1.2, e.x, e.y);
+        if (!v) return;
+        this.burst(v, t, 0.3, 0.35, 'highpass', 2500);
+        this.sweep(v, 'sawtooth', 880, 220, t, 0.9, 0.08, 3000);
+        this.sweep(v, 'sawtooth', 1320, 330, t + 0.04, 0.9, 0.05, 3000);
+        this.sweep(v, 'sine', 110, 40, t, 0.6, 0.4, 600);
+        return;
+      }
       case 'built': {
         const v = this.voice('built', 0.6, e.x, e.y);
         if (!v) return;

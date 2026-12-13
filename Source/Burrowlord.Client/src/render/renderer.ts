@@ -11,7 +11,7 @@ import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus } from '../sim/status';
 import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Effects, type BurstOptions } from './effects';
 import {
@@ -183,6 +183,8 @@ interface UnitView {
   blind: THREE.Sprite;
   mark: THREE.Sprite;
   fear: THREE.Sprite;
+  /** One sigil per champion buff the hero carries. */
+  buffs: Record<ChampionBuff, THREE.Sprite>;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -206,6 +208,9 @@ const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Til
 const TERRITORY_HEX = 0x2e3a37;
 const ROAD_HEX = 0x8a5a2c;
 const DUST_COLOR = 0x8a7060;
+const BUFF_COLOR = 0xffd060;
+const BUFF_TEXT = '#ffd060';
+const CHAMPION_BUFFS = ['bulwark', 'mending', 'swift'] as const satisfies readonly ChampionBuff[];
 /** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
 const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
   heart: [0xff4a2a, 8, 0.55],
@@ -1029,6 +1034,12 @@ export class GameRenderer {
           this.effects.burst(e.x, 0.5, e.y, DUST_COLOR, { count: 36, speed: 1, up: 1, size: 0.35, life: 1.2, gravity: 0 });
         }
         return;
+      case 'buffBroken':
+        this.trauma = Math.min(1, this.trauma + 0.4);
+        this.effects.burst(e.x, 1, e.y, BUFF_COLOR, { count: 70, speed: 5, up: 3, size: 0.14, life: 1, gravity: 5 });
+        this.effects.floatText(t().buffBroken, BUFF_TEXT, e.x, 2, e.y);
+        for (const h of this.game.heroes()) if (hasStatus(h, 'shaken')) this.effects.burst(h.x, 1.2, h.y, BUFF_COLOR, { count: 8, speed: 1.2, up: 1.5, size: 0.08, life: 0.6, gravity: 4 });
+        return;
     }
   }
 
@@ -1345,6 +1356,7 @@ export class GameRenderer {
       view.blind.visible = hasStatus(u, 'blind');
       view.mark.visible = hasStatus(u, 'mark');
       view.fear.visible = hasStatus(u, 'fear');
+      for (const kind of CHAMPION_BUFFS) view.buffs[kind].visible = hasStatus(u, kind);
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1449,7 +1461,7 @@ export class GameRenderer {
     acid.renderOrder = 12;
     acid.scale.setScalar(0.3);
     acid.raycast = () => {};
-    const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map((kind) => {
+    const [grounded, blind, mark, fear, bulwark, mending, swift] = (['grounded', 'blind', 'mark', 'fear', ...CHAMPION_BUFFS] as const).map((kind) => {
       const s = new THREE.Sprite(this.effects.markMaterial(kind));
       s.visible = false;
       s.renderOrder = 12;
@@ -1457,7 +1469,7 @@ export class GameRenderer {
       s.raycast = () => {};
       return s;
     });
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear);
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, bulwark, mending, swift);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
@@ -1472,6 +1484,7 @@ export class GameRenderer {
     mark.position.set(-0.35, poison.position.y, 0);
     fear.position.set(0.35, poison.position.y, 0);
     acid.position.y = poison.position.y + 0.35;
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    [bulwark, mending, swift].forEach((s, k) => s.position.set((k - 1) * 0.3, acid.position.y + 0.35, 0));
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs: { bulwark, mending, swift }, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }
