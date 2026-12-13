@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { language, setLanguage, upgradeName } from '../src/i18n';
 import { de } from '../src/i18n/de';
 import { en } from '../src/i18n/en';
+import deSource from '../src/i18n/de.ts?raw';
+import enSource from '../src/i18n/en.ts?raw';
 import { BUILDINGS } from '../src/sim/config';
 import type { BuildingKind } from '../src/sim/types';
 import { HOME, makeGame, RICH } from './helpers';
@@ -33,6 +35,13 @@ describe('languages', () => {
       expect(strings.buildings[kind].upgrades?.length, `${kind} upgrades are looked up by position`).toBe(BUILDINGS[kind].upgrades?.length);
       expect(strings.buildings[kind].branches?.length, `${kind} branches are looked up by position`).toBe(BUILDINGS[kind].branches?.length);
     }
+  });
+
+  it.each([
+    ['en', enSource],
+    ['de', deSource],
+  ])('call buildable floor your domain in %s, never red', (_, source) => {
+    expect(source, 'the domain is drawn green-grey with a soulfire border; only the road is red').not.toMatch(/red floor|rote[mnr]? Boden/i);
   });
 
   it('make the game speak German once switched', () => {

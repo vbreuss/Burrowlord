@@ -1,5 +1,5 @@
 import type { GameRenderer, Pick } from '../render/renderer';
-import { MARK_HEX } from '../render/renderer';
+import { MARK_HEX, SOULFIRE_HEX } from '../render/renderer';
 import { t } from '../i18n';
 import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
@@ -296,7 +296,7 @@ export class Input {
     } else if (this.placing && this.hover.tile >= 0) {
       const r = placementRect(game, this.placing, this.hover.tile);
       this.placementProblem = game.placementProblem(this.placing, r.x0, r.y0, moving ?? undefined);
-      this.renderer.showSelection(r, this.placementProblem ? 0xff4444 : 0x66ff88);
+      this.renderer.showSelection(r, this.placementProblem ? 0xff4444 : SOULFIRE_HEX, !!this.placementProblem);
     } else {
       this.renderer.showSelection(this.dragStart >= 0 ? this.dragRect() : null, TOOL_COLORS[this.tool]);
     }

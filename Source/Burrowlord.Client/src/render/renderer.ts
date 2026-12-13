@@ -23,6 +23,7 @@ import {
   type BuildingModel,
   type UnitModel,
 } from './models';
+import { SelectionBox } from './preview';
 import { Projectiles } from './projectiles';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
@@ -42,6 +43,8 @@ const BURIED_SHADE = 0.55;
 /** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
 const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
 export const MARK_HEX = 0x3ec5ff;
+/** Marks what is yours: your domain's border, health, selection and valid placement. */
+export const SOULFIRE_HEX = 0x7af0c0;
 const MARK_COLOR = new THREE.Color(MARK_HEX);
 const DUST_COUNT = 260;
 const DUST_RANGE = 15;
@@ -84,7 +87,7 @@ const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false }
 const BAR_FRAME = new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false });
 const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasicMaterial({ color, depthTest: false }));
 /** Fill colours above half health, at half or less, and at a quarter or less. */
-const BAR_KEEPER = barFills([0x55dd55, 0xf0c838, 0xff3a2a]);
+const BAR_KEEPER = barFills([SOULFIRE_HEX, 0xf0c838, 0xff3a2a]);
 const BAR_HERO = barFills([0xd83a3a, 0xff8c28, 0xff2a1a]);
 const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
 const SLOW_HEX = 0x60b8ff;
@@ -92,7 +95,7 @@ const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent
 const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
 const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
-const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
+const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
 const SNARE_COLOR = 0x5a1a8a;
 const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
 const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
@@ -166,10 +169,8 @@ const HIT_BURSTS_PER_FRAME = 8;
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
-const TERRITORY_HEX = 0x4a4252;
-const ROAD_HEX = 0xa8702c;
-/** The glowing seam where your territory meets wild floor. */
-const EMBER_HEX = 0xff6a20;
+const TERRITORY_HEX = 0x2e3a37;
+const ROAD_HEX = 0x8a5a2c;
 const DUST_COLOR = 0x8a7060;
 /** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
 const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
@@ -327,7 +328,7 @@ export class GameRenderer {
   /** Brightened when zoomed out, where the torch and the Heart's light cover a smaller share of the view. */
   private readonly ambient = new THREE.HemisphereLight(0x8a80b0, 0x2a1810, 0.8);
   private readonly cursor: THREE.LineSegments;
-  private readonly selection: THREE.Mesh;
+  private readonly selection = new SelectionBox(SELECTION_HEIGHT, TILE_SIZE);
   private readonly dust: THREE.Points;
   private readonly dustDrift = new Float32Array(DUST_COUNT * 3);
   /** Units and buildings reported dead whose views should sink away rather than vanish. */
@@ -372,24 +373,19 @@ export class GameRenderer {
     );
     this.outline = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
-      new THREE.LineBasicMaterial({ color: 0x66ff88 }),
+      new THREE.LineBasicMaterial({ color: SOULFIRE_HEX }),
     );
     this.outline.visible = false;
-    this.selection = new THREE.Mesh(
-      new THREE.BoxGeometry(1, 1, 1),
-      new THREE.MeshBasicMaterial({ color: MARK_HEX, transparent: true, opacity: 0.25, depthWrite: false }),
-    );
-    this.selection.visible = false;
     this.rallyMarker = new THREE.Group();
-    const rallyPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), new THREE.MeshBasicMaterial({ color: 0x66ff88 }));
+    const rallyPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX }));
     rallyPole.position.y = 0.45;
-    const rallyFlag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2).translate(0.15, 0, 0), new THREE.MeshBasicMaterial({ color: 0x66ff88, side: THREE.DoubleSide }));
+    const rallyFlag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2).translate(0.15, 0, 0), new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, side: THREE.DoubleSide }));
     rallyFlag.position.y = 0.8;
     this.rallyMarker.add(rallyPole, rallyFlag);
     this.rallyMarker.visible = false;
     this.rallyMarker.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
-    this.board.add(this.cursor, this.outline, this.selection, this.rallyMarker);
+    this.board.add(this.cursor, this.outline, this.selection.group, this.rallyMarker);
     this.scene.add(this.dust, this.effects.group, this.projectiles.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
@@ -559,14 +555,9 @@ export class GameRenderer {
     });
   }
 
-  showSelection(rect: { x0: number; y0: number; x1: number; y1: number } | null, color: number): void {
-    this.selection.visible = rect !== null;
-    if (!rect) return;
-    const w = Math.abs(rect.x1 - rect.x0) + 1;
-    const d = Math.abs(rect.y1 - rect.y0) + 1;
-    this.selection.scale.set(w + 0.04, SELECTION_HEIGHT, d + 0.04);
-    this.selection.position.set(Math.min(rect.x0, rect.x1) + (w - 1) / 2, SELECTION_HEIGHT / 2, Math.min(rect.y0, rect.y1) + (d - 1) / 2);
-    (this.selection.material as THREE.MeshBasicMaterial).color.setHex(color);
+  /** `blocked` marks a placement that cannot go there with hatching and a ⊘ on top of the colour. */
+  showSelection(rect: { x0: number; y0: number; x1: number; y1: number } | null, color: number, blocked = false): void {
+    this.selection.show(rect, color, blocked);
   }
 
   render(dt: number, hover: Pick, selection: ReadonlySet<number>, selectedBuilding: Building | null): void {
@@ -672,7 +663,7 @@ export class GameRenderer {
     this.routeArrows.raycast = () => {};
     this.borders = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1, 0.02, 0.05),
-      new THREE.MeshBasicMaterial({ color: EMBER_HEX, transparent: true, opacity: 0.5, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.5, depthWrite: false }),
       n * 2,
     );
     this.borders.count = 0;

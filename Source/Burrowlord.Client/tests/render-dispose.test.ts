@@ -4,6 +4,7 @@ import { BUILDINGS } from '../src/sim/config';
 import type { Building, BuildingKind, Shot, UnitKind } from '../src/sim/types';
 import { Atmosphere } from '../src/render/atmosphere';
 import { Effects } from '../src/render/effects';
+import { SelectionBox } from '../src/render/preview';
 import { buildBuildingModel, buildingStage, buildRubbleModel, buildUnitModel, poweredMaterial, unpoweredMaterial } from '../src/render/models';
 import { Projectiles } from '../src/render/projectiles';
 
@@ -163,5 +164,32 @@ describe('projectiles', () => {
     expect(splash.count).toBeGreaterThan(1);
     projectiles.clear();
     for (const mesh of meshes(projectiles)) expect(mesh.count).toBe(0);
+  });
+});
+
+describe('selection box', () => {
+  it('hatch a blocked placement and mark it with a ⊘, so it never relies on red alone', () => {
+    const box = new SelectionBox(2, 0.5);
+    box.show({ x0: 2, y0: 3, x1: 3, y1: 4 }, 0x7af0c0);
+    expect(box.group.visible).toBe(true);
+    expect(box.hatch.visible || box.blocked.visible, 'a valid placement shows its colour only').toBe(false);
+    box.show({ x0: 2, y0: 3, x1: 3, y1: 4 }, 0xff4444, true);
+    expect(box.hatch.visible && box.blocked.visible).toBe(true);
+    expect(box.hatch.material.map).toBe(box.hatchTexture);
+    expect((box.blocked.material as THREE.SpriteMaterial).map).toBe(box.blockedTexture);
+    expect(box.hatchTexture.repeat.toArray(), 'stripes keep one density however large the footprint').toEqual([2, 2]);
+    box.show(null, 0);
+    expect(box.group.visible).toBe(false);
+  });
+
+  it('free every geometry, material and texture it made', () => {
+    const box = new SelectionBox(2, 0.5);
+    const owned = new Set<THREE.EventDispatcher<{ dispose: object }>>([box.hatchTexture, box.blockedTexture, box.blocked.material]);
+    box.group.traverse((o) => o instanceof THREE.Mesh && owned.add(o.geometry).add(o.material as THREE.Material));
+    const freed = new Set<unknown>();
+    for (const r of owned) r.addEventListener('dispose', () => freed.add(r));
+    box.dispose();
+    expect(owned.size).toBe(7);
+    expect(freed).toEqual(owned);
   });
 });
