@@ -3,7 +3,7 @@ import { t } from '../src/i18n';
 import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import { Game } from '../src/sim/game';
 import { parseAscii, upscale } from '../src/sim/map';
-import { waveBudget, waveFor } from '../src/sim/waves';
+import { ROSTER, waveBudget, waveFor } from '../src/sim/waves';
 import { run, runUntil } from './helpers';
 
 const WORLD = [
@@ -105,11 +105,11 @@ describe('victory and endless mode', () => {
     g.step(0.05);
     expect(waves.sent).toBe(CONFIG.waveCount);
     expect(g.status).toBe('playing');
-    for (const h of g.heroes()) h.dead = true;
-    runUntil(g, () => g.status !== 'playing', 30);
-    for (const h of g.heroes()) h.dead = true;
-    runUntil(g, () => g.status !== 'playing', 30);
-    expect(g.status).toBe('won');
+    runUntil(g, () => {
+      for (const h of g.heroes()) h.dead = true;
+      return g.status !== 'playing';
+    }, 60);
+    expect(g.status, 'every hero of the finale is slain as it comes through the portal').toBe('won');
     expect(g.score()).toBe(CONFIG.waveCount * 100 + g.heart.hp);
 
     g.continueEndless();
@@ -244,13 +244,45 @@ describe('champion waves', () => {
     w.sent = n - 1;
     const plan = w.next;
     w.callEarly(g);
-    run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 2));
+    runUntil(g, () => {
+      for (const h of g.heroes()) h.rootTimer = 1;
+      return false;
+    }, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + plan.champions.length + 2));
     return { g, plan, heroes: g.heroes().filter((h) => h.stance === 'aggressive') };
   };
 
   it('puts a named champion at the head of every fifth wave, in rotation', () => {
-    expect(waveFor(4).champion).toBeUndefined();
-    expect([5, 10, 15, 20].map((n) => waveFor(n).champion)).toEqual(['aldric', 'elune', 'kestrel', 'aldric']);
+    expect(waveFor(4).champions).toEqual([]);
+    expect([5, 10, 15, 20].map((n) => waveFor(n).champions)).toEqual([['aldric'], ['elune'], ['kestrel'], ['aldric']]);
+  });
+
+  it('makes the last regular wave a fixed finale led by all three champions, with an escort paid from the rest of its budget', () => {
+    const finale = waveFor(CONFIG.waveCount);
+    expect(finale.finale).toBe(true);
+    expect([...finale.champions].sort()).toEqual(['aldric', 'elune', 'kestrel']);
+    const escort = finale.groups.reduce((s, g) => s + g.count * ROSTER.find((r) => r.kind === g.kind)!.cost, 0);
+    const total = escort + finale.champions.length * CONFIG.championBudgetCost;
+    expect(total).toBeLessThanOrEqual(waveBudget(CONFIG.waveCount));
+    expect(total, 'only what no hero fits into is left over').toBeGreaterThan(waveBudget(CONFIG.waveCount) - 1);
+    expect(finale.groups.map((g) => g.kind).sort(), 'the escort is split across every hero unlocked by then').toEqual(ROSTER.map((r) => r.kind).sort());
+    expect(waveFor(CONFIG.waveCount - 1).finale).toBeFalsy();
+  });
+
+  it('keeps the plain rotation, at most one champion a wave, once the endless waves begin', () => {
+    for (let n = CONFIG.waveCount + 1; n <= CONFIG.waveCount + 30; n++) {
+      const wave = waveFor(n);
+      expect(wave.finale).toBeFalsy();
+      expect(wave.champions.length).toBeLessThanOrEqual(1);
+      expect(wave.champions.length).toBe(n % CONFIG.championEvery === 0 ? 1 : 0);
+    }
+  });
+
+  it('sends all three champions of the finale, each much tougher than its kind', () => {
+    const { plan, heroes } = launch(CONFIG.waveCount);
+    const champs = heroes.filter((h) => h.champion);
+    expect(champs.map((h) => h.champion).sort()).toEqual(['aldric', 'elune', 'kestrel']);
+    for (const c of champs) expect(c.maxHp).toBe(Math.round(UNIT_STATS[CHAMPIONS[c.champion!].kind].hp * plan.hpMul * CONFIG.championHpMul));
+    for (const group of plan.groups) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length).toBe(group.count);
   });
 
   it('spawns the champion on top of the previewed wave, much tougher than its kind', () => {

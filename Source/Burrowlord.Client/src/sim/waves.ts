@@ -13,8 +13,10 @@ export interface Wave {
   groups: WaveGroup[];
   /** Every hero in the wave gets this much more health than normal. */
   hpMul: number;
-  /** The named hero leading it, every few waves. */
-  champion?: ChampionId;
+  /** The named heroes leading it: one every few waves, all of them in the finale. */
+  champions: ChampionId[];
+  /** The last regular wave, fixed rather than rotated. */
+  finale?: boolean;
 }
 
 interface Spawn {
@@ -26,7 +28,7 @@ interface Spawn {
 }
 
 /** What each hero costs from a wave's budget, and the wave it first marches in. */
-const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
+export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'squire', cost: 1, from: 1 },
   { kind: 'archer', cost: 1.5, from: 2 },
   { kind: 'scout', cost: 1, from: 3 },
@@ -52,6 +54,7 @@ export function waveBudget(n: number): number {
 }
 
 export function waveFor(n: number): Wave {
+  if (n === CONFIG.waveCount) return finale(n);
   const budget = waveBudget(n);
   const unlocked = ROSTER.filter((r) => r.from <= n);
   const themes = unlocked.length > 1 ? unlocked.slice(1) : unlocked;
@@ -68,8 +71,26 @@ export function waveFor(n: number): Wave {
   rest -= archers * 1.5;
   add('squire', Math.floor(rest));
   if (n >= CONFIG.thievesFrom) add('thief', 1 + Math.floor((n - CONFIG.thievesFrom) / 5));
-  const champion = n % CONFIG.championEvery === 0 ? CHAMPION_ORDER[(n / CONFIG.championEvery - 1) % CHAMPION_ORDER.length] : undefined;
-  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth), champion };
+  const champions = n % CONFIG.championEvery === 0 ? [CHAMPION_ORDER[(n / CONFIG.championEvery - 1) % CHAMPION_ORDER.length]] : [];
+  return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMulFor(n), champions };
+}
+
+function hpMulFor(n: number): number {
+  return 1 + growth(n, CONFIG.waveHpGrowth, CONFIG.endlessHpGrowth);
+}
+
+/**
+ * Every champion, escorted by what is left of the budget once each has taken `championBudgetCost`: an even share for every unlocked hero
+ * (at least one of each, toughest first), the change going to squires.
+ */
+function finale(n: number): Wave {
+  const unlocked = ROSTER.filter((r) => r.from <= n).reverse();
+  let rest = waveBudget(n) - CHAMPION_ORDER.length * CONFIG.championBudgetCost;
+  const share = rest / unlocked.length;
+  const groups = unlocked.map((r) => ({ kind: r.kind, count: Math.max(1, Math.floor(share / r.cost)) }));
+  for (const [k, g] of groups.entries()) rest -= g.count * unlocked[k].cost;
+  groups.find((g) => g.kind === 'squire')!.count += Math.floor(rest);
+  return { number: n, groups, hpMul: hpMulFor(n), champions: [...CHAMPION_ORDER], finale: true };
 }
 
 /**
@@ -137,12 +158,12 @@ export class WaveDirector {
     const wave = this.next;
     this.sent++;
     this.nextAt = g.time + CONFIG.waveMaxInterval;
-    const champ = wave.champion && CHAMPIONS[wave.champion];
-    const speedMul = champ?.waveSpeedMul;
-    if (champ) this.queue.push({ kind: champ.kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: wave.champion, speedMul });
+    const speedMul = wave.champions.map((c) => CHAMPIONS[c].waveSpeedMul).find((m) => m !== undefined);
+    for (const c of wave.champions) this.queue.push({ kind: CHAMPIONS[c].kind, wave: wave.number, hpMul: wave.hpMul * CONFIG.championHpMul, champion: c, speedMul });
     for (const group of wave.groups) for (let k = 0; k < group.count; k++) this.queue.push({ kind: group.kind, wave: wave.number, hpMul: wave.hpMul, speedMul });
     this.spawnTimer = 0;
-    g.log(wave.champion ? t().log.championWave(wave.number, t().champions[wave.champion].name) : t().log.waveMarching(wave.number));
+    const names = wave.champions.map((c) => t().champions[c].name);
+    g.log(wave.finale ? t().log.finaleWave(wave.number, names) : names.length ? t().log.championWave(wave.number, names[0]) : t().log.waveMarching(wave.number));
   }
 
   private spawn(g: Game, { kind, wave, hpMul, champion, speedMul }: Spawn): void {

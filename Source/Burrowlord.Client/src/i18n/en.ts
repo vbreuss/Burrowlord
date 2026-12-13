@@ -147,10 +147,10 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   squire: 'Squires are plain foot soldiers. Bone Towers along the red road thin them out.',
 };
 
-const champions: Record<ChampionId, { name: string; trait: string }> = {
-  aldric: { name: 'Sir Aldric the Siege-breaker', trait: 'Smashes walls and buildings twice as fast.' },
-  elune: { name: 'Mother Elune', trait: 'Once, at half health, fully heals every hero around her.' },
-  kestrel: { name: 'Swift Kestrel', trait: 'Her whole wave marches 40% faster.' },
+const champions: Record<ChampionId, { name: string; trait: string; ability: string }> = {
+  aldric: { name: 'Sir Aldric the Siege-breaker', trait: 'Smashes walls and buildings twice as fast.', ability: 'Shield Wall: every 12 s, he and the heroes within 4 tiles take half damage for 4 s.' },
+  elune: { name: 'Mother Elune', trait: 'Once, at half health, fully heals every hero around her.', ability: 'Mending Light: every 15 s, heals the heroes around her by a quarter of their health.' },
+  kestrel: { name: 'Swift Kestrel', trait: 'Her whole wave marches 40% faster.', ability: 'Smoke: the first time she drops below half health, nothing can target her for 3 s and she runs 50% faster.' },
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
@@ -317,6 +317,9 @@ export const en = {
     heroSlain: (hero: string): string => `A ${hero} has been slain.`,
     creatureKilled: (creature: string): string => `Your ${creature} was killed!`,
     healingLight: (champion: string): string => `${champion} calls down a healing light on her wave!`,
+    shieldWall: (champion: string): string => `${champion} raises a Shield Wall!`,
+    mendingLight: (champion: string): string => `${champion} casts Mending Light on the heroes around her!`,
+    smoke: (champion: string): string => `${champion} vanishes in a cloud of smoke!`,
     popLimit: 'Population limit reached. Build more Burrows.',
     upgraded: (building: string, upgrade: string): string => `${building} upgraded to ${upgrade}.`,
     specialised: (building: string, branch: string): string => `${building} became a ${branch}.`,
@@ -330,6 +333,7 @@ export const en = {
     calledEarly: (wave: number, gold: number): string => `You called wave ${wave} early: +${gold} gold.`,
     waveMarching: (wave: number): string => `Wave ${wave} is marching on your dungeon!`,
     championWave: (wave: number, champion: string): string => `Wave ${wave} is marching on your dungeon, led by ${champion}!`,
+    finaleWave: (wave: number, champions: string[]): string => `The finale! Wave ${wave} is marching on your dungeon, led by ${champions.slice(0, -1).join(', ')} and ${champions.at(-1)}!`,
     linkFailed: (seed: number, href: string): string => `Could not copy the link. Share map #${seed}: ${href}`,
   },
 
@@ -381,6 +385,7 @@ export const en = {
     idle: (n: number): string => `${n} idle`,
     raidersLeft: (n: number): string => `${n} left`,
     lastWave: 'Last wave!',
+    finale: 'Finale!',
     selected: (n: number, guarding: number): string => `${n} selected${guarding ? ` · ${guarding} guarding` : ''}`,
     retreatWhenHurt: (state: 'on' | 'some' | 'off'): string => `Retreat when hurt: ${state}`,
     holding: (names: string): string => `Holding: ${names} · right-click red floor to drop · drag more creatures to pick them up`,

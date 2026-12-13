@@ -5,7 +5,8 @@ import { RESOURCES, Tile, type Building, type Entity, type Unit, type UnitKind }
 
 function boost(u: Unit): number {
   if (u.rootTimer > 0) return 0;
-  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
+  const smoke = u.smokeTimer ? CHAMPIONS[u.champion!].smoke!.speedMul : 1;
+  return (u.slowTimer > 0 ? u.slowMul : 1) * (u.speedMul ?? 1) * smoke * (u.shard ? CONFIG.shardCarrierSpeedMul : 1);
 }
 
 /** Slows never stack: a stronger slow takes over, an equal one extends, and a weaker one waits until the current slow has worn off. */

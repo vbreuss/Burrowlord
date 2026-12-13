@@ -57,6 +57,12 @@ export interface ChampionDef {
   healRadius?: number;
   /** Speed multiplier for every hero of its wave. */
   waveSpeedMul?: number;
+  /** Every `every` seconds, it and the heroes within `radius` take only `damageMul` of all damage for `duration` seconds. */
+  shieldWall?: { every: number; duration: number; radius: number; damageMul: number };
+  /** Every `every` seconds, heals the heroes within `healRadius` by this share of their max HP. */
+  mendingLight?: { every: number; heal: number };
+  /** Once, when it drops below `below` of its max HP, nothing can target it and it runs `speedMul` faster for `duration` seconds. */
+  smoke?: { below: number; duration: number; speedMul: number };
 }
 
 /** A Keeper spell, per level (empowered with souls): mana cost, cooldown in seconds and strength. */
@@ -78,9 +84,9 @@ export const SPELLS: Record<SpellKind, SpellDef> = {
 export const SPELL_KINDS: SpellKind[] = ['bolt', 'cavein', 'snare'];
 
 export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
-  aldric: { kind: 'knight', siegeMul: 2 },
-  elune: { kind: 'priest', healRadius: 12 },
-  kestrel: { kind: 'scout', waveSpeedMul: 1.4 },
+  aldric: { kind: 'knight', siegeMul: 2, shieldWall: { every: 12, duration: 4, radius: 4, damageMul: 0.5 } },
+  elune: { kind: 'priest', healRadius: 12, mendingLight: { every: 15, heal: 0.25 } },
+  kestrel: { kind: 'scout', waveSpeedMul: 1.4, smoke: { below: 0.5, duration: 3, speedMul: 1.5 } },
 };
 
 /** Champions lead every `championEvery`-th wave, in this order. */
@@ -489,6 +495,8 @@ export const CONFIG = {
   championEvery: 5,
   championHpMul: 4,
   championBounty: 60,
+  /** What each champion of the finale takes from its wave's budget: about its kind's cost times `championHpMul`, averaged over the three (12, 8 and 4). */
+  championBudgetCost: 8,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,

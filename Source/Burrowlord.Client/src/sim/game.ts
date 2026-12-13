@@ -1103,6 +1103,9 @@ export class Game {
       u.cooldown = Math.max(0, u.cooldown - dt);
       u.slowTimer = Math.max(0, u.slowTimer - dt);
       u.rootTimer = Math.max(0, u.rootTimer - dt);
+      if (u.shieldTimer) u.shieldTimer = Math.max(0, u.shieldTimer - dt);
+      if (u.smokeTimer) u.smokeTimer = Math.max(0, u.smokeTimer - dt);
+      if (u.champion) this.championAbility(u, dt);
       if (!this.isFlying(u) && this.grid.nearLava(this.tileOf(u))) {
         this.damage(u, CONFIG.lavaDps * dt);
         if (u.dead) continue;
@@ -1409,7 +1412,7 @@ export class Game {
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
     if (isBuilding(target) && target.ruined) return false;
-    if (!isBuilding(target) && this.isSheltered(target)) return false;
+    if (!isBuilding(target) && (this.isSheltered(target) || target.smokeTimer)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
@@ -1417,9 +1420,13 @@ export class Game {
 
   damage(target: Entity, amount: number): void {
     if (target.dead) return;
+    if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     target.hp -= amount;
     if (target.hp > 0) {
-      if (!isBuilding(target)) this.championRally(target);
+      if (!isBuilding(target)) {
+        this.championRally(target);
+        this.smoke(target);
+      }
       return;
     }
     if (isBuilding(target) && target.faction === 'keeper' && BUILDINGS[target.kind].attack) return this.ruin(target);
@@ -1449,6 +1456,42 @@ export class Game {
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
     this.log(t().log.healingLight(unitName(u)));
+  }
+
+  /** Ticks a champion's recurring ability: Aldric's Shield Wall or Elune's Mending Light. */
+  private championAbility(u: Unit, dt: number): void {
+    const { shieldWall, mendingLight, healRadius } = CHAMPIONS[u.champion!];
+    const every = shieldWall?.every ?? mendingLight?.every;
+    if (every === undefined) return;
+    u.abilityTimer = (u.abilityTimer ?? every) - dt;
+    if (u.abilityTimer > 0) return;
+    u.abilityTimer += every;
+    const near = (radius: number) => this.heroes().filter((h) => Math.hypot(h.x - u.x, h.y - u.y) <= radius);
+    if (shieldWall) {
+      for (const h of near(shieldWall.radius)) {
+        h.shieldTimer = shieldWall.duration;
+        h.shieldMul = shieldWall.damageMul;
+      }
+      this.effect({ type: 'ability', ability: 'shieldWall', x: u.x, y: u.y });
+      this.log(t().log.shieldWall(unitName(u)));
+      return;
+    }
+    for (const h of near(healRadius ?? 0)) {
+      h.hp = Math.min(h.maxHp, h.hp + h.maxHp * mendingLight!.heal);
+      this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
+    }
+    this.effect({ type: 'ability', ability: 'mendingLight', x: u.x, y: u.y });
+    this.log(t().log.mendingLight(unitName(u)));
+  }
+
+  /** Kestrel's Smoke: once, when she drops low, she slips out of every attacker's sight. */
+  private smoke(u: Unit): void {
+    const smoke = u.champion && CHAMPIONS[u.champion].smoke;
+    if (!smoke || u.championSpent || u.hp >= u.maxHp * smoke.below) return;
+    u.championSpent = true;
+    u.smokeTimer = smoke.duration;
+    this.effect({ type: 'ability', ability: 'smoke', x: u.x, y: u.y });
+    this.log(t().log.smoke(unitName(u)));
   }
 
   effect(e: GameEffect): void {
