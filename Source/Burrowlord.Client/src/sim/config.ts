@@ -379,6 +379,8 @@ export const CONFIG = {
   quarryYield: 20,
   /** Gold every finished, powered Burrow earns per second: the steady gold income. */
   burrowGold: 20 / 60,
+  /** Seconds between a Burrow's payouts: one visible chunk instead of a silent trickle. */
+  burrowPayInterval: 15,
   /** Stone the Ember Core holds; each finished, powered Storage Pit adds `stonePerPit`. Stone beyond it is lost. */
   stoneCap: 500,
   stonePerPit: 500,

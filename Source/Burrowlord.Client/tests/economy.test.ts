@@ -63,6 +63,31 @@ describe('burrow gold', () => {
     expect(game.resources.gold, 'two burrows for a minute').toBe(40);
     expect(game.earned.gold).toBe(game.resources.gold);
   });
+
+  it('pays each burrow’s gold in chunks every pay interval, each shown at the burrow', () => {
+    const game = makeGame(BASE, { diglings: 0, resources: { gold: 0 } });
+    const burrow = game.addBuilding('burrow', 10, 4, true);
+    const chunk = Math.round(CONFIG.burrowGold * CONFIG.burrowPayInterval);
+    const amounts = new Set<number>();
+    for (let k = 0; k < Math.round(60.1 / 0.05); k++) {
+      game.step(0.05);
+      amounts.add(game.resources.gold);
+    }
+    expect(game.resources.gold, 'one burrow for a minute').toBe(20);
+    expect([...amounts], 'gold only arrives in whole chunks').toEqual([0, chunk, 2 * chunk, 3 * chunk, 4 * chunk]);
+    const paid = game.effects.filter((e) => e.type === 'deliver' && e.resource === 'gold');
+    expect(paid, 'every chunk floats up from the burrow').toEqual(Array(4).fill({ type: 'deliver', ...game.center(burrow), resource: 'gold', amount: chunk }));
+  });
+
+  it('an unpowered burrow earns nothing', () => {
+    const hall = ['################################', ...Array.from({ length: 5 }, (_, k) => (k === 0 ? '#H' : '#c') + 'c'.repeat(29) + '#'), '################################'];
+    const game = makeGame(hall, { diglings: 0, resources: { gold: 0 }, heroAI: false });
+    const burrow = game.addBuilding('burrow', 56, 4, true);
+    expect(game.isPowered(burrow), 'the burrow stands beyond the Core’s reach').toBe(false);
+    run(game, 60.1);
+    expect(game.resources.gold).toBe(0);
+    expect(game.effects.some((e) => e.type === 'deliver')).toBe(false);
+  });
 });
 
 describe('resource tiers', () => {

@@ -19,7 +19,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    text: 'Houses 5 more creatures and earns a steady trickle of gold. Fighters nearby slowly heal. Can be deepened to house more.',
+    text: `Houses 5 more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Fighters nearby slowly heal. Can be deepened to house more.`,
     upgrades: ['Deep Burrow'],
   },
   relay: {
@@ -218,7 +218,7 @@ export const en = {
   resources,
   resourceAmount: (amount: number, r: Resource): string => `${amount} ${resources[r].toLowerCase()}`,
   resourceText: {
-    gold: 'Every powered Burrow earns a steady trickle; gold seams (the glowing yellow walls) give a bonus.',
+    gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (the glowing yellow walls) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
     iron: 'Dig iron veins (the bluish speckled walls).',
     fungus: `Grown in Fungus Farms, tended by Diglings. Every fighter eats ${CONFIG.fighterUpkeep * 60} per minute for each population slot; without fungus they hit only half as hard.`,
@@ -484,6 +484,8 @@ export const en = {
     rareResource: (era: string): string => `Rare resource: needed from the ${era} on.`,
     stoneStored: (stored: number, cap: number, perPit: number): string =>
       `Stored: <b>${stored} / ${cap}</b>. Each Storage Pit holds ${perPit} more; stone beyond that is lost.`,
+    burrowIncome: (powered: number, perMinute: number, unpowered: number): string =>
+      `Burrows: <b>${powered}</b> powered → <b>+${perMinute}</b> gold/min${unpowered > 0 ? ` (${unpowered} unpowered earn nothing)` : ''}.`,
     incomeNote: (fungus: boolean): string => `Number after the amount: income per minute${fungus ? ', then what your fighters eat per minute' : ''}.`,
     manaTitle: 'Mana',
     manaText: (regen: number, core: string): string => `The ${core} makes ${regen} mana per second, more as the Core grows. Spend it on spells (keys 4, 5, 6).`,
