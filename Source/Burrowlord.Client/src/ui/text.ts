@@ -64,6 +64,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   spikes: icon('spikes'),
   tar: icon('tar'),
   vent: icon('vent'),
+  spore: icon('spore'),
   relay: icon('relay'),
 };
 

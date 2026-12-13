@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, RELICS, STATUSES, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
 import { Tile, type Activity, type BuildingKind, type ChampionId, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
@@ -19,6 +19,9 @@ const tarTrap = BUILDINGS.tar.trap!;
 const geyser = BUILDINGS.geyser.attack!;
 const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
 const siphon = BUILDINGS.hextower.branches![1].attack;
+const sporeTrap = BUILDINGS.spore.trap!;
+const poisonCap = STATUSES.poison.stacking === 'stack' ? STATUSES.poison.maxStacks : 1;
+const poisonRule = `Each stack deals ${CONFIG.poisonDps} damage a second past armor and ward for ${CONFIG.poisonDuration}s, renewed by every new stack, up to ${poisonCap} stacks. Poisoned heroes heal only ${percent(CONFIG.poisonHealMul)}% as much.`;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -66,7 +69,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it.`,
     upgrades: ['Heavy Mortar'],
     branches: [
-      { name: 'Plague Mortar', text: 'Wide spore clouds that slow everyone caught.' },
+      {
+        name: 'Plague Mortar',
+        text: `Wide spore clouds that poison everyone caught with ${BUILDINGS.mortar.branches![0].attack.poison} stacks. ${poisonRule}`,
+      },
       { name: 'Boulder Thrower', text: 'Crushing shells for packed, armored columns.' },
     ],
   },
@@ -118,6 +124,10 @@ const buildings: Record<BuildingKind, BuildingText> = {
   spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
   tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s and stay tarred for ${CONFIG.tarredTime}s after leaving: the next fire they catch burns away the tar and does ${CONFIG.tarredFireMul}× damage.` },
   vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm.` },
+  spore: {
+    name: 'Spore Pod',
+    text: `Hidden until it goes off, then heroes attack it. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule}`,
+  },
 };
 
 const units: Record<UnitKind, { name: string; text: string }> = {
@@ -148,7 +158,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 const counterHints: Partial<Record<UnitKind, string>> = {
   ram: 'The Ram ignores creatures and batters buildings. Slow it with Tar Pits and focus fire before it reaches your towers.',
   gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, other anti-air towers, ranged creatures and the Ember Bolt can hit them.',
-  priest: 'The Priest heals the others. Kill it first: the Hex Tower outranges it.',
+  priest: `The Priest heals the others. Kill it first: the Hex Tower outranges it. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Priests, champions and Regenerating waves alike.`,
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
   dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, and when jammed they break a choke point open by digging its sides away, so stop them with towers, not walls.',
@@ -582,6 +592,7 @@ export const en = {
       minRange: (r: number): string => `not within ${r}`,
       aura: 'affects everyone in range',
       silence: 'stops healing',
+      poison: (n: number): string => `poisons ×${n}`,
     },
 
     heroTraits: {

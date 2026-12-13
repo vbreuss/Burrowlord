@@ -125,6 +125,7 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   tarred: { stacking: 'refresh' },
   stun: { stacking: 'strongest', immunity: 2 },
   wet: { stacking: 'refresh' },
+  poison: { stacking: 'stack', maxStacks: 5 },
 };
 
 /** How a tower shoots. Without splash, chain or multi it hits a single target. */
@@ -163,6 +164,8 @@ export interface TowerAttack {
   ignite?: boolean;
   /** Seconds the tiles within its splash burn, setting heroes on foot alight. */
   burningGround?: number;
+  /** Poison stacks every hit hero takes. */
+  poison?: number;
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -213,8 +216,8 @@ export interface BuildingDef {
   /** Level 2: always +HP (`CONFIG.upgradeHpMul`), plus the optional extra housing, healing reach and healing speed. */
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
-  /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow. */
-  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean };
+  /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow and poison stacks. */
+  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean; poison?: number };
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
 }
@@ -274,7 +277,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     garrison: 2,
     upgrades: [{ cost: { stone: 150, iron: 80 }, time: 30, era: 2 }],
     branches: [
-      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 5, slow: 2, slowMul: 0.35 } },
+      { cost: { fungus: 200, crystal: 40 }, time: 35, era: 3, attack: { splash: 4, poison: 2 } },
       { cost: { stone: 250, crystal: 60 }, time: 35, era: 3, attack: { damage: 85, splash: 2.4, cooldown: 4.5 } },
     ],
   },
@@ -359,9 +362,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
   tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
+  spore: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, fungus: 40, iron: 20 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'archive', 'forge', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore'];
 
 export interface TechDef {
   cost: Cost;
@@ -563,6 +567,11 @@ export const CONFIG = {
   tarredTime: 4,
   tarredFireMul: 2,
   hastedSpeedMul: 1.2,
+  /** Damage per second each poison stack deals, past armor and ward; every new stack restarts `poisonDuration`. */
+  poisonDps: 4,
+  poisonDuration: 6,
+  /** Share of every heal a poisoned hero still receives. */
+  poisonHealMul: 0.5,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
   heroDamageGrowth: 1 / 120,

@@ -1232,6 +1232,10 @@ export class Game {
       u.cooldown = Math.max(0, u.cooldown - dt);
       const fire = u.statuses.fire;
       const burning = fire?.time ?? 0;
+      if (hasStatus(u, 'poison')) {
+        this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * dt);
+        if (u.dead) continue;
+      }
       tickStatuses(u, dt);
       if (fire && burning > 0) {
         this.burn(u, fire, burning);
@@ -1646,6 +1650,11 @@ export class Game {
     this.relicDrops.push({ id: this.nextRelicId++, x: at.x, y: at.y, kind });
   }
 
+  /** Poison halves every heal the unit receives. */
+  heal(u: Unit, amount: number): void {
+    u.hp = Math.min(u.maxHp, u.hp + amount * (hasStatus(u, 'poison') ? CONFIG.poisonHealMul : 1));
+  }
+
   /** A healing champion, at half health, heals every hero around her once. */
   private championRally(u: Unit): void {
     const radius = u.champion && CHAMPIONS[u.champion].healRadius;
@@ -1653,7 +1662,7 @@ export class Game {
     u.championSpent = true;
     for (const h of this.heroes()) {
       if (Math.hypot(h.x - u.x, h.y - u.y) > radius) continue;
-      h.hp = h.maxHp;
+      this.heal(h, h.maxHp - h.hp);
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
     this.log(t().log.healingLight(unitName(u)), 'info', { x: u.x, y: u.y });
@@ -1678,7 +1687,7 @@ export class Game {
       return;
     }
     for (const h of near(healRadius ?? 0)) {
-      h.hp = Math.min(h.maxHp, h.hp + h.maxHp * mendingLight!.heal);
+      this.heal(h, h.maxHp * mendingLight!.heal);
       this.shots.push({ fromX: u.x, fromY: u.y, toX: h.x, toY: h.y, time: this.time, kind: 'heal' });
     }
     this.effect({ type: 'ability', ability: 'mendingLight', x: u.x, y: u.y });

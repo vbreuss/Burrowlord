@@ -114,6 +114,7 @@ function attackTraits(a: TowerAttack): string[] {
     a.minRange ? tr.minRange(a.minRange) : '',
     a.aura ? tr.aura : '',
     a.silence ? tr.silence : '',
+    a.poison ? tr.poison(a.poison) : '',
   ].filter(Boolean);
 }
 
