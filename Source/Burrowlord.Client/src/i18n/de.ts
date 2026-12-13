@@ -43,6 +43,9 @@ const totem = BUILDINGS.totem.attack!;
 const maw = BUILDINGS.maw.attack!;
 const gorge = BUILDINGS.maw.branches![0].attack;
 const spit = BUILDINGS.maw.branches![1].attack;
+const drum = BUILDINGS.drum.attack!;
+const quake = BUILDINGS.drum.branches![0].attack;
+const boneBurst = BUILDINGS.drum.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
 const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
@@ -154,6 +157,21 @@ export const de: Strings = {
       branches: [
         { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
         { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
+      ],
+    },
+    drum: {
+      name: 'Bebentrommel',
+      text: `Muss neben Granit stehen: Der Schlag wandert durch den Stein. Sie zielt nicht: Alle ${drum.cooldown} s trifft ihr Puls jeden Helden zu Fuß im Umkreis von ${drum.range} Feldern. Trifft keine Flieger, außer sie sind zu Boden gezwungen.`,
+      upgrades: ['Kriegstrommel'],
+      trait: { name: 'Tiefer Widerhall', text: `+${trait('drum').range} Radius.` },
+      awakening: { name: 'Trommelwirbel', text: `Jeder ${awakening('drum').beat!.every}. Puls trifft ${awakening('drum').beat!.mul}× so hart und betäubt ${awakening('drum').beat!.mul}× so lange.` },
+      branches: [
+        {
+          name: 'Beben',
+          mastery: `Ihr Puls reicht ${masteredAttack('drum', 0).range} Felder weit.`,
+          text: `Ihr Puls betäubt jeden getroffenen Helden ${quake.quake} s lang und macht seine Grabarbeit zunichte: Ein Tunnel oder eine Engstelle, die er verbreitert, fängt von vorn an. Das Beben ist kein Blitz: Nässe verlängert es nicht, blitzanfällige Helden nehmen keinen Zusatzschaden, und Varros Sturmbann hält es nicht auf. Helden, die immun gegen Betäubung sind, schütteln es weiter ab.`,
+        },
+        { name: 'Knochenstoß', mastery: `Ihr Puls macht ${masteredAttack('drum', 1).damage} Schaden.`, text: `Ein wuchtigerer Puls mit ${boneBurst.damage} Schaden über ${boneBurst.range} Felder, der auch Flieger trifft.` },
       ],
     },
     geyser: {
@@ -349,7 +367,7 @@ export const de: Strings = {
     stormcaller: {
       name: 'Varro der Sturmrufer',
       trait: `Schleudert aus ${UNIT_STATS.battlemage.range} Feldern Magie, die Rüstung ignoriert.`,
-      buff: `Solange er lebt, kann kein Held seiner Welle betäubt werden. ${shaken}`,
+      buff: `Solange er lebt, kann kein Held seiner Welle betäubt werden, außer durch das Beben einer Bebentrommel. ${shaken}`,
       ability: 'Sturmbann: Sobald er fällt, greifen deine Betäubungen wieder bei seiner Welle.',
     },
     warden: {
@@ -389,7 +407,7 @@ export const de: Strings = {
     purified: { name: 'Geläutert', text: 'Helden sind immun gegen Gift. Gifttreffer richten ihren Schaden trotzdem an.' },
   },
   techs: {
-    era2: { name: 'Flammenerwachen', text: 'Dein Kern wächst zum Flammenkern heran. Schaltet das Archiv, die Schmiede, das Düstertotem, den Geysirturm, den Schemen, den Hexer und Turmausbauten frei' },
+    era2: { name: 'Flammenerwachen', text: 'Dein Kern wächst zum Flammenkern heran. Schaltet das Archiv, die Schmiede, das Düstertotem, die Bebentrommel, den Geysirturm, den Schemen, den Hexer und Turmausbauten frei' },
     era3: { name: 'Infernoerwachen', text: 'Dein Kern wächst zum Infernokern heran. Schaltet die Magmakanone, das Scheusal, weitere Forschung und weitere Turmspezialisierungen frei' },
     era4: { name: 'Abgrunderwachen', text: 'Dein Kern wächst zum Abgrundkern heran. Schaltet das Abgrundauge und den Unhold frei' },
     tireless: { name: 'Unermüdliche Gräberlinge', text: 'Gräberlinge arbeiten 25 % schneller' },
@@ -430,7 +448,7 @@ export const de: Strings = {
     quicksand: { name: 'Treibsand', text: `Jede Fesselung hält ${fx.quicksand.root} s länger` },
     boneMastery: { name: 'Knochenmeisterschaft', text: 'Spezialisierte Knochentürme, Sporenmörser, Wyrmschlote und Magmakanonen können gemeistert werden' },
     arcaneMastery: { name: 'Arkane Meisterschaft', text: 'Spezialisierte Fluchtürme, Prismentürme und Abgrundaugen können gemeistert werden' },
-    earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Geysirtürme und Glutschreine können gemeistert werden' },
+    earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
   spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge' },
@@ -469,7 +487,7 @@ export const de: Strings = {
     [Tile.Iron]: `Eisenader · ${CONFIG.digYield.iron} Eisen`,
     [Tile.Floor]: 'Boden',
     [Tile.Fortified]: `Befestigte Wand · Helden brauchen ${CONFIG.fortifiedDigMul}× so lange, um sich durchzugraben`,
-    [Tile.Granite]: `Granit · sehr mühsam abzugraben; Helden brauchen ${CONFIG.graniteDigMul}× so lange`,
+    [Tile.Granite]: `Granit · sehr mühsam abzugraben; Helden brauchen ${CONFIG.graniteDigMul}× so lange; die Bebentrommel steht daneben`,
     [Tile.Crystal]: `Kristallader · ${CONFIG.digYield.crystal} Kristall; hinterlässt Kristallboden`,
     [Tile.Lava]: 'Lava · unpassierbar; verbrennt Läufer im Umkreis von zwei Feldern; die Magmakanone steht darauf, der Wyrmschlot daneben',
     [Tile.Water]: 'Wasser · bremst Läufer; nur der Geysirturm steht darauf',
@@ -501,6 +519,7 @@ export const de: Strings = {
     near: {
       [Tile.Chasm]: 'Muss am Rand einer Schlucht stehen.',
       [Tile.Lava]: 'Muss neben Lava stehen.',
+      [Tile.Granite]: 'Muss neben Granit stehen.',
     },
     on: {
       [Tile.Water]: 'Muss auf freiem Wasser stehen.',
@@ -812,6 +831,7 @@ export const de: Strings = {
       slow: (s) => `bremst ${s} s`,
       root: (s) => `hält ${s} s fest`,
       stun: (s) => `betäubt ${s} s`,
+      quake: (s) => `bebt ${s} s, macht Graben zunichte`,
       wet: (s) => `nässt ${s} s`,
       minRange: (r) => `nicht näher als ${r}`,
       aura: 'wirkt auf alle in Reichweite',

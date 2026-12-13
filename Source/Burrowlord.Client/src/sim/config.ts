@@ -223,10 +223,12 @@ export interface TowerAttack {
   stun?: number;
   /** Seconds the hit heroes stay Wet. */
   wet?: number;
-  /** Hits every hero in range at once instead of shooting. */
+  /** Hits every hero in range at once instead of shooting, dealing its damage if it has any. */
   aura?: boolean;
   /** Turns to its target and hits every hero in range within a cone this many degrees wide around it. */
   cone?: number;
+  /** A quake: every hit hero is stunned for this many seconds and loses its digging progress. A stun, but not lightning: no element, Wet does not lengthen it, and a Stormcaller's stormward does not hold it off. */
+  quake?: number;
   /** Heroes in range cannot heal. */
   silence?: boolean;
   /** Sets every hero it hits on fire. */
@@ -403,7 +405,7 @@ export interface TowerTrait {
  * along its road (siege `push.siege`), Caldera sets the ground within `burn.radius` of it burning for `burn.seconds`, and Sunburst blinds every hero in range for `blind`
  * seconds. Frenzy cuts the cooldown by `frenzy.step` of it with every shot in a row, down to 1 / `frenzy.max` of it, until `frenzy.idle` seconds pass without a target.
  * Pall of Terror fears every hero in range for `pall.seconds`, once a wave, as soon as `pall.heroes` stand there. Reaper's Gaze kills a hero it leaves below `execute`
- * of its max HP, champions aside. Rail Breaker lets its piercing line pass through `pierceRock` tiles of diggable rock, never bedrock. Wyrmfire widens a cone attack to `cone` degrees. A Bog Maw's Glutton swallows champions too, but lets each go after `champions` seconds.
+ * of its max HP, champions aside. Rail Breaker lets its piercing line pass through `pierceRock` tiles of diggable rock, never bedrock. Wyrmfire widens a cone attack to `cone` degrees. A Bog Maw's Glutton swallows champions too, but lets each go after `champions` seconds. Drumroll makes every `beat.every`th pulse hit `beat.mul` times as hard, its quake as long.
  */
 export interface TowerAwakening {
   every?: number;
@@ -418,6 +420,7 @@ export interface TowerAwakening {
   pierceRock?: number;
   cone?: number;
   champions?: number;
+  beat?: { every: number; mul: number };
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -520,6 +523,25 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     branches: [
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 10, cooldown: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { fearedDamage: 0.15 } } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.1 } } },
+    ],
+  },
+  drum: {
+    faction: 'keeper',
+    size: 2,
+    hp: 600,
+    cost: { stone: 120, iron: 50 },
+    buildTime: 18,
+    era: 2,
+    near: Tile.Granite,
+    attack: { damage: 18, range: 4, cooldown: 3.5, aura: true },
+    garrison: true,
+    upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
+    masteredBy: 'earthMastery',
+    trait: { range: 1 },
+    awakening: { beat: { every: 5, mul: 2 } },
+    branches: [
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { quake: 0.8 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { range: 7 } } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { damage: 30, range: 7, air: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 42 } } },
     ],
   },
   geyser: {
@@ -678,7 +700,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;

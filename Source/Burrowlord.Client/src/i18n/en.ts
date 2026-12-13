@@ -56,6 +56,9 @@ const maw = BUILDINGS.maw.attack!;
 const gorge = BUILDINGS.maw.branches![0].attack;
 const spit = BUILDINGS.maw.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
+const drum = BUILDINGS.drum.attack!;
+const quake = BUILDINGS.drum.branches![0].attack;
+const boneBurst = BUILDINGS.drum.branches![1].attack;
 const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
 const mageCleanse = UNIT_STATS.battlemage.cleanse!;
@@ -147,6 +150,21 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
       { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
+    ],
+  },
+  drum: {
+    name: 'Quake Drum',
+    text: `Must stand next to granite: the beat carries through the stone. It does not aim: every ${drum.cooldown}s its pulse hits every hero on foot within ${drum.range} tiles. Cannot hit flyers unless they are grounded.`,
+    upgrades: ['War Drum'],
+    trait: { name: 'Deep Resonance', text: `+${trait('drum').range} radius.` },
+    awakening: { name: 'Drumroll', text: `Every ${awakening('drum').beat!.every}th pulse hits ${awakening('drum').beat!.mul}× as hard and stuns ${awakening('drum').beat!.mul}× as long.` },
+    branches: [
+      {
+        name: 'Quake',
+        mastery: `Its pulse reaches ${masteredAttack('drum', 0).range} tiles.`,
+        text: `Its pulse stuns every hero it hits for ${quake.quake}s and wipes out their digging, so a tunnel or a widening choke point starts over. The quake is not lightning: Wet does not lengthen it, heroes weak to lightning take no extra damage and Varro's Stormward does not stop it. Heroes immune to stuns still shrug it off.`,
+      },
+      { name: 'Bone Burst', mastery: `Its pulse deals ${masteredAttack('drum', 1).damage} damage.`, text: `A heavier pulse of ${boneBurst.damage} damage over ${boneBurst.range} tiles that hits flyers too.` },
     ],
   },
   geyser: {
@@ -347,7 +365,7 @@ const champions: Record<ChampionId, { name: string; trait?: string; buff: string
   stormcaller: {
     name: 'Varro the Stormcaller',
     trait: `Hurls magic from ${UNIT_STATS.battlemage.range} tiles that ignores armour.`,
-    buff: `While he lives, no hero of his wave can be stunned. ${shaken}`,
+    buff: `While he lives, no hero of his wave can be stunned, except by a Quake Drum's quake. ${shaken}`,
     ability: 'Stormward: the moment he falls, your stuns take hold of his wave again.',
   },
   warden: {
@@ -390,7 +408,7 @@ const modifiers: Record<WaveModifier, { name: string; text: string }> = {
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
-  era2: { name: 'Blaze Awakening', text: 'Your Core grows into the Blaze Core. Unlocks the Archive, the Forge, the Gloom Totem, the Geyser Tower, the Shade, the Warlock and tower upgrades' },
+  era2: { name: 'Blaze Awakening', text: 'Your Core grows into the Blaze Core. Unlocks the Archive, the Forge, the Gloom Totem, the Quake Drum, the Geyser Tower, the Shade, the Warlock and tower upgrades' },
   era3: { name: 'Inferno Awakening', text: 'Your Core grows into the Inferno Core. Unlocks the Magma Cannon, the Horror, more research and more tower specialisations' },
   era4: { name: 'Abyssal Awakening', text: 'Your Core grows into the Abyssal Core. Unlocks the Abyssal Eye and the Fiend' },
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
@@ -431,7 +449,7 @@ const techs: Record<TechId, { name: string; text: string }> = {
   quicksand: { name: 'Quicksand', text: `Every root lasts ${fx.quicksand.root}s longer` },
   boneMastery: { name: 'Bone Mastery', text: 'Lets specialised Bone Towers, Spore Mortars, Wyrm Flues and Magma Cannons be mastered' },
   arcaneMastery: { name: 'Arcane Mastery', text: 'Lets specialised Hex Towers, Prism Towers and Abyssal Eyes be mastered' },
-  earthMastery: { name: 'Earth Mastery', text: 'Lets specialised Gloom Totems, Geyser Towers and Ember Shrines be mastered' },
+  earthMastery: { name: 'Earth Mastery', text: 'Lets specialised Gloom Totems, Quake Drums, Geyser Towers and Ember Shrines be mastered' },
   bedrock: { name: 'Bedrock', text: `Heroes take ${fx.bedrock.fortifiedDigMul}× as long to dig through fortified earth instead of ${CONFIG.fortifiedDigMul}×` },
 };
 
@@ -476,7 +494,7 @@ const tiles: Record<Tile, string> = {
   [Tile.Iron]: `Iron vein · ${CONFIG.digYield.iron} iron`,
   [Tile.Floor]: 'Floor',
   [Tile.Fortified]: `Fortified wall · heroes need ${CONFIG.fortifiedDigMul}× as long to tunnel through`,
-  [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long`,
+  [Tile.Granite]: `Granite · very slow to dig; heroes need ${CONFIG.graniteDigMul}× as long; the Quake Drum stands next to it`,
   [Tile.Crystal]: `Crystal vein · ${CONFIG.digYield.crystal} crystal; leaves crystal floor behind`,
   [Tile.Lava]: 'Lava · impassable; burns walkers within two tiles; the Magma Cannon stands on it, the Wyrm Flue beside it',
   [Tile.Water]: 'Water · slows walkers; only the Geyser Tower stands on it',
@@ -547,6 +565,7 @@ export const en = {
     near: {
       [Tile.Chasm]: 'Must stand at the edge of a chasm.',
       [Tile.Lava]: 'Must stand next to lava.',
+      [Tile.Granite]: 'Must stand next to granite.',
     } as Partial<Record<Tile, string>>,
     on: {
       [Tile.Water]: 'Must stand on free water.',
@@ -858,6 +877,7 @@ export const en = {
       slow: (s: number): string => `slows ${s}s`,
       root: (s: number): string => `roots ${s}s`,
       stun: (s: number): string => `stuns ${s}s`,
+      quake: (s: number): string => `quakes ${s}s, undoes digging`,
       wet: (s: number): string => `wets ${s}s`,
       minRange: (r: number): string => `not within ${r}`,
       aura: 'affects everyone in range',

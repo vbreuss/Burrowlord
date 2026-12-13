@@ -726,7 +726,7 @@ export class Game {
   }
 
   /**
-   * Whether the relic would do anything for the tower as it stands. Auras deal no damage, so ember, quicksilver and piercer are wasted on them while hawkeye and frost still widen and deepen the pall;
+   * Whether the relic would do anything for the tower as it stands. Auras without damage, like the Gloom Totem's, waste ember, quicksilver and piercer while hawkeye and frost still widen and deepen the pall;
    * piercer is also wasted on magic, skyhook on towers that already hit flyers, and frost on towers that already slow at least as hard and as long.
    */
   relicFits(b: Building, relic: RelicKind): boolean {
@@ -735,8 +735,9 @@ export class Game {
     if (a.swallow) return relic === 'hawkeye' || relic === 'quicksilver';
     if (relic === 'skyhook') return !a.air;
     if (relic === 'frost') return (a.slow ?? 0) < RELICS.frost.slow || (a.slowMul ?? 1) > RELICS.frost.slowMul;
-    if (relic === 'piercer') return !a.aura && !a.magic;
-    return relic === 'hawkeye' || !a.aura;
+    const harmless = !!a.aura && !a.damage;
+    if (relic === 'piercer') return !harmless && !a.magic;
+    return relic === 'hawkeye' || !harmless;
   }
 
   /** Sets a relic from the inventory into a built tower of yours for good; each tower takes only one. */
