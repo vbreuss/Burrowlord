@@ -34,6 +34,8 @@ export class Effects {
   readonly group = new THREE.Group();
   private readonly mesh: THREE.InstancedMesh;
   private readonly particles: Particle[] = [];
+  /** Dead particles kept for reuse, so steady emitters like lava embers allocate nothing. */
+  private readonly spare: Particle[] = [];
   private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
@@ -65,23 +67,28 @@ export class Effects {
     this.texts.length = 0;
   }
 
+  /** Share of the particle pool in use, 0..1. */
+  get load(): number {
+    return this.particles.length / MAX_PARTICLES;
+  }
+
   burst(x: number, y: number, z: number, color: number, o: BurstOptions): void {
     for (let k = 0; k < o.count && this.particles.length < MAX_PARTICLES; k++) {
       const a = Math.random() * Math.PI * 2;
       const s = o.speed * (0.4 + Math.random() * 0.6);
-      this.particles.push({
-        x: x * this.tile,
-        y,
-        z: z * this.tile,
-        vx: Math.cos(a) * s,
-        vy: o.up * (0.5 + Math.random() * 0.5),
-        vz: Math.sin(a) * s,
-        age: 0,
-        life: o.life * (0.7 + Math.random() * 0.6),
-        size: o.size * (0.6 + Math.random() * 0.8),
-        gravity: o.gravity,
-        color: new THREE.Color(color).multiplyScalar(0.8 + Math.random() * 0.4),
-      });
+      const p = this.spare.pop() ?? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, gravity: 0, color: new THREE.Color() };
+      p.x = x * this.tile;
+      p.y = y;
+      p.z = z * this.tile;
+      p.vx = Math.cos(a) * s;
+      p.vy = o.up * (0.5 + Math.random() * 0.5);
+      p.vz = Math.sin(a) * s;
+      p.age = 0;
+      p.life = o.life * (0.7 + Math.random() * 0.6);
+      p.size = o.size * (0.6 + Math.random() * 0.8);
+      p.gravity = o.gravity;
+      p.color.setHex(color).multiplyScalar(0.8 + Math.random() * 0.4);
+      this.particles.push(p);
     }
   }
 
@@ -128,7 +135,9 @@ export class Effects {
       const p = this.particles[k];
       p.age += dt;
       if (p.age >= p.life) {
-        this.particles.splice(k, 1);
+        this.spare.push(p);
+        this.particles[k] = this.particles[this.particles.length - 1];
+        this.particles.pop();
         continue;
       }
       p.vy -= p.gravity * dt;
