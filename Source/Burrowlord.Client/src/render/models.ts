@@ -189,19 +189,105 @@ function shade(): UnitModel {
   return { root, height: 1.05 };
 }
 
-function knight(scale: number, armor: number, cloth: number, plume: boolean): UnitModel {
+/** The plain human body every foot hero shares; each hero kind adds its own signature gear so they read apart at a distance. */
+function hero(armor: number, cloth: number, helmet = true): THREE.Group {
   const root = new THREE.Group();
   const metal = mat(armor, { metalness: 0.7, roughness: 0.35 });
   root.add(part(geo(THREE.CylinderGeometry, 0.2, 0.24, 0.55, 12), metal, 0, 0.275, 0));
   root.add(part(geo(THREE.BoxGeometry, 0.3, 0.4, 0.04), mat(cloth), 0, 0.32, 0.215));
   root.add(part(geo(THREE.SphereGeometry, 0.15, 12, 10), mat(0xe0b090), 0, 0.71, 0));
-  root.add(part(geo(THREE.SphereGeometry, 0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0, 0.73, 0));
-  if (plume) root.add(part(geo(THREE.ConeGeometry, 0.05, 0.25, 8), mat(0xcc2222), 0, 0.98, -0.03));
+  if (helmet) root.add(part(geo(THREE.SphereGeometry, 0.165, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0, 0.73, 0));
   eyes(root, 0.71, 0.14, 0.05, 0.028, 0x66ccff);
-  root.add(part(geo(THREE.BoxGeometry, 0.05, 0.36, 0.28), mat(cloth, { metalness: 0.3 }), -0.27, 0.36, 0.04));
-  root.add(part(geo(THREE.BoxGeometry, 0.03, 0.52, 0.06), mat(0xdde4ec, { metalness: 0.9, roughness: 0.2 }), 0.27, 0.42, 0.1));
-  root.scale.setScalar(scale);
-  return { root, height: 1 * scale };
+  return root;
+}
+
+const BLADE = () => mat(0xdde4ec, { metalness: 0.9, roughness: 0.2 });
+const HAFT = () => mat(0x6b4a2a);
+
+function scaled(root: THREE.Group, x: number, y = x): UnitModel {
+  root.scale.set(x, y, x);
+  return { root, height: y };
+}
+
+function knight(): UnitModel {
+  const root = hero(0x4a505a, 0x6a1a1a);
+  root.add(part(geo(THREE.ConeGeometry, 0.05, 0.25, 8), mat(0xcc2222), 0, 0.98, -0.03));
+  root.add(part(geo(THREE.BoxGeometry, 0.05, 0.36, 0.28), mat(0x6a1a1a, { metalness: 0.3 }), -0.27, 0.36, 0.04));
+  root.add(part(geo(THREE.BoxGeometry, 0.03, 0.52, 0.06), BLADE(), 0.27, 0.42, 0.1));
+  const m = scaled(root, 1.15);
+  root.scale.x *= 1.2;
+  return m;
+}
+
+function squire(): UnitModel {
+  const root = hero(0xaab4c0, 0x2a5aa8);
+  const spear = add(root, new THREE.Group());
+  spear.position.set(0.27, 0, 0.12);
+  spear.rotation.x = 0.25;
+  spear.add(part(geo(THREE.CylinderGeometry, 0.02, 0.02, 0.95, 6), HAFT(), 0, 0.5, 0));
+  spear.add(part(geo(THREE.ConeGeometry, 0.05, 0.18, 6), BLADE(), 0, 1.05, 0));
+  return scaled(root, 1);
+}
+
+function archer(): UnitModel {
+  const root = hero(0x8a6a40, 0x2a7a3a, false);
+  const bow = part(geo(THREE.TorusGeometry, 0.42, 0.022, 6, 20, Math.PI), mat(0x6a4a2a), -0.3, 0.5, 0.1);
+  bow.rotation.set(0, Math.PI / 2, Math.PI / 2);
+  root.add(bow);
+  const quiver = part(geo(THREE.CylinderGeometry, 0.07, 0.06, 0.42, 8), mat(0x5a3418), 0.1, 0.55, -0.22);
+  quiver.rotation.z = -0.4;
+  root.add(quiver);
+  return scaled(root, 0.95);
+}
+
+function scout(): UnitModel {
+  const root = hero(0x9a7a50, 0x30a0a0, false);
+  root.add(part(geo(THREE.ConeGeometry, 0.2, 0.42, 10), mat(0x1f6a6a), 0, 0.86, -0.02));
+  for (const side of [-1, 1]) {
+    const dagger = part(geo(THREE.ConeGeometry, 0.03, 0.26, 4), BLADE(), side * 0.27, 0.3, 0.12);
+    dagger.rotation.x = Math.PI - 0.5;
+    root.add(dagger);
+  }
+  const m = scaled(root, 0.85);
+  root.scale.x *= 0.85;
+  return m;
+}
+
+function thief(): UnitModel {
+  const root = hero(0x2a2a30, 0x1a1a20, false);
+  const sack = part(geo(THREE.SphereGeometry, 0.24, 10, 8), mat(0x8a6a3a, { roughness: 0.95 }), 0, 0.55, -0.3);
+  sack.scale.set(1, 1.15, 0.85);
+  root.add(sack);
+  root.add(part(geo(THREE.SphereGeometry, 0.07, 8, 6), goldPile(), 0.05, 0.84, -0.3));
+  const m = scaled(root, 0.8);
+  root.scale.x *= 0.8;
+  return m;
+}
+
+function dwarf(): UnitModel {
+  const root = hero(0x8a8a90, 0xa04020);
+  const beard = part(geo(THREE.ConeGeometry, 0.15, 0.36, 8), mat(0xc0601a), 0, 0.5, 0.14);
+  beard.rotation.x = Math.PI;
+  root.add(beard);
+  const pick = add(root, new THREE.Group());
+  pick.position.set(0.28, 0.3, 0.05);
+  pick.rotation.z = -0.5;
+  pick.add(part(geo(THREE.CylinderGeometry, 0.025, 0.025, 0.7, 6), HAFT(), 0, 0.3, 0));
+  const head = part(geo(THREE.ConeGeometry, 0.04, 0.42, 6), BLADE(), 0, 0.62, 0);
+  head.rotation.z = Math.PI / 2;
+  pick.add(head);
+  return scaled(root, 0.95, 0.72);
+}
+
+function paladin(): UnitModel {
+  const root = hero(0xe8c860, 0xf0f0f0);
+  const shield = part(geo(THREE.CylinderGeometry, 0.32, 0.32, 0.05, 20), mat(0xd8d0b8, { metalness: 0.6, roughness: 0.35 }), -0.3, 0.42, 0.08);
+  shield.rotation.z = Math.PI / 2;
+  root.add(shield);
+  const emblem = part(geo(THREE.CylinderGeometry, 0.11, 0.11, 0.06, 12), mat(0xfff0a0, { emissive: 0xffc840, emissiveIntensity: 2.2 }), -0.33, 0.42, 0.08);
+  emblem.rotation.z = Math.PI / 2;
+  root.add(emblem);
+  return scaled(root, 1.2);
 }
 
 function robed(robe: number, skin: number, eye: number): THREE.Group {
@@ -280,44 +366,25 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
     case 'fiend':
       return fiend();
     case 'squire':
-      return knight(1, 0xaab4c0, 0x2a5aa8, false);
-    case 'archer': {
-      const m = knight(0.95, 0x8a6a40, 0x2a7a3a, false);
-      const bow = part(geo(THREE.TorusGeometry, 0.3, 0.015, 6, 20, Math.PI), mat(0x6a4a2a), -0.3, 0.45, 0.1);
-      bow.rotation.set(0, Math.PI / 2, Math.PI / 2);
-      m.root.add(bow);
-      return m;
-    }
+      return squire();
+    case 'archer':
+      return archer();
     case 'priest':
       return priest();
-    case 'dwarf': {
-      const m = knight(0.8, 0x8a8a90, 0xa04020, false);
-      m.root.scale.x *= 1.25;
-      m.root.add(part(geo(THREE.ConeGeometry, 0.12, 0.3, 8), mat(0xc0601a), 0, 0.52, 0.12));
-      return m;
-    }
+    case 'dwarf':
+      return dwarf();
     case 'paladin':
-      return knight(1.2, 0xe8c860, 0xf0f0f0, true);
-    case 'knight': {
-      const m = knight(1.15, 0x4a505a, 0x6a1a1a, true);
-      m.root.scale.x *= 1.2;
-      return m;
-    }
-    case 'scout': {
-      const m = knight(0.85, 0x9a7a50, 0x30a0a0, false);
-      m.root.scale.x *= 0.85;
-      return m;
-    }
+      return paladin();
+    case 'knight':
+      return knight();
+    case 'scout':
+      return scout();
     case 'gryphon':
       return gryphon();
     case 'ram':
       return ram();
-    case 'thief': {
-      const m = knight(0.8, 0x2a2a30, 0x1a1a20, false);
-      m.root.scale.x *= 0.8;
-      m.root.add(part(geo(THREE.SphereGeometry, 0.14, 10, 8), mat(0x8a6a3a), -0.12, 0.42, -0.18));
-      return m;
-    }
+    case 'thief':
+      return thief();
   }
 }
 
@@ -1869,4 +1936,60 @@ export function buildingStage(kind: BuildingKind, level: number, branch: number,
 /** A model centred on the building's footprint, standing on y = 0. */
 export function buildBuildingModel(kind: BuildingKind, stage = 0): BuildingModel {
   return STAGES[kind][stage](new THREE.Group());
+}
+
+/** A fallen tower: a broken stump, toppled blocks and loose stones, kept low and wide so it never looks like a building site. */
+export function buildRubbleModel(size: number): BuildingModel {
+  const root = new THREE.Group();
+  const s = size / 2;
+  base(root, s, 0x2a2420);
+  const block = stone(0x6a5a50);
+  cyl(root, -0.12 * s, -0.1 * s, 0.08, 0.3 * s, 0.24 * s, 0.19 * s, stone(0x3a302a), 7);
+  for (const [x, z, yaw, tilt] of [[0.22, 0.12, 0.6, 0.5], [-0.08, 0.3, -0.4, 1.2], [0.2, -0.28, 1.1, 0.3]]) {
+    box(root, x * s, z * s, 0.06, 0.26 * s, 0.14 * s, 0.13 * s, block).rotation.set(0, yaw, tilt);
+  }
+  for (const [x, z, r] of [[-0.34, 0.3, 0.07], [0.36, 0.34, 0.05], [-0.3, -0.34, 0.06], [0.05, -0.4, 0.05]]) {
+    add(root, part(geo(THREE.DodecahedronGeometry, r * s, 0), block, x * s, 0.08 + r * s * 0.5, z * s));
+  }
+  return { root, height: 0.4 * s };
+}
+
+const unlit = new Map<THREE.Material, THREE.Material>();
+const lit = new Map<THREE.Material, THREE.Material>();
+let unpoweredLevel = 1;
+
+/**
+ * The look a part takes while its building has no power. Glowing parts get one dimmed copy shared by every building,
+ * so all dark buildings flicker together through {@link setUnpoweredGlow}; parts that do not glow keep their material.
+ */
+export function unpoweredMaterial(m: THREE.Material): THREE.Material {
+  if (lit.has(m)) return m;
+  let dim = unlit.get(m);
+  if (!dim) {
+    const glows = m instanceof THREE.MeshBasicMaterial || (m instanceof THREE.MeshStandardMaterial && m.emissiveIntensity > 0 && m.emissive.getHex() !== 0);
+    dim = glows ? m.clone() : m;
+    unlit.set(m, dim);
+    if (glows) {
+      lit.set(dim, m);
+      applyGlow(m, dim);
+    }
+  }
+  return dim;
+}
+
+/** Undoes {@link unpoweredMaterial}. */
+export function poweredMaterial(m: THREE.Material): THREE.Material {
+  return lit.get(m) ?? m;
+}
+
+/** How much of their glow (0..1) the parts of unpowered buildings keep. */
+export function setUnpoweredGlow(level: number): void {
+  if (level === unpoweredLevel) return;
+  unpoweredLevel = level;
+  lit.forEach(applyGlow);
+}
+
+function applyGlow(source: THREE.Material, dim: THREE.Material): void {
+  if (dim instanceof THREE.MeshStandardMaterial) dim.emissiveIntensity = (source as THREE.MeshStandardMaterial).emissiveIntensity * unpoweredLevel;
+  else (dim as THREE.MeshBasicMaterial).color.copy((source as THREE.MeshBasicMaterial).color).multiplyScalar(unpoweredLevel);
 }

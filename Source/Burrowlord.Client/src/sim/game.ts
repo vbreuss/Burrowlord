@@ -1346,7 +1346,8 @@ export class Game {
     const to = this.center(target);
     if (ranged) {
       const from = this.center(attacker);
-      this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow' });
+      const tower = isBuilding(attacker) ? { tower: attacker.kind, source: attacker.id, splash: this.towerAttack(attacker)?.splash } : {};
+      this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow', ...tower });
     }
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     const magic = isBuilding(attacker) ? !!this.towerAttack(attacker)?.magic : !!UNIT_STATS[attacker.kind].magic;

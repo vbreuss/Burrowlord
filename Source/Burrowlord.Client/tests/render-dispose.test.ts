@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS } from '../src/sim/config';
-import type { Building, BuildingKind, UnitKind } from '../src/sim/types';
+import type { Building, BuildingKind, Shot, UnitKind } from '../src/sim/types';
 import { Atmosphere } from '../src/render/atmosphere';
-import { buildBuildingModel, buildingStage, buildUnitModel } from '../src/render/models';
+import { Effects } from '../src/render/effects';
+import { buildBuildingModel, buildingStage, buildRubbleModel, buildUnitModel, poweredMaterial, unpoweredMaterial } from '../src/render/models';
+import { Projectiles } from '../src/render/projectiles';
 
 function resources(root: THREE.Object3D): Set<THREE.BufferGeometry | THREE.Material> {
   const found = new Set<THREE.BufferGeometry | THREE.Material>();
@@ -28,7 +30,8 @@ function solidBounds(root: THREE.Object3D): THREE.Box3 {
   return bounds;
 }
 
-const UNITS: UnitKind[] = ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend', 'squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'ram'];
+const HEROES: UnitKind[] = ['squire', 'archer', 'priest', 'dwarf', 'paladin', 'knight', 'scout', 'gryphon', 'ram', 'thief'];
+const UNITS: UnitKind[] = ['digling', 'gnasher', 'shade', 'warlock', 'horror', 'fiend', ...HEROES];
 
 describe('models', () => {
   it('share every geometry and material between copies, so removed views leave nothing to free', () => {
@@ -38,6 +41,31 @@ describe('models', () => {
     for (const [kind, stage] of STAGES) {
       expect(resources(buildBuildingModel(kind, stage).root), `${kind} ${stage}`).toEqual(resources(buildBuildingModel(kind, stage).root));
     }
+    for (const size of [2, 4]) expect(resources(buildRubbleModel(size).root), `rubble ${size}`).toEqual(resources(buildRubbleModel(size).root));
+  });
+
+  it('give every hero its own shapes, so no two kinds differ only in colour and scale', () => {
+    const shapes = (kind: UnitKind) => {
+      const found = new Set<THREE.BufferGeometry>();
+      buildUnitModel(kind).root.traverse((o) => o instanceof THREE.Mesh && found.add(o.geometry));
+      return found;
+    };
+    for (const [k, a] of HEROES.entries()) {
+      for (const b of HEROES.slice(k + 1)) expect(shapes(a), `${a} and ${b}`).not.toEqual(shapes(b));
+    }
+  });
+
+  it('dim unpowered parts through one shared copy per glowing material, and put the original back once powered', () => {
+    const model = buildBuildingModel('hextower', 3);
+    const lit = resources(model.root);
+    model.root.traverse((o) => o instanceof THREE.Mesh && (o.material = unpoweredMaterial(o.material)));
+    const dark = resources(model.root);
+    expect(dark).not.toEqual(lit);
+    const again = buildBuildingModel('hextower', 3);
+    again.root.traverse((o) => o instanceof THREE.Mesh && (o.material = unpoweredMaterial(o.material)));
+    expect(resources(again.root), 'a second dark tower reuses the same dimmed materials').toEqual(dark);
+    model.root.traverse((o) => o instanceof THREE.Mesh && (o.material = poweredMaterial(o.material)));
+    expect(resources(model.root)).toEqual(lit);
   });
 
   it('grow taller with every stage, so an upgrade or a new era always looks like a step up', () => {
@@ -103,5 +131,37 @@ describe('models', () => {
     expect(emissive()).toBe(0xff5040);
     show(2, 1);
     expect(emissive()).toBe(0x40c0ff);
+  });
+});
+
+describe('projectiles', () => {
+  const FAMILIES: (BuildingKind | undefined)[] = ['bonetower', 'hextower', 'mortar', 'magma', 'prism', 'eye', 'geyser', undefined];
+  const volley = (count: number): Shot[] =>
+    FAMILIES.flatMap((tower) =>
+      Array.from({ length: count }, (_, k) => ({ fromX: 0, fromY: 0, toX: 6 + k, toY: 4, time: 0, kind: 'bolt' as const, tower, source: 1, splash: tower ? 3 : undefined })),
+    );
+  const meshes = (p: Projectiles) => p.group.children as THREE.InstancedMesh[];
+
+  it('draw every shot from a fixed set of pooled meshes, however many towers fire', () => {
+    const projectiles = new Projectiles(new Effects(0.5), 0.5);
+    const before = resources(projectiles.group);
+    const children = [...projectiles.group.children];
+    projectiles.update(volley(200), 0.1, () => 2);
+    projectiles.update(volley(200), 0.5, () => 2);
+    expect(resources(projectiles.group)).toEqual(before);
+    expect(projectiles.group.children).toEqual(children);
+    for (const mesh of meshes(projectiles)) expect(mesh.count).toBeLessThanOrEqual(mesh.instanceMatrix.count);
+  });
+
+  it('show a splash ring once a splashing shot lands, and drop everything on clear', () => {
+    const projectiles = new Projectiles(new Effects(0.5), 0.5);
+    const shots = volley(1);
+    const splash = meshes(projectiles).find((m) => m.geometry instanceof THREE.RingGeometry)!;
+    projectiles.update(shots, 0.1, () => 2);
+    expect(splash.count, 'only the geyser splashes the moment it fires').toBe(1);
+    projectiles.update(shots, 0.5, () => 2);
+    expect(splash.count).toBeGreaterThan(1);
+    projectiles.clear();
+    for (const mesh of meshes(projectiles)) expect(mesh.count).toBe(0);
   });
 });

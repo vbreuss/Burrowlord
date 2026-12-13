@@ -5,13 +5,25 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { BUILDINGS, CHAMPIONS, CONFIG, WAVE_MODIFIERS } from '../sim/config';
 import type { Hearing } from '../audio/mix';
+import { silenced } from '../sim/ai';
+import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Shot, type Unit, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type GameEffect, type Resource, type Unit, type WaveModifier } from '../sim/types';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Effects, type BurstOptions } from './effects';
-import { buildBuildingModel, buildingStage, buildUnitModel, type BuildingModel, type UnitModel } from './models';
+import {
+  buildBuildingModel,
+  buildingStage,
+  buildRubbleModel,
+  buildUnitModel,
+  poweredMaterial,
+  setUnpoweredGlow,
+  unpoweredMaterial,
+  type BuildingModel,
+  type UnitModel,
+} from './models';
+import { Projectiles } from './projectiles';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
@@ -65,12 +77,20 @@ const ROUTE_GEOMETRY = (() => {
 
 const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0xff5ac8 };
 const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
-const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
 const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
-const BAR_KEEPER = new THREE.MeshBasicMaterial({ color: 0x55dd55, depthTest: false });
-const BAR_HERO = new THREE.MeshBasicMaterial({ color: 0x66bbff, depthTest: false });
+/** Hero bars sit in a dark frame, so they stay apart from your own once both turn orange and red. */
+const BAR_FRAME = new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false });
+const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasicMaterial({ color, depthTest: false }));
+/** Fill colours above half health, at half or less, and at a quarter or less. */
+const BAR_KEEPER = barFills([0x55dd55, 0xf0c838, 0xff3a2a]);
+const BAR_HERO = barFills([0xd83a3a, 0xff8c28, 0xff2a1a]);
+const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
+const SLOW_HEX = 0x60b8ff;
+const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent: true, opacity: 0.4, depthWrite: false });
+const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
+const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: 0x66ff88, transparent: true, opacity: 0.85, depthWrite: false });
 const SNARE_COLOR = 0x5a1a8a;
@@ -107,14 +127,11 @@ function placeBeam(beam: THREE.Mesh, p: { x: number; y: number }, q: { x: number
   beam.rotation.set(0, Math.atan2(q.x - p.x, q.y - p.y), 0);
   beam.rotateX(Math.PI / 2);
 }
-const SHOT_GEOMETRY = new THREE.SphereGeometry(0.08, 8, 6);
-const SHOT_MATERIALS = Object.fromEntries(
-  (Object.keys(SHOT_COLORS) as Shot['kind'][]).map((k) => [k, new THREE.MeshBasicMaterial({ color: SHOT_COLORS[k] })]),
-) as Record<Shot['kind'], THREE.MeshBasicMaterial>;
 
 interface HpBar {
   group: THREE.Group;
   fill: THREE.Mesh;
+  fills: THREE.Material[];
   width: number;
 }
 
@@ -127,6 +144,8 @@ interface UnitView {
   ring: THREE.Mesh;
   snare: THREE.Mesh;
   marks: THREE.Group;
+  chill: THREE.Mesh;
+  hush: THREE.Sprite;
   lastX: number;
   lastY: number;
   idleTime: number;
@@ -174,11 +193,20 @@ interface BuildingView {
   group: THREE.Group;
   model: BuildingModel;
   bar: HpBar;
-  /** The look the model was built for: upgrades, specialisations and new eras each change it. */
+  /** The look the model was built for: upgrades, specialisations and new eras each change it; -1 for a ruin. */
   stage: number;
   /** Floats above a tower with a socketed relic. */
   gem?: THREE.Mesh;
+  /** Drawn with its glow dimmed, for lack of power. */
+  dark: boolean;
 }
+
+const dimPart = (o: THREE.Object3D) => {
+  if (o instanceof THREE.Mesh) o.material = unpoweredMaterial(o.material as THREE.Material);
+};
+const litPart = (o: THREE.Object3D) => {
+  if (o instanceof THREE.Mesh) o.material = poweredMaterial(o.material as THREE.Material);
+};
 
 export interface Pick {
   tile: number;
@@ -209,19 +237,29 @@ function bodyColor(root: THREE.Object3D): number {
 function createBar(width: number, hero: boolean, y: number): HpBar {
   const group = new THREE.Group();
   group.position.y = y;
+  const fills = hero ? BAR_HERO : BAR_KEEPER;
   const bg = new THREE.Mesh(BAR_GEOMETRY, BAR_BG);
-  const fill = new THREE.Mesh(BAR_GEOMETRY, hero ? BAR_HERO : BAR_KEEPER);
+  const fill = new THREE.Mesh(BAR_GEOMETRY, fills[0]);
   bg.scale.x = fill.scale.x = width / 0.6;
   fill.position.z = 0.001;
   bg.renderOrder = 10;
   fill.renderOrder = 11;
   group.add(bg, fill);
-  return { group, fill, width };
+  if (hero) {
+    const frame = new THREE.Mesh(BAR_GEOMETRY, BAR_FRAME);
+    frame.scale.set((width + 0.06) / 0.6, 2, 1);
+    frame.position.z = -0.001;
+    frame.renderOrder = 9;
+    group.add(frame);
+  }
+  return { group, fill, fills, width };
 }
 
-function updateBar(bar: HpBar, ratio: number, parent: THREE.Object3D, camera: THREE.Camera): void {
+/** `health` colours the fill by how hurt it is; construction progress keeps the plain colour. */
+function updateBar(bar: HpBar, ratio: number, parent: THREE.Object3D, camera: THREE.Camera, health = true): void {
   const r = Math.max(0, Math.min(1, ratio));
   bar.group.visible = r < 1;
+  bar.fill.material = bar.fills[!health || r > 0.5 ? 0 : r > 0.25 ? 1 : 2];
   bar.fill.scale.x = Math.max(0.001, r) * (bar.width / 0.6);
   bar.fill.position.x = -(1 - r) * bar.width * 0.5;
   bar.group.quaternion.copy(parent.quaternion).invert().multiply(camera.quaternion);
@@ -269,6 +307,8 @@ export class GameRenderer {
   private tileSlot = new Int32Array(0);
   private shaken = new Set<number>();
   private readonly effects = new Effects(TILE_SIZE);
+  private readonly projectiles = new Projectiles(this.effects, TILE_SIZE);
+  private readonly towerHeight = (id: number) => this.buildingViews.get(id)?.model.height;
   private tilesKey = '';
   private readonly unitGroup = new THREE.Group();
   private readonly unitViews = new Map<number, UnitView>();
@@ -276,7 +316,6 @@ export class GameRenderer {
   private readonly relicMeshes = new Map<number, THREE.Mesh>();
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
-  private readonly shotMeshes: THREE.Mesh[] = [];
   private readonly linkMeshes: THREE.Mesh[] = [];
   private readonly powerMeshes: THREE.Mesh[] = [];
   private readonly rangeRings: THREE.Group[] = [];
@@ -351,7 +390,7 @@ export class GameRenderer {
     this.rallyMarker.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
     this.board.add(this.cursor, this.outline, this.selection, this.rallyMarker);
-    this.scene.add(this.dust, this.effects.group);
+    this.scene.add(this.dust, this.effects.group, this.projectiles.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
@@ -396,6 +435,7 @@ export class GameRenderer {
     this.trauma = 0;
     this.flare.intensity = 0;
     this.effects.clear();
+    this.projectiles.clear();
     this.shaken.clear();
     if (this.atmosphere) {
       this.board.remove(this.atmosphere.group);
@@ -550,13 +590,13 @@ export class GameRenderer {
     this.updateUnits(dt, selection, hover);
     this.updateGems(this.game.shards, this.shardMeshes, SHARD_MATERIAL);
     this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
+    this.updateBuildings(dt);
+    this.projectiles.update(this.game.shots, this.game.time, this.towerHeight);
     this.effects.update(dt);
-    this.updateBuildings();
     this.updateFlashes();
     this.updateFading(dt);
     this.hitBursts = 0;
     this.flare.intensity = Math.max(0, this.flare.intensity - dt * 25);
-    this.updateShots();
     this.updateSelectedBuilding(selectedBuilding);
     this.updateCursor(hover);
     this.updateDust(dt);
@@ -995,25 +1035,27 @@ export class GameRenderer {
     if (b!.rally >= 0) this.rallyMarker.position.set(this.game.grid.x(b!.rally), 0, this.game.grid.y(b!.rally));
   }
 
-  private updateBuildings(): void {
+  private updateBuildings(dt: number): void {
     const seen = new Set<number>();
     const era = this.game.era();
+    const flicker = Math.sin(this.elapsed * 23) * Math.sin(this.elapsed * 3.1) > 0.9;
+    setUnpoweredGlow(flicker ? 0.7 : 0.12);
     for (const b of this.game.buildings) {
       seen.add(b.id);
       let view = this.buildingViews.get(b.id);
-      const stage = buildingStage(b.kind, b.level, b.branch, era);
+      const stage = b.ruined ? -1 : buildingStage(b.kind, b.level, b.branch, era);
       if (view && view.stage !== stage) {
         this.buildingGroup.remove(view.group);
         view = undefined;
       }
       if (!view) {
-        const model = buildBuildingModel(b.kind, stage);
+        const model = b.ruined ? buildRubbleModel(b.size) : buildBuildingModel(b.kind, stage);
         const group = new THREE.Group();
         group.userData.buildingId = b.id;
         group.scale.copy(UNSQUEEZE);
         const bar = createBar(b.size * TILE_SIZE * 0.6, b.faction === 'hero', model.height + 0.35);
         group.add(model.root, bar.group);
-        view = { group, model, bar, stage };
+        view = { group, model, bar, stage, dark: false };
         this.buildingViews.set(b.id, view);
         this.buildingGroup.add(group);
       }
@@ -1024,8 +1066,12 @@ export class GameRenderer {
       if (pop >= 1) this.pops.delete(b.id);
       view.group.scale.copy(UNSQUEEZE).multiplyScalar(1 + 0.12 * Math.sin(Math.PI * pop));
       const done = b.built ? 1 : b.ruined ? b.hp / b.maxHp : Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
-      view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * done;
-      view.model.update?.(this.elapsed, b);
+      view.model.root.scale.y = b.built || b.ruined ? 1 : 0.15 + 0.85 * done;
+      if (!b.ruined) view.model.update?.(this.elapsed, b);
+      const dark = b.built && !this.game.isPowered(b);
+      if (dark || view.dark) view.model.root.traverse(dark ? dimPart : litPart);
+      view.dark = dark;
+      if (dark && Math.random() < dt * 0.7) this.effects.burst(c.x, view.model.height * 0.8, c.y, 0xffe080, SPARK);
       if (b.relic && !view.gem) {
         view.gem = new THREE.Mesh(SHARD_GEOMETRY, RELIC_MATERIAL);
         view.gem.scale.setScalar(0.7);
@@ -1036,7 +1082,7 @@ export class GameRenderer {
         view.gem.position.set(0, view.model.height + 0.1 + Math.sin(this.elapsed * 3 + b.id) * 0.05, 0);
         view.gem.rotation.y = this.elapsed * 1.5;
       }
-      updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera);
+      updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera, b.built || !!b.ruined);
     }
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
@@ -1095,24 +1141,6 @@ export class GameRenderer {
       }
     });
     for (let k = links.length; k < this.powerMeshes.length; k++) this.powerMeshes[k].visible = false;
-  }
-
-  private updateShots(): void {
-    const shots = this.game.shots;
-    while (this.shotMeshes.length < shots.length) {
-      const mesh = new THREE.Mesh(SHOT_GEOMETRY, SHOT_MATERIALS.bolt);
-      mesh.scale.copy(UNSQUEEZE);
-      this.shotMeshes.push(mesh);
-      this.board.add(mesh);
-    }
-    this.shotMeshes.forEach((mesh, k) => {
-      const s = shots[k];
-      mesh.visible = !!s;
-      if (!s) return;
-      const t = Math.min(1, (this.game.time - s.time) / CONFIG.shotLifetime);
-      mesh.material = SHOT_MATERIALS[s.kind];
-      mesh.position.set(s.fromX + (s.toX - s.fromX) * t, 0.7 + Math.sin(t * Math.PI) * 0.4, s.fromY + (s.toY - s.fromY) * t);
-    });
   }
 
   private updateCursor(hover: Pick): void {
@@ -1183,6 +1211,7 @@ export class GameRenderer {
     const seen = new Set<number>();
     const shaking = new Map<number, number>();
     this.effects.beginRings();
+    SLOW_MATERIAL.opacity = 0.35 + Math.sin(this.elapsed * 4) * 0.12;
     for (const u of this.game.units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -1227,6 +1256,10 @@ export class GameRenderer {
       view.snare.visible = u.rootTimer > 0;
       view.snare.position.y = 0.04 - view.group.position.y;
       view.marks.position.y = 0.025 - view.group.position.y;
+      view.chill.visible = u.slowTimer > 0;
+      view.chill.position.y = 0.035 - view.group.position.y;
+      if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
+      view.hush.visible = !!UNIT_STATS[u.kind].heal && silenced(this.game, u);
       updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
     }
     for (const [id, view] of this.unitViews) {
@@ -1304,13 +1337,22 @@ export class GameRenderer {
       mark.raycast = () => {};
       marks.add(mark);
     });
-    group.add(body, bar.group, cargo, ring, snare, marks);
+    const chill = new THREE.Mesh(SLOW_GEOMETRY, SLOW_MATERIAL);
+    chill.visible = false;
+    chill.raycast = () => {};
+    const hush = new THREE.Sprite(this.effects.silenceMaterial());
+    hush.visible = false;
+    hush.renderOrder = 12;
+    hush.scale.setScalar(0.3);
+    hush.raycast = () => {};
+    group.add(body, bar.group, cargo, ring, snare, marks, chill, hush);
     if (u.champion) {
       body.scale.setScalar(1.3);
       const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
       crown.position.y = model.height * 1.3 + 0.12;
       group.add(crown);
     }
-    return { group, body, model, bar, cargo, ring, snare, marks, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
+    hush.position.y = model.height * body.scale.y + 0.5;
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, hush, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null };
   }
 }
