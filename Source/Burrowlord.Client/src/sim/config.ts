@@ -423,7 +423,7 @@ export const CONFIG = {
   /** How far a chained bolt can leap from one hero to the next. */
   chainJump: 5,
 
-  heartPowerRadius: 18,
+  heartPowerRadius: 15,
   heartPowerPerEra: 4,
   linkHp: 200,
   /** Seconds one Digling needs to repair a link from broken to whole. */

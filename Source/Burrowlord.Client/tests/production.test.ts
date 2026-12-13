@@ -4,7 +4,7 @@ import { makeGame, RICH, run, runUntil } from './helpers';
 
 const BASE = [
   '##############',
-  '#HcccccccFccc#',
+  '#HccccccFcccc#',
   '#cccccccccccc#',
   '#cccccccccccc#',
   '#cccccccccccc#',
@@ -50,7 +50,7 @@ describe('training units', () => {
     run(game, UNIT_STATS.digling.trainTime + 2);
     expect(game.diglingCount()).toBe(BUILDINGS.heart.pop);
     expect(game.messages.some((m) => m.text.includes('Population limit'))).toBe(true);
-    game.addBuilding('burrow', 18, 8, true);
+    game.addBuilding('burrow', 14, 8, true);
     run(game, UNIT_STATS.digling.trainTime + 0.5);
     expect(game.diglingCount()).toBe(BUILDINGS.heart.pop! + 1);
   });
@@ -109,8 +109,8 @@ describe('fungus farms', () => {
 describe('storage pits', () => {
   it('tiles next to finished storage pits accept deliveries', () => {
     const game = makeGame(BASE, { resources: RICH });
-    const pit = game.placeBuilding('storage', 18, 8)!;
-    const beside = game.grid.idx(22, 8);
+    const pit = game.placeBuilding('storage', 14, 8)!;
+    const beside = game.grid.idx(18, 8);
     expect(game.isDropOff(beside)).toBe(false);
     game.advanceConstruction(pit, 100);
     expect(game.isDropOff(beside)).toBe(true);
