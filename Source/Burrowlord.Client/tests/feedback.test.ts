@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { CONFIG } from '../src/sim/config';
-import { Tile } from '../src/sim/types';
+import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { Game } from '../src/sim/game';
+import { parseAscii, upscale } from '../src/sim/map';
+import { Tile, type GameEffect } from '../src/sim/types';
+import { waveFor } from '../src/sim/waves';
 import { isWorking, workProgress, workTarget } from '../src/render/work';
 import { IdleTracker } from '../src/ui/feed';
 import { HOME, makeGame, RICH, run, runUntil } from './helpers';
@@ -103,5 +106,85 @@ describe('IdleTracker', () => {
     t.update(1, [digling(1, 'dig')], 3);
     expect(t.update(3.5, [digling(1, 'idle')], 3)).toEqual([]);
     expect(t.update(1, [digling(1, 'idle')], 3)).toEqual([]);
+  });
+});
+
+const WORLD = [
+  '########################',
+  '#Hccccrrrrrrrrr........#',
+  '#cccccrrrrrrrrr.G......#',
+  '#cccccrrrrrrrrr........#',
+  '#cccccrrrrrrrrr........#',
+  '#cccccrrrrrrrrr........#',
+  '#cccccrrrrrrrrr........#',
+  '#cccccrrrrrrrrr........#',
+  '########################',
+];
+
+const of = <T extends GameEffect['type']>(g: Game, type: T) => g.effects.filter((e): e is Extract<GameEffect, { type: T }> => e.type === type);
+
+describe('combat feedback effects', () => {
+  it('reports a hit on a hero and its death, with the souls it was worth', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH });
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    const squire = g.spawnUnit('squire', g.grid.idx(12, 4));
+    squire.hp = 1;
+    expect(runUntil(g, () => squire.dead, 5)).not.toBeNull();
+    const hits = of(g, 'hit').filter((e) => e.target === squire.id);
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toMatchObject({ faction: 'hero', magic: false });
+    expect(hits[0].amount).toBeGreaterThan(0);
+    expect(of(g, 'death')).toEqual([{ type: 'death', id: squire.id, x: squire.x, y: squire.y, kind: 'squire', faction: 'hero', souls: UNIT_STATS.squire.souls }]);
+    expect(gnasher.dead).toBe(false);
+  });
+
+  it('reports when a building finishes construction', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH });
+    const farm = g.addBuilding('farm', 10, 2, false);
+    g.advanceConstruction(farm, BUILDINGS.farm.buildTime);
+    g.advanceConstruction(farm, 1);
+    expect(of(g, 'built')).toEqual([{ type: 'built', building: farm.id, ...g.center(farm) }]);
+  });
+
+  it('reports when an upgrade finishes', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH });
+    g.addBuilding('relay', 14, 6, true);
+    const tower = g.addBuilding('bonetower', 10, 2, true);
+    g.techs.add('era2');
+    expect(g.queueUpgrade(tower.id)).toBe(true);
+    run(g, BUILDINGS.bonetower.upgrades![0].time + 1);
+    expect(tower.level).toBe(2);
+    expect(of(g, 'upgraded')).toEqual([{ type: 'upgraded', building: tower.id, ...g.center(tower) }]);
+  });
+
+  it('reports a shard escaping and the hit the Core takes for it', () => {
+    const g = makeGame(HOME, { diglings: 0, resources: RICH });
+    const thief = g.spawnUnit('squire', g.grid.idx(12, 4));
+    thief.shard = 5;
+    g.escape(thief);
+    expect(of(g, 'shardEscaped')).toEqual([{ type: 'shardEscaped', amount: 5 }]);
+    expect(of(g, 'coreHit')).toEqual([{ type: 'coreHit', amount: 5 }]);
+    expect(of(g, 'death')).toEqual([]);
+  });
+
+  it('reports a wave starting and, once its heroes are gone, being cleared', () => {
+    const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0 });
+    g.waves!.nextAt = 0;
+    g.step(0.05);
+    expect(of(g, 'waveStart')).toEqual([{ type: 'waveStart', number: 1, champions: [] }]);
+    run(g, CONFIG.waveSpawnInterval * (waveFor(1).groups.reduce((s, x) => s + x.count, 0) + 2));
+    expect(of(g, 'waveCleared')).toEqual([]);
+    for (const h of g.heroes()) g.damage(h, h.hp);
+    run(g, 0.1);
+    expect(of(g, 'waveCleared')).toEqual([{ type: 'waveCleared', number: 1 }]);
+    expect(of(g, 'waveStart')).toHaveLength(1);
+  });
+
+  it('names the champion leading a wave', () => {
+    const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0 });
+    g.waves!.sent = CONFIG.championEvery - 1;
+    g.waves!.nextAt = 0;
+    g.step(0.05);
+    expect(of(g, 'waveStart')).toEqual([{ type: 'waveStart', number: CONFIG.championEvery, champions: waveFor(CONFIG.championEvery).champions }]);
   });
 });

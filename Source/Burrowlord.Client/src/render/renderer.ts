@@ -63,6 +63,7 @@ const ROUTE_GEOMETRY = (() => {
 })();
 
 const CARGO_COLORS: Record<Resource, number> = { gold: 0xffcc33, stone: 0x9a9a9a, iron: 0xb8c8dc, fungus: 0x30d0b0, souls: 0xa060ff, crystal: 0xff5ac8 };
+const SOULS_TEXT = `#${CARGO_COLORS.souls.toString(16)}`;
 const SHOT_COLORS: Record<Shot['kind'], number> = { bolt: 0xc070ff, arrow: 0xfff0c0, heal: 0x60ff90 };
 
 const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
@@ -128,6 +129,13 @@ interface UnitView {
 }
 
 const STRIKE_DURATION = 0.35;
+/** Swapped onto every part of a model that was just hit; shared, so flashing allocates nothing. */
+const FLASH_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffffff });
+const FLASH_SECONDS = 0.08;
+const DEATH_SECONDS = 0.3;
+const POP_SECONDS = 0.25;
+/** Big waves land many hits a frame; beyond this many, hits only flash, so sparks cannot drain the particle pool. */
+const HIT_BURSTS_PER_FRAME = 8;
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
@@ -179,6 +187,15 @@ function hash(i: number): number {
 
 function glows(b: Building): boolean {
   return b.built && !b.ruined && !b.dead && !!LIGHT_POOLS[b.kind];
+}
+
+/** Models are built body first, so the first lit part's colour stands for the whole creature. */
+function bodyColor(root: THREE.Object3D): number {
+  let color: number | null = null;
+  root.traverse((o) => {
+    if (color === null && o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) color = o.material.color.getHex();
+  });
+  return color ?? DUST_COLOR;
 }
 
 function createBar(width: number, hero: boolean, y: number): HpBar {
@@ -264,6 +281,17 @@ export class GameRenderer {
   private readonly selection: THREE.Mesh;
   private readonly dust: THREE.Points;
   private readonly dustDrift = new Float32Array(DUST_COUNT * 3);
+  /** Units and buildings reported dead whose views should sink away rather than vanish. */
+  private readonly dying = new Set<number>();
+  private readonly fading: { group: THREE.Group; parent: THREE.Group; y: number; age: number }[] = [];
+  private readonly flashes = new Map<THREE.Object3D, { until: number; parts: [THREE.Mesh, THREE.Mesh['material']][] }>();
+  /** When each building's pop began, by building id. */
+  private readonly pops = new Map<number, number>();
+  private hitBursts = 0;
+  /** Camera shake strength 0..1. */
+  private trauma = 0;
+  private readonly flare = new THREE.PointLight(0xff9050, 0, 10, 1.6);
+  private readonly vignette = document.createElement('div');
 
   constructor(private readonly container: HTMLElement) {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -272,6 +300,8 @@ export class GameRenderer {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     container.appendChild(this.renderer.domElement);
+    this.vignette.className = 'core-vignette';
+    container.appendChild(this.vignette);
 
     this.scene.background = new THREE.Color(0x040207);
     this.scene.fog = this.fog;
@@ -285,7 +315,7 @@ export class GameRenderer {
     this.torch.shadow.camera.far = 12;
     this.board.scale.set(TILE_SIZE, 1, TILE_SIZE);
     this.board.add(this.unitGroup, this.buildingGroup);
-    this.scene.add(moon, this.torch, this.board);
+    this.scene.add(moon, this.torch, this.flare, this.board);
 
     this.cursor = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1, 1.02)),
@@ -348,6 +378,13 @@ export class GameRenderer {
     this.relicMeshes.clear();
     for (const view of this.buildingViews.values()) this.buildingGroup.remove(view.group);
     this.buildingViews.clear();
+    for (const f of this.fading) f.parent.remove(f.group);
+    this.fading.length = 0;
+    this.dying.clear();
+    this.flashes.clear();
+    this.pops.clear();
+    this.trauma = 0;
+    this.flare.intensity = 0;
     this.effects.clear();
     this.shaken.clear();
     if (this.atmosphere) {
@@ -499,6 +536,10 @@ export class GameRenderer {
     this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
     this.effects.update(dt);
     this.updateBuildings();
+    this.updateFlashes();
+    this.updateFading(dt);
+    this.hitBursts = 0;
+    this.flare.intensity = Math.max(0, this.flare.intensity - dt * 25);
     this.updateShots();
     this.updateSelectedBuilding(selectedBuilding);
     this.updateCursor(hover);
@@ -506,8 +547,10 @@ export class GameRenderer {
     this.torch.intensity = 22 + Math.sin(this.elapsed * 13) * 1.5 + Math.sin(this.elapsed * 7.3) * 1.2;
 
     const offset = new THREE.Vector3(0, 15, 10).multiplyScalar(this.zoom);
-    this.camera.position.copy(this.target).add(offset);
-    this.camera.lookAt(this.target);
+    const shake = new THREE.Vector3(Math.random() * 2 - 1, Math.random() * 2 - 1, Math.random() * 2 - 1).multiplyScalar(this.trauma ** 2 * 0.4 * this.zoom);
+    this.trauma = Math.max(0, this.trauma - dt * 2.5);
+    this.camera.position.copy(this.target).add(offset).add(shake);
+    this.camera.lookAt(shake.add(this.target));
     this.fog.near = offset.length();
     this.fog.far = this.fog.near + 24;
     this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
@@ -805,7 +848,52 @@ export class GameRenderer {
       case 'strike': {
         const view = this.unitViews.get(e.unit);
         if (view) view.strike = { at: this.elapsed, ranged: e.ranged, x: e.x, y: e.y };
-        if (!e.ranged) this.effects.burst(e.x, 0.5, e.y, 0xffe0a0, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        return;
+      }
+      case 'hit': {
+        const view = this.unitViews.get(e.target) ?? this.buildingViews.get(e.target);
+        if (view) this.flash(view.model.root);
+        if (this.hitBursts++ < HIT_BURSTS_PER_FRAME) this.effects.burst(e.x, 0.5, e.y, e.magic ? 0xd090ff : 0xffe0a0, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        return;
+      }
+      case 'death': {
+        const view = this.unitViews.get(e.id) ?? this.buildingViews.get(e.id);
+        if (view) {
+          this.unflash(view.model.root);
+          this.dying.add(e.id);
+        }
+        if (e.kind in BUILDINGS) {
+          this.effects.burst(e.x, 0.3, e.y, DUST_COLOR, { count: 30, speed: 2, up: 1, size: 0.3, life: 1, gravity: 1 });
+          this.effects.burst(e.x, 0.6, e.y, CHIP_COLORS[Tile.Rock]!, { count: 16, speed: 2.4, up: 3, size: 0.12, life: 0.8, gravity: 9 });
+        } else {
+          this.effects.burst(e.x, 0.5, e.y, view ? bodyColor(view.model.root) : DUST_COLOR, { count: 18, speed: 2, up: 2.2, size: 0.1, life: 0.6, gravity: 6 });
+        }
+        if (e.souls > 0) this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
+        return;
+      }
+      case 'built':
+      case 'upgraded':
+        this.pops.set(e.building, this.elapsed);
+        this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 20, speed: 1.8, up: 0.8, size: 0.24, life: 0.8, gravity: 0.5 });
+        return;
+      case 'waveStart': {
+        const portal = this.game.portal;
+        if (!portal) return;
+        const c = this.game.center(portal);
+        this.flare.position.set(c.x * TILE_SIZE, 1.6, c.y * TILE_SIZE);
+        this.flare.intensity = 40;
+        this.effects.burst(c.x, 0.6, c.y, 0xffb070, { count: 36, speed: 2.2, up: 2.5, size: 0.1, life: 0.9, gravity: 1 });
+        return;
+      }
+      case 'coreHit':
+        this.trauma = Math.min(1, this.trauma + 0.3 + e.amount / 20);
+        this.vignette.classList.remove('hit');
+        void this.vignette.offsetWidth;
+        this.vignette.classList.add('hit');
+        return;
+      case 'shardEscaped': {
+        const c = this.game.center(this.game.heart);
+        this.effects.floatText(`-${Math.round(e.amount)}`, '#ff5030', c.x, 1.8, c.y);
         return;
       }
       case 'spell':
@@ -828,6 +916,54 @@ export class GameRenderer {
           this.effects.burst(e.x, 0.5, e.y, DUST_COLOR, { count: 36, speed: 1, up: 1, size: 0.35, life: 1.2, gravity: 0 });
         }
         return;
+    }
+  }
+
+  private flash(root: THREE.Object3D): void {
+    const active = this.flashes.get(root);
+    if (active) {
+      active.until = this.elapsed + FLASH_SECONDS;
+      return;
+    }
+    const parts: [THREE.Mesh, THREE.Mesh['material']][] = [];
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || o.userData.effect) return;
+      parts.push([o, o.material]);
+      o.material = FLASH_MATERIAL;
+    });
+    this.flashes.set(root, { until: this.elapsed + FLASH_SECONDS, parts });
+  }
+
+  private unflash(root: THREE.Object3D): void {
+    for (const [mesh, material] of this.flashes.get(root)?.parts ?? []) mesh.material = material;
+    this.flashes.delete(root);
+  }
+
+  private updateFlashes(): void {
+    for (const [root, f] of this.flashes) if (this.elapsed >= f.until) this.unflash(root);
+  }
+
+  /** A view leaving the map sinks and shrinks if its unit or building died, and simply goes otherwise. */
+  private retire(id: number, group: THREE.Group, keep: THREE.Object3D, parent: THREE.Group): void {
+    if (!this.dying.delete(id)) {
+      parent.remove(group);
+      return;
+    }
+    for (const child of group.children) child.visible = child === keep;
+    group.userData = {};
+    this.fading.push({ group, parent, y: group.position.y, age: 0 });
+  }
+
+  private updateFading(dt: number): void {
+    for (let k = this.fading.length - 1; k >= 0; k--) {
+      const f = this.fading[k];
+      f.age += dt;
+      const p = Math.min(1, f.age / DEATH_SECONDS);
+      f.group.scale.copy(UNSQUEEZE).multiplyScalar(1 - 0.8 * p);
+      f.group.position.y = f.y - 0.4 * p;
+      if (p < 1) continue;
+      f.parent.remove(f.group);
+      this.fading.splice(k, 1);
     }
   }
 
@@ -867,6 +1003,10 @@ export class GameRenderer {
       }
       const c = this.game.center(b);
       view.group.position.set(c.x, 0, c.y);
+      const popAt = this.pops.get(b.id);
+      const pop = popAt === undefined ? 1 : Math.min(1, (this.elapsed - popAt) / POP_SECONDS);
+      if (pop >= 1) this.pops.delete(b.id);
+      view.group.scale.copy(UNSQUEEZE).multiplyScalar(1 + 0.12 * Math.sin(Math.PI * pop));
       const done = b.built ? 1 : b.ruined ? b.hp / b.maxHp : Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
       view.model.root.scale.y = b.built ? 1 : 0.15 + 0.85 * done;
       view.model.update?.(this.elapsed, b);
@@ -884,7 +1024,7 @@ export class GameRenderer {
     }
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
-      this.buildingGroup.remove(view.group);
+      this.retire(id, view.group, view.model.root, this.buildingGroup);
       this.buildingViews.delete(id);
     }
     this.updateTowerLinks();
@@ -1028,6 +1168,7 @@ export class GameRenderer {
     const shaking = new Map<number, number>();
     this.effects.beginRings();
     for (const u of this.game.units) {
+      if (u.dead) continue;
       seen.add(u.id);
       let view = this.unitViews.get(u.id);
       if (!view) {
@@ -1073,7 +1214,7 @@ export class GameRenderer {
     }
     for (const [id, view] of this.unitViews) {
       if (seen.has(id)) continue;
-      this.unitGroup.remove(view.group);
+      this.retire(id, view.group, view.body, this.unitGroup);
       this.unitViews.delete(id);
     }
     this.effects.endRings();

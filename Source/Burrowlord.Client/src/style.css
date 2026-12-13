@@ -419,6 +419,54 @@ kbd {
   white-space: nowrap;
 }
 
+#wave-banner {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 46px;
+  font-weight: bold;
+  color: #ffd8a0;
+  text-shadow: 0 0 18px #ff5a20, 0 2px 4px #000;
+  pointer-events: none;
+  opacity: 0;
+}
+
+#wave-banner small {
+  display: block;
+  font-size: 20px;
+  color: #ffc830;
+}
+
+#wave-banner.show {
+  animation: wave-banner 2s ease-out;
+}
+
+@keyframes wave-banner {
+  0% { opacity: 0; transform: translateX(-50%) scale(1.3); }
+  12% { opacity: 1; transform: translateX(-50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.core-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at center, transparent 50%, rgba(200, 10, 0, 0.6) 100%);
+}
+
+.core-vignette.hit {
+  animation: core-vignette 0.6s ease-out;
+}
+
+@keyframes core-vignette {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 .toast .n {
   margin-left: 8px;
   padding: 0 6px;

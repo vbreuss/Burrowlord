@@ -3,7 +3,7 @@ import type { GameRenderer } from '../render/renderer';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, SPELL_KINDS, RESOURCE_ERA, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
 import type { Game } from '../sim/game';
 import { OBJECTIVES } from '../sim/objectives';
-import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind } from '../sim/types';
 import { groupMessages, IdleTracker, missingResources, RateTracker } from './feed';
 import type { Input } from './input';
 import { icon } from './icons';
@@ -149,6 +149,7 @@ export class Hud {
         <button class="call" data-el="callNow" data-tip="r:call"></button>
       </div>
       <div id="toasts" data-el="toasts"></div>
+      <div id="wave-banner" data-el="waveBanner"></div>
       <div id="card" class="leather" data-el="card"></div>
       <div id="stack">
         <div id="hand" class="leather" data-el="hand"></div>
@@ -299,6 +300,16 @@ export class Hud {
 
   dispose(): void {
     this.root.remove();
+  }
+
+  /** Announces each new wave, and the champions leading it, with a banner across the screen. */
+  effect(e: GameEffect): void {
+    if (e.type !== 'waveStart') return;
+    const banner = this.el.waveBanner;
+    banner.innerHTML = `${t().hud.wave(e.number)}${e.champions.map((c) => `<small>${t().champions[c].name}</small>`).join('')}`;
+    banner.classList.remove('show');
+    void banner.offsetWidth;
+    banner.classList.add('show');
   }
 
   update(game: Game, paused: boolean, musicOn: boolean): void {

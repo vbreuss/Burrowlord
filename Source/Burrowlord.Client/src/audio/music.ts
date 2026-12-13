@@ -6,6 +6,7 @@ const BEAT = 0.75;
 const BAR_SECONDS = BEAT * BEATS_PER_BAR;
 const VOLUME = 0.55;
 const MUTED_KEY = 'burrowlord.musicMuted';
+const CUE_GAP = 0.08;
 
 /** Procedural ambient soundtrack; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -18,6 +19,8 @@ export class Music {
   private bar = 0;
   private nextBarTime = 0;
   private readonly rng = createRng(7);
+  private readonly lastCue = new Map<GameEffect['type'], number>();
+  private noiseBuffer: AudioBuffer | null = null;
 
   /** Must be called from a user gesture, otherwise browsers keep the audio context suspended. */
   start(): void {
@@ -49,7 +52,7 @@ export class Music {
     this.tension = on;
   }
 
-  /** A short cue for what the player just did to a creature: a squeak when grabbed, a pop when dropped. */
+  /** A short cue for what just happened: a squeak when a creature is grabbed, a pop when dropped, a boom when the Core is hit, and so on. */
   effect(e: GameEffect): void {
     const ctx = this.ctx;
     if (!ctx || this.muted) return;
@@ -59,7 +62,46 @@ export class Music {
     else if (e.type === 'spell') {
       this.noise(t, e.spell === 'cavein' ? 0.4 : 0.15, 0.4);
       this.chirp(e.spell === 'snare' ? 500 : 1400, e.spell === 'snare' ? 150 : 200, t, 0.3, 0.1);
+    } else if (e.type === 'death' && e.faction === 'hero' && this.due('death', t)) {
+      this.chirp(420, 90, t, 0.3, 0.1);
+      this.noise(t, 0.12, 0.15);
+    } else if (e.type === 'coreHit' && this.due('coreHit', t)) {
+      this.drum(t, 1.8);
+      this.noise(t, 0.35, 0.3);
+    } else if (e.type === 'waveStart' && this.due('waveStart', t)) {
+      this.horn(146.83, t);
+      this.horn(220, t + 0.05);
+    } else if (e.type === 'built' && this.due('built', t)) {
+      this.tone('sine', 1318.5, t, 0.4, 0.06, 0.005, 0.4, 0.6);
+      this.tone('sine', 1975.5, t + 0.09, 0.5, 0.05, 0.005, 0.5, 0.6);
     }
+  }
+
+  /** Throttles a cue so a burst of the same event plays it once. */
+  private due(cue: GameEffect['type'], t: number): boolean {
+    if (t - (this.lastCue.get(cue) ?? -Infinity) < CUE_GAP) return false;
+    this.lastCue.set(cue, t);
+    return true;
+  }
+
+  private horn(freq: number, t: number): void {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq * 0.94, t);
+    osc.frequency.linearRampToValueAtTime(freq, t + 0.12);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.value = 900;
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0, t);
+    env.gain.linearRampToValueAtTime(0.07, t + 0.15);
+    env.gain.setTargetAtTime(0, t + 1, 0.25);
+    osc.connect(filter).connect(env);
+    env.connect(this.dry);
+    env.connect(this.wet);
+    osc.start(t);
+    osc.stop(t + 2.2);
   }
 
   private chirp(from: number, to: number, t: number, length: number, peak: number): void {
@@ -80,15 +122,19 @@ export class Music {
 
   private noise(t: number, length: number, peak: number): void {
     const ctx = this.ctx!;
-    const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * length), ctx.sampleRate);
-    const data = buffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 2;
+    if (!this.noiseBuffer) {
+      this.noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      const data = this.noiseBuffer.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    }
     const src = ctx.createBufferSource();
-    src.buffer = buffer;
+    src.buffer = this.noiseBuffer;
     const env = ctx.createGain();
-    env.gain.value = peak;
+    env.gain.setValueAtTime(peak, t);
+    env.gain.exponentialRampToValueAtTime(0.001, t + length);
     src.connect(env).connect(this.dry);
     src.start(t);
+    src.stop(t + length);
   }
 
   private schedule(): void {

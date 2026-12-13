@@ -83,6 +83,7 @@ function frame(now: number): void {
   for (const e of game.effects.splice(0)) {
     renderer.effect(e);
     music.effect(e);
+    hud.effect(e);
   }
   music.setTension(game.heroes().some((h) => h.stance === 'aggressive'));
   input.update(dt);
