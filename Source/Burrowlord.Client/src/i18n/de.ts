@@ -223,7 +223,7 @@ export const de: Strings = {
   trayText: [
     'Unterkünfte, Farmen, Lager, Kraft und Forschung.',
     'Verteidigungen, die Helden beschießen oder bremsen. Besetze sie mit Kreaturen, um sie stark zu machen.',
-    'Wände, die die Helden lenken, und im Boden versteckte Fallen, die Helden treffen, die darauf treten.',
+    'Im Boden versteckte Fallen, die Helden treffen, die darauf treten.',
   ],
   trayNote: 'Alles kommt auf den roten Boden, so weit deine Kraft reicht; Gräberlinge bauen es.',
 
@@ -317,6 +317,7 @@ export const de: Strings = {
       ['Kreatur anklicken oder über Boden ziehen', 'auswählen · Rechtsklick: bewegen / angreifen / Turm besetzen'],
       ['Kreatur ziehen', 'in die Hand nehmen · auf rotem Boden loslassen zum Absetzen'],
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'Baumenüs für Gebäude, Türme und Fallen'],
+      ['<kbd>B</kbd>', 'Wände: Boden zuschütten oder Erde befestigen'],
       ['Gebäude anklicken', 'ausbilden, erforschen, ausbauen, versetzen oder abreißen (<kbd>Entf</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'Plätze im Baumenü oder in der Gebäudekarte'],
       ['Rechtsklick auf Boden', 'Sammelpunkt, bei ausgewähltem Kern'],
@@ -343,7 +344,7 @@ export const de: Strings = {
     quit: 'Beenden',
     walls: 'Wände',
     wallText:
-      'Ziehe über offenen Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein), damit Helden sich viel langsamer durchgraben. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.',
+      'Ziehe über offenen Boden, um ihn wieder zuzuschütten, oder über Erde, um sie zu befestigen (beides kostet Stein). Wände gehen überall, auch auf der Straße der Helden, um sie zu einem Umweg zu zwingen; Helden können sich trotzdem durchgraben, nur langsam. Gräberlinge erledigen die Arbeit; erneut ziehen bricht ab. Rechtsklick, wenn du fertig bist.',
     wallCost: (fortify, fill) => `Befestigen ${fortify} · zuschütten ${fill} pro Feld`,
     hideGoals: 'Ziele ausblenden',
     goalsTitle: 'Erhebe dich, Burrowlord',

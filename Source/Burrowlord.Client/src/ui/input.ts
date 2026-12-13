@@ -4,7 +4,7 @@ import { t } from '../i18n';
 import { CONFIG, SPELL_KINDS } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance } from '../sim/types';
-import { HOTKEYS } from './text';
+import { HOTKEYS, WALL_HOTKEY } from './text';
 import {
   applyTool,
   buildingActions,
@@ -138,7 +138,7 @@ export class Input {
     this.tray = -1;
   }
 
-  /** Picks the wall order from the build menu. */
+  /** Picks the wall order from its dock button. */
   chooseTool(tool: Tool): void {
     this.setTool(tool);
     this.tray = -1;
@@ -347,6 +347,10 @@ export class Input {
       this.toggleTray(menu);
       return;
     }
+    if (e.code === `Key${WALL_HOTKEY}`) {
+      this.chooseTool('wall');
+      return;
+    }
     const building = this.selectedBuilding;
     if ((e.code === 'Delete' || e.code === 'Backspace') && building) {
       if (building.kind === 'heart') game.log(t().problems.coreDemolish(game.coreName()));
@@ -356,8 +360,7 @@ export class Input {
     const slot = HOTKEYS.indexOf(e.key.toUpperCase());
     if (slot >= 0 && this.trayOpen) {
       const item = TRAY_SECTIONS[this.tray].items[slot];
-      if (item === 'wall') this.chooseTool(item);
-      else if (item) this.startPlacing(item);
+      if (item) this.startPlacing(item);
       return;
     }
     if (slot >= 0 && building) {

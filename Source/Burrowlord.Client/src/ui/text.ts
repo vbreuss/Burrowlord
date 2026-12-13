@@ -18,6 +18,9 @@ export function spellText(kind: SpellKind, level: number): string {
 /** R is left out: it toggles Retreat for selected creatures. The digits open the three build menus. */
 export const HOTKEYS = ['Q', 'E', 'T', 'Y', 'U', 'I', 'O', 'P', 'Z', 'X', 'C', 'V', 'J', 'K', 'L', 'N'];
 
+/** B for barricade: W is taken by the camera, M by music. */
+export const WALL_HOTKEY = 'B';
+
 export const UPGRADE_ICON = icon('upgrade');
 
 export const RESOURCE_COLORS: Record<Resource, string> = { gold: '#ffcc33', stone: '#a8a8a8', iron: '#9ab8e0', fungus: '#30d0b0', souls: '#a060ff', crystal: '#ff5ac8' };

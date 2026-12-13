@@ -249,7 +249,7 @@ export const en = {
   trayText: [
     'Housing, farms, storage, power and research.',
     'Defences that shoot or slow heroes. Man them with creatures to make them strong.',
-    'Walls to steer the heroes, and traps hidden on the floor that strike heroes who step on them.',
+    'Traps hidden on the floor that strike heroes who step on them.',
   ],
   trayNote: 'Everything goes on the red floor, as far as your power reaches; Diglings build it.',
 
@@ -343,6 +343,7 @@ export const en = {
       ['Click a creature or drag over floor', 'select · right-click: move / attack / man a tower'],
       ['Drag a creature', 'carry it in your hand · release on red floor to drop'],
       ['<kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>', 'build menus for buildings, towers and traps'],
+      ['<kbd>B</kbd>', 'walls: fill up ground or fortify earth'],
       ['Click a building', 'train, research, upgrade, move or demolish (<kbd>Del</kbd>)'],
       ['<kbd>Q</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> …', 'slots in the build menu or building card'],
       ['Right-click ground', 'rally point, with the Core selected'],
@@ -369,7 +370,7 @@ export const en = {
     quit: 'Quit',
     walls: 'Walls',
     wallText:
-      'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone) so heroes tunnel through far more slowly. Diglings do the work; drag again to cancel. Right-click when done.',
+      'Drag over open ground to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the heroes\' road to force a detour; heroes can still tunnel through, just slowly. Diglings do the work; drag again to cancel. Right-click when done.',
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
     hideGoals: 'Hide goals',
     goalsTitle: 'Rise, Burrowlord',
