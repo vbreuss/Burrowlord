@@ -91,6 +91,7 @@ function setCap(el: HTMLElement, ratio: number, tone = ratio >= 0.9 ? 'amber' : 
 /** Top-bar tooltips open below their element, all others above it. */
 const TOP_BAR = '#res, #status, #scout';
 const TIP_GAP = 8;
+const SIDE_COLUMN = '[data-knob="side"], [data-tab]';
 
 function actionKey(a: BuildingAction): string {
   return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : 'up:';
@@ -221,6 +222,8 @@ export class Hud {
   private tip: string | null = null;
   /** The element the tooltip is anchored to; null for the map, where it follows the pointer. */
   private tipAnchor: Element | null = null;
+  /** A goals knob or tab just clicked: its tip stays hidden until the pointer leaves it, so it does not cover the panel that opened. */
+  private tipMuted: Element | null = null;
   private readonly spellButtons = new Map<SpellKind, SVGGElement>();
   private readonly crestButtons: SVGGElement[] = [];
   private readonly speedButtons: HTMLElement[] = [];
@@ -322,6 +325,7 @@ export class Hud {
             ${tx.touchHelp.map(([gesture, what]) => `<b class="touch">${gesture}</b><span class="touch">${what}</span>`).join('\n            ')}
           </div>
         </div>
+        <div id="tray" class="stone" data-el="tray"></div>
         ${hubMarkup(
           [
             ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: String(s + 1), attr: `data-crest="${s}"` })),
@@ -331,7 +335,6 @@ export class Hud {
           CONFIG.spellEmpowerCost.length + 1,
           { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
         )}
-        <div id="tray" class="stone" data-el="tray"></div>
         <div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><button class="btn" data-el="menuHelp">${tx.helpTab} <kbd>H</kbd></button><button class="btn" data-el="menuGoals">${tx.showGoals}</button><div class="vol"><button class="btn" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"></div><div class="vol"><button class="btn" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"></div><button class="btn" data-el="menuLanguage">${tx.language}: ${LANGUAGES[language()]}</button><button class="btn" data-el="menuScale"></button><button class="btn wide" data-el="seed" title="${tx.seedTitle}"></button><hr><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button><button class="btn danger wide" data-el="quit">${tx.quit}</button></div>
       </div>
       <div id="overlay" data-el="overlay"><div class="stone card" data-el="overlayPanel"><h2 data-el="overlayTitle"></h2><p data-el="overlayText"></p><div class="stats" data-el="overlayStats"></div><div class="best" data-el="overlayBest"></div><div class="report" data-el="overlayReport"></div><label class="share" data-el="share">${tx.report.copyManually}<input readonly data-el="shareText"></label><div class="row"><button class="btn primary" data-el="endless">${tx.endless}</button><button class="btn" data-el="retry">${tx.restart}</button><button class="btn" data-el="newMap">${tx.newMap}</button><button class="btn" data-el="copyResult"></button></div></div></div>
@@ -394,15 +397,23 @@ export class Hud {
     root.addEventListener('pointerover', (e) => {
       if (e.pointerType === 'touch') return;
       const target = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
+      if (target === this.tipMuted) return;
+      this.tipMuted = null;
       this.tip = target?.dataset.tip ?? null;
       this.tipSlot = target?.dataset.slot ?? null;
       this.tipAnchor = target;
     });
     root.addEventListener('pointerout', (e) => {
+      if (this.tipMuted && !this.tipMuted.contains(e.relatedTarget as Node | null)) this.tipMuted = null;
       if (e.pointerType !== 'touch' && !root.contains(e.relatedTarget as Node | null)) this.tip = this.tipSlot = this.tipAnchor = null;
     });
     root.addEventListener('pointerdown', (e) => {
       this.swallowClick = false;
+      const column = (e.target as Element).closest<HTMLElement | SVGElement>(SIDE_COLUMN);
+      if (column) {
+        this.tipMuted = column;
+        this.tip = this.tipSlot = this.tipAnchor = null;
+      }
       if (e.pointerType !== 'touch') return;
       this.releaseHeld();
       this.held = (e.target as Element).closest<HTMLElement | SVGElement>('[data-tip]');
@@ -818,7 +829,7 @@ export class Hud {
     return lines.join('');
   }
 
-  /** Shows the tooltip beside its element (below for the top bars, above elsewhere), or beside the pointer over the map, kept on screen. */
+  /** Shows the tooltip beside its element (below for the top bars, measured from the bar's edge so every tip in a bar sits at the same height; left of the stacked goals knob and its tabs, so a tip never covers the next button; above elsewhere), or beside the pointer over the map, kept on screen. */
   private placeTip(html: string): void {
     const el = this.el.tip;
     setHtml(el, html);
@@ -830,14 +841,18 @@ export class Hud {
     const anchor = this.tipAnchor?.isConnected ? this.tipAnchor.getBoundingClientRect() : null;
     const p = this.input.pointer;
     const screen = anchor ?? { left: p.x - 12, right: p.x + 12, top: p.y - 12, bottom: p.y + 18, width: 24 };
-    const box = { left: screen.left / s, top: screen.top / s, bottom: screen.bottom / s, width: screen.width / s };
+    const bar = anchor ? this.tipAnchor!.closest(TOP_BAR) : null;
+    const edge = bar && bar.id !== 'scout' ? bar.getBoundingClientRect() : screen;
+    const box = { left: screen.left / s, top: edge.top / s, bottom: edge.bottom / s, width: screen.width / s };
     const width = this.root.clientWidth;
     const height = this.root.clientHeight;
-    const below = !!this.tipAnchor?.closest(TOP_BAR);
+    const below = !!bar;
     const above = box.top - h - TIP_GAP;
     const under = box.bottom + TIP_GAP;
-    const y = below ? (under + h > height ? above : under) : above < TIP_GAP ? under : above;
-    const x = box.left + box.width / 2 - w / 2;
+    const left = !!anchor && !!this.tipAnchor!.closest(SIDE_COLUMN);
+    const middle = (screen.top + screen.bottom) / 2 / s - h / 2;
+    const y = left ? middle : below ? (under + h > height ? above : under) : above < TIP_GAP ? under : above;
+    const x = left ? box.left - w - TIP_GAP : box.left + box.width / 2 - w / 2;
     el.style.left = `${Math.round(Math.min(width - w - TIP_GAP, Math.max(TIP_GAP, x)))}px`;
     el.style.top = `${Math.round(Math.min(height - h - TIP_GAP, Math.max(TIP_GAP, y)))}px`;
   }
