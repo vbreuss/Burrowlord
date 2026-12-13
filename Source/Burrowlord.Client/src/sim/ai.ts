@@ -1,4 +1,4 @@
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAwakening } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
@@ -525,17 +525,20 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const range = g.towerRange(b);
   crewDuties(g, b, dt, range);
   const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
+  const throughRock = !!attack.pierce && !!awakening?.pierceRock;
   const inReach = (u: Unit) => {
     if (!enemy(u)) return false;
     if (attack.global) return true;
     const d = g.distanceTo(u, b);
-    return d <= range && d >= (attack.minRange ?? 0) && g.canSee(from, u);
+    return d <= range && d >= (attack.minRange ?? 0) && (g.canSee(from, u) || (throughRock && g.lineReaches(b, u)));
   };
   if (awakening?.pall && !b.awakeningSpent) pall(g, b, g.units.filter(inReach), awakening.pall);
   if (b.cooldown > 0) return;
   const targets = g.units.filter(inReach).sort(targetOrder(g, b, attack.global ? 'strongest' : b.target));
   if (attack.auraFirst) targets.sort((p, q) => Number(!!UNIT_STATS[q.kind].aura) - Number(!!UNIT_STATS[p.kind].aura));
   if (targets.length === 0) {
+    if (attack.charge) b.charge = Math.min(attack.charge.time, (b.charge ?? 0) + dt);
+    if (b.focus) b.focus = undefined;
     if (awakening?.frenzy && b.frenzy) {
       b.idle = (b.idle ?? 0) + dt;
       if (b.idle >= awakening.frenzy.idle) b.frenzy = b.idle = 0;
@@ -587,15 +590,23 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     return;
   }
   const victims = new Set<Unit>();
-  const splashOrChain = (u: Unit) => {
+  const splashOrChain = (u: Unit, mul = 1) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic, 1, attackElement(attack), b);
+    g.land(u, g.towerDamage(b, false) * mul, g.towerDamage(b, false, u) * mul, !!attack.magic, 1, attackElement(attack), b);
     victims.add(u);
     afflict(u);
   };
   b.shots = (b.shots ?? 0) + 1;
   const heavy = g.heavyShotMul(b);
-  const volleys = awakens && awakening.shells ? densest(targets, attack.splash ?? 0, awakening.shells) : targets.slice(0, attack.multi ?? 1);
+  if (attack.pierce) {
+    const mul = surge(g, b, attack, targets[0]);
+    const [target, ...rest] = g.lineHits(b, targets[0], enemy);
+    g.hit(b, target, true, heavy * mul);
+    victims.add(target);
+    afflict(target);
+    for (const u of rest) splashOrChain(u, mul);
+  }
+  const volleys = attack.pierce ? [] : awakens && awakening.shells ? densest(targets, attack.splash ?? 0, awakening.shells) : targets.slice(0, attack.multi ?? 1);
   for (const [k, target] of volleys.entries()) {
     g.hit(b, target, k === 0, k === 0 ? heavy : 1);
     victims.add(target);
@@ -618,6 +629,18 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   }
   if (awakens && awakening.push) torrent(g, b, volleys[0], attack.splash ?? 0, awakening.push);
   g.creditKills(b, [...victims].filter((u) => u.dead).length);
+}
+
+/** How much harder this shot hits: a Railspear's charge, which the shot spends, or a Searing Beam's focus on its main target, which a new target restarts. */
+function surge(g: Game, b: Building, attack: TowerAttack, target: Unit): number {
+  if (attack.charge) {
+    const share = Math.min(1, (b.charge ?? 0) / attack.charge.time);
+    b.charge = 0;
+    return 1 + (attack.charge.max - 1) * share;
+  }
+  if (!attack.ramp) return 1;
+  if (b.focus?.target !== target.id) b.focus = { target: target.id, since: g.time };
+  return 1 + (attack.ramp.max - 1) * Math.min(1, (g.time - b.focus.since) / attack.ramp.time);
 }
 
 /** Frenzy: every shot in a row cuts the cooldown further; the moment it reaches full speed shows. */

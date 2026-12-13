@@ -29,6 +29,8 @@ const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
 const prism = BUILDINGS.prism.attack!;
 const sunLance = BUILDINGS.prism.branches![1].attack;
+const railspear = BUILDINGS.spear.branches![0].attack;
+const searingBeam = BUILDINGS.spear.branches![1].attack;
 const shieldWall = CHAMPIONS.aldric.shieldWall!;
 const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
@@ -181,6 +183,23 @@ export const de: Strings = {
         { name: 'Sonnenlanze', mastery: `Macht ${masteredAttack('prism', 1).flyerMul}× Schaden an Fliegern.`, text: `Ein sengender Strahl, der selbst die Mächtigsten aus ${sunLance.range} Feldern Entfernung fällt und Fliegern ${sunLance.flyerMul}× Schaden macht.` },
       ],
     },
+    spear: {
+      name: 'Glutspeer',
+      text: 'Schleudert seinen Speer in gerader Linie auf sein Ziel zu und weiter bis ans Ende seiner Reichweite und trifft jeden Helden auf dieser Linie, doch nie über den ersten Fels hinaus. Grab ihm einen langen, geraden Gang: Helden, die sich in einem engen Weg stauen, sind seine liebste Beute. Treffer auf viele Helden sind keine Einzeltreffer, deshalb hält ihn der Schild eines Schildträgers nicht auf. Kann keine Flieger treffen.',
+      upgrades: ['Langer Speer'],
+      trait: { name: 'Weiter Wurf', text: `+${trait('spear').range} Reichweite.` },
+      awakening: { name: 'Felsbrecher', text: `Seine Linie geht durch ${awakening('spear').pierceRock} Feld Fels, Erz oder befestigte Erde, nie durch Grundgestein, und er zielt auf Helden gleich dahinter.` },
+      branches: [
+        {
+          name: 'Schienenspeer', mastery: `Lädt sich bis zu ${masteredAttack('spear', 0).charge!.max}× Schaden auf.`,
+          text: `Langsame, zermalmende Schüsse bis ${railspear.range} Felder weit. Solange er kein Ziel hat, lädt er sich auf: Nach ${railspear.charge!.time} s macht sein nächster Schuss ${railspear.charge!.max}× Schaden, weniger, wenn er kürzer gewartet hat.`,
+        },
+        {
+          name: 'Sengender Strahl', mastery: `Brennt bis zu ${masteredAttack('spear', 1).ramp!.max}× heißer.`,
+          text: `Ein steter magischer Strahl, der Rüstung ignoriert und alle ${searingBeam.cooldown} s jeden Helden auf seiner Linie verbrennt. Je länger er dasselbe Ziel hält, desto heißer brennt er: bis zu ${searingBeam.ramp!.max}× Schaden nach ${searingBeam.ramp!.time} s, zurück auf 1×, sobald sein Ziel wechselt.`,
+        },
+      ],
+    },
     eye: {
       name: 'Abgrundauge',
       text: 'Muss am Rand einer Schlucht stehen. Wacht aus großer Ferne und trifft Helden mit Magie, Flieger eingeschlossen.',
@@ -268,7 +287,7 @@ export const de: Strings = {
     archer: `Bogenschützen schießen ${UNIT_STATS.archer.range} Felder weit. Knochentürme reichen ${BUILDINGS.bonetower.attack!.range} und treffen zuerst.`,
     thief: 'Diebe ignorieren deine Kreaturen und plündern dein nächstes Lager nach deinen seltensten Vorräten. Bau Vorratsgruben tief im Inneren und halte flinke Schemen bereit, um sie einzuholen. Ein Wachposten schickt untätige Kreaturen jedem Dieb nach, der ihm zu nahe kommt.',
     squire: 'Knappen sind einfache Fußsoldaten. Knochentürme entlang der roten Straße dünnen sie aus.',
-    shieldbearer: `Der Schildträger halbiert jeden physischen Einzeltreffer auf die Helden im Umkreis von ${shieldAura.radius} Feldern. Flächenschaden von Sporenmörsern und Magmakanonen, Kettenblitze und Magie von Fluchtürmen und Hexern gehen glatt hindurch.`,
+    shieldbearer: `Der Schildträger halbiert jeden physischen Einzeltreffer auf die Helden im Umkreis von ${shieldAura.radius} Feldern. Flächenschaden von Sporenmörsern und Magmakanonen, die Linie eines Glutspeers, Kettenblitze und Magie von Fluchtürmen und Hexern gehen glatt hindurch.`,
     standardbearer: 'Der Bannerträger macht die Helden um sich schneller und zäher, ist selbst aber zerbrechlich. Weitreichende Türme wie der Markschütze und das Abgrundauge holen ihn herunter, bevor die Kolonne dich erreicht.',
     battlemage: `Der Kampfmagier nimmt den Helden um sich alle ${mageCleanse.every} s Verlangsamung, Zeichen, Gift und Feuer und lässt sich nicht verängstigen. Ein Schweigetotem stoppt seine Reinigung und seine Heilung. Er trägt keine Rüstung: Wuchtige physische Treffer von Knochentürmen und Knirschern fällen ihn schnell.`,
     salamander: `Salamanderritter brennen nicht, Magmakanonen und Feuerschlote treffen sie also nur. Gift vom Seuchenmörser oder von Sporenkapseln macht ihnen ${weakness}× Schaden.`,
@@ -771,6 +790,7 @@ export const de: Strings = {
       reap: 'erntet',
       acid: (n) => `Säure ×${n}`,
       siegeStun: (s) => `betäubt Belagerung ${s} s`,
+      pierce: 'trifft jeden Helden auf seiner Linie',
     },
 
     heroTraits: {

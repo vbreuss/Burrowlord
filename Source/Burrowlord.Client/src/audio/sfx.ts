@@ -3,7 +3,7 @@ import type { BuildingKind, GameEffect, Resource } from '../sim/types';
 import { midiToFreq } from './composer';
 import { placeSound, VoiceLimiter, type Hearing } from './mix';
 
-type FireSound = 'twang' | 'hum' | 'thump' | 'whoosh' | 'zing' | 'zap';
+type FireSound = 'twang' | 'hum' | 'thump' | 'whoosh' | 'zing' | 'zap' | 'rail';
 
 const FIRE_SOUND: Partial<Record<BuildingKind, FireSound>> = {
   bonetower: 'twang',
@@ -13,6 +13,7 @@ const FIRE_SOUND: Partial<Record<BuildingKind, FireSound>> = {
   geyser: 'whoosh',
   prism: 'zing',
   eye: 'zap',
+  spear: 'rail',
 };
 
 /** Notes from the soundtrack's D minor, so deliveries chime along with the music. */
@@ -182,6 +183,10 @@ export class Sfx {
       case 'zap':
         this.sweep(v, 'square', 1400, 180, t, 0.12, 0.06, 4000);
         this.burst(v, t, 0.06, 0.08, 'highpass', 3000);
+        return;
+      case 'rail':
+        this.burst(v, t, 0.05, 0.2, 'highpass', 2500);
+        this.sweep(v, 'sawtooth', 900, 260, t, 0.22, 0.05, 3000);
         return;
     }
   }

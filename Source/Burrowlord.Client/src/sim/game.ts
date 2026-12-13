@@ -291,6 +291,55 @@ export class Game {
     return true;
   }
 
+  /**
+   * Where the tower's piercing line towards `to` ends: past the tower's range, or just short of the first tile that blocks sight.
+   * An awakened line first passes through `pierceRock` tiles of diggable rock, never bedrock.
+   */
+  lineEnd(b: Building, to: Point): Point {
+    const from = this.center(b);
+    const d = Math.hypot(to.x - from.x, to.y - from.y);
+    if (d === 0) return from;
+    const length = this.towerRange(b) + b.size / 2;
+    const steps = Math.ceil(length * 4);
+    const at = (s: number) => ({ x: from.x + ((to.x - from.x) / d) * ((length * s) / steps), y: from.y + ((to.y - from.y) / d) * ((length * s) / steps) });
+    let rock = this.towerAwakening(b)?.pierceRock ?? 0;
+    let passing = -1;
+    for (let s = 1; s <= steps; s++) {
+      const tile = this.tileOf(at(s));
+      if (tile === passing || this.grid.isOpen(tile)) continue;
+      if (rock === 0 || !this.grid.isDiggable(tile)) return at(s - 1);
+      rock--;
+      passing = tile;
+    }
+    return at(steps);
+  }
+
+  /** Whether the tower's piercing line towards the hero reaches it. */
+  lineReaches(b: Building, u: Unit): boolean {
+    const from = this.center(b);
+    const end = this.lineEnd(b, u);
+    return Math.hypot(u.x - from.x, u.y - from.y) <= Math.hypot(end.x - from.x, end.y - from.y);
+  }
+
+  /**
+   * The heroes the tower's piercing line towards `target` passes, the target first, then the rest from near to far: every one `canHit` allows
+   * within half the line's width of it, before it ends and within the tower's range.
+   */
+  lineHits(b: Building, target: Unit, canHit: (u: Unit) => boolean): Unit[] {
+    const from = this.center(b);
+    const end = this.lineEnd(b, target);
+    const dx = end.x - from.x;
+    const dy = end.y - from.y;
+    const length = Math.hypot(dx, dy);
+    if (length === 0) return [target];
+    const half = (this.towerAttack(b)?.pierce ?? 0) / 2;
+    const range = this.towerRange(b);
+    const along = (u: Unit) => ((u.x - from.x) * dx + (u.y - from.y) * dy) / length;
+    const off = (u: Unit) => Math.abs((u.x - from.x) * dy - (u.y - from.y) * dx) / length;
+    const rest = this.side('hero').filter((u) => u !== target && canHit(u) && along(u) > 0 && along(u) <= length && off(u) <= half && this.distanceTo(u, b) <= range);
+    return [target, ...rest.sort((p, q) => along(p) - along(q))];
+  }
+
   /** Flyers soar above the rock, so they can always be seen. */
   canSee(from: Point, target: Entity): boolean {
     return this.isFlying(target) || this.hasLineOfSight(from, this.nearestPoint(from, target));
@@ -1864,17 +1913,18 @@ export class Game {
     if (!isBuilding(attacker) && attacker.champion && isBuilding(target)) raw *= CHAMPIONS[attacker.champion].siegeMul ?? 1;
     const ranged = isBuilding(attacker) || UNIT_STATS[attacker.kind].range > 4;
     const to = this.center(target);
+    const attack = isBuilding(attacker) ? this.towerAttack(attacker) : undefined;
     if (ranged) {
       const from = this.center(attacker);
-      const tower = isBuilding(attacker) ? { tower: attacker.kind, source: attacker.id, splash: this.towerAttack(attacker)?.splash } : {};
-      this.shots.push({ fromX: from.x, fromY: from.y, toX: to.x, toY: to.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow', ...tower });
+      const end = isBuilding(attacker) && attack?.pierce ? this.lineEnd(attacker, to) : to;
+      const tower = isBuilding(attacker) ? { tower: attacker.kind, source: attacker.id, splash: attack?.splash, ...(attack?.ramp ? { beam: true } : {}) } : {};
+      this.shots.push({ fromX: from.x, fromY: from.y, toX: end.x, toY: end.y, time: this.time, kind: attacker.faction === 'keeper' ? 'bolt' : 'arrow', ...tower });
     }
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     if (!isBuilding(attacker) && misses(attacker)) return;
     const magic = isBuilding(attacker) ? this.towerShotMagic(attacker, primary) : !!UNIT_STATS[attacker.kind].magic;
     const soaked = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
     const amount = !magic && !isBuilding(target) && this.singleTarget(attacker) ? soaked * (1 - this.aura(target, 'guard')) : soaked;
-    const attack = isBuilding(attacker) ? this.towerAttack(attacker) : undefined;
     const element = attack ? attackElement(attack) : undefined;
     const reaped = attack?.reap && !isBuilding(target) ? target : null;
     const tower = isBuilding(attacker) ? attacker : undefined;
@@ -1883,10 +1933,10 @@ export class Game {
     this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower);
   }
 
-  /** Every unit's attack strikes one foe; a tower's only without splash, chain or extra volleys. */
+  /** Every unit's attack strikes one foe; a tower's only without splash, chain, extra volleys or a piercing line. */
   private singleTarget(attacker: Unit | Building): boolean {
     const a = isBuilding(attacker) ? this.towerAttack(attacker) : null;
-    return !a?.splash && !a?.chain && !a?.multi;
+    return !a?.splash && !a?.chain && !a?.multi && !a?.pierce;
   }
 
   /** Reaping adds 1 % damage for every 1 % of HP the target is missing. */

@@ -263,6 +263,12 @@ export interface TowerAttack {
   fearedDamage?: number;
   /** Share of extra damage heroes it silences take from everything. */
   silencedDamage?: number;
+  /** Its shot flies on past the target in a straight line up to its range, hitting every hero within a band this many tiles wide, and stops at the first wall. */
+  pierce?: number;
+  /** The next shot hits up to `max` times as hard, the share growing evenly over `time` seconds without a target. */
+  charge?: { max: number; time: number };
+  /** Its hits grow from 1× to `max`× as hard over `time` seconds on the same main target, back to 1× when the target changes. */
+  ramp?: { max: number; time: number };
 }
 
 /** One of a tower's two specialisations, picked after its level-2 upgrade; its attack stats replace the tower's. */
@@ -384,7 +390,7 @@ export interface TowerTrait {
  * along its road (siege `push.siege`), Caldera sets the ground within `burn.radius` of it burning for `burn.seconds`, and Sunburst blinds every hero in range for `blind`
  * seconds. Frenzy cuts the cooldown by `frenzy.step` of it with every shot in a row, down to 1 / `frenzy.max` of it, until `frenzy.idle` seconds pass without a target.
  * Pall of Terror fears every hero in range for `pall.seconds`, once a wave, as soon as `pall.heroes` stand there. Reaper's Gaze kills a hero it leaves below `execute`
- * of its max HP, champions aside.
+ * of its max HP, champions aside. Rail Breaker lets its piercing line pass through `pierceRock` tiles of diggable rock, never bedrock.
  */
 export interface TowerAwakening {
   every?: number;
@@ -396,6 +402,7 @@ export interface TowerAwakening {
   burn?: { radius: number; seconds: number };
   blind?: number;
   execute?: number;
+  pierceRock?: number;
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
@@ -577,6 +584,24 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { souls: 120, gold: 200 }, time: 40, era: 4, attack: { damage: 40, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
     ],
   },
+  spear: {
+    faction: 'keeper',
+    size: 2,
+    hp: 500,
+    cost: { stone: 120, gold: 80, crystal: 40 },
+    buildTime: 25,
+    era: 3,
+    attack: { damage: 40, range: 14, cooldown: 4, pierce: 0.6 },
+    garrison: true,
+    upgrades: [{ cost: { stone: 150, gold: 100, crystal: 40 }, time: 30, era: 3 }],
+    masteredBy: 'boneMastery',
+    trait: { range: 1 },
+    awakening: { pierceRock: 1 },
+    branches: [
+      { cost: { stone: 150, crystal: 80 }, time: 35, era: 3, attack: { damage: 110, cooldown: 6, range: 18, charge: { max: 3, time: 6 } }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { charge: { max: 4, time: 6 } } } },
+      { cost: { gold: 150, crystal: 80 }, time: 35, era: 3, attack: { damage: 8, cooldown: 0.5, magic: true, ramp: { max: 3, time: 5 } }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { ramp: { max: 4, time: 5 } } } },
+    ],
+  },
   spikes: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
   tar: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
   vent: { faction: 'keeper', size: 2, hp: 100, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
@@ -600,7 +625,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'geyser', 'mortar', 'magma', 'prism', 'spear', 'eye', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;

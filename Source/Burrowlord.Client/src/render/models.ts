@@ -1849,6 +1849,82 @@ function sunLance(root: THREE.Group): BuildingModel {
   };
 }
 
+/** A long spear on twin rails atop a mast, tipped with an ember and slowly sweeping the corridor ahead. `length` stays within the footprint. */
+function spearLauncher(root: THREE.Group, mast: number, length: number): { gun: THREE.Group; show: (b: Building) => void; sweep: (t: number) => void } {
+  base(root, 2, 0x221a18);
+  cyl(root, 0, 0, 0.08, mast, 0.42, 0.3, stone(0x3a2c26), 8);
+  const show = rank(root, mast + 0.06, 0.34);
+  const gun = add(root, new THREE.Group());
+  gun.position.y = mast + 0.2;
+  gun.rotation.x = -0.15;
+  const back = -length / 2;
+  const front = length / 2;
+  box(gun, 0, back + 0.2, -0.12, 0.36, 0.24, 0.36, metal(0x2a2a30));
+  for (const x of [-0.1, 0.1]) rod(gun, [x, 0, back], [x, 0, front - 0.1], 0.035, metal(0x3a3438));
+  rod(gun, [0, 0.08, back + 0.1], [0, 0.08, front - 0.2], 0.028, mat(WOOD));
+  spike(gun, [0, 0.08, front - 0.22], [0, 0.08, front], 0.07, glow(0xff7020, 1.8));
+  return { gun, show, sweep: (t) => (gun.rotation.y = Math.sin(t * 0.35) * 0.3) };
+}
+
+function emberSpear(root: THREE.Group): BuildingModel {
+  const { show, sweep } = spearLauncher(root, 0.55, 1.5);
+  return {
+    root,
+    height: 1.0,
+    update(t, b) {
+      sweep(t);
+      show(b);
+    },
+  };
+}
+
+function longSpear(root: THREE.Group): BuildingModel {
+  const { gun, show, sweep } = spearLauncher(root, 0.95, 1.8);
+  for (const z of [-0.3, 0.3]) ring(gun, 0, 0, z, 0.16, metal(0x5a4a40), 0.03).rotation.set(0, 0, 0);
+  return {
+    root,
+    height: 1.4,
+    update(t, b) {
+      sweep(t);
+      show(b);
+    },
+  };
+}
+
+/** Coils along the rails that swell as the Railspear charges. */
+function railspear(root: THREE.Group): BuildingModel {
+  const { gun, show, sweep } = spearLauncher(root, 1.25, 1.85);
+  const coils = [-0.45, -0.15, 0.15, 0.45].map((z) => ring(gun, 0, 0.03, z, 0.17, glow(0x80c8ff, 2), 0.035));
+  for (const c of coils) c.rotation.set(0, 0, 0);
+  return {
+    root,
+    height: 1.75,
+    update(t, b) {
+      sweep(t);
+      const charge = Math.min(1, (b.charge ?? 0) / (BUILDINGS.spear.branches![0].attack.charge?.time ?? 1));
+      coils.forEach((c, k) => c.scale.setScalar(1 + charge * (0.25 + Math.sin(t * 12 + k) * 0.08)));
+      show(b);
+    },
+  };
+}
+
+/** A burning lens at the muzzle that focuses the beam. */
+function searingBeam(root: THREE.Group): BuildingModel {
+  const { gun, show, sweep } = spearLauncher(root, 1.25, 1.85);
+  ring(gun, 0, 0.08, 0.6, 0.15, metal(0xffd060), 0.03).rotation.set(0, 0, 0);
+  const lens = gem(gun, 0, 0.08, 0.6, 0.11, glow(0xffa040, 3), 1);
+  for (const z of [-0.3, 0.1]) ring(gun, 0, 0.03, z, 0.15, glow(0xff6020, 1.5), 0.025).rotation.set(0, 0, 0);
+  return {
+    root,
+    height: 1.75,
+    update(t, b) {
+      sweep(t);
+      lens.rotation.z = t * 2;
+      show(b);
+    },
+  };
+}
+
 /** An eyeball that turns to look around. */
 function eyeball(root: THREE.Group, y: number, r: number, iris: number, z = 0): THREE.Group {
   const pivot = add(root, new THREE.Group());
@@ -2096,6 +2172,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   geyser: [spring, greatGeyser, steamVent, whirlpool],
   magma: [lavaKiln, magmaBattery, eruption, flameJet],
   prism: [shard, focusedPrism, refractor, sunLance],
+  spear: [emberSpear, longSpear, railspear, searingBeam],
   eye: [watchingMound, openEye, doomGaze, stormEye],
   spikes: [spikes],
   tar: [tar],
