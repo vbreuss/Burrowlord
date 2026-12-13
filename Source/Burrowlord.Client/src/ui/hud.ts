@@ -32,6 +32,8 @@ const GOALS_LINGER = 6;
 /** Seconds without a job before a Digling counts as idle. */
 const IDLE_AFTER = 3;
 const TOAST_TTL = 8;
+/** Seconds between rebuilds of the scout panel's wave breakdown: its HTML and wave warnings were the HUD's largest per-frame cost, and they change far slower than frames. */
+const SCOUT_REFRESH = 0.1;
 /** How much longer than a long-press a spell button must be held on a touch screen to empower the spell. */
 const EMPOWER_HOLD_MS = 1000;
 
@@ -240,6 +242,8 @@ export class Hud {
   private scoutOpen = false;
   /** The pointer rests on the wave in the status bar, or has moved on from it into the bar or the scout panel. */
   private scoutHover = false;
+  /** When the scout panel's wave breakdown was last rebuilt, in seconds of real time. */
+  private scoutBuiltAt = -Infinity;
   /** The refused action the resource bar last flashed for. */
   private refused: Game['shortage'] = null;
   /** This map's best score from earlier runs, until this run beats it; null once beaten or if there is none. */
@@ -1387,10 +1391,19 @@ export class Hud {
     const shown = !last && (this.scoutOpen || this.scoutHover);
     this.el.scout.style.display = shown ? '' : 'none';
     this.el.status.classList.toggle('open', shown);
-    if (last) return;
+    if (!shown) return;
     const tx = t().hud;
     const next = w.next;
     const marching = w.sent > 0 && !w.resting(game);
+    setText(this.el.scoutWave, tx.nextWave(next.number));
+    setText(this.el.scoutTime, marching ? tx.whenCleared : tx.nextIn(formatTime(w.nextAt - game.time)));
+    setHtml(this.el.scoutWhen, marching ? `${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}` : '');
+    this.el.scoutWhen.style.display = marching ? '' : 'none';
+    setAttr(this.el.scoutFill, 'style', `width:${elapsed}%`);
+    setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
+    const now = performance.now() / 1000;
+    if (now - this.scoutBuiltAt < SCOUT_REFRESH) return;
+    this.scoutBuiltAt = now;
     const notable = HINT_PRIORITY.find((k) => next.groups.some((g) => g.kind === k));
     const leaders = next.champions.map((c) => `<div class="hero boss"><span class="round tiny">${UNIT_ICON[CHAMPIONS[c].kind]}</span>${t().champions[c].name}<span class="c">${icon('champion')}</span></div>`).join('');
     const heroes = next.groups
@@ -1410,13 +1423,7 @@ export class Hud {
     const mods = chips.length ? `<div class="mods">${chips.join('')}</div>` : '';
     const warnings = waveWarnings(game, next).map((x) => `<div class="counter warn">${icon('hint')} ${tx.waveWarnings[x]}</div>`).join('');
     const tough = next.hpMul > 1 ? `<div class="counter">${tx.tougher(Math.round((next.hpMul - 1) * 100))}</div>` : '';
-    setText(this.el.scoutWave, tx.nextWave(next.number));
-    setText(this.el.scoutTime, marching ? tx.whenCleared : tx.nextIn(formatTime(w.nextAt - game.time)));
     setHtml(this.el.scoutBody, `${mods}${warnings}${tough}<div class="heroes">${leaders}${heroes}</div>${hint}${banner}`);
-    setHtml(this.el.scoutWhen, marching ? `${icon('time')} ${tx.nextAfterCleared(CONFIG.waveBreak, formatTime(w.nextAt - game.time))}` : '');
-    this.el.scoutWhen.style.display = marching ? '' : 'none';
-    setAttr(this.el.scoutFill, 'style', `width:${elapsed}%`);
-    setHtml(this.el.callNow, `${tx.callNow} · ${resIcon('gold')}<b>+${w.callBonus(game)}</b>`);
   }
 
   private describeHover(game: Game): string {
