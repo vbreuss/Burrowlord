@@ -322,6 +322,7 @@ const techs: Record<TechId, { name: string; text: string }> = {
   drilledCrews: { name: 'Drilled Crews', text: `Crews lend ${percent(CONFIG.garrisonDamageShare + fx.drilledCrews.share)}% of their damage to their tower's shots instead of ${percent(CONFIG.garrisonDamageShare)}%` },
   veterans: { name: 'Veterans', text: `Creatures manning a tower count as at least rank ${fx.veterans.rank}` },
   bondedCrews: { name: 'Bonded Crews', text: `Crew perks are ${percent(fx.bondedCrews.perkMul - 1)}% stronger` },
+  battleLore: { name: 'Battle Lore', text: `Towers gain ${percent(fx.battleLore.xpMul - 1)}% more experience` },
   serratedBolts: { name: 'Serrated Bolts', text: `Physical towers ignore ${fx.serratedBolts.armor} armor` },
   heavyShells: { name: 'Heavy Shells', text: `The splash of physical towers reaches ${fx.heavyShells.splash} tiles further` },
   skyBarbs: { name: 'Sky Barbs', text: `Physical towers deal ${percent(fx.skyBarbs.flyerMul - 1)}% more damage to flyers` },
@@ -412,6 +413,7 @@ const objectives: Record<ObjectiveId, string> = {
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
 export const en = {
   eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
+  towerRanks: ['Raw', 'Blooded', 'Scarred', 'Hardened', 'Dread', 'Ancient'],
   resisted: 'Resisted',
   immune: 'Immune',
   buffBroken: 'Buff broken!',
@@ -516,6 +518,7 @@ export const en = {
     towerRuined: (building: string): string => `Your ${building} lies in ruins! Diglings rebuild it for part of its basic resources once no hero is near.`,
     cannotAffordRebuild: (building: string): string => `You cannot afford to rebuild the ${building}; Diglings wait until you can.`,
     repaired: (building: string): string => `${building} repaired.`,
+    towerRankUp: (building: string, rank: string): string => `Your ${building} has risen to ${rank}.`,
     championFallen: (champion: string, souls: number): string => `${champion} has fallen! +${souls} souls.`,
     heroSlain: (hero: string): string => `A ${hero} has been slain.`,
     creatureKilled: (creature: string): string => `Your ${creature} was killed!`,
@@ -695,6 +698,8 @@ export const en = {
     rebuildPaid: 'Rebuild paid',
     rebuildShort: 'Diglings wait until you can pay',
     unmanned: (pct: number): string => `unmanned · ${pct}% damage`,
+    towerXp: (xp: number, next: number | undefined): string => (next === undefined ? `${xp} XP` : `${xp} / ${next} XP`),
+    rankCapped: 'the next era raises the cap',
     linesCut: (n: number): string => `${n} line${n > 1 ? 's' : ''} cut`,
     noPower: 'No power',
     crumbling: ' · crumbling',
@@ -747,6 +752,9 @@ export const en = {
       seatTitle: 'Empty seat',
       seatText: (pct: number): string =>
         `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
+      rankTitle: (rank: string, n: number, max: number): string => `${rank} · rank ${n} of ${max}`,
+      rankText: (damage: number, hp: number, hpRanks: string[], champion: number): string =>
+        `The tower learns its stretch of road. It gains XP for the damage it deals (a hero's whole HP is 1 XP), for every second its statuses hold a hero, and ${champion} XP for every champion it helped slay. Each rank adds +${damage}% damage; ${hpRanks.join(' and ')} also add +${hp}% max HP. A tower ranks at most one above the Core's era. Moving it halves its XP; a ruin keeps it all.`,
       crewTitle: 'Crew perks',
       crewText: (pct: number, ranks: number[]): string =>
         `Each creature inside lends the tower its own perk, and creatures of the same kind add up. A crew of mixed kinds lends each perk at ${pct}%. Creatures share in the tower's kills and rise a rank at ${ranks.join(', ')} kills; each rank strengthens their perk.`,

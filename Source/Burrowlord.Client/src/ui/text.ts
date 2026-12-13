@@ -118,6 +118,7 @@ export const TECH_ICON: Record<TechId, string> = {
   drilledCrews: icon('pop'),
   veterans: icon('champion'),
   bondedCrews: icon('link'),
+  battleLore: icon('journal'),
   serratedBolts: icon('bonetower'),
   heavyShells: icon('mortar'),
   skyBarbs: icon('gryphon'),

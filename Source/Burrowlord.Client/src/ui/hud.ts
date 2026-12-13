@@ -961,6 +961,7 @@ export class Hud {
       </div>
       <div class="groove hp" data-c="hpBar"><i data-c="hp"></i><span class="lbl" data-c="status"></span></div>
       ${def.attack ? `<div class="chips"><span class="stats" data-c="tower"></span>${this.game.hasTargetMode(b) ? '<button class="chip on" data-c="target" data-target="1" data-tip="c:target"></button>' : ''}</div><div class="chips" data-c="counters"></div>` : ''}
+      ${def.attack && own(b) ? `${label('<span data-c="rank" data-tip="c:rank"></span>', '<span class="dim" data-c="rankCap"></span>')}<div class="groove thin amber" data-tip="c:rank"><i data-c="xp"></i></div>` : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
@@ -1012,6 +1013,16 @@ export class Hud {
     if (target) setHtml(target, `${tx.targetModes[b.target].name} <kbd>B</kbd>`);
     const priority = part('priority');
     if (priority) setHtml(priority, tx.priority(!!b.priority));
+    const rankLine = part('rank');
+    if (rankLine) {
+      const rank = game.towerRank(b);
+      const xp = b.xp ?? 0;
+      const next = CONFIG.towerRankXp[rank];
+      const from = rank ? CONFIG.towerRankXp[rank - 1] : 0;
+      setText(rankLine, `${t().towerRanks[rank]} · ${tx.towerXp(Math.floor(xp), next)}`);
+      setText(part('rankCap')!, next !== undefined && xp >= next ? tx.rankCapped : '');
+      setAttr(part('xp')!, 'style', `width:${next === undefined ? 100 : Math.round(100 * Math.min(1, (xp - from) / (next - from)))}%`);
+    }
     const ruinLine = part('ruin');
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
@@ -1288,6 +1299,7 @@ export class Hud {
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,
         garrison: `<b>${ch.seatTitle}</b><br>${ch.seatText(Math.round(CONFIG.unmannedDamageMul * 100))}`,
         priority: `<b>${ch.priorityTitle}</b><br>${ch.priorityText}`,
+        rank: `<b>${ch.rankTitle(t().towerRanks[game.towerRank(b)], game.towerRank(b), CONFIG.towerRankXp.length)}</b><br>${ch.rankText(Math.round(CONFIG.towerRankDamage * 100), Math.round(CONFIG.towerRankHp * 100), CONFIG.towerRankHpAt.map((r) => t().towerRanks[r]), CONFIG.championTowerXp)}`,
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> <kbd>B</kbd><br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',

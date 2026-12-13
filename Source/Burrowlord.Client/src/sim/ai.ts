@@ -2,7 +2,7 @@ import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, 
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, hasStatus, ignite, immunities, regenerates, statusStrength } from './status';
-import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type Unit, type UnitKind } from './types';
+import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type StatusKind, type Unit, type UnitKind } from './types';
 
 function boost(g: Game, u: Unit): number {
   if (hasStatus(u, 'root')) return 0;
@@ -545,9 +545,14 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     if (attack.mark && attack.markSpread) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.y - u.y);
       const next = g.heroes().filter((o) => o !== u && near(o) <= attack.markSpread!).sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
-      if (next) applyStatus(next, 'mark', attack.mark);
+      if (next) {
+        applyStatus(next, 'mark', attack.mark);
+        g.claim(next, 'mark', b.id);
+      }
     }
     if (attack.fear) frighten(g, u, attack.fear);
+    const claims: [unknown, StatusKind][] = [[attack.slow, 'slow'], [attack.ignite, 'fire'], [roots, 'root'], [attack.poison, 'poison'], [attack.ground, 'grounded'], [attack.blind, 'blind'], [attack.mark, 'mark'], [attack.fear, 'fear']];
+    for (const [applied, kind] of claims) if (applied) g.claim(u, kind, b.id);
     if (attack.acid) g.corrode(u, attack.acid);
     if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun, 1, UNIT_STATS[u.kind].siegeCountered);
   };
@@ -559,7 +564,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const victims = new Set<Unit>();
   const splashOrChain = (u: Unit) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic, 1, attackElement(attack));
+    g.land(u, g.towerDamage(b, false), g.towerDamage(b, false, u), !!attack.magic, 1, attackElement(attack), b);
     victims.add(u);
     afflict(u);
   };
@@ -569,7 +574,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
     g.hit(b, target, k === 0, k === 0 ? heavy : 1);
     victims.add(target);
     afflict(target);
-    if (attack.burningGround) g.scorch(target, attack.splash ?? 0, attack.burningGround);
+    if (attack.burningGround) g.scorch(target, attack.splash ?? 0, attack.burningGround, b);
     if (attack.splash) for (const o of g.units) if (o !== target && enemy(o) && Math.hypot(o.x - target.x, o.y - target.y) <= attack.splash) splashOrChain(o);
     let last = target;
     const struck = new Set([target]);

@@ -51,6 +51,7 @@ const masteredShrine = (kind: BuildingKind, branch: number) => mastered(kind, br
 
 export const de: Strings = {
   eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
+  towerRanks: ['Roh', 'Blutgetauft', 'Vernarbt', 'Gestählt', 'Gefürchtet', 'Uralt'],
   resisted: 'Abgewehrt',
   immune: 'Immun',
   buffBroken: 'Stärkung gebrochen!',
@@ -324,6 +325,7 @@ export const de: Strings = {
     drilledCrews: { name: 'Gedrillte Besatzungen', text: `Besatzungen geben ${percent(CONFIG.garrisonDamageShare + fx.drilledCrews.share)} % ihres Schadens an die Schüsse ihres Turms statt ${percent(CONFIG.garrisonDamageShare)} %` },
     veterans: { name: 'Veteranen', text: `Kreaturen, die einen Turm besetzen, zählen mindestens als Rang ${fx.veterans.rank}` },
     bondedCrews: { name: 'Eingeschworene Besatzungen', text: `Besatzungsvorteile sind ${percent(fx.bondedCrews.perkMul - 1)} % stärker` },
+    battleLore: { name: 'Kampfeswissen', text: `Türme sammeln ${percent(fx.battleLore.xpMul - 1)} % mehr Erfahrung` },
     serratedBolts: { name: 'Gezackte Bolzen', text: `Physische Türme ignorieren ${fx.serratedBolts.armor} Rüstung` },
     heavyShells: { name: 'Schwere Granaten', text: `Die Flächenwirkung physischer Türme reicht ${fx.heavyShells.splash} Felder weiter` },
     skyBarbs: { name: 'Himmelshaken', text: `Physische Türme machen ${percent(fx.skyBarbs.flyerMul - 1)} % mehr Schaden an Fliegern` },
@@ -474,6 +476,7 @@ export const de: Strings = {
     towerRuined: (building) => `Dein Gebäude ${building} liegt in Trümmern! Gräberlinge bauen es für einen Teil seiner Grundrohstoffe wieder auf, sobald kein Held in der Nähe ist.`,
     cannotAffordRebuild: (building) => `Du kannst dir den Wiederaufbau von ${building} nicht leisten; die Gräberlinge warten, bis du es kannst.`,
     repaired: (building) => `${building} repariert.`,
+    towerRankUp: (building, rank) => `Dein Gebäude ${building} ist aufgestiegen: ${rank}.`,
     championFallen: (champion, souls) => `${champion} ist gefallen! +${souls} Seelen.`,
     heroSlain: (hero) => `Erschlagen: ${hero}.`,
     creatureKilled: (creature) => `Deine Kreatur ${creature} wurde getötet!`,
@@ -653,6 +656,8 @@ export const de: Strings = {
     rebuildPaid: 'Wiederaufbau bezahlt',
     rebuildShort: 'Gräberlinge warten, bis du zahlen kannst',
     unmanned: (pct) => `unbesetzt · ${pct} % Schaden`,
+    towerXp: (xp, next) => (next === undefined ? `${xp} EP` : `${xp} / ${next} EP`),
+    rankCapped: 'das nächste Zeitalter hebt die Grenze',
     linesCut: (n) => `${n} ${n > 1 ? 'Leitungen' : 'Leitung'} gekappt`,
     noPower: 'Keine Kraft',
     crumbling: ' · zerfällt',
@@ -705,6 +710,9 @@ export const de: Strings = {
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
         `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
+      rankTitle: (rank, n, max) => `${rank} · Rang ${n} von ${max}`,
+      rankText: (damage, hp, hpRanks, champion) =>
+        `Der Turm lernt seinen Wegabschnitt kennen. Er sammelt EP für den Schaden, den er austeilt (die ganzen LP eines Helden sind 1 EP), für jede Sekunde, die seine Zustände einen Helden festhalten, und ${champion} EP für jeden Champion, den er mit erschlagen hat. Jeder Rang gibt +${damage} % Schaden; ${hpRanks.join(' und ')} geben zudem +${hp} % max. LP. Ein Turm steigt höchstens einen Rang über das Zeitalter des Kerns. Versetzen halbiert seine EP; eine Ruine behält sie alle.`,
       crewTitle: 'Besatzungsvorteile',
       crewText: (pct, ranks) =>
         `Jede Kreatur im Turm verleiht ihm ihren eigenen Vorteil, und Kreaturen derselben Art addieren sich. Eine gemischte Besatzung verleiht jeden Vorteil nur zu ${pct} %. Kreaturen zählen die Abschüsse des Turms mit und steigen bei ${ranks.join(', ')} Abschüssen einen Rang auf; jeder Rang stärkt ihren Vorteil.`,

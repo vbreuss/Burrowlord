@@ -32,6 +32,7 @@ import {
   type SpellKind,
   type Stance,
   type Status as UnitStatus,
+  type StatusKind,
   type TechId,
   type TowerLine,
   type Unit,
@@ -125,6 +126,8 @@ export class Game {
   readonly shots: Shot[] = [];
   /** Tiles a Lava Flow set burning, with the seconds each has left. */
   readonly burningGround = new Map<number, number>();
+  /** The tower that set each burning tile alight, so the fires it lights earn that tower XP. */
+  readonly burningBy = new Map<number, number>();
   readonly shards: Shard[] = [];
   private nextShardId = 1;
   readonly relicDrops: RelicDrop[] = [];
@@ -369,14 +372,15 @@ export class Game {
       .slice(0, CONFIG.towerMaxLinks);
   }
 
-  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; a socketed relic comes on top. */
+  /** The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank and a socketed relic come on top. */
   towerAttack(b: Building): TowerAttack | null {
     const def = BUILDINGS[b.kind];
     if (!def.attack) return null;
     const upgraded = b.level < 2 ? def.attack : { ...def.attack, damage: def.attack.damage * CONFIG.upgradeDamageMul, range: def.attack.range + CONFIG.upgradeRange };
     const branch = b.branch >= 0 ? def.branches?.[b.branch] : undefined;
     const mastered = b.level >= 4 ? branch?.mastery?.attack : undefined;
-    const attack = this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded));
+    const researched = this.boosted(b, this.researched(b.kind, branch ? { ...upgraded, ...branch.attack, ...mastered } : upgraded));
+    const attack = { ...researched, damage: researched.damage * (1 + CONFIG.towerRankDamage * this.towerRank(b)) };
     return b.relic ? withRelic(attack, b.relic) : attack;
   }
 
@@ -498,12 +502,46 @@ export class Game {
   creditKills(b: Building, kills: number): void {
     if (kills <= 0 || b.garrison.length === 0) return;
     for (const u of b.garrison) u.xp = (u.xp ?? 0) + kills;
-    this.crewChanged(b);
+    this.refreshMaxHp(b);
   }
 
-  /** Rescales max HP to the crew's HP perk, keeping the share of HP left, so swapping crews never heals or wounds the tower. */
-  private crewChanged(b: Building): void {
-    const max = BUILDINGS[b.kind].hp * CONFIG.upgradeHpMul ** this.reachedUpgrades(b).length * (1 + this.crewPerk(b, 'hp'));
+  /** 0 to 5, Raw to Ancient: how far the tower has risen on its own XP, at most one rank above the Core's era. */
+  towerRank(b: Building): number {
+    return Math.min(this.era() + 1, CONFIG.towerRankXp.filter((xp) => (b.xp ?? 0) >= xp).length);
+  }
+
+  /** Adds tower XP, half as much again with Battle Lore; only towers that attack earn it. */
+  gainTowerXp(b: Building, xp: number): void {
+    if (!BUILDINGS[b.kind].attack) return;
+    const rank = this.towerRank(b);
+    b.xp = (b.xp ?? 0) + xp * (this.techs.has('battleLore') ? TECH_EFFECTS.battleLore.xpMul : 1);
+    this.rankChanged(b, rank);
+  }
+
+  /** A tower whose rank moved since `before` takes its new max HP, and announces a rise. */
+  private rankChanged(b: Building, before: number): void {
+    const rank = this.towerRank(b);
+    if (rank === before) return;
+    this.refreshMaxHp(b);
+    if (rank > before) this.log(t().log.towerRankUp(t().buildings[b.kind].name, t().towerRanks[rank]), 'info', this.center(b));
+  }
+
+  /** The tower named on the status as the one that put it on, while it still stands. */
+  private sourceOf(s: UnitStatus | undefined): Building | undefined {
+    return s?.source === undefined ? undefined : this.building(s.source);
+  }
+
+  /** Names the tower as the one that put the status on the hero, if the status took hold. */
+  claim(u: Unit, kind: StatusKind, source: number | undefined): void {
+    const s = u.statuses[kind];
+    if (source !== undefined && s && s.time > 0) s.source = source;
+  }
+
+  /** Rescales max HP to the crew's HP perk and the tower's rank, keeping the share of HP left, so swapping crews never heals or wounds the tower. */
+  private refreshMaxHp(b: Building): void {
+    const rank = this.towerRank(b);
+    const ranked = 1 + CONFIG.towerRankHp * CONFIG.towerRankHpAt.filter((r) => rank >= r).length;
+    const max = BUILDINGS[b.kind].hp * CONFIG.upgradeHpMul ** this.reachedUpgrades(b).length * (1 + this.crewPerk(b, 'hp')) * ranked;
     b.hp *= max / b.maxHp;
     b.maxHp = max;
   }
@@ -521,7 +559,7 @@ export class Game {
     u.sortie = b.id;
     u.thinkTimer = 0;
     this.units.push(u);
-    this.crewChanged(b);
+    this.refreshMaxHp(b);
   }
 
   /**
@@ -1084,6 +1122,10 @@ export class Game {
         u.thinkTimer = 0;
       }
     }
+    if (b.xp) {
+      b.xp /= 2;
+      this.refreshMaxHp(b);
+    }
     b.x = x;
     b.y = y;
     b.built = false;
@@ -1194,7 +1236,7 @@ export class Game {
     u.target = -1;
     u.sortie = undefined;
     b.garrison.push(u);
-    this.crewChanged(b);
+    this.refreshMaxHp(b);
     return true;
   }
 
@@ -1479,6 +1521,7 @@ export class Game {
     this.refreshPower();
     this.updateBuildings(dt);
     this.updateBurningGround(dt);
+    this.updateStatusXp(dt);
     for (const u of [...this.units]) {
       if (u.dead || !this.units.includes(u)) continue;
       u.cooldown = Math.max(0, u.cooldown - dt);
@@ -1490,7 +1533,7 @@ export class Game {
       const fire = u.statuses.fire;
       const burning = fire?.time ?? 0;
       if (hasStatus(u, 'poison')) {
-        this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * weakness(u, 'poison') * dt);
+        this.damage(u, u.statuses.poison!.stacks * CONFIG.poisonDps * weakness(u, 'poison') * dt, 1, undefined, this.sourceOf(u.statuses.poison));
         if (u.dead) continue;
       }
       tickStatuses(u, dt, this.techs.has('overcharge') ? { stun: TECH_EFFECTS.overcharge.immunity } : {});
@@ -1538,13 +1581,16 @@ export class Game {
       const next = this.units
         .filter((o) => o !== u && !o.dead && o.faction === 'hero' && !hasStatus(o, 'fire') && accepts(o, 'fire') && near(o) <= (this.techs.has('wildfire') ? TECH_EFFECTS.wildfire.burnSpread : CONFIG.burnSpread))
         .sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
-      if (next) ignite(next, this.burnTime());
-      this.land(u, amount, amount, false);
+      if (next) {
+        ignite(next, this.burnTime());
+        this.claim(next, 'fire', fire.source);
+      }
+      this.land(u, amount, amount, false, 1, undefined, this.sourceOf(fire));
     }
   }
 
-  /** Sets the walkable tiles within `radius` of the spot burning for `seconds`. */
-  scorch(at: Point, radius: number, seconds: number): void {
+  /** Sets the walkable tiles within `radius` of the spot burning for `seconds`, by the `source` tower if any. */
+  scorch(at: Point, radius: number, seconds: number, source?: Building): void {
     const cx = Math.round(at.x);
     const cy = Math.round(at.y);
     const r = Math.floor(radius);
@@ -1552,18 +1598,46 @@ export class Game {
       for (let x = cx - r; x <= cx + r; x++) {
         if (!this.grid.inBounds(x, y) || Math.hypot(x - cx, y - cy) > radius) continue;
         const i = this.grid.idx(x, y);
-        if (this.grid.isWalkable(i)) this.burningGround.set(i, Math.max(this.burningGround.get(i) ?? 0, seconds));
+        if (!this.grid.isWalkable(i)) continue;
+        this.burningGround.set(i, Math.max(this.burningGround.get(i) ?? 0, seconds));
+        if (source) this.burningBy.set(i, source.id);
+        else this.burningBy.delete(i);
       }
     }
   }
 
   private updateBurningGround(dt: number): void {
     for (const [i, left] of this.burningGround) {
-      if (left <= dt) this.burningGround.delete(i);
-      else this.burningGround.set(i, left - dt);
+      if (left > dt) this.burningGround.set(i, left - dt);
+      else {
+        this.burningGround.delete(i);
+        this.burningBy.delete(i);
+      }
     }
     if (this.burningGround.size === 0) return;
-    for (const u of this.units) if (!u.dead && u.faction === 'hero' && !this.isFlying(u) && this.burningGround.has(this.tileOf(u))) ignite(u, this.burnTime());
+    for (const u of this.units) {
+      const tile = this.tileOf(u);
+      if (u.dead || u.faction !== 'hero' || this.isFlying(u) || !this.burningGround.has(tile)) continue;
+      ignite(u, this.burnTime());
+      this.claim(u, 'fire', this.burningBy.get(tile));
+    }
+  }
+
+  /** Every second a hero spends held by a tower's statuses, or silenced in its range, earns that tower `CONFIG.towerStatusXp`, once however many it holds it with. */
+  private updateStatusXp(dt: number): void {
+    const hushers = this.buildings.filter((b) => b.faction === 'keeper' && b.built && !b.dead && this.isPowered(b) && !!this.towerAttack(b)?.silence);
+    for (const u of this.heroes()) {
+      const holders = new Set<number>();
+      for (const kind of CONFIG.towerXpStatuses) {
+        const s = u.statuses[kind];
+        if (s?.source !== undefined && s.time > 0) holders.add(s.source);
+      }
+      for (const b of hushers) if (this.distanceTo(u, b) <= this.towerRange(b)) holders.add(b.id);
+      for (const id of holders) {
+        const b = this.building(id);
+        if (b) this.gainTowerXp(b, CONFIG.towerStatusXp * dt);
+      }
+    }
   }
 
   /** Ends the run at the player's request, keeping the score reached so far. */
@@ -1716,9 +1790,10 @@ export class Game {
     const attack = isBuilding(attacker) ? this.towerAttack(attacker) : undefined;
     const element = attack ? attackElement(attack) : undefined;
     const reaped = attack?.reap && !isBuilding(target) ? target : null;
-    if (!reaped) return this.land(target, raw, amount, magic, 1, element);
+    const tower = isBuilding(attacker) ? attacker : undefined;
+    if (!reaped) return this.land(target, raw, amount, magic, 1, element, tower);
     const mul = this.reapMul(reaped);
-    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element);
+    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower);
   }
 
   /** Every unit's attack strikes one foe; a tower's only without splash, chain or extra volleys. */
@@ -1733,10 +1808,10 @@ export class Game {
   }
 
   /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. */
-  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element): void {
+  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element, source?: Building): void {
     const { x, y } = this.center(target);
     this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
-    this.damage(target, amount, soulMul, element);
+    this.damage(target, amount, soulMul, element, source);
   }
 
   /** `wardIgnored` is the share of ward the hit goes through. */
@@ -1893,8 +1968,8 @@ export class Game {
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
   }
 
-  /** A Shielded hero's barrier soaks what is left after every multiplier, until it is spent. */
-  damage(target: Entity, amount: number, soulMul = 1, element?: Element): void {
+  /** A Shielded hero's barrier soaks what is left after every multiplier, until it is spent. The `source` tower earns XP for the share of the hero's max HP it took. */
+  damage(target: Entity, amount: number, soulMul = 1, element?: Element, source?: Building): void {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
@@ -1904,6 +1979,10 @@ export class Game {
       const soaked = Math.min(target.barrier, amount);
       target.barrier -= soaked;
       amount -= soaked;
+    }
+    if (source && !isBuilding(target) && amount > 0) {
+      this.gainTowerXp(source, Math.min(amount, target.hp) / target.maxHp);
+      if (target.champion) (target.damagedBy ??= new Set()).add(source.id);
     }
     target.hp -= amount;
     if (target === this.heart) this.effect({ type: 'coreHit', amount });
@@ -1932,6 +2011,10 @@ export class Game {
       if (target.champion) this.log(t().log.championFallen(unitName(target), CONFIG.championBounty), 'info', { x: target.x, y: target.y });
       else this.log(t().log.heroSlain(unitName(target)), 'routine', { x: target.x, y: target.y });
       if (target.champion) {
+        for (const id of target.damagedBy ?? []) {
+          const b = this.building(id);
+          if (b) this.gainTowerXp(b, CONFIG.championTowerXp);
+        }
         this.endBuff(target);
         for (const h of this.heroes()) if (h.wave === target.wave) applyStatus(h, 'shaken', CONFIG.shakenTime, CONFIG.shakenSlow);
         this.effect({ type: 'buffBroken', champion: target.champion, x: target.x, y: target.y });
@@ -1971,11 +2054,13 @@ export class Game {
     return fear + silence;
   }
 
-  /** Contagion: the slain hero's poison stacks pass to the nearest living hero. */
+  /** Contagion: the slain hero's poison stacks pass to the nearest living hero, still earning the tower that laid them XP. */
   private passPoison(dead: Unit): void {
     const near = (o: Unit) => Math.hypot(o.x - dead.x, o.y - dead.y);
     const next = this.heroes().sort((p, q) => near(p) - near(q) || p.id - q.id)[0];
-    if (next) this.poison(next, dead.statuses.poison!.stacks);
+    if (!next) return;
+    this.poison(next, dead.statuses.poison!.stacks);
+    this.claim(next, 'poison', dead.statuses.poison!.source);
   }
 
   private dropRelic(at: Point, kind: RelicKind): void {
@@ -2112,7 +2197,7 @@ export class Game {
       this.units.push(u);
     });
     b.garrison = [];
-    this.crewChanged(b);
+    this.refreshMaxHp(b);
   }
 
   private nearestWalkable(from: number): number {
@@ -2206,8 +2291,10 @@ export class Game {
       this.effect({ type: 'upgraded', building: b.id, ...this.center(b) });
       this.log(t().log.mastered(t().buildings[b.kind].name, t().masteryName(t().buildings[b.kind].branches![b.branch].name)));
     } else {
+      const ranks = this.buildings.map((o) => this.towerRank(o));
       this.techs.add(item.tech);
       this.log(item.tech.startsWith('era') ? t().log.newEra(t().eras[this.era()]) : t().log.researched(t().techs[item.tech].name));
+      this.buildings.forEach((o, k) => this.rankChanged(o, ranks[k]));
     }
     return true;
   }
