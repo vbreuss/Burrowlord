@@ -77,6 +77,20 @@ describe('burrow gold', () => {
     expect([1, 2, 3, 4].map(minuteAt)).toEqual([20, 24, 32, 40]);
   });
 
+  it('makes every further burrow cost more stone, counting those still being built but not the destroyed', () => {
+    const game = makeGame(BASE, { diglings: 0, resources: { stone: 1000 } });
+    const base = BUILDINGS.burrow.cost.stone!;
+    expect(game.buildingCost('burrow').stone).toBe(base);
+    game.addBuilding('burrow', 10, 4, true);
+    expect(game.buildingCost('burrow').stone).toBe(base + CONFIG.burrowCostStep);
+    expect(game.placeBuilding('burrow', 16, 4)).not.toBeNull();
+    expect(game.resources.stone, 'the second burrow was paid at the raised price').toBe(1000 - base - CONFIG.burrowCostStep);
+    expect(game.buildingCost('burrow').stone, 'the unfinished one counts too').toBe(base + 2 * CONFIG.burrowCostStep);
+    game.buildings.find((b) => b.kind === 'burrow')!.dead = true;
+    expect(game.buildingCost('burrow').stone).toBe(base + CONFIG.burrowCostStep);
+    expect(game.buildingCost('farm'), 'other buildings keep their price').toEqual(BUILDINGS.farm.cost);
+  });
+
   it('an unpowered burrow earns nothing', () => {
     const hall = ['################################', ...Array.from({ length: 5 }, (_, k) => (k === 0 ? '#H' : '#c') + 'c'.repeat(29) + '#'), '################################'];
     const game = makeGame(hall, { diglings: 0, resources: { gold: 0 }, heroAI: false });

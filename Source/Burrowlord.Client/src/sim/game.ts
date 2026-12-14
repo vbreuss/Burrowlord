@@ -1121,6 +1121,14 @@ export class Game {
     return { fungus: CONFIG.diglingBaseCost + CONFIG.diglingCostStep * (this.diglingCount() + queued) };
   }
 
+  /** Every Burrow you have, built or not, makes the next cost `CONFIG.burrowCostStep` more stone, so gold income cannot be stacked without limit. */
+  buildingCost(kind: BuildingKind): Cost {
+    const cost = BUILDINGS[kind].cost;
+    if (kind !== 'burrow') return cost;
+    const owned = this.buildings.filter((b) => b.kind === 'burrow' && !b.dead).length;
+    return { ...cost, stone: (cost.stone ?? 0) + CONFIG.burrowCostStep * owned };
+  }
+
   canTrain(kind: UnitKind): boolean {
     return this.era() >= (UNIT_ERA[kind] ?? 1);
   }
@@ -1146,7 +1154,7 @@ export class Game {
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
     if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower(this.coreName());
     if (moving && !this.canAfford(this.moveCost(moving))) return t().problems.noMoveResources;
-    if (!moving && !this.canAfford(def.cost)) return t().problems.noResources;
+    if (!moving && !this.canAfford(this.buildingCost(kind))) return t().problems.noResources;
     return null;
   }
 
@@ -1260,11 +1268,11 @@ export class Game {
   placeBuilding(kind: BuildingKind, x: number, y: number): Building | null {
     const problem = this.placementProblem(kind, x, y);
     if (problem) {
-      if (problem === t().problems.noResources) this.refuse(BUILDINGS[kind].cost);
+      if (problem === t().problems.noResources) this.refuse(this.buildingCost(kind));
       else this.log(problem);
       return null;
     }
-    this.pay(BUILDINGS[kind].cost);
+    this.pay(this.buildingCost(kind));
     return this.addBuilding(kind, x, y, false);
   }
 

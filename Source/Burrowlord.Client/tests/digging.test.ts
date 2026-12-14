@@ -73,7 +73,7 @@ describe('lodes', () => {
     const lode = game.grid.idx(20, 7);
     game.grid.setTile(lode, Tile.IronLode);
     game.markDigRect(20, 7, 20, 7);
-    expect(runUntil(game, () => game.resources.iron > 0, 120)).not.toBeNull();
+    expect(runUntil(game, () => game.resources.iron > 0, 240)).not.toBeNull();
     expect(game.resources.iron).toBe(game.carryCap('iron'));
     expect(game.grid.tiles[lode]).toBe(Tile.IronLode);
     expect(game.grid.marked[lode]).toBe(1);

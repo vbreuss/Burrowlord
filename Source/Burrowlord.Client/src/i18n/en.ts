@@ -81,7 +81,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold.`,
+    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold. Every Burrow you have makes the next cost ${CONFIG.burrowCostStep} more stone.`,
     upgrades: ['Deep Burrow', 'Warren', 'Great Warren'],
   },
   relay: {
