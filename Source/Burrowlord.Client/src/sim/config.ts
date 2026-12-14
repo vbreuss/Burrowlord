@@ -576,7 +576,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { pall: { heroes: 4, seconds: 3 } },
     branches: [
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { range: 12, cooldown: 4.5, fear: 2.5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { fearedDamage: 0.5 } } },
-      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.25 } } },
+      { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { silence: true, fear: 1 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { silencedDamage: 0.25 } } },
     ],
   },
   drum: {

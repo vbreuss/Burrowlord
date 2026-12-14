@@ -151,7 +151,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     },
     branches: [
       { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears for ${dread.fear}s every ${dread.cooldown}s, over ${dread.range} tiles.` },
-      { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Sun Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
+      { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: `Fears for only ${BUILDINGS.totem.branches![1].attack.fear}s, but Sun Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.` },
     ],
   },
   drum: {

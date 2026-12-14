@@ -134,7 +134,7 @@ function raider(g: Game, x: number, kind: UnitKind = 'squire'): Unit {
 const totemAt = (g: Game, x: number) => g.addBuilding('totem', x, MID + 2, true);
 
 describe('Fear', () => {
-  it('is what the Gloom Totem puts on every hero in reach every 5 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears for 2.5 s instead of 1.5 s, every 4.5 s over 12 tiles', () => {
+  it('is what the Gloom Totem puts on every hero in reach every 5 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears for 2.5 s instead of 1.5 s, every 4.5 s over 12 tiles, the Hush Totem for 1 s', () => {
     const g = hall();
     const totem = totemAt(g, 24);
     expect(g.towerAttack(totem)).toMatchObject({ damage: 0, cooldown: 5, range: 9, fear: 1.5, aura: true, air: true });
@@ -149,7 +149,7 @@ describe('Fear', () => {
     totem.branch = 0;
     expect(g.towerAttack(totem)).toMatchObject({ cooldown: 4.5, range: 12, fear: 2.5 });
     totem.branch = 1;
-    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 5, silence: true, fear: 1.5 });
+    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 5, silence: true, fear: 1 });
     expect(g.towerAttack(totem)!.slow, 'the Hush Totem keeps its silence but loses the slow').toBeUndefined();
   });
 
