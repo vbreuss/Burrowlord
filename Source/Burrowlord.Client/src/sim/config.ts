@@ -539,7 +539,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { every: 20, mark: 6 },
     branches: [
       { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { markSpread: 3, damage: 36 } } },
-      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 24, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 26, chain: 4, wetMul: 2 } } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 26, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 29, chain: 4, wetMul: 2 } } },
     ],
   },
   mortar: {
@@ -690,7 +690,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     trait: { reveal: true },
     awakening: { execute: 0.15 },
     branches: [
-      { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 240, cooldown: 7.5, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 5.5 } } },
+      { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 240, cooldown: 6, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 4.5 } } },
       { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 55, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
     ],
   },
@@ -715,7 +715,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   maw: {
     faction: 'keeper',
     size: 4,
-    hp: 1500,
+    hp: 3000,
     cost: { stone: 150, fungus: 120, crystal: 40 },
     buildTime: 30,
     era: 3,
