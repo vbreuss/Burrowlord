@@ -3413,6 +3413,35 @@ button {
   color: #ffe0b8;
 }
 
+#codex .steps {
+  margin: 0 0 8px;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+
+#codex .steps th,
+#codex .steps td {
+  padding: 2px 12px 2px 0;
+  text-align: right;
+}
+
+#codex .steps th {
+  font-weight: normal;
+  color: var(--text-dim);
+}
+
+#codex .steps tr > th:first-child {
+  text-align: left;
+}
+
+#codex .steps td {
+  color: #ffcf98;
+}
+
+#codex .steps tr:nth-last-child(2) td {
+  color: var(--soul);
+}
+
 #codex .atlas {
   overflow-x: auto;
 }
