@@ -38,7 +38,7 @@ describe('crowd', () => {
     const scene = new THREE.Scene();
     const crowd = new Crowd(FLASH);
     const { body } = member(scene, crowd, 3);
-    body.rotation.y = 1;
+    body.rotation.y = Math.PI / 2;
     crowd.update();
     const template = crowd.template('knight')!.model.root;
     template.updateMatrixWorld(true);
@@ -106,7 +106,7 @@ describe('crowd', () => {
     const lit = () => drawn(crowd).filter((m) => !m.castShadow);
     const parts = lit().length;
     model.root.position.y = 2;
-    model.animate!(0, { activity: 'farm', working: true, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0 });
+    model.animate!(0, { activity: 'farm', working: true, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0, carrying: false });
     crowd.update();
     expect(lit().length, 'the pick is put away while farming').toBeLessThan(parts);
     const m = new THREE.Matrix4();

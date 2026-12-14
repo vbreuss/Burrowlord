@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { UnitKind } from '../sim/types';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildUnitModel, type UnitModel } from './models';
 
 /** Instances each kind starts with; a kind outgrowing it doubles. */
@@ -10,7 +11,10 @@ const CULL_MARGIN = 1.3;
 interface Part {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
-  /** Where the part sits relative to the body it is drawn on. */
+  /** Which of the kind's nodes the part moves with, and where it sits relative to that node. */
+  node: number;
+  offset: THREE.Matrix4;
+  /** Where the part sits relative to the body it is drawn on, in the template's pose. */
   local: THREE.Matrix4;
   mesh: THREE.InstancedMesh;
   /** Draws the part for bodies that were just hit, in the flash material. */
@@ -36,12 +40,15 @@ interface Member {
   body: THREE.Object3D;
   /** Carries `userData.flashing` while the unit flashes white. */
   flag: THREE.Object3D;
-  /** For a kind that animates, the unit's own posed parts in the order of the kind's parts; null when every unit shares the template's pose. */
-  posed: THREE.Mesh[] | null;
+  /** For a kind that animates, the unit's own posed nodes in the order of the kind's nodes; null when every unit shares the template's pose. */
+  posed: THREE.Object3D[] | null;
 }
 
 interface Kind {
   template: UnitModel;
+  /** Which nodes of a model its parts move with. */
+  isNode: (o: THREE.Object3D, root: THREE.Object3D) => boolean;
+  nodes: number;
   /** The model's extent around its own origin, for picking and culling. */
   bounds: THREE.Box3;
   radius: number;
@@ -56,6 +63,8 @@ interface Kind {
  * Draws every unit of a kind with one instanced mesh per model part, instead of a mesh per part per unit:
  * a late wave of eighty heroes costs a few dozen draw calls rather than hundreds.
  * A kind that animates gives each unit its own model, kept out of the scene and posed by the renderer; the crowd only reads where its parts sit.
+ * A model that marks its moving groups as joints (`userData.joint`) is drawn per joint instead of per mesh: the meshes a joint carries
+ * that differ only in colour are merged into one part with the colours in its vertices, and must not be hidden one by one.
  */
 export class Crowd {
   readonly group = new THREE.Group();
@@ -64,6 +73,9 @@ export class Crowd {
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
   private readonly box = new THREE.Box3();
+  private readonly local = new THREE.Matrix4();
+  /** Vertex-coloured copies of materials, by look. */
+  private readonly tinted = new Map<string, THREE.Material>();
 
   constructor(private readonly flashMaterial: THREE.Material) {}
 
@@ -79,9 +91,10 @@ export class Crowd {
    */
   add(kind: UnitKind, group: THREE.Object3D, body: THREE.Object3D, flag: THREE.Object3D): void {
     const k = this.kind(kind);
-    const posed: THREE.Mesh[] | null = k.template.animate ? [] : null;
-    if (posed) flag.traverse((o) => o instanceof THREE.Mesh && posed.push(o));
-    k.members.push({ group, body, flag, posed });
+    const posed: THREE.Object3D[] | null = k.template.animate ? [] : null;
+    if (posed) flag.traverse((o) => k.isNode(o, flag) && posed.push(o));
+    // A unit without a model of its own to pose is drawn in the template's pose.
+    k.members.push({ group, body, flag, posed: posed?.length === k.nodes ? posed : null });
   }
 
   /** Call after the bodies have moved and before rendering. */
@@ -97,12 +110,12 @@ export class Crowd {
         if (m.posed) m.flag.updateMatrixWorld(true);
         this.box.expandByPoint(this.at.setFromMatrixPosition(m.body.matrixWorld));
         const flash = !!m.flag.userData.flashing;
-        for (let i = 0; i < k.parts.length; i++) {
-          const p = k.parts[i];
-          const own = m.posed?.[i];
+        for (const p of k.parts) {
+          const own = m.posed?.[p.node];
           if (own && !drawn(own, m.flag)) continue;
           const at = flash ? p.flashing++ : p.lit++;
-          (flash ? p.flash : p.mesh).setMatrixAt(at, this.matrix.multiplyMatrices(m.body.matrixWorld, own ? own.matrixWorld : p.local));
+          const local = own ? this.local.multiplyMatrices(own.matrixWorld, p.offset) : p.local;
+          (flash ? p.flash : p.mesh).setMatrixAt(at, this.matrix.multiplyMatrices(m.body.matrixWorld, local));
         }
         for (const s of k.shadows) s.mesh.setMatrixAt(slot, m.body.matrixWorld);
       });
@@ -120,12 +133,12 @@ export class Crowd {
   raycast(kind: UnitKind, body: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
     const k = this.kind(kind);
     const m = k.members.find((x) => x.body === body);
-    k.parts.forEach((p, i) => {
-      const own = m?.posed?.[i];
+    k.parts.forEach((p) => {
+      const own = m?.posed?.[p.node];
       if (own && !drawn(own, m!.flag)) return;
       this.probe.geometry = p.geometry;
       this.probe.material = p.material;
-      this.probe.matrixWorld.multiplyMatrices(body.matrixWorld, own ? own.matrixWorld : p.local);
+      this.probe.matrixWorld.multiplyMatrices(body.matrixWorld, own ? this.local.multiplyMatrices(own.matrixWorld, p.offset) : p.local);
       this.probe.raycast(raycaster, hits);
     });
   }
@@ -143,21 +156,45 @@ export class Crowd {
     template.root.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(template.root);
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
-    const parts: Part[] = [];
+    let jointed = false;
+    template.root.traverse((o) => (jointed ||= !!o.userData.joint));
+    const isNode = jointed ? (o: THREE.Object3D, root: THREE.Object3D) => o === root || !!o.userData.joint : (o: THREE.Object3D) => o instanceof THREE.Mesh;
+    const nodes: THREE.Object3D[] = [];
+    template.root.traverse((o) => isNode(o, template.root) && nodes.push(o));
+    const batches = new Map<number, Map<string, THREE.Mesh[]>>();
     const casters = new Map<THREE.Side, THREE.Mesh[]>();
     template.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const material = o.material as THREE.Material;
-      parts.push({ geometry: o.geometry, material, local: o.matrixWorld.clone(), mesh: this.mesh(o.geometry, material, false, 0), flash: this.mesh(o.geometry, this.flashMaterial, false, 0), lit: 0, flashing: 0 });
+      let node: THREE.Object3D = o;
+      while (!isNode(node, template.root)) node = node.parent!;
+      const byLook = batches.get(nodes.indexOf(node)) ?? new Map<string, THREE.Mesh[]>();
+      batches.set(nodes.indexOf(node), byLook);
+      // Without joints every mesh is a node of its own, so the look only needs to tell meshes apart under joints.
+      const key = jointed ? look(material) : material.uuid;
+      byLook.set(key, [...(byLook.get(key) ?? []), o]);
       // A part a pose only shows now and then (Forge gear, a prop) stays out of the shadow, which keeps the resting shape.
       if (o.castShadow && drawn(o, template.root)) casters.set(material.side, [...(casters.get(material.side) ?? []), o]);
     });
+    const parts: Part[] = [];
+    for (const [node, byLook] of batches) {
+      const toNode = nodes[node].matrixWorld.clone().invert();
+      for (const [key, meshes] of byLook) {
+        const [first] = meshes;
+        const single = meshes.length === 1;
+        const geometry = single ? first.geometry : merge(meshes, toNode);
+        const material = single ? (first.material as THREE.Material) : this.tint(key, first.material as THREE.Material);
+        const offset = single ? toNode.clone().multiply(first.matrixWorld) : new THREE.Matrix4();
+        const local = nodes[node].matrixWorld.clone().multiply(offset);
+        parts.push({ geometry, material, node, offset, local, mesh: this.mesh(geometry, material, false, 0), flash: this.mesh(geometry, this.flashMaterial, false, 0), lit: 0, flashing: 0 });
+      }
+    }
     const shadows = [...casters].map(([side, meshes]): Shadow => {
       const geometry = bake(meshes);
       const material = new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false });
       return { geometry, material, mesh: this.mesh(geometry, material, true, 0) };
     });
-    const k: Kind = { template, bounds, radius: sphere.radius + sphere.center.length(), parts, shadows, capacity: 0, members: [], cull: new THREE.Sphere() };
+    const k: Kind = { template, isNode, nodes: nodes.length, bounds, radius: sphere.radius + sphere.center.length(), parts, shadows, capacity: 0, members: [], cull: new THREE.Sphere() };
     this.grow(k, START_CAPACITY);
     this.kinds.set(kind, k);
     return k;
@@ -179,6 +216,17 @@ export class Crowd {
     for (const s of k.shadows) s.mesh = this.mesh(s.geometry, s.material, true, capacity);
   }
 
+  private tint(key: string, material: THREE.Material): THREE.Material {
+    let m = this.tinted.get(key);
+    if (!m) {
+      m = material.clone();
+      (m as THREE.MeshStandardMaterial).color.set(0xffffff);
+      m.vertexColors = true;
+      this.tinted.set(key, m);
+    }
+    return m;
+  }
+
   private mesh(geometry: THREE.BufferGeometry, material: THREE.Material, castShadow: boolean, capacity: number): THREE.InstancedMesh {
     const mesh = new THREE.InstancedMesh(geometry, material, capacity);
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -195,6 +243,43 @@ export class Crowd {
 function drawn(o: THREE.Object3D, root: THREE.Object3D): boolean {
   for (let x: THREE.Object3D | null = o; x; x = x === root ? null : x.parent) if (!x.visible) return false;
   return true;
+}
+
+/** Everything about a material but its colour: parts whose materials look alike can share one, with their colours in the vertices. */
+function look(m: THREE.Material): string {
+  const s = m as THREE.MeshStandardMaterial;
+  return JSON.stringify([m.type, m.transparent, m.opacity, m.side, m.blending, m.depthWrite, s.metalness, s.roughness, s.emissive?.getHex(), s.emissiveIntensity, s.map?.uuid]);
+}
+
+/** The meshes in one geometry, placed where they sit relative to their node, each coloured with its material's colour. */
+function merge(meshes: THREE.Mesh[], toNode: THREE.Matrix4): THREE.BufferGeometry {
+  const matrix = new THREE.Matrix4();
+  const names = (meshes[0].material as THREE.MeshStandardMaterial).map ? ['position', 'normal', 'uv'] : ['position', 'normal'];
+  const merged = mergeGeometries(meshes.map((m) => {
+    const g = new THREE.BufferGeometry();
+    const source = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry;
+    for (const name of names) g.setAttribute(name, source.getAttribute(name).clone());
+    g.applyMatrix4(matrix.multiplyMatrices(toNode, m.matrixWorld));
+    // A mirroring placement turns the faces inside out; the renderer flips such meshes itself, a baked one must be flipped here.
+    if (matrix.determinant() < 0) flip(g);
+    const { r, g: green, b } = (m.material as THREE.MeshStandardMaterial).color;
+    const count = g.getAttribute('position').count;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: count }, () => [r, green, b]).flat(), 3));
+    return g;
+  }));
+  return merged!;
+}
+
+function flip(g: THREE.BufferGeometry): void {
+  for (const a of Object.values(g.attributes)) {
+    for (let k = 0; k < a.count; k += 3) {
+      for (let c = 0; c < a.itemSize; c++) {
+        const v = a.getComponent(k + 1, c);
+        a.setComponent(k + 1, c, a.getComponent(k + 2, c));
+        a.setComponent(k + 2, c, v);
+      }
+    }
+  }
 }
 
 /** The meshes' shapes in one geometry, positions only, placed where they sit in the model. */
