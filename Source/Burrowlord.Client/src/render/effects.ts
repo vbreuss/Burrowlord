@@ -1,10 +1,22 @@
 import * as THREE from 'three';
 import { bannerSvg, type BannerState } from '../ui/banner';
 import { iconUrl, type IconName } from '../ui/icons';
-import type { ChampionBuff } from '../sim/types';
+import { additive, drawBadge, GLOW_TEXTURE, HALO_TEXTURE, paintMask, type BadgeKind } from './vfx';
 
 const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
+/** Seconds a number takes to swell and settle when it appears. */
+const TEXT_POP = 0.2;
+/** Rising numbers shown at once; past this the oldest is reused, so a big fight never allocates more. */
+const MAX_TEXTS = 40;
+/** World height of a rising number. */
+const TEXT_HEIGHT = 0.4;
+/** Impact flashes alive at once, in a ring buffer: a new one replaces the oldest. */
+const MAX_IMPACTS = 64;
+const FLASH_LIFE = 0.12;
+const HALO_LIFE = 0.3;
+/** A soft round dot looks smaller than a solid cube of the same size, so glowing particles are drawn larger. */
+const GLOW_SCALE = 2.4;
 const RING_SEGMENTS = 28;
 const PULSE_LIFE = 0.6;
 /** Pixels of the banner texture, in the proportions of the banner on its pole. */
@@ -21,6 +33,16 @@ interface Particle {
   life: number;
   size: number;
   gravity: number;
+  glow: boolean;
+  color: THREE.Color;
+}
+
+interface Impact {
+  x: number;
+  y: number;
+  z: number;
+  size: number;
+  start: number;
   color: THREE.Color;
 }
 
@@ -32,22 +54,33 @@ export interface BurstOptions {
   size: number;
   life: number;
   gravity: number;
+  /** Soft, additive and glowing (sparks, embers, flame, magic) instead of a solid chip (dust, stone, mud). */
+  glow?: boolean;
 }
 
-/** Short-lived eye candy: flying chips and dust, rising numbers, progress rings and a thought bubble. */
+/** Short-lived eye candy: flying chips and dust, glowing sparks, impact flashes, rising numbers, progress rings and a thought bubble. */
 export class Effects {
   readonly group = new THREE.Group();
+  /** The camera's turn as of the last update, for anything else that draws camera-facing glows. */
+  readonly facing = new THREE.Quaternion();
   private readonly mesh: THREE.InstancedMesh;
+  private readonly glowMesh: THREE.InstancedMesh;
+  private readonly flashMesh: THREE.InstancedMesh;
+  private readonly haloMesh: THREE.InstancedMesh;
+  private readonly impacts: Impact[] = Array.from({ length: MAX_IMPACTS }, () => ({ x: 0, y: 0, z: 0, size: 0, start: -Infinity, color: new THREE.Color() }));
+  private nextImpact = 0;
+  private time = 0;
   private readonly particles: Particle[] = [];
   /** Dead particles kept for reuse, so steady emitters like lava embers allocate nothing. */
   private readonly spare: Particle[] = [];
   private silence: THREE.SpriteMaterial | null = null;
   private readonly poison = new Map<number, THREE.SpriteMaterial>();
   private readonly acid = new Map<number, THREE.SpriteMaterial>();
-  private readonly marks = new Map<MarkKind, THREE.SpriteMaterial>();
+  private readonly marks = new Map<BadgeKind, THREE.SpriteMaterial>();
   private readonly immune = new Map<IconName, THREE.SpriteMaterial>();
   private readonly banners = new Map<string, THREE.SpriteMaterial>();
-  private readonly texts: { sprite: THREE.Sprite; age: number }[] = [];
+  private readonly texts: { sprite: THREE.Sprite; age: number; width: number }[] = [];
+  private nextText = 0;
   private readonly rings: { root: THREE.Group; fill: THREE.Mesh }[] = [];
   private ringsUsed = 0;
   private readonly pulses: { mesh: THREE.Mesh; age: number; radius: number; life: number }[] = [];
@@ -55,29 +88,28 @@ export class Effects {
   private readonly bubble: THREE.Sprite;
   private readonly textures = new Map<string, THREE.CanvasTexture>();
   private readonly matrix = new THREE.Matrix4();
+  private readonly color = new THREE.Color();
+  private readonly at = new THREE.Vector3();
+  private readonly size = new THREE.Vector3();
 
   /** `tile` is the world width of a tile, to turn tile positions into world positions. */
   constructor(private readonly tile: number) {
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MAX_PARTICLES);
-    this.mesh.count = 0;
-    this.mesh.frustumCulled = false;
-    this.mesh.raycast = () => {};
-    this.mesh.setColorAt(0, new THREE.Color());
+    this.mesh = instanced(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial(), MAX_PARTICLES);
+    this.glowMesh = instanced(BILLBOARD, additive(GLOW_TEXTURE), MAX_PARTICLES);
+    this.flashMesh = instanced(BILLBOARD, additive(FLASH_TEXTURE), MAX_IMPACTS);
+    this.haloMesh = instanced(BILLBOARD, additive(HALO_TEXTURE), MAX_IMPACTS);
     this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
     this.bubble.renderOrder = 10;
     this.bubble.scale.setScalar(0.55);
     this.bubble.visible = false;
     this.bubble.raycast = () => {};
-    this.group.add(this.mesh, this.bubble);
+    this.group.add(this.mesh, this.glowMesh, this.flashMesh, this.haloMesh, this.bubble);
   }
 
   clear(): void {
     this.particles.length = 0;
-    for (const t of this.texts) {
-      this.group.remove(t.sprite);
-      (t.sprite.material as THREE.SpriteMaterial).dispose();
-    }
-    this.texts.length = 0;
+    for (const m of this.impacts) m.start = -Infinity;
+    for (const t of this.texts) t.sprite.visible = false;
     for (const p of this.pulses) this.dropPulse(p.mesh);
     this.pulses.length = 0;
   }
@@ -102,9 +134,21 @@ export class Effects {
       p.life = o.life * (0.7 + Math.random() * 0.6);
       p.size = o.size * (0.6 + Math.random() * 0.8);
       p.gravity = o.gravity;
+      p.glow = !!o.glow;
       p.color.setHex(color).multiplyScalar(0.8 + Math.random() * 0.4);
       this.particles.push(p);
     }
+  }
+
+  /** A hit landing at x/z: a star flash for a blink, then a soft halo opening out; `size` in world units. */
+  impact(x: number, y: number, z: number, color: number, size = 0.35): void {
+    const m = this.impacts[this.nextImpact++ % MAX_IMPACTS];
+    m.x = x * this.tile;
+    m.y = y;
+    m.z = z * this.tile;
+    m.size = size;
+    m.start = this.time;
+    m.color.setHex(color);
   }
 
   /** A cone tower's breath: flame or rot fanning out from x/z over `cone` degrees around `aim` (`Math.atan2(dx, dz)`), reaching about `range` tiles. */
@@ -124,19 +168,20 @@ export class Effects {
       p.age = 0;
       p.size = 0.12 + Math.random() * 0.14;
       p.gravity = -1.5;
+      p.glow = true;
       p.color.setHex(k % 3 === 0 ? core : color).multiplyScalar(0.8 + Math.random() * 0.4);
       this.particles.push(p);
     }
   }
 
   private take(): Particle {
-    return this.spare.pop() ?? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, gravity: 0, color: new THREE.Color() };
+    return this.spare.pop() ?? { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, age: 0, life: 0, size: 0, gravity: 0, glow: false, color: new THREE.Color() };
   }
 
-  /** One material for every silenced unit's icon: healing crossed out. */
+  /** One material for every silenced unit's badge: a sealed mouth. */
   silenceMaterial(): THREE.SpriteMaterial {
     return (this.silence ??= new THREE.SpriteMaterial({
-      map: this.texture('silence', () => drawCrossed('heal', () => (this.textures.get('silence')!.needsUpdate = true))),
+      map: this.texture('silence', () => drawBadge('hushed')),
       depthTest: false,
       transparent: true,
     }));
@@ -157,7 +202,7 @@ export class Effects {
   poisonMaterial(stacks: number): THREE.SpriteMaterial {
     let m = this.poison.get(stacks);
     if (!m) {
-      m = new THREE.SpriteMaterial({ map: this.texture(`poison:${stacks}`, () => drawPoison(stacks)), depthTest: false, transparent: true });
+      m = new THREE.SpriteMaterial({ map: this.texture(`poison:${stacks}`, () => drawBadge('poison', String(stacks))), depthTest: false, transparent: true });
       this.poison.set(stacks, m);
     }
     return m;
@@ -167,17 +212,17 @@ export class Effects {
   acidMaterial(lost: number): THREE.SpriteMaterial {
     let m = this.acid.get(lost);
     if (!m) {
-      m = new THREE.SpriteMaterial({ map: this.texture(`acid:${lost}`, () => drawAcid(lost)), depthTest: false, transparent: true });
+      m = new THREE.SpriteMaterial({ map: this.texture(`acid:${lost}`, () => drawBadge('acid', `-${lost}`)), depthTest: false, transparent: true });
       this.acid.set(lost, m);
     }
     return m;
   }
 
   /** One material per status, shared by every grounded, blind, Marked or Feared unit's marker. */
-  markMaterial(kind: MarkKind): THREE.SpriteMaterial {
+  markMaterial(kind: Exclude<BadgeKind, 'poison' | 'acid' | 'hushed'>): THREE.SpriteMaterial {
     let m = this.marks.get(kind);
     if (!m) {
-      m = new THREE.SpriteMaterial({ map: this.texture(`mark:${kind}`, () => DRAW_MARK[kind]()), depthTest: false, transparent: true });
+      m = new THREE.SpriteMaterial({ map: this.texture(`mark:${kind}`, () => drawBadge(kind)), depthTest: false, transparent: true });
       this.marks.set(kind, m);
     }
     return m;
@@ -185,8 +230,9 @@ export class Effects {
 
   /** An Ancient tower's awakening going off: a wide flat shockwave and a column of sparks. */
   awaken(x: number, z: number, color: number): void {
-    this.burst(x, 0.3, z, color, { count: 48, speed: 6, up: 0.3, size: 0.12, life: 0.6, gravity: 0 });
-    this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2 });
+    this.burst(x, 0.3, z, color, { count: 48, speed: 6, up: 0.3, size: 0.12, life: 0.6, gravity: 0, glow: true });
+    this.impact(x, 1, z, color, 2);
+    this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2, glow: true });
   }
 
   /** A Quake Drum's pulse: a ring racing out over the floor to the edge of its reach, with dust kicked up; a Drumroll's double beat is golden and dustier. */
@@ -217,13 +263,21 @@ export class Effects {
   }
 
   floatText(text: string, color: string, x: number, y: number, z: number): void {
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.texture(`t:${text}:${color}`, () => drawText(text, color)), depthTest: false, transparent: true }));
-    sprite.renderOrder = 11;
-    sprite.scale.set(0.9, 0.45, 1);
-    sprite.position.set(x * this.tile, y, z * this.tile);
-    sprite.raycast = () => {};
-    this.group.add(sprite);
-    this.texts.push({ sprite, age: 0 });
+    if (this.texts.length < MAX_TEXTS) {
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true }));
+      sprite.renderOrder = 11;
+      sprite.raycast = () => {};
+      this.group.add(sprite);
+      this.texts.push({ sprite, age: 0, width: 0 });
+    }
+    const t = this.texts[this.nextText++ % this.texts.length];
+    const map = this.texture(`t:${text}:${color}`, () => drawText(text, color));
+    const canvas = map.image as HTMLCanvasElement;
+    (t.sprite.material as THREE.SpriteMaterial).map = map;
+    t.width = (TEXT_HEIGHT * canvas.width) / canvas.height;
+    t.sprite.position.set(x * this.tile, y, z * this.tile);
+    t.sprite.visible = true;
+    t.age = 0;
   }
 
   /** Call before drawing this frame's rings. */
@@ -253,8 +307,12 @@ export class Effects {
     this.bubble.position.set(x * this.tile, y, z * this.tile);
   }
 
-  update(dt: number): void {
+  /** `camera` turns the glowing particles and flashes to face the view. */
+  update(dt: number, camera: THREE.Camera): void {
+    this.time += dt;
+    this.facing.copy(camera.quaternion);
     let n = 0;
+    let g = 0;
     for (let k = this.particles.length - 1; k >= 0; k--) {
       const p = this.particles[k];
       p.age += dt;
@@ -269,25 +327,48 @@ export class Effects {
       p.y = Math.max(0.02, p.y + p.vy * dt);
       p.z += p.vz * dt;
       const s = p.size * (1 - p.age / p.life);
+      if (p.glow) {
+        this.matrix.compose(this.at.set(p.x, p.y, p.z), this.facing, this.size.setScalar(s * GLOW_SCALE));
+        this.glowMesh.setMatrixAt(g, this.matrix);
+        this.glowMesh.setColorAt(g++, p.color);
+        continue;
+      }
       this.matrix.makeScale(s, s, s).setPosition(p.x, p.y, p.z);
       this.mesh.setMatrixAt(n, this.matrix);
       this.mesh.setColorAt(n, p.color);
       n++;
     }
-    this.mesh.count = n;
-    this.mesh.instanceMatrix.needsUpdate = true;
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    commit(this.mesh, n);
+    commit(this.glowMesh, g);
 
-    for (let k = this.texts.length - 1; k >= 0; k--) {
-      const t = this.texts[k];
+    let f = 0;
+    let h = 0;
+    for (const m of this.impacts) {
+      const age = this.time - m.start;
+      if (age >= HALO_LIFE) continue;
+      this.at.set(m.x, m.y, m.z);
+      if (age < FLASH_LIFE) {
+        const q = age / FLASH_LIFE;
+        this.matrix.compose(this.at, this.facing, this.size.setScalar(m.size * (0.8 + q * 0.5)));
+        this.flashMesh.setMatrixAt(f, this.matrix);
+        this.flashMesh.setColorAt(f++, this.color.copy(m.color).multiplyScalar(2.4 * (1 - q)));
+      }
+      const q = age / HALO_LIFE;
+      this.matrix.compose(this.at, this.facing, this.size.setScalar(m.size * (0.4 + 1.2 * (1 - (1 - q) * (1 - q)))));
+      this.haloMesh.setMatrixAt(h, this.matrix);
+      this.haloMesh.setColorAt(h++, this.color.copy(m.color).multiplyScalar(1.4 * (1 - q)));
+    }
+    commit(this.flashMesh, f);
+    commit(this.haloMesh, h);
+
+    for (const t of this.texts) {
+      if (!t.sprite.visible) continue;
       t.age += dt;
       t.sprite.position.y += dt * 0.8;
+      const pop = 1 + 0.35 * Math.sin(Math.min(1, t.age / TEXT_POP) * Math.PI);
+      t.sprite.scale.set(t.width * pop, TEXT_HEIGHT * pop, 1);
       (t.sprite.material as THREE.SpriteMaterial).opacity = Math.min(1, 2 * (1 - t.age / TEXT_LIFE));
-      if (t.age >= TEXT_LIFE) {
-        this.group.remove(t.sprite);
-        (t.sprite.material as THREE.SpriteMaterial).dispose();
-        this.texts.splice(k, 1);
-      }
+      if (t.age >= TEXT_LIFE) t.sprite.visible = false;
     }
 
     for (let k = this.pulses.length - 1; k >= 0; k--) {
@@ -332,237 +413,55 @@ export class Effects {
   }
 }
 
+/** A four-pointed star with faint diagonals: the blink of a hit. */
+const FLASH_TEXTURE = paintMask(64, (u, v) => {
+  const r = Math.hypot(u, v);
+  const a = Math.atan2(v, u);
+  return Math.exp(-r * r * 30) + (Math.abs(Math.cos(2 * a)) ** 40 + 0.5 * Math.abs(Math.sin(2 * a)) ** 60) * (1 - r) ** 1.5;
+});
+/** A unit quad facing +z, turned to the camera per instance. */
+const BILLBOARD = new THREE.PlaneGeometry(1, 1);
+
+function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  mesh.setColorAt(0, new THREE.Color());
+  return mesh;
+}
+
+function commit(mesh: THREE.InstancedMesh, count: number): void {
+  mesh.count = count;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor!.needsUpdate = true;
+}
+
+const TEXT_FONT = "bold 38px 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
+
+/** Chunky serif with a dark outline and a light top, as wide as the text needs, so long words are never clipped. */
 function drawText(text: string, color: string): HTMLCanvasElement {
   const c = document.createElement('canvas');
-  c.width = 128;
+  const measure = c.getContext('2d')!;
+  measure.font = TEXT_FONT;
+  c.width = Math.max(128, Math.ceil(measure.measureText(text).width + 24));
   c.height = 64;
   const ctx = c.getContext('2d')!;
-  ctx.font = 'bold 38px Georgia, serif';
+  ctx.font = TEXT_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.lineWidth = 6;
-  ctx.strokeStyle = '#1a0c06';
-  ctx.strokeText(text, 64, 34);
-  ctx.fillStyle = color;
-  ctx.fillText(text, 64, 34);
-  return c;
-}
-
-function drawPoison(stacks: number): HTMLCanvasElement {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d')!;
-  ctx.fillStyle = 'rgba(30, 60, 10, 0.9)';
-  ctx.strokeStyle = '#9aff40';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(32, 32, 27, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.font = 'bold 36px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#d8ffb0';
-  ctx.fillText(String(stacks), 32, 35);
-  return c;
-}
-
-function drawAcid(lost: number): HTMLCanvasElement {
-  const { c, ctx } = markCanvas('rgba(60, 56, 6, 0.9)', '#e8f040');
-  ctx.font = 'bold 30px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f8ffb0';
-  ctx.fillText(`-${lost}`, 32, 35);
-  return c;
-}
-
-function markCanvas(fill: string, stroke: string): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d')!;
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = '#1a0806';
+  ctx.strokeText(text, c.width / 2, 34);
+  const fill = ctx.createLinearGradient(0, 14, 0, 52);
+  fill.addColorStop(0, '#ffffff');
+  fill.addColorStop(0.5, color);
+  fill.addColorStop(1, color);
   ctx.fillStyle = fill;
-  ctx.strokeStyle = stroke;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.arc(32, 32, 27, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  return { c, ctx };
-}
-
-/** An arrow pointing down onto a line of ground. */
-function drawGrounded(): HTMLCanvasElement {
-  const { c, ctx } = markCanvas('rgba(70, 45, 20, 0.9)', '#e0b070');
-  ctx.fillStyle = '#ffe0a8';
-  ctx.beginPath();
-  ctx.moveTo(26, 12);
-  ctx.lineTo(38, 12);
-  ctx.lineTo(38, 28);
-  ctx.lineTo(46, 28);
-  ctx.lineTo(32, 42);
-  ctx.lineTo(18, 28);
-  ctx.lineTo(26, 28);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillRect(14, 46, 36, 5);
+  ctx.fillText(text, c.width / 2, 34);
   return c;
 }
-
-/** An eye crossed out. */
-function drawBlind(): HTMLCanvasElement {
-  const { c, ctx } = markCanvas('rgba(60, 50, 10, 0.9)', '#fff2a0');
-  ctx.strokeStyle = '#fff8d0';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(12, 32);
-  ctx.quadraticCurveTo(32, 14, 52, 32);
-  ctx.quadraticCurveTo(32, 50, 12, 32);
-  ctx.stroke();
-  ctx.fillStyle = '#fff8d0';
-  ctx.beginPath();
-  ctx.arc(32, 32, 6, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#ff5a3a';
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.moveTo(15, 15);
-  ctx.lineTo(49, 49);
-  ctx.stroke();
-  return c;
-}
-
-/** A crosshair. */
-function drawMark(): HTMLCanvasElement {
-  const { c, ctx } = markCanvas('rgba(70, 8, 8, 0.9)', '#ff4040');
-  ctx.beginPath();
-  ctx.arc(32, 32, 12, 0, Math.PI * 2);
-  ctx.moveTo(32, 12);
-  ctx.lineTo(32, 52);
-  ctx.moveTo(12, 32);
-  ctx.lineTo(52, 32);
-  ctx.stroke();
-  return c;
-}
-
-/** An exclamation mark. */
-function drawFear(): HTMLCanvasElement {
-  const { c, ctx } = markCanvas('rgba(40, 16, 60, 0.9)', '#c890ff');
-  ctx.font = 'bold 40px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#f0e0ff';
-  ctx.fillText('!', 32, 35);
-  return c;
-}
-
-/** A gold-rimmed sigil, so a champion's buff reads apart from the harmful marks. */
-function buffCanvas(): { c: HTMLCanvasElement; ctx: CanvasRenderingContext2D } {
-  const { c, ctx } = markCanvas('rgba(60, 40, 8, 0.9)', '#ffd060');
-  ctx.fillStyle = '#fff0c0';
-  ctx.beginPath();
-  return { c, ctx };
-}
-
-/** A shield, for Aldric's armour. */
-function drawBulwark(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.moveTo(18, 16);
-  ctx.lineTo(46, 16);
-  ctx.lineTo(46, 30);
-  ctx.quadraticCurveTo(46, 44, 32, 52);
-  ctx.quadraticCurveTo(18, 44, 18, 30);
-  ctx.closePath();
-  ctx.fill();
-  return c;
-}
-
-/** A drop, for Elune's regeneration. */
-function drawMending(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.moveTo(32, 12);
-  ctx.quadraticCurveTo(48, 32, 44, 40);
-  ctx.arc(32, 40, 12, 0, Math.PI);
-  ctx.quadraticCurveTo(16, 32, 32, 12);
-  ctx.fill();
-  return c;
-}
-
-/** A double chevron, for Kestrel's speed. */
-function drawSwift(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  for (const x of [16, 30]) {
-    ctx.moveTo(x, 18);
-    ctx.lineTo(x + 18, 32);
-    ctx.lineTo(x, 46);
-    ctx.lineTo(x + 6, 32);
-    ctx.closePath();
-  }
-  ctx.fill();
-  return c;
-}
-
-/** A lightning bolt, for the Stormcaller's stun immunity. */
-function drawStormward(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.moveTo(36, 10);
-  ctx.lineTo(20, 34);
-  ctx.lineTo(30, 34);
-  ctx.lineTo(26, 54);
-  ctx.lineTo(44, 28);
-  ctx.lineTo(34, 28);
-  ctx.closePath();
-  ctx.fill();
-  return c;
-}
-
-/** A cross, for the Hallowed Warden's poison and fire immunity. */
-function drawHallowed(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.rect(28, 12, 8, 40);
-  ctx.rect(18, 22, 28, 8);
-  ctx.fill();
-  return c;
-}
-
-/** A wing, for the Beastmaster's flyers. */
-function drawSkyborne(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.moveTo(14, 44);
-  ctx.quadraticCurveTo(22, 14, 50, 14);
-  ctx.quadraticCurveTo(44, 24, 46, 26);
-  ctx.quadraticCurveTo(38, 30, 40, 34);
-  ctx.quadraticCurveTo(30, 38, 32, 42);
-  ctx.closePath();
-  ctx.fill();
-  return c;
-}
-
-/** A crescent moon, for the Shadow Queen's stealth. */
-function drawShroud(): HTMLCanvasElement {
-  const { c, ctx } = buffCanvas();
-  ctx.arc(32, 32, 18, Math.PI * 0.3, Math.PI * 1.7);
-  ctx.arc(40, 32, 14, Math.PI * 1.6, Math.PI * 0.4, true);
-  ctx.closePath();
-  ctx.fill();
-  return c;
-}
-
-type MarkKind = 'grounded' | 'blind' | 'mark' | 'fear' | ChampionBuff;
-
-const DRAW_MARK: Record<MarkKind, () => HTMLCanvasElement> = {
-  grounded: drawGrounded,
-  blind: drawBlind,
-  mark: drawMark,
-  fear: drawFear,
-  bulwark: drawBulwark,
-  mending: drawMending,
-  swift: drawSwift,
-  stormward: drawStormward,
-  hallowed: drawHallowed,
-  skyborne: drawSkyborne,
-  shroud: drawShroud,
-};
 
 /** The icon on a dark disc, ringed and struck through in red: something the unit cannot do or cannot suffer. */
 function drawCrossed(icon: IconName, loaded: () => void): HTMLCanvasElement {

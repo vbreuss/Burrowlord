@@ -10,9 +10,9 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
-import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type RelicDrop } from '../sim/types';
 import { bannerState } from '../ui/banner';
 import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
@@ -35,6 +35,7 @@ import {
 } from './models';
 import { SelectionBox } from './preview';
 import { Projectiles } from './projectiles';
+import { animateModifierParts, animateStatusMaterials, animateStatusParts, modifierParts, relicLook, statusParts, Vfx, type StatusParts } from './vfx';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
@@ -112,18 +113,18 @@ const IMMUNE_TEXT_EVERY = 1;
 
 /** World height of a tower's rank banner from the foot of its pole to the tip: well below the tower, which stays the main shape. */
 const BANNER_HEIGHT = 0.75;
-const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
 const SLOW_HEX = 0x60b8ff;
-const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent: true, opacity: 0.4, depthWrite: false });
-const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
+/** Frost flakes drifting down around a slowed unit. */
+const DRIP = { count: 1, speed: 0.15, up: 0, size: 0.05, life: 0.7, gravity: 1, glow: true };
 const BURN_HEX = 0xff6a18;
-const BURN_MATERIAL = new THREE.MeshBasicMaterial({ color: BURN_HEX, transparent: true, opacity: 0.55, depthWrite: false });
-const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0 };
+const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0, glow: true };
+/** Poison bubbling up and acid sizzling off a unit's body. */
+const BUBBLE = { count: 1, speed: 0.15, up: 0.6, size: 0.05, life: 0.6, gravity: 0, glow: true };
+const POISON_HEX = 0x9ae040;
+const ACID_SIZZLE = { count: 1, speed: 0.6, up: 0.8, size: 0.04, life: 0.35, gravity: 4, glow: true };
 const WET_HEX = 0x2f7fd8;
 const WET_DROP = { count: 2, speed: 0.4, up: 0.3, size: 0.05, life: 0.4, gravity: 9 };
-const STUN_GEOMETRY = new THREE.TorusGeometry(0.2, 0.035, 6, 16).rotateX(-Math.PI / 2);
-const STUN_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false });
-const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
+const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6, glow: true };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
 const SNARE_COLOR = 0x5a1a8a;
@@ -132,9 +133,7 @@ const RECLAIM_COLOR = 0xffb040;
 const SURGE_COLOR = 0xff9a20;
 const HEARTFIRE_COLOR = 0xff5020;
 /** Embers rising off a tower while an Ember Surge lasts. */
-const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0 };
-const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
-const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
+const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0, glow: true };
 /** Two wedges pressing in on a jammed hero from either side. */
 const CROWD_GEOMETRY = (() => {
   const s = new THREE.Shape();
@@ -147,15 +146,10 @@ const CROWD_GEOMETRY = (() => {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 })();
 const CROWD_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff, shielded: 0xf0e6a0, purified: 0x80f0a0 };
-const MODIFIER_MATERIALS = Object.fromEntries(
-  WAVE_MODIFIERS.map((m) => [m, new THREE.MeshBasicMaterial({ color: MODIFIER_COLORS[m], transparent: true, opacity: 0.55, depthWrite: false })]),
-) as Record<WaveModifier, THREE.MeshBasicMaterial>;
-/** Thin rings nested just outside the selection ring, one per modifier a hero carries. */
-const MODIFIER_GEOMETRIES = WAVE_MODIFIERS.map((_, k) => new THREE.RingGeometry(0.45 + k * 0.05, 0.48 + k * 0.05, 28).rotateX(-Math.PI / 2));
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
-const RELIC_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x60e0ff, emissive: 0x30b0ff, emissiveIntensity: 2.2, roughness: 0.3 });
+const SHARD_LOOK = (): [THREE.BufferGeometry, THREE.Material] => [SHARD_GEOMETRY, SHARD_MATERIAL];
+const RELIC_LOOK = (r: RelicDrop) => relicLook(r.kind);
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
@@ -182,11 +176,10 @@ interface UnitView {
   bar: HpBar;
   cargo: THREE.Mesh;
   ring: THREE.Mesh;
-  snare: THREE.Mesh;
+  /** What the unit wears while snared, slowed, burning, stunned or Marked. */
+  parts: StatusParts;
+  /** The costume of the wave modifiers the hero carries. */
   marks: THREE.Group;
-  chill: THREE.Mesh;
-  burn: THREE.Mesh;
-  daze: THREE.Mesh;
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   poison: THREE.Sprite;
@@ -409,6 +402,7 @@ export class GameRenderer {
   private tileSlot = new Int32Array(0);
   private shaken = new Set<number>();
   private readonly effects = new Effects(TILE_SIZE);
+  private readonly vfx = new Vfx(this.effects, TILE_SIZE);
   private readonly crowd = new Crowd(FLASH_MATERIAL);
   private readonly projectiles = new Projectiles(this.effects, TILE_SIZE);
   private readonly towerHeight = (id: number) => this.buildingViews.get(id)?.model.height;
@@ -440,6 +434,10 @@ export class GameRenderer {
   /** When each building's pop began, by building id. */
   private readonly pops = new Map<number, number>();
   private hitBursts = 0;
+  /** Each tower's rank as last drawn, by building id, so a rank-up shows once. */
+  private readonly ranks = new Map<number, number>();
+  /** The era last drawn, so an awakening shows once; -1 until the first frame of a game. */
+  private shownEra = -1;
   /** When each hero last showed Immune, by unit id. */
   private readonly immuneShown = new Map<number, number>();
   /** Camera shake strength 0..1. */
@@ -483,7 +481,7 @@ export class GameRenderer {
     this.rally.group.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
     this.board.add(this.cursor, this.outline, this.selection.group, this.rally.group);
-    this.scene.add(this.dust, this.effects.group, this.projectiles.group, this.crowd.group);
+    this.scene.add(this.dust, this.effects.group, this.vfx.group, this.projectiles.group, this.crowd.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
@@ -533,6 +531,9 @@ export class GameRenderer {
     this.trauma = 0;
     this.flare.intensity = 0;
     this.effects.clear();
+    this.vfx.clear();
+    this.ranks.clear();
+    this.shownEra = -1;
     this.projectiles.clear();
     this.shaken.clear();
     if (this.atmosphere) {
@@ -723,11 +724,12 @@ export class GameRenderer {
     this.updateRoute();
     this.updateBurningGround(dt);
     this.updateUnits(dt, selection, hover);
-    this.updateGems(this.game.shards, this.shardMeshes, SHARD_MATERIAL);
-    this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
+    this.updateGems(this.game.shards, this.shardMeshes, SHARD_LOOK);
+    this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_LOOK);
     this.updateBuildings(dt);
     this.projectiles.update(this.game.shots, this.game.time, this.towerHeight);
-    this.effects.update(dt);
+    this.effects.update(dt, this.camera);
+    this.vfx.update(dt);
     this.updateFlashes();
     this.updateFading(dt);
     this.hitBursts = 0;
@@ -1143,7 +1145,7 @@ export class GameRenderer {
         if (view) this.flash(view.model.root);
         if (this.hitBursts++ >= HIT_BURSTS_PER_FRAME) return;
         const color = DAMAGE_COLORS[e.damage];
-        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.05, life: 0.25, gravity: 4, glow: true });
         this.effects.floatText(`${Math.round(e.amount)}`, `#${color.toString(16)}`, e.x, 1.1, e.y);
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
@@ -1179,14 +1181,24 @@ export class GameRenderer {
         } else {
           this.effects.burst(e.x, 0.5, e.y, this.unitViews.get(e.id)?.color ?? DUST_COLOR, { count: 18, speed: 2, up: 2.2, size: 0.1, life: 0.6, gravity: 6 });
         }
-        if (e.souls > 0) this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
+        if (e.souls > 0) {
+          this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
+          const core = this.game.center(this.game.heart);
+          this.vfx.souls(e.x, e.y, core.x, core.y, e.souls);
+        }
         return;
       }
       case 'built':
       case 'upgraded':
         this.pops.set(e.building, this.elapsed);
         this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 20, speed: 1.8, up: 0.8, size: 0.24, life: 0.8, gravity: 0.5 });
+        this.vfx.built(e.x, e.y, this.game.building(e.building)?.size ?? 2);
         return;
+      case 'waveCleared': {
+        const core = this.game.center(this.game.heart);
+        this.vfx.waveCleared(core.x, core.y);
+        return;
+      }
       case 'waveStart': {
         const portal = this.game.portal;
         if (!portal) return;
@@ -1208,17 +1220,17 @@ export class GameRenderer {
         return;
       }
       case 'spell':
+        this.vfx.spell(e.spell, e.x, e.y, this.game.spellStat(e.spell, 'radius'), this.game.spellLevel[e.spell]);
         if (e.spell === 'bolt') {
-          this.effects.burst(e.x, 2.5, e.y, 0xfff0a0, { count: 24, speed: 0.4, up: -9, size: 0.14, life: 0.35, gravity: 0 });
-          this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4 });
+          this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4, glow: true });
         } else if (e.spell === 'cavein') {
           this.effects.burst(e.x, 2.6, e.y, DUST_COLOR, { count: 40, speed: 1.6, up: -2, size: 0.25, life: 1, gravity: 6 });
         } else if (e.spell === 'unveil') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('unveil', 'radius'), UNVEIL_COLOR, 1.2);
-          this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0 });
+          this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0, glow: true });
         } else if (e.spell === 'deluge') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('deluge', 'radius'), WET_HEX, 0.9);
-          this.effects.burst(e.x, 3, e.y, WET_HEX, { count: 60, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -3, size: 0.07, life: 0.8, gravity: 8 });
+          this.effects.burst(e.x, 2.6, e.y, 0x80b8ff, { count: 70, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -6, size: 0.06, life: 0.6, gravity: 8, glow: true });
         } else if (e.spell === 'upheaval') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('upheaval', 'radius'), DUST_COLOR, 0.7);
           this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 48, speed: 2 * this.game.spellStat('upheaval', 'radius'), up: 3, size: 0.2, life: 0.8, gravity: 8 });
@@ -1229,16 +1241,20 @@ export class GameRenderer {
           this.flare.intensity = 80;
           this.effects.ripple(e.x, e.y, r, HEARTFIRE_COLOR, 0.8);
           this.effects.ripple(e.x, e.y, r, 0xffd060, 1.4);
-          this.effects.burst(e.x, 0.3, e.y, HEARTFIRE_COLOR, { count: 120, speed: 1.6 * r, up: 0.5, size: 0.16, life: 0.7, gravity: 0 });
-          this.effects.burst(e.x, 1, e.y, 0xffd060, { count: 60, speed: 1.5, up: 9, size: 0.14, life: 1.2, gravity: 6 });
+          this.effects.burst(e.x, 0.3, e.y, HEARTFIRE_COLOR, { count: 120, speed: 1.6 * r, up: 0.5, size: 0.16, life: 0.7, gravity: 0, glow: true });
+          this.effects.burst(e.x, 1, e.y, 0xffd060, { count: 60, speed: 1.5, up: 9, size: 0.14, life: 1.2, gravity: 6, glow: true });
         } else if (e.spell === 'surge') {
-          this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1 });
+          this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1, glow: true });
         } else if (e.spell === 'reclaim') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('reclaim', 'radius'), RECLAIM_COLOR, 0.8);
-          this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2 });
+          this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2, glow: true });
+          if (this.game.spellLevel.reclaim >= 3) {
+            const core = this.game.center(this.game.heart);
+            this.effects.ripple(core.x, core.y, 3, 0x80ff90, 1);
+          }
         } else {
-          this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0 });
-          this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0 });
+          this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0, glow: true });
+          this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0, glow: true });
         }
         return;
       case 'ability':
@@ -1335,6 +1351,11 @@ export class GameRenderer {
   private updateBuildings(dt: number): void {
     const seen = new Set<number>();
     const era = this.game.era();
+    if (era > this.shownEra && this.shownEra >= 0) {
+      const core = this.game.center(this.game.heart);
+      this.vfx.era(core.x, core.y);
+    }
+    this.shownEra = era;
     const flicker = Math.sin(this.elapsed * 23) * Math.sin(this.elapsed * 3.1) > 0.9;
     setUnpoweredGlow(flicker ? 0.7 : 0.12);
     const waves = this.game.waves;
@@ -1372,8 +1393,9 @@ export class GameRenderer {
       view.dark = dark;
       if (dark && Math.random() < dt * 0.7) this.effects.burst(c.x, view.model.height * 0.8, c.y, 0xffe080, SPARK);
       if (b.surge && Math.random() < dt * 14) this.effects.burst(c.x + (Math.random() - 0.5) * b.size * 0.6, view.model.height * 0.6, c.y + (Math.random() - 0.5) * b.size * 0.6, SURGE_COLOR, SURGE_EMBER);
+      if (b.surge) this.vfx.surge(c.x, c.y, b.size);
       if (b.relic && !view.gem) {
-        view.gem = new THREE.Mesh(SHARD_GEOMETRY, RELIC_MATERIAL);
+        view.gem = new THREE.Mesh(...relicLook(b.relic));
         view.gem.scale.setScalar(0.7);
         view.group.add(view.gem);
       }
@@ -1383,6 +1405,9 @@ export class GameRenderer {
         view.gem.rotation.y = this.elapsed * 1.5;
       }
       const banner = b.built && BUILDINGS[b.kind].attack ? bannerState(this.game, b) : null;
+      const rank = banner?.rank ?? 0;
+      if (rank > (this.ranks.get(b.id) ?? rank)) this.vfx.rankUp(c.x, c.y, view.model.height);
+      this.ranks.set(b.id, rank);
       if (banner?.rank && !view.banner) {
         view.banner = new THREE.Sprite();
         view.banner.center.set(0.5, 0);
@@ -1402,6 +1427,7 @@ export class GameRenderer {
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
       this.retire(id, view.group, view.model.root, this.buildingGroup);
+      this.ranks.delete(id);
       this.buildingViews.delete(id);
     }
     this.updateTowerLinks();
@@ -1500,14 +1526,14 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
-  /** Dropped Core shards and relics: glowing, bobbing gems on the floor. */
-  private updateGems(items: readonly { id: number; x: number; y: number }[], meshes: Map<number, THREE.Mesh>, material: THREE.Material): void {
+  /** Dropped Core shards and relics: glowing, bobbing gems on the floor, each drawn as `look` gives it. */
+  private updateGems<T extends { id: number; x: number; y: number }>(items: readonly T[], meshes: Map<number, THREE.Mesh>, look: (item: T) => [THREE.BufferGeometry, THREE.Material]): void {
     const live = new Set<number>();
     for (const s of items) {
       live.add(s.id);
       let mesh = meshes.get(s.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(SHARD_GEOMETRY, material);
+        mesh = new THREE.Mesh(...look(s));
         mesh.scale.copy(UNSQUEEZE);
         meshes.set(s.id, mesh);
         this.unitGroup.add(mesh);
@@ -1526,7 +1552,7 @@ export class GameRenderer {
     const seen = new Set<number>();
     const shaking = new Map<number, number>();
     this.effects.beginRings();
-    SLOW_MATERIAL.opacity = 0.35 + Math.sin(this.elapsed * 4) * 0.12;
+    animateStatusMaterials(this.elapsed);
     for (const u of this.game.units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -1566,25 +1592,30 @@ export class GameRenderer {
 
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
       view.cargo.visible = carried !== null || !!u.shard || !!u.relic;
+      view.cargo.geometry = u.relic && !u.shard ? relicLook(u.relic)[0] : CARGO_GEOMETRY;
       if (u.shard) view.cargo.material = SHARD_MATERIAL;
-      else if (u.relic) view.cargo.material = RELIC_MATERIAL;
+      else if (u.relic) view.cargo.material = relicLook(u.relic)[1];
       else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.regalia?.animate(this.elapsed, view.group.rotation.y);
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
-      view.snare.visible = u.rootTimer > 0;
-      view.snare.position.y = 0.04 - view.group.position.y;
-      view.marks.position.y = 0.025 - view.group.position.y;
-      view.chill.visible = u.slowTimer > 0;
-      view.chill.position.y = 0.035 - view.group.position.y;
-      if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
+      const parts = view.parts;
+      const floor = view.group.position.y;
+      parts.chains.visible = u.rootTimer > 0;
+      parts.chains.position.y = 0.02 - floor;
+      animateModifierParts(view.marks, this.elapsed + u.id, floor);
+      parts.frost.visible = u.slowTimer > 0;
+      parts.frost.position.y = 0.01 - floor;
+      if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.9, u.y, SLOW_HEX, DRIP);
       const burning = hasStatus(u, 'fire');
-      view.burn.visible = burning;
-      view.burn.position.y = 0.038 - view.group.position.y;
+      parts.flames.visible = burning;
       if (burning && view.group.visible && Math.random() < dt * 12) this.effects.burst(u.x, view.model.height * 0.6, u.y, BURN_HEX, FLAME);
       if (hasStatus(u, 'wet') && view.group.visible && Math.random() < dt * 8) this.effects.burst(u.x, view.model.height * 0.5, u.y, WET_HEX, WET_DROP);
-      view.daze.visible = hasStatus(u, 'stun');
-      view.daze.rotation.y = this.elapsed * 8;
+      if (hasStatus(u, 'poison') && view.group.visible && Math.random() < dt * 4 * u.statuses.poison!.stacks) this.effects.burst(u.x, view.model.height * 0.4, u.y, POISON_HEX, BUBBLE);
+      parts.stars.visible = hasStatus(u, 'stun');
+      parts.reticle.visible = hasStatus(u, 'mark');
+      parts.reticle.position.y = 0.02 - floor;
+      animateStatusParts(parts, this.elapsed, u.id);
       view.crowd.visible = isCrowded(this.game, u);
       view.crowd.position.y = 0.045 - view.group.position.y;
       const jamTile = u.jam?.tile ?? -1;
@@ -1604,6 +1635,7 @@ export class GameRenderer {
       const lost = u.faction === 'hero' && hasStatus(u, 'acid') ? this.game.armorLost(u) : 0;
       view.acid.visible = lost > 0;
       if (lost > 0) view.acid.material = this.effects.acidMaterial(lost);
+      if (lost > 0 && view.group.visible && Math.random() < dt * 6) this.effects.burst(u.x, view.model.height * 0.5, u.y, ACID_HEX, ACID_SIZZLE);
       view.grounded.visible = hasStatus(u, 'grounded');
       view.blind.visible = hasStatus(u, 'blind');
       view.mark.visible = hasStatus(u, 'mark');
@@ -1698,24 +1730,6 @@ export class GameRenderer {
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
     ring.raycast = () => {};
-    const snare = new THREE.Mesh(SNARE_GEOMETRY, SNARE_MATERIAL);
-    snare.visible = false;
-    snare.raycast = () => {};
-    const marks = new THREE.Group();
-    (u.modifiers ?? []).forEach((m, k) => {
-      const mark = new THREE.Mesh(MODIFIER_GEOMETRIES[k], MODIFIER_MATERIALS[m]);
-      mark.raycast = () => {};
-      marks.add(mark);
-    });
-    const chill = new THREE.Mesh(SLOW_GEOMETRY, SLOW_MATERIAL);
-    chill.visible = false;
-    chill.raycast = () => {};
-    const burn = new THREE.Mesh(SLOW_GEOMETRY, BURN_MATERIAL);
-    burn.visible = false;
-    burn.raycast = () => {};
-    const daze = new THREE.Mesh(STUN_GEOMETRY, STUN_MATERIAL);
-    daze.visible = false;
-    daze.raycast = () => {};
     const crowd = new THREE.Mesh(CROWD_GEOMETRY, CROWD_MATERIAL);
     crowd.visible = false;
     crowd.raycast = () => {};
@@ -1744,7 +1758,7 @@ export class GameRenderer {
     };
     const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map(sprite);
     const buffs = Object.fromEntries(CHAMPION_BUFFS.map((kind) => [kind, sprite(kind)])) as Record<ChampionBuff, THREE.Sprite>;
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, ...Object.values(buffs));
+    group.add(body, bar.group, cargo, ring, crowd, hush, poison, acid, grounded, blind, mark, fear, ...Object.values(buffs));
     const possible = immunityIcons([...(UNIT_STATS[u.kind].immune ?? []), ...(u.modifiers?.includes('purified') ? (['poison'] as const) : [])]);
     const immune = new Map(possible.map((kind, k) => {
       const s = new THREE.Sprite(this.effects.immuneMaterial(kind));
@@ -1758,7 +1772,6 @@ export class GameRenderer {
     const regalia = u.champion ? buildRegalia(u.champion, model.height * 1.3 + 0.3) : null;
     if (regalia) body.scale.setScalar(1.3);
     hush.position.y = model.height * body.scale.y + 0.5;
-    daze.position.y = model.height * body.scale.y + 0.15;
     poison.position.y = hush.position.y + 0.35;
     grounded.position.set(-0.35, hush.position.y, 0);
     blind.position.set(0.35, hush.position.y, 0);
@@ -1769,12 +1782,21 @@ export class GameRenderer {
     // Measured before the squeeze-undoing scale, so the box is in world units; the margin covers a strike's lean.
     const box = new THREE.Box3().setFromObject(group);
     box.union(template.bounds.clone().applyMatrix4(body.matrix.compose(body.position, body.quaternion, body.scale)));
+    // Picking keeps the reach it had when each modifier was a ring on the floor, nested out from 0.48.
+    const modifiers = u.modifiers ?? [];
+    const reach = 0.43 + modifiers.length * 0.05;
+    if (modifiers.length) box.expandByPoint(new THREE.Vector3(reach, 0, reach)).expandByPoint(new THREE.Vector3(-reach, 0, -reach));
     const bounds = box.getBoundingSphere(new THREE.Sphere());
     const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
+    // Status parts and modifier costumes join after measuring, so they leave picking as it was.
+    const height = model.height * body.scale.y;
+    const parts = statusParts(height);
+    const marks = modifierParts(modifiers, height);
+    group.add(marks, ...Object.values(parts));
     group.scale.copy(UNSQUEEZE);
     // Added after measuring: the crest and the floor pool are no part to pick the champion by.
     if (regalia) group.add(regalia.root);
     this.crowd.add(u.kind, group, body, model.root);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: u.kind, regalia, color: bodyColor(template.model.root) };
+    return { group, body, model, bar, cargo, ring, parts, marks, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: u.kind, regalia, color: bodyColor(template.model.root) };
   }
 }
