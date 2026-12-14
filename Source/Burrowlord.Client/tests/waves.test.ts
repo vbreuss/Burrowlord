@@ -84,6 +84,14 @@ describe('wave plan', () => {
     expect(effectiveHp(100) / effectiveHp(90)).toBeGreaterThan(1.5);
   });
 
+  it('never lets one kind of hero besides the squires make up half a wave', () => {
+    for (let n = 2; n <= 40; n++) {
+      const heroes = waveFor(n).groups.filter((g) => g.kind !== 'thief');
+      const total = heroes.reduce((s, g) => s + g.count, 0);
+      for (const g of heroes) if (g.kind !== 'squire') expect(g.count / total, `wave ${n}: ${g.kind}`).toBeLessThan(0.5);
+    }
+  });
+
   it('sends more than a handful of heroes with every champion, however thick its armour', () => {
     for (let n = CONFIG.championEvery; n <= 40; n += CONFIG.championEvery) {
       const escort = waveFor(n).groups.filter((g) => g.kind !== 'thief').reduce((s, g) => s + g.count, 0);
