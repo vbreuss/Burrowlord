@@ -25,8 +25,8 @@ function revealMark(root: THREE.Group): (b: Building) => void {
 }
 
 /** The seam around every hidden trap glows faintly for the keeper and breathes; once revealed it burns hot. */
-const seamCalm = () => mat(0xff5a10, { emissive: 0xff5a10, emissiveIntensity: 0.4, roughness: 0.45 });
-const seamHot = () => mat(0xff5a10, { emissive: 0xff5a10, emissiveIntensity: 2.6, roughness: 0.45 });
+const seamCalm = () => mat(0x1a0a06, { emissive: 0xff5a10, emissiveIntensity: 0.4, roughness: 0.45 });
+const seamHot = () => mat(0x3a1008, { emissive: 0xff5a10, emissiveIntensity: 2.6, roughness: 0.45 });
 
 /** The ember seam around a trap, square or round, plus the red ring that marks it once revealed. */
 function seam(root: THREE.Group, round: boolean, r = 0.45): (t: number, b: Building) => void {
@@ -41,7 +41,7 @@ function seam(root: THREE.Group, round: boolean, r = 0.45): (t: number, b: Build
   add(root, shadowless(edge));
   const mark = revealMark(root);
   return (t, b) => {
-    calm.emissiveIntensity = 0.1 + 0.35 * Math.max(0, Math.sin(t * 2));
+    calm.emissiveIntensity = 0.08 + 0.3 * Math.max(0, Math.sin(t * 2));
     edge.material = b.revealed ? hot : calm;
     mark(b);
   };
@@ -97,7 +97,7 @@ export function tar(root: THREE.Group): BuildingModel {
 /** A grate over a fire pit that glows hotter as it re-arms; it blasts a column of flame and a ring of heat out to its reach. */
 export function vent(root: THREE.Group): BuildingModel {
   add(root, part(geo(THREE.CylinderGeometry, 0.44, 0.46, 0.05, 16), stone(0x2a2420), 0, 0.025, 0)).receiveShadow = true;
-  const pit = add(root, shadowless(part(geo(THREE.CircleGeometry, 0.32, 16), glow(0xff5a10, 1.5), 0, 0.055, 0)));
+  const pit = add(root, shadowless(part(geo(THREE.CircleGeometry, 0.32, 16), glow(0xff5a10, 1.1), 0, 0.055, 0)));
   pit.rotation.x = -Math.PI / 2;
   const iron = metal(0x2a2a30);
   add(root, part(merged('grate', () => Array.from({ length: 7 }, (_, k) => new THREE.BoxGeometry(0.035, 0.035, 0.64 - Math.abs(k - 3) * 0.05).translate((k - 3) * 0.09, 0.075, 0))), iron));
@@ -159,7 +159,7 @@ export function pitfall(root: THREE.Group): BuildingModel {
   add(root, part(merged('pitRim', () => [0.43, -0.43].flatMap((p) => [new THREE.BoxGeometry(0.9, 0.05, 0.06).translate(0, 0.025, p), new THREE.BoxGeometry(0.06, 0.05, 0.9).translate(p, 0.025, 0)])), stone(0x5a4232)));
   const stakes = add(root, part(merged('pitStakes', () => Array.from({ length: 5 }, (_, k) => new THREE.ConeGeometry(0.03, 0.14, 6).translate(-0.3 + k * 0.15, 0.02, (k % 2) * 0.2 - 0.1))), metal(0x8a8a96)));
   const cover = add(root, new THREE.Group());
-  add(cover, part(merged('pitPlanks', () => Array.from({ length: 6 }, (_, k) => new THREE.BoxGeometry(0.13, 0.03, 0.84).translate(-0.35 + k * 0.14, 0.04, 0))), mat(0x6a5030, { roughness: 1 })));
+  add(cover, part(merged('pitPlanks', () => Array.from({ length: 6 }, (_, k) => new THREE.BoxGeometry(0.13, 0.03, 0.84).translate(-0.35 + k * 0.14, 0.04, 0))), mat(0x8a6a40, { roughness: 1 })));
   add(cover, part(geo(THREE.BoxGeometry, 0.84, 0.01, 0.84), stone(0x5a4c40), 0, 0.058, 0)).castShadow = false;
   const edge = seam(root, false);
   return {

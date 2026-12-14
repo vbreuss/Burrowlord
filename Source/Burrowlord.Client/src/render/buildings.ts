@@ -866,7 +866,7 @@ function farmEra(root: THREE.Group, era: number): BuildingModel {
     const H = era === 3 ? 1.4 : 0.75;
     const R = era === 3 ? 0.72 : 0.4;
     cyl(root, 0, -0.1, 0.08, H, 0.18, 0.1, mat(0xd8d0b8), 10);
-    caps.push(dome(root, 0, -0.1, 0.08 + H, R, R * 0.45, crop()));
+    dome(root, 0, -0.1, 0.08 + H, R, R * 0.45, mat(0x1a5a4e, { emissive: 0x30d0b0, emissiveIntensity: 0.35, roughness: 0.6 }));
     const gills = add(root, part(geo(THREE.CircleGeometry, R * 0.95, 20), mat(0x1a6a5a, { side: THREE.DoubleSide }), 0, 0.07 + H, -0.1));
     gills.rotation.x = Math.PI / 2;
     if (era === 3) {
@@ -1096,8 +1096,8 @@ function candles(root: THREE.Group, spots: [number, number][]): (t: number) => v
  */
 function archiveEra(root: THREE.Group, era: number): BuildingModel {
   base(root, 2, 0x221a2a);
-  const calm = glow(0xa060ff, 1.3);
-  const bright = glow(0xa060ff, 2.6);
+  const calm = glow(0xa060ff, 0.8);
+  const bright = glow(0xa060ff, 1.8);
   const windows: THREE.Mesh[] = [];
   let y = 0.08;
   [[1.35, 0.9], [1.0, 0.7], [0.72, 0.6]].slice(0, era + 1).forEach(([w, h], k) => {
