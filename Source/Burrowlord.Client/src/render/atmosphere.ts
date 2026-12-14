@@ -1,11 +1,16 @@
 import * as THREE from 'three';
 
-/** Soft vignette, warm highlights over cool shadows, and a red edge `vignetteBoost` can pulse. Runs on linear HDR colour, before tone mapping. */
+/**
+ * Soft vignette, warm highlights over cool shadows, and a red edge `vignetteBoost` can pulse. `alert` (0..1, while a wave is under way)
+ * adds a faint red wash and a slow red throb at the edge, beating with `time`. Runs on linear HDR colour, before tone mapping.
+ */
 export const GRADE_SHADER = {
   name: 'GradeShader',
   uniforms: {
     tDiffuse: { value: null },
     vignetteBoost: { value: 0 },
+    alert: { value: 0 },
+    time: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -16,14 +21,18 @@ export const GRADE_SHADER = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float vignetteBoost;
+    uniform float alert;
+    uniform float time;
     varying vec2 vUv;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb *= mix(vec3(0.93, 0.97, 1.07), vec3(1.07, 1.0, 0.91), smoothstep(0.02, 0.5, l));
+      c.rgb *= mix(vec3(1.0), vec3(1.12, 0.86, 0.82), alert * 0.6);
       float v = smoothstep(0.45, 1.05, length(vUv - 0.5) * 1.414);
       c.rgb *= 1.0 - v * 0.5;
-      c.rgb = mix(c.rgb, vec3(0.6, 0.03, 0.01), v * clamp(vignetteBoost, 0.0, 1.0));
+      float throb = alert * (0.18 + 0.17 * sin(time * 4.0));
+      c.rgb = mix(c.rgb, vec3(0.6, 0.03, 0.01), v * clamp(vignetteBoost + throb, 0.0, 1.0));
       gl_FragColor = c;
     }`,
 };
@@ -54,17 +63,32 @@ export class Atmosphere {
     return (0.55 + 0.45 * Math.sin(Math.atan2(dy, dx) * 3 + r * 9)) * Math.max(0, 1 - r) ** 0.7;
   });
   private readonly pools: THREE.InstancedMesh;
+  /** Per pool: how strongly it flickers (0 for a steady glow) and its own phase, so neighbouring fires do not beat in step. */
+  private readonly flicker: THREE.InstancedBufferAttribute;
+  private readonly time = { value: 0 };
   private readonly swirl: THREE.Mesh;
   private readonly matrix = new THREE.Matrix4();
   private readonly color = new THREE.Color();
 
   constructor(capacity: number) {
     const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending };
-    this.pools = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: this.poolTexture, ...additive }),
-      capacity,
-    );
+    const geometry = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    this.flicker = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+    geometry.setAttribute('flicker', this.flicker);
+    const material = new THREE.MeshBasicMaterial({ map: this.poolTexture, ...additive });
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.time = this.time;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nattribute vec2 flicker;\nuniform float time;\nvarying float vFlicker;')
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\nvFlicker = 1.0 - flicker.x * (0.5 - 0.3 * sin(time * 9.0 + flicker.y) - 0.2 * sin(time * 15.7 + flicker.y * 2.3));',
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vFlicker;')
+        .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= vFlicker;');
+    };
+    this.pools = new THREE.InstancedMesh(geometry, material, capacity);
     this.pools.count = 0;
     this.pools.raycast = () => {};
     this.swirl = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: this.swirlTexture, color: 0x4a90ff, ...additive }));
@@ -78,18 +102,21 @@ export class Atmosphere {
     this.pools.count = 0;
   }
 
-  /** A glow `size` tiles wide centred on a tile position; `intensity` scales its colour. */
-  addPool(x: number, y: number, size: number, color: number, intensity: number): void {
-    if (this.pools.count >= this.pools.instanceMatrix.count) return;
+  /** A glow `size` tiles wide centred on a tile position; `intensity` scales its colour, `flicker` (0..1) how much it wavers like a flame. */
+  addPool(x: number, y: number, size: number, color: number, intensity: number, flicker = 0): void {
+    const k = this.pools.count;
+    if (k >= this.pools.instanceMatrix.count) return;
     this.matrix.makeScale(size, 1, size).setPosition(x, 0.015, y);
-    this.pools.setMatrixAt(this.pools.count, this.matrix);
-    this.pools.setColorAt(this.pools.count, this.color.setHex(color).multiplyScalar(intensity));
+    this.pools.setMatrixAt(k, this.matrix);
+    this.pools.setColorAt(k, this.color.setHex(color).multiplyScalar(intensity));
+    this.flicker.setXY(k, flicker, (x * 12.9898 + y * 78.233) % 6.283);
     this.pools.count++;
   }
 
   endPools(): void {
     this.pools.instanceMatrix.needsUpdate = true;
     if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
+    this.flicker.needsUpdate = true;
     this.pools.computeBoundingSphere();
   }
 
@@ -101,6 +128,7 @@ export class Atmosphere {
   }
 
   update(elapsed: number): void {
+    this.time.value = elapsed;
     this.swirlTexture.rotation = -elapsed * 2.2;
   }
 
