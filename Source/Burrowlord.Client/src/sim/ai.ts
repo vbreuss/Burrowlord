@@ -942,6 +942,12 @@ function hasCargo(u: Unit): boolean {
   return RESOURCES.some((r) => u.cargo[r] > 0);
 }
 
+/** A lode is never used up, so a Digling with a pack less than half full waits for its turn there rather than walk a few nuggets home. */
+function awaitingLode(g: Game, u: Unit): boolean {
+  if (RESOURCES.some((r) => g.carryCap(r) > 0 && u.cargo[r] >= g.carryCap(r) / 2)) return false;
+  return g.units.some((o) => o !== u && !o.dead && o.kind === 'digling' && o.activity === 'dig' && g.grid.isLode(o.target));
+}
+
 export function updateDigling(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
   const work = dt * boost(g, u) * g.workMul();
@@ -1051,6 +1057,7 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       }
       if (cargoFull(g, u) && startDelivery(g, u)) return;
       if (findDiglingJob(g, u)) return;
+      if (hasCargo(u) && awaitingLode(g, u)) return;
       if (hasCargo(u) && startDelivery(g, u)) return;
       if (u.path.length === 0 && !g.isSheltered(u)) u.path = pathToHeart(g, u);
   }
