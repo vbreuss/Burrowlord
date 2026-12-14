@@ -253,7 +253,7 @@ export const de: Strings = {
           name: 'Todesblick', mastery: `Schlägt alle ${masteredAttack('eye', 0).cooldown} s zu.`,
           text: `Sieht die ganze Karte: Alle ${doomGaze.cooldown} s trifft er den Helden mit den meisten verbliebenen LP, wo immer er ist, mit ${doomGaze.damage} magischem Schaden. Er erntet: +1 % Schaden für jedes 1 % LP, das dem Ziel fehlt, und ein Todesstoß gegen einen Helden unter ${percent(CONFIG.reapSoulBelow)} % LP bringt ${percent(CONFIG.reapSoulMul - 1)} % mehr Seelen.`,
         },
-        { name: 'Sturmauge', mastery: `Betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
+        { name: 'Sturmauge', mastery: `Trifft mit ${masteredAttack('eye', 1).damage} Schaden und betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
       ],
     },
     maw: {
