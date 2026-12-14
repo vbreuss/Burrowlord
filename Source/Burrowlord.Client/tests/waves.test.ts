@@ -44,7 +44,7 @@ describe('wave plan', () => {
   it('introduces each new hero type as the theme of its own wave', () => {
     expect(waveFor(1).groups.map((g) => g.kind)).toEqual(['squire']);
     expect(waveFor(6).groups[0].kind).toBe('knight');
-    expect(waveFor(8).groups[0].kind).toBe('gryphon');
+    expect(waveFor(9).groups[0].kind).toBe('gryphon');
     expect(waveFor(12).groups[0].kind).toBe('ram');
     for (let n = 1; n <= 11; n++) expect(waveFor(n).groups.some((g) => g.kind === 'ram')).toBe(false);
   });

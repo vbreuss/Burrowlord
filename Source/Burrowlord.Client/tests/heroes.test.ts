@@ -236,7 +236,7 @@ describe('new hero roster', () => {
 
   it('debuts each new hero on its own wave between 8 and 20, after the original heroes', () => {
     const from = (kind: UnitKind) => ROSTER.find((r) => r.kind === kind)?.from;
-    expect((['squire', 'archer', 'scout', 'priest', 'knight', 'dwarf', 'gryphon', 'paladin', 'ram'] as UnitKind[]).map(from)).toEqual([1, 2, 3, 4, 6, 7, 8, 11, 12]);
+    expect((['squire', 'archer', 'scout', 'priest', 'knight', 'dwarf', 'gryphon', 'paladin', 'ram'] as UnitKind[]).map(from)).toEqual([1, 2, 3, 4, 6, 7, 9, 11, 12]);
     const debuts = NEW_HEROES.map(from);
     expect(new Set(ROSTER.map((r) => r.from)).size, 'no two heroes share a debut').toBe(ROSTER.length);
     for (const [k, kind] of NEW_HEROES.entries()) {
