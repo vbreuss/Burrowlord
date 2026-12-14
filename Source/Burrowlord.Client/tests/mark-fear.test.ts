@@ -177,7 +177,7 @@ describe('Fear', () => {
     expect(u.x, 'once the fear ends it marches on the Core again').toBeGreaterThan(back);
   });
 
-  it('cannot be laid on again for 4 s after it ends, and a running fear is not extended', () => {
+  it('cannot be laid on again for 2 s after it ends, and a running fear is not extended', () => {
     const g = hall();
     const u = raider(g, 24);
     u.rootTimer = 99;
@@ -189,8 +189,8 @@ describe('Fear', () => {
     run(g, 0.5, exactStep);
     expect(hasStatus(u, 'fear')).toBe(false);
     expect(u.statuses.fear!.immune).toBe(STATUSES.fear.immunity);
-    expect(STATUSES.fear.immunity).toBe(4);
-    run(g, 3.9, exactStep);
+    expect(STATUSES.fear.immunity).toBe(2);
+    run(g, 1.9, exactStep);
     fire(g, totem);
     expect(hasStatus(u, 'fear'), 'still immune').toBe(false);
     run(g, 0.2, exactStep);

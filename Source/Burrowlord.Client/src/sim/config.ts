@@ -215,7 +215,7 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   /** Stacks count the attacks swung while blind, so every second one misses. */
   blind: { stacking: 'refresh' },
   mark: { stacking: 'refresh' },
-  fear: { stacking: 'strongest', immunity: 4 },
+  fear: { stacking: 'strongest', immunity: 2 },
   /** Strength is the armour eaten away for good. */
   acid: { stacking: 'permanent', cap: 5 },
   /** Champion buffs last as long as their champion lives, which takes them off again. */
