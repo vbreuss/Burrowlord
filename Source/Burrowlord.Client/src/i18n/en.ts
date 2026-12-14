@@ -105,7 +105,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
       text: `Fires faster the longer it keeps firing: every shot in a row cuts its cooldown by another ${percent(awakening('bonetower').frenzy!.step)}%, up to ${awakening('bonetower').frenzy!.max}× attack speed. After ${awakening('bonetower').frenzy!.idle}s without a target it is back to normal.`,
     },
     branches: [
-      { name: 'Marrow Sniper', mastery: 'Shoots heroes that lend an aura, like Shieldbearers and Standard-bearers, before any other.', text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
+      { name: 'Marrow Sniper', mastery: `Its shots deal ${masteredAttack('bonetower', 0).damage} damage, and it shoots heroes that lend an aura, like Shieldbearers and Standard-bearers, before any other.`, text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
       {
         name: 'Splinter Volley', mastery: `Showers ${masteredAttack('bonetower', 1).multi} heroes at once.`,
         text: `Showers ${volley.multi} heroes at once and grounds every flyer it hits for ${volley.ground}s: grounded flyers count as heroes on foot, so every tower, trap and slow reaches them. A flyer cannot be grounded again for ${STATUSES.grounded.immunity}s after.`,
@@ -119,7 +119,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     trait: { name: 'Unravelling', text: `Its magic hits ignore ${percent(trait('hextower').ward!)}% more ward, on top of Unweaving.` },
     awakening: { name: 'Hexbind', text: `Every ${awakening('hextower').every}s, Marks the hero in range with the most HP for ${awakening('hextower').mark}s. No cleanse lifts this Mark, not even a Battle Mage's.` },
     branches: [
-      { name: 'Curse Spire', mastery: `Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
+      { name: 'Curse Spire', mastery: `Its hexes deal ${masteredAttack('hextower', 0).damage} damage. Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
       { name: 'Storm Siphon', mastery: `Its lightning jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
@@ -135,7 +135,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
         text: `Wide spore clouds that poison everyone caught with ${BUILDINGS.mortar.branches![0].attack.poison} stacks. ${poisonRule}`,
       },
       {
-        name: 'Boulder Thrower', mastery: `Its splash reaches ${masteredAttack('mortar', 1).splash} tiles.`,
+        name: 'Boulder Thrower', mastery: `Its shells deal ${masteredAttack('mortar', 1).damage} damage and splash ${masteredAttack('mortar', 1).splash} tiles.`,
         text: `Crushing shells for packed, armored columns: every hero hit takes ${boulder.acid} Acid, and siege engines are stunned for ${boulder.siegeStun}s. ${acidRule}`,
       },
     ],
@@ -176,7 +176,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     trait: { name: 'Soaking Spray', text: `Heroes it hits stay Wet ${trait('geyser').wet}s longer.` },
     awakening: { name: 'Torrent', text: `Every ${awakening('geyser').every}s, its blast washes every hero on foot in its splash ${awakening('geyser').push!.tiles} tiles back along its road, siege engines ${awakening('geyser').push!.siege}.` },
     branches: [
-      { name: 'Steam Vent', mastery: `Heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
+      { name: 'Steam Vent', mastery: `Its blasts deal ${masteredAttack('geyser', 0).damage} damage, and heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
       { name: 'Whirlpool', mastery: `Roots heroes every ${masteredAttack('geyser', 1).rootEvery}s.`, text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
     ],
   },
@@ -260,7 +260,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
       { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
       {
         name: 'Spit', mastery: `Spits heroes ${masteredAttack('maw', 1).spitTiles} tiles back.`,
-        text: `After ${spit.spit}s it spits the hero ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, and is empty again. ${acidRule}`,
+        text: `Holds ${spit.swallow} heroes at once. After ${spit.spit}s it spits each one ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
       },
     ],
   },

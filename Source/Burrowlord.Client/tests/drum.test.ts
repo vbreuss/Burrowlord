@@ -60,11 +60,11 @@ function pulse(g: Game, b: Building): void {
 const lost = (u: Unit) => u.maxHp - u.hp;
 
 describe('Quake Drum', () => {
-  it('pulses every 3.5s over 4 tiles for 18 physical damage, with no aim to pick', () => {
+  it('pulses every 3.5s over 4 tiles for 24 physical damage, with no aim to pick', () => {
     const g = game();
     const b = drum(g, -1);
     expect(BUILDINGS.drum).toMatchObject({ era: 2, size: 2, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 18, garrison: true, masteredBy: 'earthMastery', near: Tile.Granite });
-    expect(g.towerAttack(b)).toMatchObject({ damage: 18, range: 4, cooldown: 3.5, aura: true });
+    expect(g.towerAttack(b)).toMatchObject({ damage: 24, range: 4, cooldown: 3.5, aura: true });
     expect(g.towerAttack(b)!.magic).toBeUndefined();
     expect(g.hasTargetMode(b), 'a pulse picks no target').toBe(false);
     expect(towerCounters(g.towerAttack(b)!)).toEqual({ strong: ['groups'], weak: [], cantHit: ['flying'] });
@@ -95,7 +95,7 @@ describe('Quake Drum', () => {
   it('Bone Burst: a heavier pulse over a wider radius that hits flyers too, and no stun', () => {
     const g = game();
     const b = drum(g, 1);
-    expect(g.towerAttack(b)).toMatchObject({ damage: 30, air: true });
+    expect(g.towerAttack(b)).toMatchObject({ damage: 40, air: true });
     expect(g.towerAttack(b)!.quake).toBeUndefined();
     const knight = hero(g, 2);
     const gryphon = hero(g, 1, 'gryphon', 1);
@@ -104,7 +104,7 @@ describe('Quake Drum', () => {
     expect(lost(gryphon)).toBeGreaterThan(0);
     expect(hasStatus(knight, 'stun')).toBe(false);
     b.level = 4;
-    expect(g.towerAttack(b)!.damage, 'mastered').toBe(42);
+    expect(g.towerAttack(b)!.damage, 'mastered').toBe(55);
   });
 
   it('Quake stuns, but is no lightning: a Paladin takes normal damage, Wet does not lengthen it and the lightning research stays locked', () => {

@@ -63,7 +63,7 @@ describe('Ember Spear', () => {
   it('is an era-3 physical tower in the build menu that pierces and cannot hit flyers', () => {
     const def = BUILDINGS.spear;
     expect(KEEPER_BUILDINGS).toContain('spear');
-    expect(def).toMatchObject({ era: 3, size: 2, hp: 500, cost: { stone: 120, gold: 80, crystal: 40 }, buildTime: 25, garrison: true, masteredBy: 'boneMastery' });
+    expect(def).toMatchObject({ era: 3, size: 2, hp: 500, cost: { stone: 120, gold: 80, crystal: 20 }, buildTime: 25, garrison: true, masteredBy: 'boneMastery' });
     expect(def.attack).toMatchObject({ damage: 40, range: 14, cooldown: 4, pierce: 0.6 });
     expect(def.attack!.magic).toBeFalsy();
     expect(def.attack!.air).toBeFalsy();

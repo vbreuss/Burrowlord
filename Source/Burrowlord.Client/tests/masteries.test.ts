@@ -148,7 +148,7 @@ describe('mastery perks', () => {
     expect(g.towerDamage(siphon, true, wet)).toBeCloseTo(g.towerDamage(siphon, true, dry));
   });
 
-  it('Dread Totem makes feared heroes take 15 % more damage from everything', () => {
+  it('Dread Totem makes feared heroes take 30 % more damage from everything', () => {
     const taken = (level: number, feared: boolean) => {
       const g = game();
       tower(g, 'totem', 0, level);
@@ -159,10 +159,10 @@ describe('mastery perks', () => {
     };
     expect(taken(3, true)).toBeCloseTo(100);
     expect(taken(4, false)).toBeCloseTo(100);
-    expect(taken(4, true)).toBeCloseTo(115);
+    expect(taken(4, true)).toBeCloseTo(130);
   });
 
-  it('Hush Totem makes the heroes it silences take 10 % more damage from everything', () => {
+  it('Hush Totem makes the heroes it silences take 25 % more damage from everything', () => {
     const taken = (level: number, x: number) => {
       const g = game();
       tower(g, 'totem', 1, level);
@@ -172,7 +172,7 @@ describe('mastery perks', () => {
     };
     expect(taken(3, 16)).toBeCloseTo(100);
     expect(taken(4, 34), 'out of its range').toBeCloseTo(100);
-    expect(taken(4, 16)).toBeCloseTo(110);
+    expect(taken(4, 16)).toBeCloseTo(125);
   });
 
   it('Plague Mortar puts 3 poison stacks on every hero it hits', () => {

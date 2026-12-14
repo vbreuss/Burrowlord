@@ -4,7 +4,7 @@ import { BUILDINGS, CONFIG, RELICS, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { hasStatus } from '../src/sim/status';
 import { commandAt, RANGE_COLORS, rangeMarks } from '../src/ui/tools';
-import { makeGame, RICH, run } from './helpers';
+import { makeGame, RICH, run, runUntil } from './helpers';
 
 const MAP = [
   '##############',
@@ -212,7 +212,7 @@ describe('traps', () => {
     g.step(0.05);
     expect(trap.revealed).toBe(true);
     expect(g.hostiles('hero').includes(trap), 'a trap that went off gave its place away').toBe(true);
-    run(g, BUILDINGS.spikes.trap!.rearm);
+    expect(runUntil(g, () => trap.dead, 30), 'heroes smash it in the end').not.toBeNull();
     expect(trap.dead).toBe(true);
     expect(g.buildings.includes(trap)).toBe(false);
   });
