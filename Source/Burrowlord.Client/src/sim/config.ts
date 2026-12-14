@@ -1070,6 +1070,8 @@ export const CONFIG = {
   /** Sizes each wave's theme: half of this budget, in `ROSTER` costs. */
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
+  /** Share of a wave's budget its theme may take, so no theme floods a wave. */
+  waveThemeShare: 1 / 3,
   /**
    * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
    * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
