@@ -162,13 +162,13 @@ describe('Magma Cannon', () => {
     for (const u of group) expect(hasStatus(u, 'fire'), `squire at ${u.x},${u.y}`).toBe(true);
   });
 
-  it('Lava Flow replaces Flame Jet at the same cost and era, with range 9, the splash and physical shells of level 2, and 110 damage', () => {
+  it('Lava Flow replaces Flame Jet at the same cost and era, with range 11, the splash and physical shells of level 2, and 110 damage', () => {
     const lavaFlow = BUILDINGS.magma.branches![1];
     expect(lavaFlow.cost).toEqual(BUILDINGS.magma.branches![0].cost);
     expect(lavaFlow.era).toBe(BUILDINGS.magma.branches![0].era);
     const g = game();
     const attack = g.towerAttack(magma(g, 2, 1))!;
-    expect(attack).toMatchObject({ damage: 110, range: 9, splash: BUILDINGS.magma.attack!.splash, burningGround: 7 });
+    expect(attack).toMatchObject({ damage: 110, range: 11, splash: BUILDINGS.magma.attack!.splash, burningGround: 7 });
     expect(attack.magic, 'paladins no longer halve it').toBeFalsy();
   });
 
