@@ -873,6 +873,7 @@ export const de: Strings = {
     howSkip: 'Überspringen',
     howDone: 'In den Kerker',
     tips: 'Tipps',
+    tipsModes: { all: 'Alle', new: 'Nur Neues', off: 'Aus' },
     on: 'An',
     off: 'Aus',
     advice: { newDefence: 'Das kannst du jetzt bauen', tip: 'Tipp', showMe: 'Zeig’s mir', gotIt: 'Verstanden' },

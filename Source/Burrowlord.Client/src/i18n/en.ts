@@ -1,6 +1,6 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL, type ChapterId, type ObjectiveId } from '../sim/objectives';
-import type { NudgeId } from '../sim/tips';
+import type { NudgeId, TipsMode } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type Activity, type BuildingKind, type ChampionBuff, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
 
@@ -933,6 +933,7 @@ export const en = {
     howSkip: 'Skip',
     howDone: 'To the dungeon',
     tips: 'Tips',
+    tipsModes: { all: 'All', new: 'New things only', off: 'Off' } satisfies Record<TipsMode, string>,
     on: 'On',
     off: 'Off',
     advice: { newDefence: 'You can build this now', tip: 'Tip', showMe: 'Show me', gotIt: 'Got it' },

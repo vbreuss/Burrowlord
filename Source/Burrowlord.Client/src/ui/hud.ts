@@ -7,7 +7,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, U
 import type { Game } from '../sim/game';
 import { heroTraits, warningText, waveWarnings } from '../sim/counters';
 import { chapterOf, CHAPTERS, OBJECTIVES } from '../sim/objectives';
-import { nextTip, type NudgeId, type Tip } from '../sim/tips';
+import { nextTip, type NudgeId, type Tip, type TipsMode } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
 import { DIFFICULTIES, RESOURCES, Tile, type Building, type Difficulty, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
@@ -35,6 +35,9 @@ export const HUB_SEEN_KEY = 'burrowlord.hubSeen';
 /** localStorage keys: the ids of the tips already shown, whether tips are switched off, and whether the "How it works" pages have been read. */
 const TIPS_SEEN_KEY = 'burrowlord.tipsSeen';
 const TIPS_OFF_KEY = 'burrowlord.tipsOff';
+/** localStorage key: which tips to show; a player who switched tips off before there was a choice keeps them off. */
+const TIPS_MODE_KEY = 'burrowlord.tipsMode';
+const TIPS_MODES: TipsMode[] = ['all', 'new', 'off'];
 const HOW_SEEN_KEY = 'burrowlord.howSeen';
 /** Seconds of play after a tip is closed before the next may show, so they never pile up. */
 const ADVICE_GAP = 30;
@@ -191,7 +194,7 @@ export class Hud {
   private cardFor = -1;
   private goalsKey = '';
   private tipsSeen = new Set<string>(JSON.parse(localStorage.getItem(TIPS_SEEN_KEY) ?? '[]') as string[]);
-  private tipsOff = localStorage.getItem(TIPS_OFF_KEY) === '1';
+  private tipsMode = (localStorage.getItem(TIPS_MODE_KEY) as TipsMode | null) ?? (localStorage.getItem(TIPS_OFF_KEY) === '1' ? 'off' : 'all');
   /** The tip on show, the game it is for, and when in that game the last one was closed. */
   private advice: Tip | null = null;
   private adviceGame: Game | null = null;
@@ -582,8 +585,8 @@ export class Hud {
     this.el.sfxVolume.addEventListener('input', () => this.actions.setVolume('sfx', Number((this.el.sfxVolume as HTMLInputElement).value) / 100));
     this.el.menuScale.addEventListener('click', () => this.actions.cycleUiScale());
     this.el.menuTips.addEventListener('click', () => {
-      this.tipsOff = !this.tipsOff;
-      localStorage.setItem(TIPS_OFF_KEY, this.tipsOff ? '1' : '0');
+      this.tipsMode = TIPS_MODES[(TIPS_MODES.indexOf(this.tipsMode) + 1) % TIPS_MODES.length];
+      localStorage.setItem(TIPS_MODE_KEY, this.tipsMode);
     });
     this.el.advice.addEventListener('click', (e) => {
       const action = (e.target as HTMLElement).closest<HTMLElement>('[data-advice]')?.dataset.advice;
@@ -771,11 +774,11 @@ export class Hud {
       this.advice = null;
       this.adviceClosedAt = -Infinity;
     }
-    const live = !this.tipsOff && game.status === 'playing' && !this.input.introOpen;
+    const live = this.tipsMode !== 'off' && game.status === 'playing' && !this.input.introOpen;
     const second = Math.floor(game.time);
     if (live && !this.advice && game.time - this.adviceClosedAt >= ADVICE_GAP && second !== this.adviceCheckedAt) {
       this.adviceCheckedAt = second;
-      this.advice = nextTip(game, this.tipsSeen) ?? null;
+      this.advice = nextTip(game, this.tipsSeen, this.tipsMode === 'new') ?? null;
     }
     const tip = live ? this.advice : null;
     this.el.advice.style.display = tip ? '' : 'none';
@@ -1149,7 +1152,7 @@ export class Hud {
     setHtml(this.el.menuMusic, `${icon(audio.musicMuted || !audio.music ? 'mute' : 'sound')} ${tx.music}`);
     setHtml(this.el.menuSfx, `${icon(audio.sfxMuted || !audio.sfx ? 'mute' : 'sound')} ${tx.sounds}`);
     setHtml(this.el.menuScale, `‹ ${Math.round(100 * this.uiScale())}% ›`);
-    setText(this.el.menuTips, this.tipsOff ? tx.off : tx.on);
+    setText(this.el.menuTips, `‹ ${tx.tipsModes[this.tipsMode]} ›`);
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
       const value = String(audio[`${bus}Muted`] ? 0 : Math.round(audio[bus] * 100));
