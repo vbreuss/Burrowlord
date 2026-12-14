@@ -854,6 +854,10 @@ export const de: Strings = {
     speedText: 'Lässt das Spiel bis zu dreimal so schnell laufen. Die Pause behält das Tempo bei.',
     introGoal: 'Grab tief. Halte durch.',
     begin: 'Los geht’s',
+    guidedRun: 'Geführter Lauf',
+    freeRun: 'Freier Lauf',
+    guidedText: 'Ziele führen dich Schritt für Schritt durch deinen ersten Lauf, jedes mit dem Warum und dem Wo.',
+    freeText: `Keine Ziele. Der Ratgeber (${kbd('KeyH')}) und das Grimoire (<kbd>F1</kbd>) sind da, wann immer du sie brauchst.`,
     difficulty: 'Schwierigkeit',
     difficulties: {
       easy: { name: 'Leicht', text: `Helden haben ${percent(1 - DIFFICULTY.easy.heroHp)} % weniger LP und schlagen langsamer härter zu, dein Glutkern hat ${DIFFICULTY.easy.coreHp} LP statt ${DIFFICULTY.medium.coreHp}, und du startest mit ${percent(DIFFICULTY.easy.resources - 1)} % mehr, neben einer längeren Goldader. Zum Kennenlernen des Spiels.` },

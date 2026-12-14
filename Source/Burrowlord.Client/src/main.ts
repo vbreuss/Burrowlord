@@ -127,6 +127,14 @@ const hudActions = {
     game = createGame(game.seed, level);
     renderer.setGame(game);
   },
+  /** Guided runs are those that start with the goals; finishing the goals turns later runs free, and the start screen can turn them back on. */
+  setGuided: (guided: boolean) => {
+    if (guided) localStorage.removeItem(GOALS_DONE_KEY);
+    else localStorage.setItem(GOALS_DONE_KEY, '1');
+    if (!input.introOpen || game.time > 0) return;
+    game = createGame(game.seed, difficulty);
+    renderer.setGame(game);
+  },
   togglePause,
   setSpeed,
   toggleMusic: () => {

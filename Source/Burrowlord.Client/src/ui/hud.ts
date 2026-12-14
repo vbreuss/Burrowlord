@@ -305,6 +305,8 @@ export class Hud {
     private readonly actions: {
       newGame: (seed?: number, difficulty?: Difficulty) => void;
       setDifficulty: (difficulty: Difficulty) => void;
+      /** Whether new runs start with the goals; the waiting run is made afresh to match. */
+      setGuided: (guided: boolean) => void;
       togglePause: () => void;
       setSpeed: (speed: number) => void;
       toggleMusic: () => void;
@@ -409,6 +411,8 @@ export class Hud {
           <p class="or" data-el="orNew">${tx.orNewRun}</p>
           <div class="gates">${DIFFICULTIES.map((d) => `<button class="gate ${d}" data-level="${d}">${tx.difficulties[d].name}</button>`).join('')}</div>
           <p class="level-text" data-el="levelText"></p>
+          <div class="guided"><button class="btn" data-guided="1">${tx.guidedRun}</button><button class="btn" data-guided="0">${tx.freeRun}</button></div>
+          <p class="guided-text" data-el="guidedText"></p>
           <div><button class="btn" data-el="begin"></button></div>
         </div>
         <div class="start-foot" data-el="startFoot"><button class="music" data-el="introMusic"></button><span class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</span><button data-el="howOpen">${tx.howTitle}</button></div>
@@ -576,6 +580,7 @@ export class Hud {
     });
     this.el.begin.addEventListener('click', () => this.begin());
     this.el.intro.querySelectorAll<HTMLElement>('[data-level]').forEach((b) => b.addEventListener('click', () => this.actions.setDifficulty(b.dataset.level as Difficulty)));
+    this.el.intro.querySelectorAll<HTMLElement>('[data-guided]').forEach((b) => b.addEventListener('click', () => this.actions.setGuided(b.dataset.guided === '1')));
     this.el.introMusic.addEventListener('click', () => this.actions.toggleMusic());
     this.el.continueRun.addEventListener('click', () => this.actions.continueRun());
     this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
@@ -725,6 +730,12 @@ export class Hud {
       setAttr(b, 'aria-pressed', String(b.dataset.level === level));
     });
     setText(this.el.levelText, tx.difficulties[level].text);
+    const guided = game.objective >= 0;
+    this.el.intro.querySelectorAll<HTMLElement>('[data-guided]').forEach((b) => {
+      b.classList.toggle('on', (b.dataset.guided === '1') === guided);
+      setAttr(b, 'aria-pressed', String((b.dataset.guided === '1') === guided));
+    });
+    setHtml(this.el.guidedText, guided ? tx.guidedText : tx.freeText);
     this.el.begin.classList.toggle('primary', !saved);
     setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
     setHtml(this.el.introMusic, `${icon(audio.musicMuted ? 'mute' : 'sound')} ${tx.music}: ${audio.musicMuted ? tx.off : tx.on}`);
