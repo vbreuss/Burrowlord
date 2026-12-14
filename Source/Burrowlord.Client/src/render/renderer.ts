@@ -32,7 +32,7 @@ import {
 } from './models';
 import { SelectionBox } from './preview';
 import { Projectiles } from './projectiles';
-import { animateModifierParts, animateStatusMaterials, animateStatusParts, modifierParts, relicLook, statusParts, type StatusParts } from './vfx';
+import { animateModifierParts, animateStatusMaterials, animateStatusParts, modifierParts, relicLook, statusParts, Vfx, type StatusParts } from './vfx';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
@@ -445,6 +445,7 @@ export class GameRenderer {
   private tileSlot = new Int32Array(0);
   private shaken = new Set<number>();
   private readonly effects = new Effects(TILE_SIZE);
+  private readonly vfx = new Vfx(this.effects, TILE_SIZE);
   private readonly crowd = new Crowd(FLASH_MATERIAL);
   private readonly projectiles = new Projectiles(this.effects, TILE_SIZE);
   private readonly towerHeight = (id: number) => this.buildingViews.get(id)?.model.height;
@@ -476,6 +477,10 @@ export class GameRenderer {
   /** When each building's pop began, by building id. */
   private readonly pops = new Map<number, number>();
   private hitBursts = 0;
+  /** Each tower's rank as last drawn, by building id, so a rank-up shows once. */
+  private readonly ranks = new Map<number, number>();
+  /** The era last drawn, so an awakening shows once; -1 until the first frame of a game. */
+  private shownEra = -1;
   /** When each hero last showed Immune, by unit id. */
   private readonly immuneShown = new Map<number, number>();
   /** Camera shake strength 0..1. */
@@ -527,7 +532,7 @@ export class GameRenderer {
     this.rallyMarker.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
     this.board.add(this.cursor, this.outline, this.selection.group, this.rallyMarker);
-    this.scene.add(this.dust, this.effects.group, this.projectiles.group, this.crowd.group);
+    this.scene.add(this.dust, this.effects.group, this.vfx.group, this.projectiles.group, this.crowd.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
@@ -577,6 +582,9 @@ export class GameRenderer {
     this.trauma = 0;
     this.flare.intensity = 0;
     this.effects.clear();
+    this.vfx.clear();
+    this.ranks.clear();
+    this.shownEra = -1;
     this.projectiles.clear();
     this.shaken.clear();
     if (this.atmosphere) {
@@ -785,6 +793,7 @@ export class GameRenderer {
     this.updateBuildings(dt);
     this.projectiles.update(this.game.shots, this.game.time, this.towerHeight);
     this.effects.update(dt, this.camera);
+    this.vfx.update(dt);
     this.updateFlashes();
     this.updateFading(dt);
     this.hitBursts = 0;
@@ -1236,14 +1245,24 @@ export class GameRenderer {
         } else {
           this.effects.burst(e.x, 0.5, e.y, this.unitViews.get(e.id)?.color ?? DUST_COLOR, { count: 18, speed: 2, up: 2.2, size: 0.1, life: 0.6, gravity: 6 });
         }
-        if (e.souls > 0) this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
+        if (e.souls > 0) {
+          this.effects.floatText(`+${e.souls}`, SOULS_TEXT, e.x, 1.3, e.y);
+          const core = this.game.center(this.game.heart);
+          this.vfx.souls(e.x, e.y, core.x, core.y, e.souls);
+        }
         return;
       }
       case 'built':
       case 'upgraded':
         this.pops.set(e.building, this.elapsed);
         this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 20, speed: 1.8, up: 0.8, size: 0.24, life: 0.8, gravity: 0.5 });
+        this.vfx.built(e.x, e.y, this.game.building(e.building)?.size ?? 2);
         return;
+      case 'waveCleared': {
+        const core = this.game.center(this.game.heart);
+        this.vfx.waveCleared(core.x, core.y);
+        return;
+      }
       case 'waveStart': {
         const portal = this.game.portal;
         if (!portal) return;
@@ -1265,17 +1284,17 @@ export class GameRenderer {
         return;
       }
       case 'spell':
+        this.vfx.spell(e.spell, e.x, e.y, this.game.spellStat(e.spell, 'radius'), this.game.spellLevel[e.spell]);
         if (e.spell === 'bolt') {
-          this.effects.burst(e.x, 2.5, e.y, 0xfff0a0, { count: 24, speed: 0.4, up: -9, size: 0.14, life: 0.35, gravity: 0 });
-          this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4 });
+          this.effects.burst(e.x, 0.6, e.y, 0xff5a20, { count: 30, speed: 3, up: 2, size: 0.1, life: 0.7, gravity: 4, glow: true });
         } else if (e.spell === 'cavein') {
           this.effects.burst(e.x, 2.6, e.y, DUST_COLOR, { count: 40, speed: 1.6, up: -2, size: 0.25, life: 1, gravity: 6 });
         } else if (e.spell === 'unveil') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('unveil', 'radius'), UNVEIL_COLOR, 1.2);
-          this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0 });
+          this.effects.burst(e.x, 0.3, e.y, UNVEIL_COLOR, { count: 24, speed: 0.5, up: 3, size: 0.08, life: 1, gravity: 0, glow: true });
         } else if (e.spell === 'deluge') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('deluge', 'radius'), WET_HEX, 0.9);
-          this.effects.burst(e.x, 3, e.y, WET_HEX, { count: 60, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -3, size: 0.07, life: 0.8, gravity: 8 });
+          this.effects.burst(e.x, 2.6, e.y, 0x80b8ff, { count: 70, speed: 1.2 * this.game.spellStat('deluge', 'radius'), up: -6, size: 0.06, life: 0.6, gravity: 8, glow: true });
         } else if (e.spell === 'upheaval') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('upheaval', 'radius'), DUST_COLOR, 0.7);
           this.effects.burst(e.x, 0.2, e.y, DUST_COLOR, { count: 48, speed: 2 * this.game.spellStat('upheaval', 'radius'), up: 3, size: 0.2, life: 0.8, gravity: 8 });
@@ -1286,16 +1305,20 @@ export class GameRenderer {
           this.flare.intensity = 80;
           this.effects.ripple(e.x, e.y, r, HEARTFIRE_COLOR, 0.8);
           this.effects.ripple(e.x, e.y, r, 0xffd060, 1.4);
-          this.effects.burst(e.x, 0.3, e.y, HEARTFIRE_COLOR, { count: 120, speed: 1.6 * r, up: 0.5, size: 0.16, life: 0.7, gravity: 0 });
-          this.effects.burst(e.x, 1, e.y, 0xffd060, { count: 60, speed: 1.5, up: 9, size: 0.14, life: 1.2, gravity: 6 });
+          this.effects.burst(e.x, 0.3, e.y, HEARTFIRE_COLOR, { count: 120, speed: 1.6 * r, up: 0.5, size: 0.16, life: 0.7, gravity: 0, glow: true });
+          this.effects.burst(e.x, 1, e.y, 0xffd060, { count: 60, speed: 1.5, up: 9, size: 0.14, life: 1.2, gravity: 6, glow: true });
         } else if (e.spell === 'surge') {
-          this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1 });
+          this.effects.burst(e.x, 0.5, e.y, SURGE_COLOR, { count: 36, speed: 1.2, up: 3, size: 0.1, life: 0.8, gravity: 1, glow: true });
         } else if (e.spell === 'reclaim') {
           this.effects.ripple(e.x, e.y, this.game.spellStat('reclaim', 'radius'), RECLAIM_COLOR, 0.8);
-          this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2 });
+          this.effects.burst(e.x, 0.3, e.y, RECLAIM_COLOR, { count: 32, speed: 1.5, up: 2, size: 0.1, life: 0.7, gravity: 2, glow: true });
+          if (this.game.spellLevel.reclaim >= 3) {
+            const core = this.game.center(this.game.heart);
+            this.effects.ripple(core.x, core.y, 3, 0x80ff90, 1);
+          }
         } else {
-          this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0 });
-          this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0 });
+          this.effects.burst(e.x, 0.15, e.y, SNARE_COLOR, { count: 48, speed: 2 * this.game.spellStat('snare', 'radius'), up: 0.2, size: 0.12, life: 0.6, gravity: 0, glow: true });
+          this.effects.burst(e.x, 0.1, e.y, 0xc080ff, { count: 16, speed: 0.4, up: 2.5, size: 0.08, life: 0.8, gravity: 0, glow: true });
         }
         return;
       case 'ability':
@@ -1390,6 +1413,11 @@ export class GameRenderer {
   private updateBuildings(dt: number): void {
     const seen = new Set<number>();
     const era = this.game.era();
+    if (era > this.shownEra && this.shownEra >= 0) {
+      const core = this.game.center(this.game.heart);
+      this.vfx.era(core.x, core.y);
+    }
+    this.shownEra = era;
     const flicker = Math.sin(this.elapsed * 23) * Math.sin(this.elapsed * 3.1) > 0.9;
     setUnpoweredGlow(flicker ? 0.7 : 0.12);
     for (const b of this.game.buildings) {
@@ -1425,6 +1453,7 @@ export class GameRenderer {
       view.dark = dark;
       if (dark && Math.random() < dt * 0.7) this.effects.burst(c.x, view.model.height * 0.8, c.y, 0xffe080, SPARK);
       if (b.surge && Math.random() < dt * 14) this.effects.burst(c.x + (Math.random() - 0.5) * b.size * 0.6, view.model.height * 0.6, c.y + (Math.random() - 0.5) * b.size * 0.6, SURGE_COLOR, SURGE_EMBER);
+      if (b.surge) this.vfx.surge(c.x, c.y, b.size);
       if (b.relic && !view.gem) {
         view.gem = new THREE.Mesh(...relicLook(b.relic));
         view.gem.scale.setScalar(0.7);
@@ -1436,6 +1465,9 @@ export class GameRenderer {
         view.gem.rotation.y = this.elapsed * 1.5;
       }
       const banner = b.built && BUILDINGS[b.kind].attack ? bannerState(this.game, b) : null;
+      const rank = banner?.rank ?? 0;
+      if (rank > (this.ranks.get(b.id) ?? rank)) this.vfx.rankUp(c.x, c.y, view.model.height);
+      this.ranks.set(b.id, rank);
       if (banner?.rank && !view.banner) {
         view.banner = new THREE.Sprite();
         view.banner.center.set(0.5, 0);
@@ -1455,6 +1487,7 @@ export class GameRenderer {
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
       this.retire(id, view.group, view.model.root, this.buildingGroup);
+      this.ranks.delete(id);
       this.buildingViews.delete(id);
     }
     this.updateTowerLinks();

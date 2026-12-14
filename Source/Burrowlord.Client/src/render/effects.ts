@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { bannerSvg, type BannerState } from '../ui/banner';
 import { iconUrl, type IconName } from '../ui/icons';
-import { drawBadge, type BadgeKind } from './vfx';
+import { additive, drawBadge, GLOW_TEXTURE, HALO_TEXTURE, paintMask, type BadgeKind } from './vfx';
 
 const MAX_PARTICLES = 600;
 const TEXT_LIFE = 1.4;
@@ -230,8 +230,9 @@ export class Effects {
 
   /** An Ancient tower's awakening going off: a wide flat shockwave and a column of sparks. */
   awaken(x: number, z: number, color: number): void {
-    this.burst(x, 0.3, z, color, { count: 48, speed: 6, up: 0.3, size: 0.12, life: 0.6, gravity: 0 });
-    this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2 });
+    this.burst(x, 0.3, z, color, { count: 48, speed: 6, up: 0.3, size: 0.12, life: 0.6, gravity: 0, glow: true });
+    this.impact(x, 1, z, color, 2);
+    this.burst(x, 0.8, z, 0xffffff, { count: 20, speed: 0.6, up: 5, size: 0.1, life: 0.8, gravity: 2, glow: true });
   }
 
   /** A Quake Drum's pulse: a ring racing out over the floor to the edge of its reach, with dust kicked up; a Drumroll's double beat is golden and dustier. */
@@ -412,38 +413,14 @@ export class Effects {
   }
 }
 
-/** A white mask painted pixel by pixel from `alpha(u, v)` over -1..1, premultiplied so it can be added onto the scene. */
-export function paintMask(size: number, alpha: (u: number, v: number) => number): THREE.DataTexture {
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const a = Math.round(255 * Math.max(0, Math.min(1, alpha(((x + 0.5) / size) * 2 - 1, ((y + 0.5) / size) * 2 - 1))));
-      data.set([a, a, a, a], (y * size + x) * 4);
-    }
-  }
-  const t = new THREE.DataTexture(data, size, size);
-  t.magFilter = t.minFilter = THREE.LinearFilter;
-  t.needsUpdate = true;
-  return t;
-}
-
-/** A soft round dot, hot in the middle. */
-export const GLOW_TEXTURE = paintMask(32, (u, v) => (1 - Math.hypot(u, v)) ** 2 * 1.3);
 /** A four-pointed star with faint diagonals: the blink of a hit. */
 const FLASH_TEXTURE = paintMask(64, (u, v) => {
   const r = Math.hypot(u, v);
   const a = Math.atan2(v, u);
   return Math.exp(-r * r * 30) + (Math.abs(Math.cos(2 * a)) ** 40 + 0.5 * Math.abs(Math.sin(2 * a)) ** 60) * (1 - r) ** 1.5;
 });
-/** A soft thin ring, opening out after a hit. */
-export const HALO_TEXTURE = paintMask(64, (u, v) => (Math.hypot(u, v) < 1 ? Math.exp(-(((Math.hypot(u, v) - 0.78) / 0.1) ** 2)) : 0));
 /** A unit quad facing +z, turned to the camera per instance. */
 const BILLBOARD = new THREE.PlaneGeometry(1, 1);
-
-/** Glows add light onto the scene: they never darken it and need no sorting. */
-export function additive(map: THREE.Texture | null = null): THREE.MeshBasicMaterial {
-  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-}
 
 function instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geometry, material, count);

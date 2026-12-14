@@ -1,6 +1,35 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import type { ChampionBuff, RelicKind, WaveModifier } from '../sim/types';
+import type { ChampionBuff, RelicKind, SpellKind, WaveModifier } from '../sim/types';
+import type { Effects } from './effects';
+
+// ---------- glow textures, painted in code so they need no DOM ----------
+
+/** A white mask painted pixel by pixel from `alpha(u, v)` over -1..1, premultiplied so it can be added onto the scene. */
+export function paintMask(size: number, alpha: (u: number, v: number) => number): THREE.DataTexture {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const a = Math.round(255 * Math.max(0, Math.min(1, alpha(((x + 0.5) / size) * 2 - 1, ((y + 0.5) / size) * 2 - 1))));
+      data.set([a, a, a, a], (y * size + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, size, size);
+  t.magFilter = t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** A soft round dot, hot in the middle. */
+export const GLOW_TEXTURE = paintMask(32, (u, v) => (1 - Math.hypot(u, v)) ** 2 * 1.3);
+
+/** A soft thin ring, opening out after a hit. */
+export const HALO_TEXTURE = paintMask(64, (u, v) => (Math.hypot(u, v) < 1 ? Math.exp(-(((Math.hypot(u, v) - 0.78) / 0.1) ** 2)) : 0));
+
+/** Glows add light onto the scene: they never darken it and need no sorting. */
+export function additive(map: THREE.Texture | null = null): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+}
 
 // ---------- badges: a status icon whose frame tells its kind ----------
 
@@ -362,4 +391,393 @@ const RELICS: Record<RelicKind, [THREE.BufferGeometry, THREE.Material]> = {
 /** The geometry and material of a relic's shape. */
 export function relicLook(kind: RelicKind): [THREE.BufferGeometry, THREE.Material] {
   return RELICS[kind];
+}
+
+// ---------- spells and moments in the world ----------
+
+/** A rune circle: three rings, a band of runes and a triangle of lines inside, over a faint fill. */
+const SIGIL_TEXTURE = paintMask(256, (u, v) => {
+  const r = Math.hypot(u, v);
+  if (r > 1) return 0;
+  const a = Math.atan2(v, u);
+  const rings = Math.exp(-(((r - 0.94) / 0.02) ** 2)) + 0.8 * Math.exp(-(((r - 0.78) / 0.015) ** 2)) + 0.6 * Math.exp(-(((r - 0.45) / 0.015) ** 2));
+  const runes = r > 0.81 && r < 0.91 && Math.cos(a * 24) > 0.55 && Math.sin(a * 72 + r * 40) > -0.2 ? 0.75 : 0;
+  let lines = 0;
+  for (let k = 0; k < 3 && r < 0.78; k++) lines = Math.max(lines, Math.exp(-(((u * Math.cos(k * 2.094) + v * Math.sin(k * 2.094) - 0.39) / 0.012) ** 2)));
+  return rings + runes + 0.7 * lines + 0.12 * (1 - r);
+});
+const FLOOR = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+/** A shaft of fire from the sky, white at its foot. */
+const COLUMN = shade(new THREE.CylinderGeometry(0.1, 0.16, 3, 12, 1, true).translate(0, 1.5, 0), new THREE.Color(2, 1.6, 1), new THREE.Color(0.3, 0.05, 0));
+/** A wall of flame racing outwards: a ring of fire, bright at its foot. */
+const FIRE_WALL = shade(new THREE.CylinderGeometry(1, 1, 0.8, 64, 1, true).translate(0, 0.4, 0), new THREE.Color(1.8, 0.6, 0.1), new THREE.Color(0, 0, 0));
+const ROCK = new THREE.IcosahedronGeometry(0.13, 0);
+const SLAB = new THREE.BoxGeometry(0.4, 0.09, 0.26).translate(0, 0.045, 0);
+const SURGE_RING = new THREE.RingGeometry(0.8, 1, 48).rotateX(-Math.PI / 2);
+const MAX_ROCKS = 64;
+const MAX_SLABS = 48;
+const MAX_WISPS = 48;
+const MAX_SURGES = 32;
+const ROCK_FALL = 0.35;
+const ROCK_REST = 0.5;
+const SLAB_LIFE = 0.8;
+const WISP_FLIGHT = 0.9;
+const SOUL_HEX = 0xa060ff;
+const DUST_HEX = 0x8a7060;
+
+/** A rock or slab in a pool: where, when it starts, which way it faces, and whether it has thrown its dust yet. */
+interface Piece {
+  x: number;
+  z: number;
+  start: number;
+  turn: number;
+  landed: boolean;
+  done: boolean;
+}
+
+interface Wisp {
+  x: number;
+  z: number;
+  toX: number;
+  toZ: number;
+  start: number;
+  done: boolean;
+}
+
+/** A one-off mesh that plays out over `life` seconds, then is removed and its own material freed. */
+interface Moment {
+  mesh: THREE.Mesh;
+  start: number;
+  life: number;
+  step: (f: number, m: THREE.Mesh) => void;
+}
+
+/**
+ * Keeper spells and other moments in the world: an Ember Bolt's shaft of fire and the scorch it leaves, rocks raining on a Cave-in, rune circles
+ * for Soul Snare, Unveil and Reclaim, a Deluge's cloud and puddle, a ring of fire round a surging tower, the floor heaving under an Upheaval,
+ * Heartfire's racing wall of flame, souls flying home to the Core, and rank-ups, builds, era awakenings and cleared waves. Rocks, slabs, souls
+ * and surge rings come from fixed pools; the rarer moments make a mesh each and free its material when they end.
+ */
+export class Vfx {
+  readonly group = new THREE.Group();
+  private time = 0;
+  private readonly moments: Moment[] = [];
+  private readonly rocks = pooled(ROCK, new THREE.MeshStandardMaterial({ color: 0x6a5040, roughness: 0.95, flatShading: true }), MAX_ROCKS);
+  private readonly rockData: Piece[] = pieces(MAX_ROCKS);
+  private readonly slabs = pooled(SLAB, new THREE.MeshStandardMaterial({ color: 0x5a3f2c, roughness: 0.95, flatShading: true }), MAX_SLABS);
+  private readonly slabData: Piece[] = pieces(MAX_SLABS);
+  private readonly wisps = pooled(new THREE.PlaneGeometry(1, 1), additive(GLOW_TEXTURE), MAX_WISPS);
+  private readonly wispData: Wisp[] = Array.from({ length: MAX_WISPS }, () => ({ x: 0, z: 0, toX: 0, toZ: 0, start: -Infinity, done: true }));
+  private readonly surges = pooled(SURGE_RING, additive(), MAX_SURGES);
+  private nextRock = 0;
+  private nextSlab = 0;
+  private nextWisp = 0;
+  private surgeCount = 0;
+  private readonly matrix = new THREE.Matrix4();
+  private readonly at = new THREE.Vector3();
+  private readonly size = new THREE.Vector3();
+  private readonly turn = new THREE.Quaternion();
+  private readonly euler = new THREE.Euler();
+  private readonly color = new THREE.Color();
+
+  /** `tile` is the world width of a tile, to turn tile positions into world positions. */
+  constructor(
+    private readonly effects: Effects,
+    private readonly tile: number,
+  ) {
+    this.group.add(this.rocks, this.slabs, this.wisps, this.surges);
+  }
+
+  clear(): void {
+    for (const m of this.moments) this.drop(m);
+    this.moments.length = 0;
+    for (const p of this.rockData) p.done = true;
+    for (const p of this.slabData) p.done = true;
+    for (const w of this.wispData) w.done = true;
+  }
+
+  /** A keeper spell going off at x/z: `radius` in tiles, `level` 1..3 (level 3 adds the spell's twist). */
+  spell(kind: SpellKind, x: number, z: number, radius: number, level: number): void {
+    const e = this.effects;
+    switch (kind) {
+      case 'bolt': {
+        const hot = level >= 3 ? 0xff7a20 : 0xffd27a;
+        this.moment(this.column(x, z, hot), 0.3, (f, m) => {
+          m.scale.set(1 - f * 0.6, 1, 1 - f * 0.6);
+          opacity(m, 1 - f);
+        });
+        e.impact(x, 0.4, z, hot, 1.4);
+        this.decal(x, z, 0.7, 0x140804, 0.75, 3, false);
+        if (level >= 3) e.burst(x, 0.3, z, 0xff6a18, { count: 24, speed: 1.2, up: 2.4, size: 0.1, life: 0.8, gravity: 0, glow: true });
+        return;
+      }
+      case 'cavein': {
+        const count = Math.round(6 + radius * 5);
+        for (let k = 0; k < count; k++) {
+          const a = Math.random() * Math.PI * 2;
+          const d = Math.sqrt(Math.random()) * radius;
+          this.piece(this.rockData, this.nextRock++ % MAX_ROCKS, x + Math.cos(a) * d, z + Math.sin(a) * d, (d / radius) * 0.25 + Math.random() * 0.1);
+        }
+        this.decal(x, z, radius + 0.5, 0x000000, 0.55, 1.2, false);
+        return;
+      }
+      case 'snare':
+        this.sigil(x, z, radius, 0xb070ff, 1.2, 1);
+        return;
+      case 'unveil':
+        this.sigil(x, z, 1.5, 0x80e0ff, 1.2, 1);
+        e.impact(x, 1.2, z, 0xc0f0ff, 1.2);
+        return;
+      case 'reclaim':
+        this.sigil(x, z, 2, 0xffb040, 1, -1);
+        return;
+      case 'deluge':
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          this.decal(x + Math.cos(a) * radius * 0.45, z + Math.sin(a) * radius * 0.45, radius * 0.6, 0x1a2030, 0.7, 1.3, false, 2.6);
+        }
+        this.decal(x, z, radius * 0.9, 0x2f7fd8, 0.5, 3, true);
+        return;
+      case 'surge':
+        e.impact(x, 1, z, 0xff9a20, 1.2);
+        this.moment(this.column(x, z, 0xff9a20), 0.45, (f, m) => {
+          m.scale.set(2 - f, 0.6 + f * 0.4, 2 - f);
+          opacity(m, 1 - f);
+        });
+        return;
+      case 'upheaval': {
+        const count = Math.min(16, Math.round(radius * 4));
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2;
+          this.piece(this.slabData, this.nextSlab++ % MAX_SLABS, x + Math.cos(a) * radius * 0.85, z + Math.sin(a) * radius * 0.85, Math.random() * 0.08).turn = a;
+        }
+        return;
+      }
+      case 'heartfire': {
+        const mesh = new THREE.Mesh(FIRE_WALL, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
+        mesh.position.set(x * this.tile, 0, z * this.tile);
+        const reach = radius * this.tile;
+        this.moment(mesh, 0.9, (f, m) => {
+          const grow = 1 - (1 - Math.min(1, f / 0.6)) ** 2;
+          m.scale.set(0.2 + reach * grow, 1 - f * 0.5, 0.2 + reach * grow);
+          opacity(m, f < 0.6 ? 1 : 1 - (f - 0.6) / 0.4);
+        });
+        this.sigil(x, z, 2.5, 0xff5020, 0.9, 1);
+        return;
+      }
+    }
+  }
+
+  /** Up to three souls rising off a kill at x/z and arcing home to the Core at toX/toZ. */
+  souls(x: number, z: number, toX: number, toZ: number, count: number): void {
+    for (let k = 0; k < Math.min(3, count); k++) {
+      const w = this.wispData[this.nextWisp++ % MAX_WISPS];
+      w.x = x + (Math.random() - 0.5) * 0.6;
+      w.z = z + (Math.random() - 0.5) * 0.6;
+      w.toX = toX;
+      w.toZ = toZ;
+      w.start = this.time + k * 0.1;
+      w.done = false;
+    }
+  }
+
+  /** A tower climbing a rank: a golden ring and sparks rising off its top. */
+  rankUp(x: number, z: number, height: number): void {
+    this.effects.ripple(x, z, 2.5, 0xffd060, 0.8);
+    this.effects.burst(x, height, z, 0xffd060, { count: 26, speed: 0.7, up: 3, size: 0.08, life: 1, gravity: 1.5, glow: true });
+    this.effects.impact(x, height, z, 0xffe8a0, 1);
+  }
+
+  /** A building finished or upgraded: a rune circle under it and a short rise of embers; `size` in tiles. */
+  built(x: number, z: number, size: number): void {
+    this.sigil(x, z, size * 0.6, 0xff9a40, 0.8, 1);
+    this.effects.burst(x, 0.3, z, 0xffb060, { count: 14, speed: 0.5, up: 2.2, size: 0.06, life: 0.8, gravity: 0, glow: true });
+  }
+
+  /** The dungeon wakes to a new era: a wave of light rolls out from the Core. */
+  era(x: number, z: number): void {
+    this.effects.ripple(x, z, 14, 0xff7a1a, 1.6);
+    this.effects.ripple(x, z, 9, 0xffd060, 1.2);
+    this.sigil(x, z, 4, 0xff7a1a, 2, 1);
+    this.effects.burst(x, 1, z, 0xffb060, { count: 60, speed: 2, up: 5, size: 0.1, life: 1.4, gravity: 3, glow: true });
+  }
+
+  /** The last hero of a wave fell: the Core breathes out a calm golden ring. */
+  waveCleared(x: number, z: number): void {
+    this.effects.ripple(x, z, 8, 0xffd060, 1.4);
+    this.effects.burst(x, 1.2, z, 0xffd060, { count: 30, speed: 1, up: 2.5, size: 0.08, life: 1.2, gravity: 0.5, glow: true });
+  }
+
+  /** A ring of fire under a tower in an Ember Surge, for this frame; `size` in tiles. */
+  surge(x: number, z: number, size: number): void {
+    if (this.surgeCount >= MAX_SURGES) return;
+    const flicker = 0.8 + Math.sin(this.time * 17 + x) * 0.12 + Math.sin(this.time * 29 + z) * 0.08;
+    this.euler.set(0, this.time * 0.8, 0);
+    this.matrix.compose(this.at.set(x * this.tile, 0.06, z * this.tile), this.turn.setFromEuler(this.euler), this.size.setScalar(size * this.tile * 0.65));
+    this.surges.setMatrixAt(this.surgeCount, this.matrix);
+    this.surges.setColorAt(this.surgeCount++, this.color.setRGB(1.6, 0.6, 0.1).multiplyScalar(flicker));
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    for (let k = this.moments.length - 1; k >= 0; k--) {
+      const m = this.moments[k];
+      const f = (this.time - m.start) / m.life;
+      if (f < 1) {
+        m.step(f, m.mesh);
+        continue;
+      }
+      this.drop(m);
+      this.moments.splice(k, 1);
+    }
+    commit(this.rocks, this.drawRocks());
+    commit(this.slabs, this.drawSlabs());
+    commit(this.wisps, this.drawWisps());
+    commit(this.surges, this.surgeCount);
+    this.surgeCount = 0;
+  }
+
+  /** Rocks fall, land with a puff of dust and chips, rest a moment and sink away. */
+  private drawRocks(): number {
+    let n = 0;
+    for (const r of this.rockData) {
+      const age = this.time - r.start;
+      if (r.done || age < 0) continue;
+      if (age > ROCK_FALL + ROCK_REST) {
+        r.done = true;
+        continue;
+      }
+      const fall = Math.min(1, age / ROCK_FALL);
+      if (fall >= 1 && !r.landed) {
+        r.landed = true;
+        this.effects.burst(r.x, 0.15, r.z, DUST_HEX, { count: 3, speed: 1.2, up: 0.8, size: 0.16, life: 0.6, gravity: 0 });
+        this.effects.burst(r.x, 0.2, r.z, 0x7a5a40, { count: 3, speed: 1.4, up: 2, size: 0.06, life: 0.4, gravity: 9 });
+      }
+      const sink = Math.max(0, (age - ROCK_FALL) / ROCK_REST);
+      this.euler.set(age * 7, age * 5, 0);
+      this.matrix.compose(this.at.set(r.x * this.tile, 3.2 * (1 - fall * fall) + 0.1 - sink * 0.2, r.z * this.tile), this.turn.setFromEuler(this.euler), this.size.setScalar(1 - sink * 0.6));
+      this.rocks.setMatrixAt(n++, this.matrix);
+    }
+    return n;
+  }
+
+  /** Slabs of floor heave up on a ring, tip outwards and drop back with a puff of dust. */
+  private drawSlabs(): number {
+    let n = 0;
+    for (const s of this.slabData) {
+      const age = this.time - s.start;
+      if (s.done || age < 0) continue;
+      if (age > SLAB_LIFE) {
+        s.done = true;
+        continue;
+      }
+      if (age > SLAB_LIFE * 0.5 && !s.landed) {
+        s.landed = true;
+        this.effects.burst(s.x, 0.1, s.z, DUST_HEX, { count: 3, speed: 1, up: 1, size: 0.18, life: 0.7, gravity: 0 });
+      }
+      const lift = Math.sin((age / SLAB_LIFE) * Math.PI);
+      this.euler.set(0, -s.turn + Math.PI / 2, -lift * 1.1, 'YXZ');
+      this.matrix.compose(this.at.set(s.x * this.tile, lift * 0.25, s.z * this.tile), this.turn.setFromEuler(this.euler), this.size.setScalar(1));
+      this.slabs.setMatrixAt(n++, this.matrix);
+    }
+    this.euler.order = 'XYZ';
+    return n;
+  }
+
+  /** Souls rise, arc over and dive into the Core, which flares as each arrives. */
+  private drawWisps(): number {
+    let n = 0;
+    for (const w of this.wispData) {
+      if (w.done) continue;
+      const f = (this.time - w.start) / WISP_FLIGHT;
+      if (f < 0) continue;
+      if (f >= 1) {
+        w.done = true;
+        this.effects.impact(w.toX, 1.4, w.toZ, SOUL_HEX, 0.5);
+        continue;
+      }
+      const e = f * f * (3 - 2 * f);
+      const rest = 1 - e;
+      // A quadratic Bézier through a point high above the kill.
+      const x = rest * rest * w.x + 2 * rest * e * w.x + e * e * w.toX;
+      const z = rest * rest * w.z + 2 * rest * e * w.z + e * e * w.toZ;
+      const y = rest * rest * 0.6 + 2 * rest * e * 3 + e * e * 1.4;
+      this.matrix.compose(this.at.set(x * this.tile, y, z * this.tile), this.effects.facing, this.size.setScalar(0.32 + Math.sin(f * 30) * 0.05));
+      this.wisps.setMatrixAt(n, this.matrix);
+      this.wisps.setColorAt(n++, this.color.setHex(SOUL_HEX).multiplyScalar(1.8 * Math.min(1, f * 5)));
+    }
+    return n;
+  }
+
+  private piece(data: Piece[], k: number, x: number, z: number, delay: number): Piece {
+    const p = data[k];
+    p.x = x;
+    p.z = z;
+    p.start = this.time + delay;
+    p.turn = 0;
+    p.landed = false;
+    p.done = false;
+    return p;
+  }
+
+  private column(x: number, z: number, color: number): THREE.Mesh {
+    const mesh = new THREE.Mesh(COLUMN, new THREE.MeshBasicMaterial({ color, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    mesh.position.set(x * this.tile, 0, z * this.tile);
+    return mesh;
+  }
+
+  /** A rune circle `radius` tiles wide that flares, turns `spin` ways and fades. */
+  private sigil(x: number, z: number, radius: number, color: number, life: number, spin: number): void {
+    const material = additive(SIGIL_TEXTURE);
+    material.color.setHex(color).multiplyScalar(1.5);
+    const mesh = new THREE.Mesh(FLOOR, material);
+    mesh.position.set(x * this.tile, 0.07, z * this.tile);
+    const r = radius * this.tile;
+    this.moment(mesh, life, (f, m) => {
+      m.scale.setScalar(r * (0.6 + 0.4 * Math.min(1, f * 4)));
+      m.rotation.y = spin * f * 1.2;
+      opacity(m, Math.min(1, f * 6) * (1 - f) ** 1.5);
+    });
+  }
+
+  /** A soft round patch on the floor (or a cloud `y` high): scorch, shadow, cloud or puddle, fading over `life` seconds. */
+  private decal(x: number, z: number, radius: number, color: number, strength: number, life: number, glow: boolean, y = 0.06): void {
+    const material = glow ? additive(GLOW_TEXTURE) : new THREE.MeshBasicMaterial({ map: GLOW_TEXTURE, transparent: true, depthWrite: false });
+    material.color.setHex(color);
+    const mesh = new THREE.Mesh(FLOOR, material);
+    mesh.position.set(x * this.tile, y, z * this.tile);
+    mesh.scale.setScalar(radius * this.tile);
+    this.moment(mesh, life, (f, m) => opacity(m, strength * Math.min(1, f * 8) * (1 - f)));
+  }
+
+  private moment(mesh: THREE.Mesh, life: number, step: Moment['step']): void {
+    mesh.raycast = () => {};
+    step(0, mesh);
+    this.group.add(mesh);
+    this.moments.push({ mesh, start: this.time, life, step });
+  }
+
+  private drop(m: Moment): void {
+    this.group.remove(m.mesh);
+    (m.mesh.material as THREE.Material).dispose();
+  }
+}
+
+const opacity = (m: THREE.Mesh, value: number) => ((m.material as THREE.MeshBasicMaterial).opacity = value);
+
+const pieces = (count: number): Piece[] => Array.from({ length: count }, () => ({ x: 0, z: 0, start: -Infinity, turn: 0, landed: false, done: true }));
+
+function pooled(geometry: THREE.BufferGeometry, material: THREE.Material, count: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geometry, material, count);
+  mesh.count = 0;
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+  return mesh;
+}
+
+function commit(mesh: THREE.InstancedMesh, count: number): void {
+  mesh.count = count;
+  mesh.instanceMatrix.needsUpdate = true;
+  mesh.instanceColor!.needsUpdate = true;
 }

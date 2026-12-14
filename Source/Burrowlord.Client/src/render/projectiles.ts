@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../sim/config';
 import type { BuildingKind, Shot } from '../sim/types';
-import { additive, GLOW_TEXTURE, type BurstOptions, type Effects } from './effects';
+import type { BurstOptions, Effects } from './effects';
+import { additive, GLOW_TEXTURE } from './vfx';
 
 /** Most shots of one look drawn at once; more are skipped for the frame. */
 const MAX = 64;
