@@ -198,7 +198,7 @@ describe('Unveil and Reclaim in the grimoire', () => {
     expect(cast(g, 'reclaim', 19, 7), 'seven tiles off: beyond level 1, within level 3').toBe(true);
     expect(Math.hypot(carrier.x - 19, carrier.y - 7)).toBeGreaterThan(SPELLS.reclaim.radius![0]);
     expect(mana - g.mana).toBe(24);
-    expect(g.spellCooldown.reclaim).toBe(24);
+    expect(g.spellCooldown.reclaim).toBe(40);
     expect(carrier.shard).toBe(0);
     expect(carrier.statuses.stun?.time).toBe(2);
   });

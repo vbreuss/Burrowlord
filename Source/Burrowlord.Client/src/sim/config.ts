@@ -142,10 +142,10 @@ export interface SpellTwist {
 
 export const SPELLS: Record<SpellKind, SpellDef> = {
   bolt: { era: 1, mana: [20, 18, 15], cooldown: [4, 3.5, 3], power: [80, 120, 170], level3: { ignite: true } },
-  cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 25, 20], power: [120, 170, 220], radius: [2, 2, 3], level3: { fortify: true } },
+  cavein: { era: 1, mana: [40, 35, 30], cooldown: [30, 28, 26], power: [120, 170, 220], radius: [2, 2, 3], level3: { fortify: true } },
   snare: { era: 1, mana: [35, 30, 25], cooldown: [20, 18, 15], power: [3, 4, 5], radius: [2, 2.5, 3], level3: { hush: true } },
   unveil: { era: 2, mana: [15, 13, 10], cooldown: [20, 18, 15], power: [15, 18, 22], radius: [8, 9, 10], seconds: [2, 3, 4], level3: { markAll: true } },
-  reclaim: { era: 2, mana: [30, 27, 24], cooldown: [30, 27, 24], power: [1, 1.5, 2], radius: [6, 7, 8], level3: { shardBonus: 0.25 } },
+  reclaim: { era: 2, mana: [30, 27, 24], cooldown: [60, 50, 40], power: [1, 1.5, 2], radius: [6, 7, 8], level3: { shardBonus: 0.1 } },
   deluge: { era: 2, mana: [30, 27, 24], cooldown: [15, 14, 12], power: [6, 8, 10], radius: [3, 3.5, 4], seconds: [3, 3, 4], level3: { slow: 0.4 } },
   surge: { era: 2, mana: [35, 32, 28], cooldown: [25, 23, 20], power: [0.5, 0.6, 0.75], seconds: [8, 9, 10], level3: { pierce: 3 } },
   upheaval: { era: 3, mana: [50, 45, 40], cooldown: [35, 32, 28], power: [5, 6, 7], radius: [3, 3.5, 4], level3: { stun: 1 } },

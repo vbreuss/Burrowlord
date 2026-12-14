@@ -124,7 +124,7 @@ describe('level 3 of every spell', () => {
     }
   });
 
-  it('Reclaim heals the Core for a quarter of every shard it brings home only at level 3', () => {
+  it('Reclaim heals the Core for a tenth of every shard it brings home only at level 3', () => {
     for (const level of [2, 3]) {
       const g = field('reclaim', level);
       g.heart.hp = g.heart.maxHp - 100;
@@ -134,7 +134,7 @@ describe('level 3 of every spell', () => {
       expect(cast(g, 'reclaim', 20, 5)).toBe(true);
       expect(g.shards).toHaveLength(0);
       expect(carrier.statuses.stun!.time).toBe(SPELLS.reclaim.power![level - 1]);
-      expect(g.heart.hp, `level ${level}`).toBe(g.heart.maxHp - 100 + (level === 3 ? 60 * 0.25 : 0));
+      expect(g.heart.hp, `level ${level}`).toBe(g.heart.maxHp - 100 + (level === 3 ? 60 * 0.1 : 0));
     }
   });
 
