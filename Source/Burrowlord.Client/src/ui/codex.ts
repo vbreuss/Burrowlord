@@ -312,6 +312,7 @@ export class Codex {
   ) {
     this.el.id = 'codex';
     this.el.addEventListener('click', (e) => this.onClick(e));
+    this.el.addEventListener('pointerover', (e) => this.preview((e.target as Element).closest<HTMLElement>('article [data-entry]')));
     this.el.addEventListener('input', (e) => {
       const target = e.target as HTMLInputElement;
       if (target.dataset.codex === 'search') {
@@ -398,6 +399,22 @@ export class Codex {
     if (link) this.go(link.dataset.entry ?? link.dataset.chapter!);
   }
 
+  /** A glimpse of the page a link in the text leads to, under the link, so reading on does not mean leaving the page. */
+  private preview(link: HTMLElement | null): void {
+    const box = this.el.querySelector<HTMLElement>('.preview');
+    const entry = link && this.all().find((e) => e.id === link.dataset.entry);
+    if (!box) return;
+    if (!link || !entry || this.sealed(entry)) {
+      box.style.display = 'none';
+      return;
+    }
+    const first = /<p[^>]*>([\s\S]*?)<\/p>/.exec(entry.body(this.ctx.game()))?.[1] ?? '';
+    box.innerHTML = `<b>${entry.icon} ${entry.name}</b><p>${first}</p><small>${t().hud.codex.chapters[entry.chapter]}</small>`;
+    box.style.display = 'block';
+    box.style.left = `${Math.max(0, Math.min(link.offsetLeft, box.offsetParent!.clientWidth - box.offsetWidth - 12))}px`;
+    box.style.top = `${link.offsetTop + link.offsetHeight + 6}px`;
+  }
+
   private chapterOf(id: string): CodexChapter {
     return CODEX_CHAPTERS.includes(id as CodexChapter) ? (id as CodexChapter) : (this.all().find((e) => e.id === id)?.chapter ?? 'basics');
   }
@@ -451,7 +468,7 @@ export class Codex {
       [title, body] = [tx.chapters[chapter], `<div class="chips">${list.map((e) => (this.sealed(e) ? `<span class="chip sealed">${icon('lock')} ${tx.sealed}</span>` : chip(e.id, `${e.icon} ${e.name}`))).join('')}</div>`];
     } else if (this.sealed(entry)) [title, body] = [`${icon('lock')} ${tx.sealed}`, para(tx.sealedText)];
     else [title, body] = [`${entry.icon} ${entry.name}`, entry.body(game)];
-    article.innerHTML = `<div class="crumb">${back}<span>${tx.chapters[chapter]}</span></div><h3>${title}</h3><div class="body">${body}</div>`;
+    article.innerHTML = `<div class="preview"></div><div class="crumb">${back}<span>${tx.chapters[chapter]}</span></div><h3>${title}</h3><div class="body">${body}</div>`;
     const names = new Map(this.all().filter((e) => !this.sealed(e)).map((e) => [e.name, e.id]));
     linkify(article.querySelector('.body')!, names, this.page);
   }
