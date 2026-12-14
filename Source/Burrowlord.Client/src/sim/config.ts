@@ -1081,7 +1081,7 @@ export const CONFIG = {
   waveStrengthGrowth: 1.075,
   waveArmorHit: 14,
   /** However thick its armour, a hero never weighs more than this many times its HP in a wave's strength, so one armoured champion cannot eat a whole wave. */
-  waveArmorMaxMul: 3,
+  waveArmorMaxMul: 2,
   /** Every hero of wave n has this to the power of n - 1 times its normal HP; the rest of a wave's growth is more heroes. */
   waveHpGrowth: 1.05,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
