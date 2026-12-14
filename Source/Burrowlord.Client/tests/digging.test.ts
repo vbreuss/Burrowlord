@@ -80,6 +80,20 @@ describe('lodes', () => {
     expect(game.tilesDug).toBe(0);
   });
 
+  it('diglings sharing a lode wait for their turn rather than haul a nearly empty pack home', () => {
+    const game = makeGame(HOME, { diglings: 2, resources: EMPTY });
+    game.grid.setTile(game.grid.idx(20, 7), Tile.IronLode);
+    game.markDigRect(20, 7, 20, 7);
+    const hauls: number[] = [];
+    for (let k = 0; k < 6000; k++) {
+      const before = game.resources.iron;
+      game.step(0.1);
+      if (game.resources.iron > before) hauls.push(game.resources.iron - before);
+    }
+    expect(hauls.length).toBeGreaterThan(1);
+    for (const haul of hauls) expect(haul, 'at least half a pack').toBeGreaterThanOrEqual(game.carryCap('iron') / 2);
+  });
+
   it('is as solid as bedrock to heroes', () => {
     const game = makeGame(HOME);
     const lode = game.grid.idx(20, 7);
