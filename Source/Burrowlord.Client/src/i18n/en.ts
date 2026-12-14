@@ -188,7 +188,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     awakening: { name: 'Caldera', text: `Every ${awakening('magma').every}s, sets the ground within ${awakening('magma').burn!.radius} tiles of it burning for ${awakening('magma').burn!.seconds}s, setting heroes who walk on it alight. Flyers pass over it.` },
     branches: [
       { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
-      { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
+      { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells deal ${BUILDINGS.magma.branches![1].attack.damage} damage and leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
     ],
   },
   flue: {

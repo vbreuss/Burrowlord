@@ -194,7 +194,7 @@ export const de: Strings = {
       awakening: { name: 'Caldera', text: `Lässt alle ${awakening('magma').every} s den Boden im Umkreis von ${awakening('magma').burn!.radius} Feldern ${awakening('magma').burn!.seconds} s lang brennen und entzündet Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       branches: [
         { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
-        { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
+        { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse machen ${BUILDINGS.magma.branches![1].attack.damage} Schaden und lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       ],
     },
     flue: {
