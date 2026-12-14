@@ -47,7 +47,7 @@ function torus(parent: THREE.Object3D, material: THREE.Material, r: number, tube
   return put(parent, part(geo(THREE.TorusGeometry, r, tube, 6, 20, arc), material, x, y, z), rx, ry, rz);
 }
 
-/** A lathed shell from a profile of [radius, y] points: bellies, robes, helmets. */
+/** A lathed shell from a profile of [radius, y] points listed bottom to top, so it faces outwards: bellies, robes, helmets. */
 function lathe(parent: THREE.Object3D, material: THREE.Material, profile: [number, number][], x = 0, y = 0, z = 0): THREE.Mesh {
   return put(parent, part(geo(THREE.LatheGeometry, profile.map(([r, h]) => new THREE.Vector2(r, h)), 14), material, x, y, z));
 }
@@ -199,7 +199,7 @@ function digling(seed: number): UnitModel {
     put(ear, part(slab(`digling-ear${side}`, [[0, 0], [0.2 * side, 0.05], [0.26 * side, 0.14], [0.05 * side, 0.06]], 0.012), skinDark));
     return ear;
   });
-  lathe(head, iron, [[0, 0.16], [0.07, 0.15], [0.12, 0.1], [0.14, 0.06], [0.15, 0.05], [0.14, 0.045]]);
+  lathe(head, iron, [[0.14, 0.045], [0.15, 0.05], [0.14, 0.06], [0.12, 0.1], [0.07, 0.15], [0, 0.16]]);
   cyl(head, mat(0xe8dcc0), 0.02, 0.022, 0.07, 0.02, 0.2, 0);
   const flame = shadowless(cone(head, CANDLE, 0.014, 0.05, 0.02, 0.26, 0));
   const arms = [-1, 1].map((side) => {
@@ -935,7 +935,8 @@ function skeleton(seed: number): UnitModel {
   shape(head, 'skeleton-sockets', () => [-1, 1].map((x) => at(new THREE.SphereGeometry(0.028, 8, 6), [x * 0.04, 0.03, 0.08])), basic({ color: 0x05110c }));
   shadowless(shape(head, 'skeleton-eyes', () => [-1, 1].map((x) => at(new THREE.SphereGeometry(0.016, 6, 5), [x * 0.04, 0.03, 0.095])), basic({ color: 0x66ffcc })));
   shadowless(shape(head, 'skeleton-skull-mark', () => [0.8, -0.8].map((r) => at(new THREE.BoxGeometry(0.05, 0.008, 0.008), [0, 0.1, 0.08], [0, 0, r])), mark));
-  lathe(head, steel, [[0, 0.13], [0.07, 0.12], [0.11, 0.06], [0.115, 0.03]]);
+  // Pushed back and askew, so the glowing eyes still show from above.
+  lathe(head, mat(0x8a9098, { metalness: 0.7, roughness: 0.4 }), [[0.13, 0.025], [0.14, 0.04], [0.11, 0.05], [0.105, 0.08], [0.07, 0.13], [0, 0.14]], 0, 0, -0.03).rotation.set(-0.35, 0, 0.2);
   const arms = [-1, 1].map((side) => {
     const arm = group(chest, side * 0.13, 0.42, 0);
     shape(arm, 'skeleton-arm', () => [
