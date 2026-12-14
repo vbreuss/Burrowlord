@@ -1743,12 +1743,13 @@ export class Game {
     const x = this.grid.x(center);
     const y = this.grid.y(center);
     const r = this.spellStat('unveil', 'radius');
-    const mark = this.spellTwist('unveil').mark;
+    const markAll = !!this.spellTwist('unveil').markAll;
     this.effect({ type: 'spell', spell: 'unveil', x, y });
     for (const h of this.heroes()) {
-      if (!hasStatus(h, 'shroud') || Math.hypot(h.x - x, h.y - y) > r) continue;
-      applyStatus(h, 'unveiled', this.spellStat('unveil', 'power'));
-      if (mark) applyStatus(h, 'mark', mark);
+      if (Math.hypot(h.x - x, h.y - y) > r) continue;
+      const stealthy = hasStatus(h, 'shroud');
+      if (stealthy) applyStatus(h, 'unveiled', this.spellStat('unveil', 'power'));
+      if (stealthy || markAll) applyStatus(h, 'mark', this.spellStat('unveil', 'seconds'));
     }
   }
 
@@ -1787,7 +1788,7 @@ export class Game {
     this.effect({ type: 'spell', spell: 'cavein', x: this.grid.x(center), y: this.grid.y(center) });
     for (const u of [...this.units]) {
       if (u.dead || this.isFlying(u) || !tiles.has(this.tileOf(u))) continue;
-      if (u.faction === 'hero') this.damage(u, this.spellStat('cavein', 'power'));
+      if (u.faction === 'hero') this.damage(u, this.mitigate(u, this.spellStat('cavein', 'power'), false));
       if (u.dead) continue;
       const spot = this.nearestFreeTile(this.tileOf(u));
       u.x = this.grid.x(spot);

@@ -456,11 +456,11 @@ export const de: Strings = {
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
-      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden und werden zur Seite gestoßen (Flieger entkommen), und die Helden müssen sich durch die neue Erde graben.`,
+      `Klicke auf freien Boden: Die Decke stürzt ${wide ? 'über einem weiten Bereich' : 'dort und auf den Feldern ringsum'} ein. Helden darunter erleiden ${power} Schaden, abzüglich ihrer Rüstung, und werden zur Seite gestoßen (Flieger entkommen), und die Helden müssen sich durch die neue Erde graben.`,
     snare: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, auch fliegende, wird ${seconds} s lang festgehalten. Gefangene Helden schlagen weiter zu, was in ihrer Reichweite ist. Wirke sie vor ihnen, um sie auf dem Weg zu fangen.`,
-    unveil: (seconds, radius) =>
-      `Klicke auf offenen Boden: Jeder getarnte Held im Umkreis von ${radius} Feldern ist ${seconds} s lang enthüllt, wohin er auch geht, sodass deine Türme und Zauber ihn treffen können, als stünde ein Wachposten daneben.`,
+    unveil: (seconds, radius, mark) =>
+      `Klicke auf offenen Boden: Jeder getarnte Held im Umkreis von ${radius} Feldern ist ${seconds} s lang enthüllt, wohin er auch geht, sodass deine Türme und Zauber ihn treffen können, als stünde ein Wachposten daneben, und ${mark} s lang markiert: Er erleidet ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden durch alles.`,
     reclaim: (seconds, radius) =>
       `Klicke auf offenen Boden: Jeder Held im Umkreis von ${radius} Feldern, der einen Kernsplitter oder Beute trägt, wird ${seconds} s lang betäubt und lässt alles fallen; Beute geht sofort zurück in deine Lager. Danach fliegt jeder Kernsplitter, der in Reichweite liegt, sofort heim zum Kern. Rammböcke und Eisengolems schütteln die Betäubung ab, lassen aber trotzdem fallen, was sie tragen.`,
     deluge: (wet, radius, slow, share) =>
@@ -476,7 +476,7 @@ export const de: Strings = {
     bolt: 'Stufe 3: Der Blitz ist echtes Feuer und setzt den Helden in Brand. Feuerimmunität und -schwäche zählen, Teer lässt ihn heißer brennen, und deine Feuerforschung wirkt.',
     cavein: `Stufe 3: Die Erde stürzt befestigt ein, sodass Helden ${CONFIG.fortifiedDigMul}× so lange brauchen, um sich hindurchzugraben.`,
     snare: 'Stufe 3: Solange sie gefangen sind, können Helden weder heilen noch geheilt werden, als hätte ein Schweigetotem sie verstummen lassen.',
-    unveil: `Stufe 3: Jeder Held, den sie enthüllt, ist außerdem ${SPELLS.unveil.level3.mark} s lang markiert.`,
+    unveil: 'Stufe 3: Sie markiert jeden Helden in ihrer Reichweite, nicht nur die getarnten.',
     reclaim: `Stufe 3: Jeder Splitter, den sie heimholt, heilt den Kern zusätzlich um ${percent(SPELLS.reclaim.level3.shardBonus!)} % seines Werts.`,
     deluge: `Stufe 3: Die Bremse nimmt einem Helden ${percent(SPELLS.deluge.level3.slow!)} % statt ${percent(CONFIG.delugeSlow)} % seines Tempos.`,
     surge: `Stufe 3: Solange er wogt, ignorieren die Treffer des Turms außerdem ${SPELLS.surge.level3.pierce} Rüstung.`,

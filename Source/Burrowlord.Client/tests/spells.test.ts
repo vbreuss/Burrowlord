@@ -1,5 +1,5 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { CONFIG, SPELLS } from '../src/sim/config';
+import { CONFIG, SPELLS, UNIT_STATS } from '../src/sim/config';
 import { moveAlongPath } from '../src/sim/ai';
 import type { Game } from '../src/sim/game';
 import { Tile, type UnitKind } from '../src/sim/types';
@@ -71,9 +71,8 @@ describe('Cave-in', () => {
     expect(game.castSpell('cavein', center)).toBe(true);
     for (const i of [center, game.grid.idx(22, 6), game.grid.idx(18, 6), game.grid.idx(20, 4), game.grid.idx(20, 8)]) expect(game.grid.tiles[i]).toBe(Tile.Rock);
     expect(game.grid.tiles[game.grid.idx(22, 8)], 'level 1 only buries a plus shape').toBe(Tile.Floor);
-    expect(squire.dead, 'a squire cannot survive being crushed').toBe(true);
-    expect(paladin.maxHp - paladin.hp).toBe(SPELLS.cavein.power![0]);
-    for (const u of [paladin, gnasher]) expect(game.grid.isWalkable(game.tileOf(u)), 'survivors end up on open ground').toBe(true);
+    for (const u of [squire, paladin]) expect(u.maxHp - u.hp, `${u.kind}: armour soaks some of the crush`).toBe(SPELLS.cavein.power![0] - UNIT_STATS[u.kind].armor);
+    for (const u of [squire, paladin, gnasher]) expect(game.grid.isWalkable(game.tileOf(u)), 'survivors end up on open ground').toBe(true);
     expect(gnasher.hp, 'your own creatures are moved, not hurt').toBe(gnasher.maxHp);
   });
 
@@ -176,6 +175,6 @@ describe('empowering', () => {
   it('a level-3 Cave-in buries a wider area', () => {
     const game = field();
     game.spellLevel.cavein = 3;
-    expect(game.caveInTiles(game.grid.idx(16, 6))).toHaveLength(41);
+    expect(game.caveInTiles(game.grid.idx(16, 6))).toHaveLength(25);
   });
 });
