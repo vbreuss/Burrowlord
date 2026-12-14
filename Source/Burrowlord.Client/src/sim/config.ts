@@ -170,12 +170,12 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
  */
 export const CHAMPION_ORDER: ChampionId[] = ['elune', 'stormcaller', 'kestrel', 'warden', 'aldric', 'beastmaster', 'shadow'];
 
-/** What each difficulty scales: every hero's HP (the waves bring the same heroes on every level), how fast heroes come to hit harder, and the resources a run starts with. */
+/** What each difficulty scales: every hero's HP (the waves bring the same heroes on every level), how fast heroes come to hit harder, the resources a run starts with and the Ember Core's HP. */
 /** `goldSeam`: tiles the gold seam beside the Core runs north to south; it is two tiles wide. */
-export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number; resources: number; goldSeam: number }> = {
-  easy: { heroHp: 0.75, heroDamage: 0.75, resources: 1.5, goldSeam: 12 },
-  medium: { heroHp: 1, heroDamage: 1, resources: 1, goldSeam: 9 },
-  hard: { heroHp: 1.35, heroDamage: 1.25, resources: 0.75, goldSeam: 6 },
+export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number; resources: number; goldSeam: number; coreHp: number }> = {
+  easy: { heroHp: 0.6, heroDamage: 0.75, resources: 1.5, goldSeam: 12, coreHp: 150 },
+  medium: { heroHp: 1, heroDamage: 1, resources: 1, goldSeam: 9, coreHp: 100 },
+  hard: { heroHp: 1.35, heroDamage: 1.25, resources: 0.75, goldSeam: 6, coreHp: 100 },
 };
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */

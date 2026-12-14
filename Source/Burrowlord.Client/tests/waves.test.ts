@@ -136,6 +136,16 @@ describe('difficulty', () => {
     expect(new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: 'hard', resources: { gold: 999 } }).resources.gold).toBe(999);
   });
 
+  it('gives the Ember Core more HP on Easy, and keeps it through save and load', () => {
+    const core = (d: Difficulty) => new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: d }).heart;
+    expect(core('easy')).toMatchObject({ hp: DIFFICULTY.easy.coreHp, maxHp: DIFFICULTY.easy.coreHp });
+    expect(core('medium')).toMatchObject({ hp: 100, maxHp: 100 });
+    expect(DIFFICULTY.easy.coreHp).toBeGreaterThan(DIFFICULTY.medium.coreHp);
+    const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: 'easy' });
+    g.heart.hp = 120;
+    expect(restoreGame(JSON.parse(JSON.stringify(serializeGame(g)))).heart).toMatchObject({ hp: 120, maxHp: DIFFICULTY.easy.coreHp });
+  });
+
   it('lets heroes come to hit harder more slowly on Easy and sooner on Hard', () => {
     const hit = (d: Difficulty) => {
       const g = new Game(upscale(parseAscii(WORLD), 2), { diglings: 0, difficulty: d });
