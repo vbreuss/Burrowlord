@@ -10,9 +10,9 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
-import { BUILDINGS, CHAMPIONS, UNIT_STATS, WAVE_MODIFIERS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
+import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type RelicDrop } from '../sim/types';
 import { bannerState } from '../ui/banner';
 import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
@@ -31,6 +31,7 @@ import {
 } from './models';
 import { SelectionBox } from './preview';
 import { Projectiles } from './projectiles';
+import { animateModifierParts, animateStatusMaterials, animateStatusParts, modifierParts, relicLook, statusParts, type StatusParts } from './vfx';
 import { createTextures, type Textures } from './textures';
 import { ACTIVITY_ICON, isWorking, workProgress, workTarget } from './work';
 
@@ -116,18 +117,18 @@ const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasic
 /** Fill colours above half health, at half or less, and at a quarter or less. */
 const BAR_KEEPER = barFills([SOULFIRE_HEX, 0xf0c838, 0xff3a2a]);
 const BAR_HERO = barFills([0xd83a3a, 0xff8c28, 0xff2a1a]);
-const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
 const SLOW_HEX = 0x60b8ff;
-const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent: true, opacity: 0.4, depthWrite: false });
-const DRIP = { count: 1, speed: 0.1, up: 0, size: 0.06, life: 0.5, gravity: 3 };
+/** Frost flakes drifting down around a slowed unit. */
+const DRIP = { count: 1, speed: 0.15, up: 0, size: 0.05, life: 0.7, gravity: 1, glow: true };
 const BURN_HEX = 0xff6a18;
-const BURN_MATERIAL = new THREE.MeshBasicMaterial({ color: BURN_HEX, transparent: true, opacity: 0.55, depthWrite: false });
-const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0 };
+const FLAME = { count: 1, speed: 0.25, up: 1.4, size: 0.08, life: 0.4, gravity: 0, glow: true };
+/** Poison bubbling up and acid sizzling off a unit's body. */
+const BUBBLE = { count: 1, speed: 0.15, up: 0.6, size: 0.05, life: 0.6, gravity: 0, glow: true };
+const POISON_HEX = 0x9ae040;
+const ACID_SIZZLE = { count: 1, speed: 0.6, up: 0.8, size: 0.04, life: 0.35, gravity: 4, glow: true };
 const WET_HEX = 0x2f7fd8;
 const WET_DROP = { count: 2, speed: 0.4, up: 0.3, size: 0.05, life: 0.4, gravity: 9 };
-const STUN_GEOMETRY = new THREE.TorusGeometry(0.2, 0.035, 6, 16).rotateX(-Math.PI / 2);
-const STUN_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.95, depthWrite: false });
-const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6 };
+const SPARK = { count: 5, speed: 1.4, up: 1.6, size: 0.05, life: 0.35, gravity: 6, glow: true };
 const RING_GEOMETRY = new THREE.RingGeometry(0.34, 0.42, 28).rotateX(-Math.PI / 2);
 const RING_MATERIAL = new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, transparent: true, opacity: 0.85, depthWrite: false });
 const SNARE_COLOR = 0x5a1a8a;
@@ -136,9 +137,7 @@ const RECLAIM_COLOR = 0xffb040;
 const SURGE_COLOR = 0xff9a20;
 const HEARTFIRE_COLOR = 0xff5020;
 /** Embers rising off a tower while an Ember Surge lasts. */
-const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0 };
-const SNARE_GEOMETRY = new THREE.RingGeometry(0.22, 0.32, 20).rotateX(-Math.PI / 2);
-const SNARE_MATERIAL = new THREE.MeshBasicMaterial({ color: SNARE_COLOR, transparent: true, opacity: 0.9, depthWrite: false });
+const SURGE_EMBER: BurstOptions = { count: 1, speed: 0.3, up: 2.2, size: 0.07, life: 0.7, gravity: 0, glow: true };
 /** Two wedges pressing in on a jammed hero from either side. */
 const CROWD_GEOMETRY = (() => {
   const s = new THREE.Shape();
@@ -151,16 +150,11 @@ const CROWD_GEOMETRY = (() => {
   return new THREE.ShapeGeometry(s).rotateX(-Math.PI / 2);
 })();
 const CROWD_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xfff0b0, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide });
-const MODIFIER_COLORS: Record<WaveModifier, number> = { armored: 0xc8d0dc, warded: 0x8a7aff, unslowable: 0xffb040, regenerating: 0xff6080, hasted: 0x50d8ff, shielded: 0xf0e6a0, purified: 0x80f0a0 };
-const MODIFIER_MATERIALS = Object.fromEntries(
-  WAVE_MODIFIERS.map((m) => [m, new THREE.MeshBasicMaterial({ color: MODIFIER_COLORS[m], transparent: true, opacity: 0.55, depthWrite: false })]),
-) as Record<WaveModifier, THREE.MeshBasicMaterial>;
-/** Thin rings nested just outside the selection ring, one per modifier a hero carries. */
-const MODIFIER_GEOMETRIES = WAVE_MODIFIERS.map((_, k) => new THREE.RingGeometry(0.45 + k * 0.05, 0.48 + k * 0.05, 28).rotateX(-Math.PI / 2));
 const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
-const RELIC_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x60e0ff, emissive: 0x30b0ff, emissiveIntensity: 2.2, roughness: 0.3 });
+const SHARD_LOOK = (): [THREE.BufferGeometry, THREE.Material] => [SHARD_GEOMETRY, SHARD_MATERIAL];
+const RELIC_LOOK = (r: RelicDrop) => relicLook(r.kind);
 const CROWN_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
@@ -197,11 +191,10 @@ interface UnitView {
   bar: HpBar;
   cargo: THREE.Mesh;
   ring: THREE.Mesh;
-  snare: THREE.Mesh;
+  /** What the unit wears while snared, slowed, burning, stunned or Marked. */
+  parts: StatusParts;
+  /** The costume of the wave modifiers the hero carries. */
   marks: THREE.Group;
-  chill: THREE.Mesh;
-  burn: THREE.Mesh;
-  daze: THREE.Mesh;
   crowd: THREE.Mesh;
   hush: THREE.Sprite;
   poison: THREE.Sprite;
@@ -784,11 +777,11 @@ export class GameRenderer {
     this.updateRoute();
     this.updateBurningGround(dt);
     this.updateUnits(dt, selection, hover);
-    this.updateGems(this.game.shards, this.shardMeshes, SHARD_MATERIAL);
-    this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_MATERIAL);
+    this.updateGems(this.game.shards, this.shardMeshes, SHARD_LOOK);
+    this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_LOOK);
     this.updateBuildings(dt);
     this.projectiles.update(this.game.shots, this.game.time, this.towerHeight);
-    this.effects.update(dt);
+    this.effects.update(dt, this.camera);
     this.updateFlashes();
     this.updateFading(dt);
     this.hitBursts = 0;
@@ -1204,7 +1197,7 @@ export class GameRenderer {
         if (view) this.flash(view.model.root);
         if (this.hitBursts++ >= HIT_BURSTS_PER_FRAME) return;
         const color = DAMAGE_COLORS[e.damage];
-        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.06, life: 0.25, gravity: 0 });
+        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.05, life: 0.25, gravity: 4, glow: true });
         this.effects.floatText(`${Math.round(e.amount)}`, `#${color.toString(16)}`, e.x, 1.1, e.y);
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
@@ -1430,7 +1423,7 @@ export class GameRenderer {
       if (dark && Math.random() < dt * 0.7) this.effects.burst(c.x, view.model.height * 0.8, c.y, 0xffe080, SPARK);
       if (b.surge && Math.random() < dt * 14) this.effects.burst(c.x + (Math.random() - 0.5) * b.size * 0.6, view.model.height * 0.6, c.y + (Math.random() - 0.5) * b.size * 0.6, SURGE_COLOR, SURGE_EMBER);
       if (b.relic && !view.gem) {
-        view.gem = new THREE.Mesh(SHARD_GEOMETRY, RELIC_MATERIAL);
+        view.gem = new THREE.Mesh(...relicLook(b.relic));
         view.gem.scale.setScalar(0.7);
         view.group.add(view.gem);
       }
@@ -1557,14 +1550,14 @@ export class GameRenderer {
     pos.needsUpdate = true;
   }
 
-  /** Dropped Core shards and relics: glowing, bobbing gems on the floor. */
-  private updateGems(items: readonly { id: number; x: number; y: number }[], meshes: Map<number, THREE.Mesh>, material: THREE.Material): void {
+  /** Dropped Core shards and relics: glowing, bobbing gems on the floor, each drawn as `look` gives it. */
+  private updateGems<T extends { id: number; x: number; y: number }>(items: readonly T[], meshes: Map<number, THREE.Mesh>, look: (item: T) => [THREE.BufferGeometry, THREE.Material]): void {
     const live = new Set<number>();
     for (const s of items) {
       live.add(s.id);
       let mesh = meshes.get(s.id);
       if (!mesh) {
-        mesh = new THREE.Mesh(SHARD_GEOMETRY, material);
+        mesh = new THREE.Mesh(...look(s));
         mesh.scale.copy(UNSQUEEZE);
         meshes.set(s.id, mesh);
         this.unitGroup.add(mesh);
@@ -1583,7 +1576,7 @@ export class GameRenderer {
     const seen = new Set<number>();
     const shaking = new Map<number, number>();
     this.effects.beginRings();
-    SLOW_MATERIAL.opacity = 0.35 + Math.sin(this.elapsed * 4) * 0.12;
+    animateStatusMaterials(this.elapsed);
     for (const u of this.game.units) {
       if (u.dead) continue;
       seen.add(u.id);
@@ -1620,24 +1613,29 @@ export class GameRenderer {
 
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
       view.cargo.visible = carried !== null || !!u.shard || !!u.relic;
+      view.cargo.geometry = u.relic && !u.shard ? relicLook(u.relic)[0] : CARGO_GEOMETRY;
       if (u.shard) view.cargo.material = SHARD_MATERIAL;
-      else if (u.relic) view.cargo.material = RELIC_MATERIAL;
+      else if (u.relic) view.cargo.material = relicLook(u.relic)[1];
       else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
-      view.snare.visible = u.rootTimer > 0;
-      view.snare.position.y = 0.04 - view.group.position.y;
-      view.marks.position.y = 0.025 - view.group.position.y;
-      view.chill.visible = u.slowTimer > 0;
-      view.chill.position.y = 0.035 - view.group.position.y;
-      if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.7, u.y, SLOW_HEX, DRIP);
+      const parts = view.parts;
+      const floor = view.group.position.y;
+      parts.chains.visible = u.rootTimer > 0;
+      parts.chains.position.y = 0.02 - floor;
+      animateModifierParts(view.marks, this.elapsed + u.id, floor);
+      parts.frost.visible = u.slowTimer > 0;
+      parts.frost.position.y = 0.01 - floor;
+      if (u.slowTimer > 0 && view.group.visible && Math.random() < dt * 5) this.effects.burst(u.x, view.model.height * 0.9, u.y, SLOW_HEX, DRIP);
       const burning = hasStatus(u, 'fire');
-      view.burn.visible = burning;
-      view.burn.position.y = 0.038 - view.group.position.y;
+      parts.flames.visible = burning;
       if (burning && view.group.visible && Math.random() < dt * 12) this.effects.burst(u.x, view.model.height * 0.6, u.y, BURN_HEX, FLAME);
       if (hasStatus(u, 'wet') && view.group.visible && Math.random() < dt * 8) this.effects.burst(u.x, view.model.height * 0.5, u.y, WET_HEX, WET_DROP);
-      view.daze.visible = hasStatus(u, 'stun');
-      view.daze.rotation.y = this.elapsed * 8;
+      if (hasStatus(u, 'poison') && view.group.visible && Math.random() < dt * 4 * u.statuses.poison!.stacks) this.effects.burst(u.x, view.model.height * 0.4, u.y, POISON_HEX, BUBBLE);
+      parts.stars.visible = hasStatus(u, 'stun');
+      parts.reticle.visible = hasStatus(u, 'mark');
+      parts.reticle.position.y = 0.02 - floor;
+      animateStatusParts(parts, this.elapsed, u.id);
       view.crowd.visible = isCrowded(this.game, u);
       view.crowd.position.y = 0.045 - view.group.position.y;
       const jamTile = u.jam?.tile ?? -1;
@@ -1657,6 +1655,7 @@ export class GameRenderer {
       const lost = u.faction === 'hero' && hasStatus(u, 'acid') ? this.game.armorLost(u) : 0;
       view.acid.visible = lost > 0;
       if (lost > 0) view.acid.material = this.effects.acidMaterial(lost);
+      if (lost > 0 && view.group.visible && Math.random() < dt * 6) this.effects.burst(u.x, view.model.height * 0.5, u.y, ACID_HEX, ACID_SIZZLE);
       view.grounded.visible = hasStatus(u, 'grounded');
       view.blind.visible = hasStatus(u, 'blind');
       view.mark.visible = hasStatus(u, 'mark');
@@ -1735,24 +1734,6 @@ export class GameRenderer {
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
     ring.raycast = () => {};
-    const snare = new THREE.Mesh(SNARE_GEOMETRY, SNARE_MATERIAL);
-    snare.visible = false;
-    snare.raycast = () => {};
-    const marks = new THREE.Group();
-    (u.modifiers ?? []).forEach((m, k) => {
-      const mark = new THREE.Mesh(MODIFIER_GEOMETRIES[k], MODIFIER_MATERIALS[m]);
-      mark.raycast = () => {};
-      marks.add(mark);
-    });
-    const chill = new THREE.Mesh(SLOW_GEOMETRY, SLOW_MATERIAL);
-    chill.visible = false;
-    chill.raycast = () => {};
-    const burn = new THREE.Mesh(SLOW_GEOMETRY, BURN_MATERIAL);
-    burn.visible = false;
-    burn.raycast = () => {};
-    const daze = new THREE.Mesh(STUN_GEOMETRY, STUN_MATERIAL);
-    daze.visible = false;
-    daze.raycast = () => {};
     const crowd = new THREE.Mesh(CROWD_GEOMETRY, CROWD_MATERIAL);
     crowd.visible = false;
     crowd.raycast = () => {};
@@ -1781,7 +1762,7 @@ export class GameRenderer {
     };
     const [grounded, blind, mark, fear] = (['grounded', 'blind', 'mark', 'fear'] as const).map(sprite);
     const buffs = Object.fromEntries(CHAMPION_BUFFS.map((kind) => [kind, sprite(kind)])) as Record<ChampionBuff, THREE.Sprite>;
-    group.add(body, bar.group, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, ...Object.values(buffs));
+    group.add(body, bar.group, cargo, ring, crowd, hush, poison, acid, grounded, blind, mark, fear, ...Object.values(buffs));
     const possible = immunityIcons([...(UNIT_STATS[u.kind].immune ?? []), ...(u.modifiers?.includes('purified') ? (['poison'] as const) : [])]);
     const immune = new Map(possible.map((kind, k) => {
       const s = new THREE.Sprite(this.effects.immuneMaterial(kind));
@@ -1799,7 +1780,6 @@ export class GameRenderer {
       group.add(crown);
     }
     hush.position.y = model.height * body.scale.y + 0.5;
-    daze.position.y = model.height * body.scale.y + 0.15;
     poison.position.y = hush.position.y + 0.35;
     grounded.position.set(-0.35, hush.position.y, 0);
     blind.position.set(0.35, hush.position.y, 0);
@@ -1810,10 +1790,19 @@ export class GameRenderer {
     // Measured before the squeeze-undoing scale, so the box is in world units; the margin covers a strike's lean.
     const box = new THREE.Box3().setFromObject(group);
     if (template) box.union(template.bounds.clone().applyMatrix4(body.matrix.compose(body.position, body.quaternion, body.scale)));
+    // Picking keeps the reach it had when each modifier was a ring on the floor, nested out from 0.48.
+    const modifiers = u.modifiers ?? [];
+    const reach = 0.43 + modifiers.length * 0.05;
+    if (modifiers.length) box.expandByPoint(new THREE.Vector3(reach, 0, reach)).expandByPoint(new THREE.Vector3(-reach, 0, -reach));
     const bounds = box.getBoundingSphere(new THREE.Sphere());
     const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
+    // Status parts and modifier costumes join after measuring, so they leave picking as it was.
+    const height = model.height * body.scale.y;
+    const parts = statusParts(height);
+    const marks = modifierParts(modifiers, height);
+    group.add(marks, ...Object.values(parts));
     group.scale.copy(UNSQUEEZE);
     if (template) this.crowd.add(u.kind, group, body, model.root);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: template ? u.kind : null, color: bodyColor(template?.model.root ?? model.root) };
+    return { group, body, model, bar, cargo, ring, parts, marks, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: template ? u.kind : null, color: bodyColor(template?.model.root ?? model.root) };
   }
 }
