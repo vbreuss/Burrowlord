@@ -633,7 +633,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { every: 30, burn: { radius: 4, seconds: 5 } },
     branches: [
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 110, splash: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 135 } } },
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 11 } } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 110, range: 9, burningGround: 7 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 11 } } },
     ],
   },
   flue: {
