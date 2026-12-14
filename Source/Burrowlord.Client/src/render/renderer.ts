@@ -19,6 +19,7 @@ import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { PORTAL_OPENING, setPortalWave } from './buildings';
 import { Crowd } from './crowd';
 import { BANNER_CANVAS, Effects, type BurstOptions } from './effects';
+import { buildRegalia, type Regalia } from './heroes';
 import { animateRally, createBar, createRallyMarker, createRangeRing, CURSOR_GEOMETRY, updateBar, updateRangeRing, type HpBar, type RallyMarker, type RangeMark } from './markers';
 import {
   buildBuildingModel,
@@ -152,11 +153,9 @@ const MODIFIER_MATERIALS = Object.fromEntries(
 ) as Record<WaveModifier, THREE.MeshBasicMaterial>;
 /** Thin rings nested just outside the selection ring, one per modifier a hero carries. */
 const MODIFIER_GEOMETRIES = WAVE_MODIFIERS.map((_, k) => new THREE.RingGeometry(0.45 + k * 0.05, 0.48 + k * 0.05, 28).rotateX(-Math.PI / 2));
-const CROWN_GEOMETRY = new THREE.CylinderGeometry(0.18, 0.13, 0.14, 5, 1, true);
 const SHARD_GEOMETRY = new THREE.OctahedronGeometry(0.18);
 const SHARD_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xff5020, emissive: 0xff3a10, emissiveIntensity: 2.2, roughness: 0.3 });
 const RELIC_MATERIAL = new THREE.MeshStandardMaterial({ color: 0x60e0ff, emissive: 0x30b0ff, emissiveIntensity: 2.2, roughness: 0.3 });
-const CROWN_MATERIAL =new THREE.MeshStandardMaterial({ color: 0xffc830, emissive: 0xffa000, emissiveIntensity: 0.8, metalness: 0.8, roughness: 0.3, side: THREE.DoubleSide });
 const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
@@ -212,6 +211,8 @@ interface UnitView {
   pickRadius: number;
   /** The kind the crowd draws this unit as. */
   crowdKind: UnitKind;
+  /** A champion's crest and floor pool. */
+  regalia: Regalia | null;
   /** The body's main colour, for the burst it leaves on death. */
   color: number;
 }
@@ -221,7 +222,7 @@ const STRIKE_DURATION = 0.35;
 const FLASH_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const FLASH_SECONDS = 0.08;
 /** Filled in anew for each unit it poses, so posing allocates nothing. */
-const POSE: UnitPose = { activity: 'idle', working: false, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0 };
+const POSE: UnitPose = { activity: 'idle', working: false, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0, carrying: false };
 const DEATH_SECONDS = 0.3;
 const POP_SECONDS = 0.25;
 /** Seconds before a wave in which the portal's runes light up one by one. */
@@ -1543,7 +1544,8 @@ export class GameRenderer {
       view.lastY = u.y;
       const ox = (((u.id * 37) % 7) - 3) * 0.1;
       const oz = (((u.id * 53) % 7) - 3) * 0.1;
-      const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
+      // A hero's own stride lifts it; the hop is for the keeper's shuffling creatures.
+      const bob = moving && u.faction !== 'hero' ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
       let reach = 0;
       let lean = 0;
       const strike = view.strike;
@@ -1559,13 +1561,15 @@ export class GameRenderer {
       view.group.visible = !this.game.isSheltered(u);
       view.idleTime = (u.activity === 'idle' || u.activity === 'guard') && !moving ? view.idleTime + dt : 0;
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
-      else view.model.animate?.(this.elapsed, this.pose(u, view, moving, false));
+      // A hero tunnelling through rock or widening a jam swings at it.
+      else view.model.animate?.(this.elapsed, this.pose(u, view, moving, u.faction === 'hero' && (u.digProgress > 0 || (u.jam?.tile ?? -1) >= 0)));
 
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
       view.cargo.visible = carried !== null || !!u.shard || !!u.relic;
       if (u.shard) view.cargo.material = SHARD_MATERIAL;
       else if (u.relic) view.cargo.material = RELIC_MATERIAL;
       else if (carried) view.cargo.material = CARGO_MATERIALS[carried];
+      view.regalia?.animate(this.elapsed, view.group.rotation.y);
       view.ring.visible = selection.has(u.id);
       view.ring.position.y = 0.03 - view.group.position.y;
       view.snare.visible = u.rootTimer > 0;
@@ -1674,6 +1678,8 @@ export class GameRenderer {
     POSE.lifeLeft = u.raised?.time ?? Infinity;
     POSE.claws = keeper ? (techs.has('claws2') ? 2 : techs.has('claws1') ? 1 : 0) : 0;
     POSE.hide = keeper ? (techs.has('hide2') ? 2 : techs.has('hide1') ? 1 : 0) : 0;
+    POSE.carrying = !!u.shard || !!u.relic;
+    for (const r of RESOURCES) POSE.carrying ||= u.cargo[r] > 0;
     return POSE;
   }
 
@@ -1749,12 +1755,8 @@ export class GameRenderer {
       group.add(s);
       return [kind, s] as const;
     }));
-    if (u.champion) {
-      body.scale.setScalar(1.3);
-      const crown = new THREE.Mesh(CROWN_GEOMETRY, CROWN_MATERIAL);
-      crown.position.y = model.height * 1.3 + 0.12;
-      group.add(crown);
-    }
+    const regalia = u.champion ? buildRegalia(u.champion, model.height * 1.3 + 0.3) : null;
+    if (regalia) body.scale.setScalar(1.3);
     hush.position.y = model.height * body.scale.y + 0.5;
     daze.position.y = model.height * body.scale.y + 0.15;
     poison.position.y = hush.position.y + 0.35;
@@ -1770,7 +1772,9 @@ export class GameRenderer {
     const bounds = box.getBoundingSphere(new THREE.Sphere());
     const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
     group.scale.copy(UNSQUEEZE);
+    // Added after measuring: the crest and the floor pool are no part to pick the champion by.
+    if (regalia) group.add(regalia.root);
     this.crowd.add(u.kind, group, body, model.root);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: u.kind, color: bodyColor(template.model.root) };
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: u.kind, regalia, color: bodyColor(template.model.root) };
   }
 }
