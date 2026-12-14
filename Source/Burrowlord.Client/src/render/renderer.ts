@@ -18,6 +18,7 @@ import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
 import { Crowd } from './crowd';
 import { BANNER_CANVAS, Effects, type BurstOptions } from './effects';
+import { animateRally, createBar, createRallyMarker, createRangeRing, CURSOR_GEOMETRY, updateBar, updateRangeRing, type HpBar, type RallyMarker, type RangeMark } from './markers';
 import {
   buildBuildingModel,
   buildingStage,
@@ -108,14 +109,6 @@ const IMMUNE_TEXT_EVERY = 1;
 
 /** World height of a tower's rank banner from the foot of its pole to the tip: well below the tower, which stays the main shape. */
 const BANNER_HEIGHT = 0.75;
-const BAR_GEOMETRY = new THREE.PlaneGeometry(0.6, 0.07);
-const BAR_BG = new THREE.MeshBasicMaterial({ color: 0x111111, depthTest: false });
-/** Hero bars sit in a dark frame, so they stay apart from your own once both turn orange and red. */
-const BAR_FRAME = new THREE.MeshBasicMaterial({ color: 0x000000, depthTest: false });
-const barFills = (colors: number[]) => colors.map((color) => new THREE.MeshBasicMaterial({ color, depthTest: false }));
-/** Fill colours above half health, at half or less, and at a quarter or less. */
-const BAR_KEEPER = barFills([SOULFIRE_HEX, 0xf0c838, 0xff3a2a]);
-const BAR_HERO = barFills([0xd83a3a, 0xff8c28, 0xff2a1a]);
 const SLOW_GEOMETRY = new THREE.CircleGeometry(0.3, 20).rotateX(-Math.PI / 2);
 const SLOW_HEX = 0x60b8ff;
 const SLOW_MATERIAL = new THREE.MeshBasicMaterial({ color: SLOW_HEX, transparent: true, opacity: 0.4, depthWrite: false });
@@ -166,8 +159,6 @@ const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
 ) as Record<Resource, THREE.MeshStandardMaterial>;
-const RANGE_EDGE = new THREE.RingGeometry(0.97, 1, 72).rotateX(-Math.PI / 2);
-const RANGE_FILL = new THREE.CircleGeometry(0.97, 72).rotateX(-Math.PI / 2);
 const LINK_GEOMETRY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
 const LINK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xd090ff, transparent: true, opacity: 0.6, depthWrite: false });
 const POWER_GEOMETRY = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
@@ -181,13 +172,6 @@ function placeBeam(beam: THREE.Mesh, p: { x: number; y: number }, q: { x: number
   beam.scale.set(1, Math.hypot(q.x - p.x, q.y - p.y), 1);
   beam.rotation.set(0, Math.atan2(q.x - p.x, q.y - p.y), 0);
   beam.rotateX(Math.PI / 2);
-}
-
-interface HpBar {
-  group: THREE.Group;
-  fill: THREE.Mesh;
-  fills: THREE.Material[];
-  width: number;
 }
 
 interface UnitView {
@@ -365,37 +349,6 @@ function bodyColor(root: THREE.Object3D): number {
   return color ?? DUST_COLOR;
 }
 
-function createBar(width: number, hero: boolean, y: number): HpBar {
-  const group = new THREE.Group();
-  group.position.y = y;
-  const fills = hero ? BAR_HERO : BAR_KEEPER;
-  const bg = new THREE.Mesh(BAR_GEOMETRY, BAR_BG);
-  const fill = new THREE.Mesh(BAR_GEOMETRY, fills[0]);
-  bg.scale.x = fill.scale.x = width / 0.6;
-  fill.position.z = 0.001;
-  bg.renderOrder = 10;
-  fill.renderOrder = 11;
-  group.add(bg, fill);
-  if (hero) {
-    const frame = new THREE.Mesh(BAR_GEOMETRY, BAR_FRAME);
-    frame.scale.set((width + 0.06) / 0.6, 2, 1);
-    frame.position.z = -0.001;
-    frame.renderOrder = 9;
-    group.add(frame);
-  }
-  return { group, fill, fills, width };
-}
-
-/** `health` colours the fill by how hurt it is; construction progress keeps the plain colour. */
-function updateBar(bar: HpBar, ratio: number, parent: THREE.Object3D, camera: THREE.Camera, health = true): void {
-  const r = Math.max(0, Math.min(1, ratio));
-  bar.group.visible = r < 1;
-  bar.fill.material = bar.fills[!health || r > 0.5 ? 0 : r > 0.25 ? 1 : 2];
-  bar.fill.scale.x = Math.max(0.001, r) * (bar.width / 0.6);
-  bar.fill.position.x = -(1 - r) * bar.width * 0.5;
-  bar.group.quaternion.copy(parent.quaternion).invert().multiply(camera.quaternion);
-}
-
 export class GameRenderer {
   readonly camera = new THREE.PerspectiveCamera(45, 1, 0.1, 200);
   /** The composer's multisampled target does the anti-aliasing; the canvas only receives the finished image. */
@@ -462,7 +415,7 @@ export class GameRenderer {
   private readonly linkMeshes: THREE.Mesh[] = [];
   private readonly powerMeshes: THREE.Mesh[] = [];
   private readonly rangeRings: THREE.Group[] = [];
-  private readonly rallyMarker: THREE.Group;
+  private readonly rally: RallyMarker;
   private readonly outline: THREE.LineSegments;
   private readonly torch = new THREE.PointLight(0xffa860, 22, 10, 1.6);
   /** Measured from the camera's distance to its target each frame, so zooming out does not sink the map into fog. */
@@ -512,25 +465,17 @@ export class GameRenderer {
     this.board.add(this.unitGroup, this.buildingGroup);
     this.scene.add(moon, this.torch, this.flare, this.board, ...this.sconceLights);
 
-    this.cursor = new THREE.LineSegments(
-      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1, 1.02)),
-      new THREE.LineBasicMaterial({ color: 0xffe9a8 }),
-    );
+    this.cursor = new THREE.LineSegments(CURSOR_GEOMETRY, new THREE.LineBasicMaterial({ color: 0xf2c94c }));
     this.outline = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)),
       new THREE.LineBasicMaterial({ color: SOULFIRE_HEX }),
     );
     this.outline.visible = false;
-    this.rallyMarker = new THREE.Group();
-    const rallyPole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.9, 6), new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX }));
-    rallyPole.position.y = 0.45;
-    const rallyFlag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.2).translate(0.15, 0, 0), new THREE.MeshBasicMaterial({ color: SOULFIRE_HEX, side: THREE.DoubleSide }));
-    rallyFlag.position.y = 0.8;
-    this.rallyMarker.add(rallyPole, rallyFlag);
-    this.rallyMarker.visible = false;
-    this.rallyMarker.scale.copy(UNSQUEEZE);
+    this.rally = createRallyMarker();
+    this.rally.group.visible = false;
+    this.rally.group.scale.copy(UNSQUEEZE);
     this.dust = this.createDust();
-    this.board.add(this.cursor, this.outline, this.selection.group, this.rallyMarker);
+    this.board.add(this.cursor, this.outline, this.selection.group, this.rally.group);
     this.scene.add(this.dust, this.effects.group, this.projectiles.group, this.crowd.group);
 
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
@@ -733,26 +678,13 @@ export class GameRenderer {
   }
 
   /** Range circles on the floor, centred on tile positions; `fill` is the opacity inside the ring. */
-  showRanges(ranges: { x: number; y: number; r: number; color: number; fill?: number }[]): void {
+  showRanges(ranges: RangeMark[]): void {
     while (this.rangeRings.length < ranges.length) {
-      const ring = new THREE.Group();
-      ring.add(
-        new THREE.Mesh(RANGE_EDGE, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.8, depthWrite: false })),
-        new THREE.Mesh(RANGE_FILL, new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.1, depthWrite: false })),
-      );
-      ring.children.forEach((m) => ((m as THREE.Mesh).raycast = () => {}));
+      const ring = createRangeRing();
       this.rangeRings.push(ring);
       this.board.add(ring);
     }
-    this.rangeRings.forEach((ring, k) => {
-      const range = ranges[k];
-      ring.visible = !!range;
-      if (!range) return;
-      ring.position.set(range.x, 0.04, range.y);
-      ring.scale.setScalar(range.r);
-      for (const m of ring.children) ((m as THREE.Mesh).material as THREE.MeshBasicMaterial).color.setHex(range.color);
-      ((ring.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = range.fill ?? 0.1;
-    });
+    this.rangeRings.forEach((ring, k) => updateRangeRing(ring, ranges[k], this.elapsed));
   }
 
   /** `blocked` marks a placement that cannot go there with hatching and a ⊘ on top of the colour. */
@@ -1382,13 +1314,15 @@ export class GameRenderer {
   private updateSelectedBuilding(b: Building | null): void {
     const show = !!b && !b.dead;
     this.outline.visible = show;
-    this.rallyMarker.visible = show && b!.rally >= 0;
+    this.rally.group.visible = show && b!.rally >= 0;
     if (!show) return;
     const h = (this.buildingViews.get(b!.id)?.model.height ?? 1) + 0.1;
     const c = this.game.center(b!);
     this.outline.scale.set(b!.size + 0.1, h, b!.size + 0.1);
     this.outline.position.set(c.x, h / 2, c.y);
-    if (b!.rally >= 0) this.rallyMarker.position.set(this.game.grid.x(b!.rally), 0, this.game.grid.y(b!.rally));
+    if (b!.rally < 0) return;
+    this.rally.group.position.set(this.game.grid.x(b!.rally), 0, this.game.grid.y(b!.rally));
+    animateRally(this.rally, this.elapsed);
   }
 
   private updateBuildings(dt: number): void {
@@ -1454,7 +1388,7 @@ export class GameRenderer {
         // Quarter steps keep the number of banner textures small.
         if (banner?.rank) view.banner.material = this.effects.bannerMaterial({ ...banner, fill: Math.floor(banner.fill * 4) / 4 });
       }
-      updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera, b.built || !!b.ruined);
+      updateBar(view.bar, b.built ? b.hp / b.maxHp : done, view.group, this.camera, this.elapsed, b.built || !!b.ruined);
     }
     for (const [id, view] of this.buildingViews) {
       if (seen.has(id)) continue;
@@ -1667,7 +1601,7 @@ export class GameRenderer {
         const now = immunityIcons(immunities(u));
         for (const [kind, s] of view.immune) s.visible = now.includes(kind);
       }
-      updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera);
+      updateBar(view.bar, u.hp / u.maxHp, view.group, this.camera, this.elapsed);
     }
     for (const [id, view] of this.unitViews) {
       if (seen.has(id)) continue;
