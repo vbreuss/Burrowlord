@@ -98,7 +98,7 @@ describe('Bog Maw', () => {
     expect(g.units).toContain(second);
   });
 
-  it('digests 12% of max HP a second, ignoring armour', () => {
+  it('digests 18% of max HP a second, ignoring armour', () => {
     const g = game();
     const b = maw(g);
     const u = hero(g, 'knight');
@@ -106,7 +106,7 @@ describe('Bog Maw', () => {
     expect(inside(b)).toEqual([u]);
     const before = u.hp;
     run(g, 1);
-    expect(before - u.hp).toBeCloseTo(u.maxHp * 0.12);
+    expect(before - u.hp).toBeCloseTo(u.maxHp * 0.18);
   });
 
   it('counts a hero digested to death as its kill, with souls, tower XP and crew kills', () => {
@@ -201,11 +201,11 @@ describe('Bog Maw', () => {
     expect(held[0]).toMatchObject({ id: u.id, kind: 'squire', hp: u.hp, swallowed: u.swallowed });
     expect(loaded.units.some((o) => o.id === u.id)).toBe(false);
     run(loaded, 1);
-    expect(held[0].hp).toBeCloseTo(u.hp - u.maxHp * 0.12);
+    expect(held[0].hp).toBeCloseTo(u.hp - u.maxHp * 0.18);
   });
 
   describe('Gorge', () => {
-    it('holds 3 heroes and digests 15% a second, 4 and 20% once mastered', () => {
+    it('holds 3 heroes and digests 20% a second, 4 and 30% once mastered', () => {
       for (const [mastered, room] of [
         [false, 3],
         [true, 4],
@@ -216,7 +216,7 @@ describe('Bog Maw', () => {
         run(g, 0.5);
         expect(inside(b)).toHaveLength(room);
         expect(g.units.filter((o) => heroes.includes(o))).toHaveLength(5 - room);
-        expect(g.towerAttack(b)!.digest).toBe(mastered ? 0.2 : 0.15);
+        expect(g.towerAttack(b)!.digest).toBe(mastered ? 0.3 : 0.2);
       }
     });
   });
@@ -252,7 +252,7 @@ describe('Bog Maw', () => {
 
   it('digests 25% faster once Hardened', () => {
     const g = game();
-    expect(g.towerAttack(maw(g, { rank: 3 }))!.digest).toBeCloseTo(0.12 * 1.25);
+    expect(g.towerAttack(maw(g, { rank: 3 }))!.digest).toBeCloseTo(0.18 * 1.25);
   });
 
   describe('Glutton', () => {

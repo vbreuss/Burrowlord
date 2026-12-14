@@ -113,10 +113,10 @@ describe('stun', () => {
 });
 
 describe('lightning towers', () => {
-  it('Storm Siphon keeps the Soul Siphon numbers and stuns every hero it hits for 0.4 s', () => {
+  it('Storm Siphon hits a little harder than the Soul Siphon and stuns every hero it hits for 0.4 s', () => {
     const g = game();
     const siphon = tower(g, 'hextower', 1);
-    expect(BUILDINGS.hextower.branches![1].attack).toMatchObject({ damage: 21, chain: 3, stun: 0.4 });
+    expect(BUILDINGS.hextower.branches![1].attack).toMatchObject({ damage: 24, chain: 3, stun: 0.4 });
     const heroes = row(g, 5);
     fire(g, siphon);
     expect(stunned(heroes), 'the target and three jumps').toEqual([true, true, true, true, false]);

@@ -168,17 +168,17 @@ describe('Magma Cannon', () => {
     expect(lavaFlow.era).toBe(BUILDINGS.magma.branches![0].era);
     const g = game();
     const attack = g.towerAttack(magma(g, 2, 1))!;
-    expect(attack).toMatchObject({ range: 9, splash: BUILDINGS.magma.attack!.splash, burningGround: 5 });
+    expect(attack).toMatchObject({ range: 9, splash: BUILDINGS.magma.attack!.splash, burningGround: 7 });
     expect(attack.magic, 'paladins no longer halve it').toBeFalsy();
   });
 
-  it('Lava Flow leaves the tiles it hits burning for 5 s, setting heroes on foot alight but not flyers', () => {
+  it('Lava Flow leaves the tiles it hits burning for 7 s, setting heroes on foot alight but not flyers', () => {
     const g = game();
     const b = magma(g, 2, 1);
     spawn(g, 18, 10);
     fire(g, b);
     const splash = BUILDINGS.magma.attack!.splash!;
-    expect(g.burningGround.get(g.grid.idx(18, 10))).toBe(5);
+    expect(g.burningGround.get(g.grid.idx(18, 10))).toBe(7);
     expect(g.burningGround.has(g.grid.idx(18 + splash, 10)), 'the edge of the splash burns').toBe(true);
     expect(g.burningGround.has(g.grid.idx(18 + splash + 1, 10)), 'beyond the splash does not').toBe(false);
     const walker = spawn(g, 20, 11);
@@ -189,8 +189,8 @@ describe('Magma Cannon', () => {
     expect(hasStatus(flyer, 'fire'), 'flyers pass over burning ground').toBe(false);
     expect(hasStatus(outside, 'fire')).toBe(false);
     for (const u of g.units) u.dead = true;
-    run(g, 5);
-    expect(g.burningGround.size, 'with nobody left to shoot at, the ground stops burning after 5 s').toBe(0);
+    run(g, 7);
+    expect(g.burningGround.size, 'with nobody left to shoot at, the ground stops burning after 7 s').toBe(0);
     b.cooldown = Infinity;
     const late = spawn(g, 18, 10);
     g.step(0.05);
