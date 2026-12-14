@@ -228,7 +228,8 @@ describe('Bog Maw', () => {
       const u = hero(g, 'knight');
       g.step(0.05);
       expect(inside(b)).toEqual([u]);
-      const out = runUntil(g, () => g.units.includes(u), 7);
+      // Its digest kills any hero before the spit, so the hero is kept whole to reach it.
+      const out = runUntil(g, () => ((u.hp = u.maxHp), g.units.includes(u)), 7);
       expect(out).toBeGreaterThanOrEqual(4.95);
       expect(out).toBeLessThanOrEqual(5.1);
       expect(inside(b)).toEqual([]);
@@ -240,13 +241,15 @@ describe('Bog Maw', () => {
       expect(u.statuses.fear!.time).toBeGreaterThan(2.9);
     });
 
-    it('spits 11 tiles once mastered', () => {
-      const g = game();
-      const b = maw(g, { branch: 1, mastered: true });
-      const u = hero(g, 'knight');
-      runUntil(g, () => inside(b).length > 0, 1);
-      runUntil(g, () => g.units.includes(u), 7);
-      expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(11);
+    it('digests 22% a second, 27% once mastered, so a hero dies inside before it would be spat', () => {
+      for (const mastered of [false, true]) {
+        const g = game();
+        const b = maw(g, { branch: 1, mastered });
+        const u = hero(g, 'knight');
+        expect(g.towerAttack(b)!.digest).toBe(mastered ? 0.27 : 0.22);
+        runUntil(g, () => inside(b).length > 0, 1);
+        expect(runUntil(g, () => u.dead, g.towerAttack(b)!.spit!), `mastered: ${mastered}`).not.toBeNull();
+      }
     });
   });
 

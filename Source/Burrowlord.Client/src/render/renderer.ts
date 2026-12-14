@@ -1360,7 +1360,7 @@ export class GameRenderer {
       view.group.scale.copy(UNSQUEEZE).multiplyScalar(1 + 0.12 * Math.sin(Math.PI * pop));
       const done = b.built ? 1 : b.ruined ? b.hp / b.maxHp : Math.min(1, b.progress / BUILDINGS[b.kind].buildTime);
       view.model.root.scale.y = b.built || b.ruined ? 1 : 0.15 + 0.85 * done;
-      if (!b.ruined) view.model.update?.(this.elapsed, b);
+      if (!b.ruined) view.model.update?.(this.elapsed, b, this.game.towerRank(b));
       const dark = b.built && !this.game.isPowered(b);
       if (dark || view.dark) view.model.root.traverse(dark ? dimPart : litPart);
       view.dark = dark;

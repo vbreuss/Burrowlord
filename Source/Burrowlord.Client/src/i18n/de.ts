@@ -53,7 +53,7 @@ const banner = UNIT_STATS.standardbearer.aura!;
 const mageCleanse = UNIT_STATS.battlemage.cleanse!;
 const cure = UNIT_STATS.plaguedoctor.cleanse!;
 const weakness = String(CONFIG.weaknessMul).replace('.', ',');
-const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
+const fearRule = `Verängstigte Helden machen kehrt und laufen ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
 const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist erschüttert und ${CONFIG.shakenTime} s lang ${percent(CONFIG.shakenSlow)} % langsamer.`;
 
 /** What the mastery of a tower's specialisation changes. */
@@ -148,7 +148,7 @@ export const de: Strings = {
     },
     totem: {
       name: 'Düstertotem',
-      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
+      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite ${totem.fear} s lang in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
       upgrades: ['Tiefe Düsternis'],
       trait: { name: 'Wachsende Düsternis', text: `+${trait('totem').range} Radius.` },
       awakening: {
@@ -156,7 +156,7 @@ export const de: Strings = {
         text: `Einmal pro Welle, sobald ${awakening('totem').pall!.heroes} Helden in seiner Reichweite stehen, versetzt es jeden von ihnen ${awakening('totem').pall!.seconds} s lang in Furcht, auch die, deren Furcht gerade erst endete. Helden, die sich nicht verängstigen lassen, schütteln es weiter ab.`,
       },
       branches: [
-        { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
+        { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s ${dread.fear} s lang Furcht, über ${dread.range} Felder.` },
         { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Sonnenpriester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
       ],
     },
@@ -194,7 +194,7 @@ export const de: Strings = {
       awakening: { name: 'Caldera', text: `Lässt alle ${awakening('magma').every} s den Boden im Umkreis von ${awakening('magma').burn!.radius} Feldern ${awakening('magma').burn!.seconds} s lang brennen und entzündet Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       branches: [
         { name: 'Eruption', mastery: `Seine Geschosse machen ${masteredAttack('magma', 0).damage} Schaden.`, text: 'Gewaltige Lavaexplosionen.' },
-        { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
+        { name: 'Lavastrom', mastery: `Der getroffene Boden brennt ${masteredAttack('magma', 1).burningGround} s lang.`, text: `Geringere Reichweite, aber seine Geschosse machen ${BUILDINGS.magma.branches![1].attack.damage} Schaden und lassen den Boden ${BUILDINGS.magma.branches![1].attack.burningGround} s lang brennen und entzünden Helden, die darüber laufen. Flieger ziehen darüber hinweg.` },
       ],
     },
     flue: {
@@ -253,7 +253,7 @@ export const de: Strings = {
           name: 'Todesblick', mastery: `Schlägt alle ${masteredAttack('eye', 0).cooldown} s zu.`,
           text: `Sieht die ganze Karte: Alle ${doomGaze.cooldown} s trifft er den Helden mit den meisten verbliebenen LP, wo immer er ist, mit ${doomGaze.damage} magischem Schaden. Er erntet: +1 % Schaden für jedes 1 % LP, das dem Ziel fehlt, und ein Todesstoß gegen einen Helden unter ${percent(CONFIG.reapSoulBelow)} % LP bringt ${percent(CONFIG.reapSoulMul - 1)} % mehr Seelen.`,
         },
-        { name: 'Sturmauge', mastery: `Betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
+        { name: 'Sturmauge', mastery: `Trifft mit ${masteredAttack('eye', 1).damage} Schaden und betäubt jeden getroffenen Helden ${masteredAttack('eye', 1).stun} s lang.`, text: 'Blitze, die durch eine ganze Welle springen und jeden getroffenen Helden betäuben.' },
       ],
     },
     maw: {
@@ -265,8 +265,8 @@ export const de: Strings = {
       branches: [
         { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich und verdaut pro Sekunde ${percent(masteredAttack('maw', 0).digest!)} % ihrer maximalen LP.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
         {
-          name: 'Speier', mastery: `Speit Helden ${masteredAttack('maw', 1).spitTiles} Felder zurück.`,
-          text: `Fasst ${spit.swallow} Helden zugleich. Speit jeden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,
+          name: 'Speier', mastery: `Verdaut pro Sekunde ${percent(masteredAttack('maw', 1).digest!)} % ihrer maximalen LP.`,
+          text: `Fasst ${spit.swallow} Helden zugleich und verdaut pro Sekunde ${percent(spit.digest!)} % ihrer maximalen LP. Speit jeden, der nach ${spit.spit} s noch lebt, ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,
         },
       ],
     },

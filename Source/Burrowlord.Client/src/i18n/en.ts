@@ -65,7 +65,7 @@ const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
 const mageCleanse = UNIT_STATS.battlemage.cleanse!;
 const cure = UNIT_STATS.plaguedoctor.cleanse!;
-const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
+const fearRule = `Feared heroes turn and walk back along their road and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
 
 /** What the mastery of a tower's specialisation changes. */
 const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
@@ -142,7 +142,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   totem: {
     name: 'Gloom Totem',
-    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach, flyers too, and works on Unslowable waves. ${fearRule}`,
+    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach for ${totem.fear}s, flyers too, and works on Unslowable waves. ${fearRule}`,
     upgrades: ['Deep Gloom'],
     trait: { name: 'Spreading Gloom', text: `+${trait('totem').range} radius.` },
     awakening: {
@@ -150,7 +150,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
       text: `Once a wave, as soon as ${awakening('totem').pall!.heroes} heroes stand in its reach, Fears every one of them for ${awakening('totem').pall!.seconds}s, even those only just out of a fear. Heroes that cannot be feared still shrug it off.`,
     },
     branches: [
-      { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
+      { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears for ${dread.fear}s every ${dread.cooldown}s, over ${dread.range} tiles.` },
       { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Sun Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
     ],
   },
@@ -188,7 +188,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     awakening: { name: 'Caldera', text: `Every ${awakening('magma').every}s, sets the ground within ${awakening('magma').burn!.radius} tiles of it burning for ${awakening('magma').burn!.seconds}s, setting heroes who walk on it alight. Flyers pass over it.` },
     branches: [
       { name: 'Eruption', mastery: `Its shells deal ${masteredAttack('magma', 0).damage} damage.`, text: 'Huge molten blasts.' },
-      { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
+      { name: 'Lava Flow', mastery: `The ground it hits burns for ${masteredAttack('magma', 1).burningGround}s.`, text: `Shorter reach, but its shells deal ${BUILDINGS.magma.branches![1].attack.damage} damage and leave the ground burning for ${BUILDINGS.magma.branches![1].attack.burningGround}s, setting heroes who walk on it alight. Flyers pass over it.` },
     ],
   },
   flue: {
@@ -247,7 +247,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
         name: 'Doom Gaze', mastery: `Blasts every ${masteredAttack('eye', 0).cooldown}s.`,
         text: `Sees the whole map: every ${doomGaze.cooldown}s it blasts the hero with the most HP left, wherever it is, for ${doomGaze.damage} magic damage. It reaps: +1% damage for every 1% of HP the target is missing, and a kill on a hero below ${percent(CONFIG.reapSoulBelow)}% HP yields ${percent(CONFIG.reapSoulMul - 1)}% more souls.`,
       },
-      { name: 'Storm Eye', mastery: `Stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
+      { name: 'Storm Eye', mastery: `Hits for ${masteredAttack('eye', 1).damage} and stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
     ],
   },
   maw: {
@@ -259,8 +259,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once and digests ${percent(masteredAttack('maw', 0).digest!)}% of their max HP a second.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
       {
-        name: 'Spit', mastery: `Spits heroes ${masteredAttack('maw', 1).spitTiles} tiles back.`,
-        text: `Holds ${spit.swallow} heroes at once. After ${spit.spit}s it spits each one ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
+        name: 'Spit', mastery: `Digests ${percent(masteredAttack('maw', 1).digest!)}% of their max HP a second.`,
+        text: `Holds ${spit.swallow} heroes at once and digests ${percent(spit.digest!)}% of their max HP a second. After ${spit.spit}s it spits any still alive ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
       },
     ],
   },

@@ -118,20 +118,26 @@ describe('models', () => {
     expect(freed).toEqual(owned);
   });
 
-  it('show the bone tower rank ring once upgraded, coloured by branch', () => {
-    const model = buildBuildingModel('bonetower');
-    const ring = model.root.children.find((o) => o instanceof THREE.Mesh && o.geometry instanceof THREE.TorusGeometry) as THREE.Mesh;
-    const emissive = () => (ring.material as THREE.MeshStandardMaterial).emissive.getHex();
-    const show = (level: number, branch: number) => model.update!(0, { level, branch, garrison: [] } as unknown as Building);
-    show(1, -1);
-    expect(ring.visible).toBe(false);
-    show(2, -1);
-    expect(ring.visible).toBe(true);
-    expect(emissive()).toBe(0xffd060);
+  it('light one bone tower window per creature inside and pile up trophies with its rank', () => {
+    const model = buildBuildingModel('bonetower', 1);
+    const shown = (o: THREE.Object3D | null): boolean => !o || (o.visible && shown(o.parent));
+    const parts = () => {
+      const found: THREE.Mesh[] = [];
+      model.root.traverse((o) => o instanceof THREE.Mesh && shown(o) && found.push(o));
+      return found;
+    };
+    const lit = () => parts().filter((m) => (m.material as THREE.MeshStandardMaterial).emissive?.getHex() === 0x7af0c0).length;
+    const show = (crew: number, rank: number) =>
+      model.update!(0, { level: 2, branch: -1, built: true, cooldown: 0, garrison: Array.from({ length: crew }, () => ({ kind: 'gnasher' })) } as unknown as Building, rank);
+    show(0, 0);
+    expect(lit()).toBe(0);
     show(2, 0);
-    expect(emissive()).toBe(0xff5040);
-    show(2, 1);
-    expect(emissive()).toBe(0x40c0ff);
+    expect(lit()).toBe(2);
+    const raw = parts().length;
+    show(2, 3);
+    expect(parts().length).toBeGreaterThan(raw);
+    show(3, 3);
+    expect(lit(), 'a level 2 tower has two crew slots').toBe(2);
   });
 });
 
