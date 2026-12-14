@@ -15,6 +15,9 @@ interface Part {
   mesh: THREE.InstancedMesh;
   /** Draws the part for bodies that were just hit, in the flash material. */
   flash: THREE.InstancedMesh;
+  /** Instances placed so far this frame, lit and flashing. */
+  lit: number;
+  flashing: number;
 }
 
 /**
@@ -33,6 +36,8 @@ interface Member {
   body: THREE.Object3D;
   /** Carries `userData.flashing` while the unit flashes white. */
   flag: THREE.Object3D;
+  /** For a kind that animates, the unit's own posed parts in the order of the kind's parts; null when every unit shares the template's pose. */
+  posed: THREE.Mesh[] | null;
 }
 
 interface Kind {
@@ -50,11 +55,11 @@ interface Kind {
 /**
  * Draws every unit of a kind with one instanced mesh per model part, instead of a mesh per part per unit:
  * a late wave of eighty heroes costs a few dozen draw calls rather than hundreds.
- * Models that animate their own parts (the Digling) cannot share one pose, so they stay as their own meshes.
+ * A kind that animates gives each unit its own model, kept out of the scene and posed by the renderer; the crowd only reads where its parts sit.
  */
 export class Crowd {
   readonly group = new THREE.Group();
-  private readonly kinds = new Map<UnitKind, Kind | null>();
+  private readonly kinds = new Map<UnitKind, Kind>();
   private readonly probe = new THREE.Mesh();
   private readonly matrix = new THREE.Matrix4();
   private readonly at = new THREE.Vector3();
@@ -62,40 +67,50 @@ export class Crowd {
 
   constructor(private readonly flashMaterial: THREE.Material) {}
 
-  /** The model every unit of this kind is drawn with, or null if the kind animates and needs its own meshes. */
-  template(kind: UnitKind): { model: UnitModel; bounds: THREE.Box3 } | null {
+  /** The model every unit of this kind is drawn with; if it animates, each unit needs a model of its own to pose. */
+  template(kind: UnitKind): { model: UnitModel; bounds: THREE.Box3 } {
     const k = this.kind(kind);
-    return k && { model: k.template, bounds: k.bounds };
+    return { model: k.template, bounds: k.bounds };
   }
 
-  /** Draws `kind` on `body` for as long as `group` stays in the scene. */
+  /**
+   * Draws `kind` on `body` for as long as `group` stays in the scene.
+   * For a kind that animates, `flag` is the root of the unit's own posed model, which must stay out of the scene.
+   */
   add(kind: UnitKind, group: THREE.Object3D, body: THREE.Object3D, flag: THREE.Object3D): void {
-    this.kind(kind)!.members.push({ group, body, flag });
+    const k = this.kind(kind);
+    const posed: THREE.Mesh[] | null = k.template.animate ? [] : null;
+    if (posed) flag.traverse((o) => o instanceof THREE.Mesh && posed.push(o));
+    k.members.push({ group, body, flag, posed });
   }
 
   /** Call after the bodies have moved and before rendering. */
   update(): void {
     for (const k of this.kinds.values()) {
-      if (!k) continue;
       k.members = k.members.filter((m) => m.group.parent);
       const shown = k.members.filter((m) => m.group.visible && m.body.visible);
       if (shown.length > k.capacity) this.grow(k, shown.length);
-      let lit = 0;
-      let flashing = 0;
+      for (const p of k.parts) p.lit = p.flashing = 0;
       this.box.makeEmpty();
       shown.forEach((m, slot) => {
         m.body.updateWorldMatrix(true, false);
+        if (m.posed) m.flag.updateMatrixWorld(true);
         this.box.expandByPoint(this.at.setFromMatrixPosition(m.body.matrixWorld));
         const flash = !!m.flag.userData.flashing;
-        const at = flash ? flashing++ : lit++;
-        for (const p of k.parts) (flash ? p.flash : p.mesh).setMatrixAt(at, this.matrix.multiplyMatrices(m.body.matrixWorld, p.local));
+        for (let i = 0; i < k.parts.length; i++) {
+          const p = k.parts[i];
+          const own = m.posed?.[i];
+          if (own && !drawn(own, m.flag)) continue;
+          const at = flash ? p.flashing++ : p.lit++;
+          (flash ? p.flash : p.mesh).setMatrixAt(at, this.matrix.multiplyMatrices(m.body.matrixWorld, own ? own.matrixWorld : p.local));
+        }
         for (const s of k.shadows) s.mesh.setMatrixAt(slot, m.body.matrixWorld);
       });
       this.box.getBoundingSphere(k.cull);
       k.cull.radius += k.radius * CULL_MARGIN;
       for (const p of k.parts) {
-        this.show(p.mesh, lit, k.cull);
-        this.show(p.flash, flashing, k.cull);
+        this.show(p.mesh, p.lit, k.cull);
+        this.show(p.flash, p.flashing, k.cull);
       }
       for (const s of k.shadows) this.show(s.mesh, shown.length, k.cull);
     }
@@ -103,12 +118,16 @@ export class Crowd {
 
   /** Adds `kind`'s parts drawn on `body` that the ray hits to `hits`, using the body's matrix from the last frame drawn. */
   raycast(kind: UnitKind, body: THREE.Object3D, raycaster: THREE.Raycaster, hits: THREE.Intersection[]): void {
-    for (const p of this.kind(kind)!.parts) {
+    const k = this.kind(kind);
+    const m = k.members.find((x) => x.body === body);
+    k.parts.forEach((p, i) => {
+      const own = m?.posed?.[i];
+      if (own && !drawn(own, m!.flag)) return;
       this.probe.geometry = p.geometry;
       this.probe.material = p.material;
-      this.probe.matrixWorld.multiplyMatrices(body.matrixWorld, p.local);
+      this.probe.matrixWorld.multiplyMatrices(body.matrixWorld, own ? own.matrixWorld : p.local);
       this.probe.raycast(raycaster, hits);
-    }
+    });
   }
 
   private show(mesh: THREE.InstancedMesh, count: number, cull: THREE.Sphere): void {
@@ -118,13 +137,9 @@ export class Crowd {
     if (count > 0) mesh.instanceMatrix.needsUpdate = true;
   }
 
-  private kind(kind: UnitKind): Kind | null {
+  private kind(kind: UnitKind): Kind {
     if (this.kinds.has(kind)) return this.kinds.get(kind)!;
     const template = buildUnitModel(kind);
-    if (template.animate) {
-      this.kinds.set(kind, null);
-      return null;
-    }
     template.root.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(template.root);
     const sphere = bounds.getBoundingSphere(new THREE.Sphere());
@@ -133,8 +148,9 @@ export class Crowd {
     template.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const material = o.material as THREE.Material;
-      parts.push({ geometry: o.geometry, material, local: o.matrixWorld.clone(), mesh: this.mesh(o.geometry, material, false, 0), flash: this.mesh(o.geometry, this.flashMaterial, false, 0) });
-      if (o.castShadow) casters.set(material.side, [...(casters.get(material.side) ?? []), o]);
+      parts.push({ geometry: o.geometry, material, local: o.matrixWorld.clone(), mesh: this.mesh(o.geometry, material, false, 0), flash: this.mesh(o.geometry, this.flashMaterial, false, 0), lit: 0, flashing: 0 });
+      // A part a pose only shows now and then (Forge gear, a prop) stays out of the shadow, which keeps the resting shape.
+      if (o.castShadow && drawn(o, template.root)) casters.set(material.side, [...(casters.get(material.side) ?? []), o]);
     });
     const shadows = [...casters].map(([side, meshes]): Shadow => {
       const geometry = bake(meshes);
@@ -173,6 +189,12 @@ export class Crowd {
     if (capacity > 0) this.group.add(mesh);
     return mesh;
   }
+}
+
+/** Whether `o` shows, with every group above it up to `root`. */
+function drawn(o: THREE.Object3D, root: THREE.Object3D): boolean {
+  for (let x: THREE.Object3D | null = o; x; x = x === root ? null : x.parent) if (!x.visible) return false;
+  return true;
 }
 
 /** The meshes' shapes in one geometry, positions only, placed where they sit in the model. */
