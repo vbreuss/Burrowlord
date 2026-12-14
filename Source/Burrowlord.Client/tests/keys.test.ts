@@ -104,7 +104,7 @@ describe('what a key does', () => {
       expect(press(ctx, CORE_KEY)).toEqual({ type: 'core' });
       expect(press(ctx, 'Space')).toEqual({ type: 'pause' });
       expect(press(ctx, 'KeyH')).toEqual({ type: 'help' });
-      expect(press(ctx, 'F1')).toEqual({ type: 'help' });
+      expect(press(ctx, 'F1')).toEqual({ type: 'codex' });
     }
   });
 });

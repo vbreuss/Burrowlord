@@ -165,7 +165,7 @@ const ICONS = {
 
   // hub
   journal: fill('M6 3h10l3 3v15H6z') + line('M9 9h7M9 13h7M9 17h4'),
-  goals: line('M6 21V3.5') + fill('M6 4.5h12l-3 4 3 4H6z'),
+  keys: fill('M3 6.5h18v11H3z') + line('M6 10h1.5M9.5 10H11M13 10h1.5M16.5 10H18M8 14h8'),
   help: ring(12, 12, 9) + line('M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.7M12 17.2v.1'),
   menu: line('M5 7h14M5 12h14M5 17h14'),
 };

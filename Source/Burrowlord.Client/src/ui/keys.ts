@@ -28,6 +28,8 @@ export const CORE_KEY = 'Home';
 export const SELECT_ALL_KEY = 'Backquote';
 export const SPEED_KEY = 'Period';
 export const HELP_KEYS = ['KeyH', 'F1'];
+/** Opens the Grimoire at whatever the pointer rests on; the other help key opens the Field Guide. */
+export const CODEX_KEY = 'F1';
 
 /** Cells of the building card that train and research, below the level-up row. */
 export const CARD_PAGE = GRID.length - GRID_COLUMNS;
@@ -46,7 +48,7 @@ export type KeyCommand =
   | { type: 'trayItem'; cell: number }
   | { type: 'card'; cell: number }
   | { type: 'stance'; stance: 'aggressive' | 'guard' }
-  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'demolish' };
+  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'codex' | 'demolish' };
 
 /** What a key press means here, or null if nothing; Esc, Enter and the camera keys are handled before. */
 export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean; shift: boolean }): KeyCommand | null {
@@ -57,6 +59,7 @@ export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean;
   // Ctrl+R, Ctrl+C and the like stay the browser's.
   if (mods.ctrl) return null;
   const global: Record<string, KeyCommand['type']> = { [PAGE_KEY]: 'page', [CORE_KEY]: 'core', [SELECT_ALL_KEY]: 'selectAll', [SPEED_KEY]: 'speed', Space: 'pause', Delete: 'demolish' };
+  if (code === CODEX_KEY) return { type: 'codex' };
   if (HELP_KEYS.includes(code)) return { type: 'help' };
   if (global[code]) return { type: global[code] } as KeyCommand;
   if (ctx.tray) return GRID.includes(code) ? { type: 'trayItem', cell: GRID.indexOf(code) } : null;

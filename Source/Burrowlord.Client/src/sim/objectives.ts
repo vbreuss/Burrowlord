@@ -101,3 +101,18 @@ export const OBJECTIVES: Objective[] = [
     focus: (g) => g.center(g.heart),
   },
 ];
+
+export type ChapterId = 'dig' | 'road' | 'spread' | 'rise';
+
+/** The goals as the player sees them: one chapter at a time, its steps in the order of `OBJECTIVES`. */
+export const CHAPTERS: { id: ChapterId; steps: ObjectiveId[] }[] = [
+  { id: 'dig', steps: ['dig', 'burrow'] },
+  { id: 'road', steps: ['gnasher', 'tower', 'wave', 'spell'] },
+  { id: 'spread', steps: ['economy', 'brazier'] },
+  { id: 'rise', steps: ['hextower', 'call', 'era'] },
+];
+
+/** The chapter the goal at `objective` (an index into `OBJECTIVES`) belongs to. */
+export function chapterOf(objective: number): number {
+  return CHAPTERS.findIndex((c) => c.steps.includes(OBJECTIVES[objective]?.id));
+}

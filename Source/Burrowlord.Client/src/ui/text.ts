@@ -1,8 +1,8 @@
 import { t } from '../i18n';
-import { CONFIG, SPELLS } from '../sim/config';
-import type { CounterTarget } from '../sim/counters';
-import { icon } from './icons';
-import type { BuildingKind, Resource, SpellKind, TechId, UnitKind, WaveModifier } from '../sim/types';
+import { CONFIG, SPELLS, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { heroTraits, towerCounters, type CounterTarget, type HeroTrait } from '../sim/counters';
+import { crossedIcon, icon, immunityIcons } from './icons';
+import { RESOURCES, type BuildingKind, type Cost, type Resource, type SpellKind, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
 export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare'), unveil: icon('unveil'), reclaim: icon('reclaim'), deluge: icon('deluge'), surge: icon('surge'), upheaval: icon('upheaval'), heartfire: icon('heartfire') };
 
@@ -153,3 +153,73 @@ export const TECH_ICON: Record<TechId, string> = {
 };
 
 export const WALL_ICON = icon('wall');
+
+export function resIcon(r: Resource): string {
+  return `<i class="ri" style="color:${RESOURCE_COLORS[r]}">${icon(r)}</i>`;
+}
+
+export function formatCost(cost: Cost, have?: Record<Resource, number>): string {
+  return RESOURCES.filter((r) => cost[r])
+    .map((r) => `<span class="${have && have[r] < cost[r]! ? 'short' : ''}">${resIcon(r)}${cost[r]}</span>`)
+    .join(' ');
+}
+
+/** The special abilities of a tower's attack, in a few words. */
+export function attackTraits(a: TowerAttack): string[] {
+  const tr = t().hud.traits;
+  return [
+    a.magic ? tr.magic : '',
+    a.air ? tr.air : tr.ground,
+    a.splash ? tr.splash(a.splash) : '',
+    a.chain ? tr.chain(a.chain) : '',
+    a.multi ? tr.multi(a.multi) : '',
+    a.slow ? tr.slow(a.slow) : '',
+    a.root ? tr.root(a.root) : '',
+    a.stun ? tr.stun(a.stun) : '',
+    a.quake ? tr.quake(a.quake) : '',
+    a.wet ? tr.wet(a.wet) : '',
+    a.minRange ? tr.minRange(a.minRange) : '',
+    a.aura ? tr.aura : '',
+    a.cone ? tr.cone(a.cone) : '',
+    a.silence ? tr.silence : '',
+    a.poison ? tr.poison(a.poison) : '',
+    a.ground ? tr.grounds(a.ground) : '',
+    a.blind ? tr.blind(a.blind) : '',
+    a.flyerMul ? tr.flyerMul(a.flyerMul) : '',
+    a.preferFlyers ? tr.preferFlyers : '',
+    a.mark ? tr.mark(a.mark) : '',
+    a.fear ? tr.fear(a.fear) : '',
+    a.global ? tr.global : '',
+    a.reap ? tr.reap : '',
+    a.acid ? tr.acid(a.acid) : '',
+    a.siegeStun ? tr.siegeStun(a.siegeStun) : '',
+    a.pierce ? tr.pierce : '',
+    a.swallow ? tr.swallow(a.swallow) : '',
+    a.digest ? tr.digest(+(a.digest * 100).toFixed(1)) : '',
+    a.spit ? tr.spit(a.spit, a.spitTiles!) : '',
+  ].filter(Boolean);
+}
+
+/** A hero kind's traits with their names, then its immunity and weakness; armor and ward carry their values. */
+export function traitList(kind: UnitKind): string {
+  const s = UNIT_STATS[kind];
+  const tx = t().hud;
+  const value = (tr: HeroTrait) => (tr === 'armored' ? ` ${s.armor}` : tr === 'warded' ? ` ${Math.round(s.ward! * 100)}%` : '');
+  const traits = heroTraits(kind).map((tr) => `${TRAIT_ICON[tr]} ${tx.heroTraits[tr]}${value(tr)}`);
+  if (s.immune?.length) traits.push(`${immunityMark(kind)} ${tx.immuneTo(s.immune.map((i) => tx.immunities[i] ?? i).join(', '))}`);
+  if (s.weak?.length) traits.push(tx.weakTo(s.weak.map((e) => tx.elements[e]).join(', '), CONFIG.weaknessMul));
+  return traits.join(' · ');
+}
+
+/** The hero kind's immunities as their status icons struck through, or nothing. */
+export function immunityMark(kind: UnitKind): string {
+  return immunityIcons(UNIT_STATS[kind].immune ?? []).map(crossedIcon).join('');
+}
+
+/** "Strong vs", "Weak vs" and "Can't hit", each only when it names something. */
+export function counterParts(a: TowerAttack): string[] {
+  const tx = t().hud;
+  const c = towerCounters(a);
+  const part = (label: string, list: CounterTarget[]) => (list.length ? `${label}: ${list.map((x) => `${TRAIT_ICON[x]} ${tx.heroTraits[x]}`).join(', ')}` : '');
+  return [part(tx.counters.strong, c.strong), part(tx.counters.weak, c.weak), part(tx.counters.cantHit, c.cantHit)].filter(Boolean);
+}

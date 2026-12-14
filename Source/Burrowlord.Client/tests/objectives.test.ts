@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { t } from '../src/i18n';
 import { CONFIG, SPELL_KINDS } from '../src/sim/config';
-import { DIG_GOAL, OBJECTIVES, type ObjectiveId } from '../src/sim/objectives';
+import { chapterOf, CHAPTERS, DIG_GOAL, OBJECTIVES, type ObjectiveId } from '../src/sim/objectives';
 import { makeGame, run, runUntil } from './helpers';
 
 const DUNGEON = [
@@ -24,6 +24,14 @@ const goal = (id: ObjectiveId) => OBJECTIVES.findIndex((o) => o.id === id);
 describe('first-session goals', () => {
   it('teach a fighter before the tower it must man, the spell once the first wave is beaten, then the economy, power, a second tower, calling early and the next era', () => {
     expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'gnasher', 'tower', 'wave', 'spell', 'economy', 'brazier', 'hextower', 'call', 'era']);
+  });
+
+  it('are shown a chapter at a time, every goal in exactly one chapter and in the order they are taught', () => {
+    expect(CHAPTERS.flatMap((c) => c.steps)).toEqual(OBJECTIVES.map((o) => o.id));
+    expect(chapterOf(goal('dig'))).toBe(0);
+    expect(chapterOf(goal('wave'))).toBe(1);
+    expect(chapterOf(goal('era'))).toBe(CHAPTERS.length - 1);
+    expect(chapterOf(OBJECTIVES.length), 'past the last goal').toBe(-1);
   });
 
   it('stay off unless the game asks for them, and can be switched on later', () => {
