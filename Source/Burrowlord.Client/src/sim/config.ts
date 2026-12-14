@@ -61,7 +61,7 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
   knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.8, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
   scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
-  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 10, immune: ['ground'], weak: ['lightning'] },
+  gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 5, immune: ['ground'], weak: ['lightning'] },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 4.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 8, souls: 3 },
   ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.3, cooldown: 3.6, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
   shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
