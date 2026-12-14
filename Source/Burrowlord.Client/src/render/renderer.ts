@@ -16,6 +16,7 @@ import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, t
 import { bannerState } from '../ui/banner';
 import { immunityIcons, type IconName } from '../ui/icons';
 import { Atmosphere, GRADE_SHADER } from './atmosphere';
+import { PORTAL_OPENING, setPortalWave } from './buildings';
 import { Crowd } from './crowd';
 import { BANNER_CANVAS, Effects, type BurstOptions } from './effects';
 import {
@@ -236,6 +237,8 @@ const FLASH_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const FLASH_SECONDS = 0.08;
 const DEATH_SECONDS = 0.3;
 const POP_SECONDS = 0.25;
+/** Seconds before a wave in which the portal's runes light up one by one. */
+const PORTAL_CHARGE = 20;
 /** Big waves land many hits a frame; beyond this many, hits only flash, so sparks cannot drain the particle pool. */
 const HIT_BURSTS_PER_FRAME = 8;
 
@@ -1114,7 +1117,7 @@ export class GameRenderer {
     a.endPools();
     const portal = this.game.portal;
     const c = portal ? this.game.center(portal) : { x: 0, y: 0 };
-    a.showSwirl(c.x, 1.45, c.y + 0.06 / TILE_SIZE, 1.9 / TILE_SIZE, 2.5, !!portal && !portal.dead);
+    a.showSwirl(c.x, PORTAL_OPENING.y, c.y + PORTAL_OPENING.z / TILE_SIZE, PORTAL_OPENING.width / TILE_SIZE, PORTAL_OPENING.height * 0.9, !!portal && !portal.dead);
   }
 
   /** Now and then lights an ember over a lava tile near the view centre. */
@@ -1396,6 +1399,8 @@ export class GameRenderer {
     const era = this.game.era();
     const flicker = Math.sin(this.elapsed * 23) * Math.sin(this.elapsed * 3.1) > 0.9;
     setUnpoweredGlow(flicker ? 0.7 : 0.12);
+    const waves = this.game.waves;
+    setPortalWave(waves?.sent ?? 0, waves ? Math.max(0, 1 - (waves.nextAt - this.game.time) / PORTAL_CHARGE) : 0, !waves || waves.sent === 0 || waves.resting(this.game));
     for (const b of this.game.buildings) {
       seen.add(b.id);
       let view = this.buildingViews.get(b.id);
