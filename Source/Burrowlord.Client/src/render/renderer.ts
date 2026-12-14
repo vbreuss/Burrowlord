@@ -5,6 +5,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
@@ -47,7 +48,7 @@ const WALL_BASE_SHADE = 0.5;
 const FLOOR_AO_STEP = 0.06;
 const FLOOR_AO_MAX = 0.35;
 /** Rock walled in on all four sides is dimmed, so the diggable frontier stands out. */
-const BURIED_SHADE = 0.55;
+const BURIED_SHADE = 0.7;
 /** Above the tallest wall (bedrock plus height jitter), so every wall in a drag box looks tinted from above. */
 const SELECTION_HEIGHT = WALL_HEIGHT + 0.6;
 export const MARK_HEX = 0x3ec5ff;
@@ -58,7 +59,7 @@ const DUST_COUNT = 260;
 const DUST_RANGE = 15;
 
 const TILE_COLORS: Record<Tile, number> = {
-  [Tile.Bedrock]: 0x1c1a24,
+  [Tile.Bedrock]: 0x34303f,
   [Tile.Rock]: 0x7a5d46,
   [Tile.Gold]: 0xffffff,
   [Tile.Iron]: 0xffffff,
@@ -66,7 +67,8 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Fortified]: 0x8a3a52,
   [Tile.Granite]: 0x8a90a8,
   [Tile.Crystal]: 0xffffff,
-  [Tile.Lava]: 0xff5a10,
+  // Lava and water carry their colour in their own texture.
+  [Tile.Lava]: 0xfff0e0,
   [Tile.Water]: 0x2a5a8a,
   [Tile.Mud]: 0x3e3020,
   [Tile.Chasm]: 0x020104,
@@ -239,8 +241,8 @@ const HIT_BURSTS_PER_FRAME = 8;
 
 const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8, [Tile.IronLode]: 0x9ab8e0, [Tile.CrystalLode]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
-const TERRITORY_HEX = 0x2e3a37;
-const ROAD_HEX = 0x8a5a2c;
+const TERRITORY_HEX = 0x5e544a;
+const ROAD_HEX = 0x6e4a2a;
 const DUST_COLOR = 0x8a7060;
 const BUFF_COLOR = 0xffd060;
 /** A Bog Maw's swallow, gulp and spit. */
@@ -259,6 +261,24 @@ const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number
   portal: [0x4a90ff, 7, 0.5],
 };
 const LAVA_POOL = [0xff5a10, 2.6, 0.16] as const;
+/** Wall torches light your own halls: roughly one wall face in SCONCE_CHANCE that faces your floor gets one. */
+const SCONCE_CHANCE = 0.16;
+const SCONCE_HEIGHT = 0.85;
+const SCONCE_POOL = [0xff8a3a, 3.5, 0.26] as const;
+const SCONCE_HEX = 0xffa040;
+/** Only the torches nearest the view centre cast real light; the rest glow and leave a pool on the floor. */
+const SCONCE_LIGHTS = 3;
+const SCONCE_LIGHT_EVERY = 0.25;
+/** Iron bracket and cup, and the flame above it, in world units with +z pointing away from the wall. */
+const SCONCE_GEOMETRY = mergeGeometries([
+  new THREE.BoxGeometry(0.07, 0.2, 0.03).translate(0, 0, 0.015),
+  new THREE.BoxGeometry(0.03, 0.03, 0.14).translate(0, -0.04, 0.08),
+  new THREE.CylinderGeometry(0.055, 0.035, 0.07, 8).translate(0, 0, 0.15),
+]);
+const FLAME_GEOMETRY = new THREE.ConeGeometry(0.045, 0.14, 7).translate(0, 0.1, 0.15);
+/** Lava crawls and water drifts, in texture repeats per second. */
+const LAVA_FLOW = [0.018, 0.011] as const;
+const WATER_FLOW = [0.01, -0.006] as const;
 const LAVA_EMBER_HEX = 0xffa040;
 const LAVA_EMBER: BurstOptions = { count: 1, speed: 0.15, up: 1.1, size: 0.045, life: 1.8, gravity: 0 };
 /** Seconds between attempts to light an ember, and random tiles tried per attempt within EMBER_RADIUS of the view centre: at most 20 a second. */
@@ -408,6 +428,16 @@ export class GameRenderer {
   private lava!: THREE.InstancedMesh;
   private water!: THREE.InstancedMesh;
   private floors!: THREE.InstancedMesh;
+  private fortifiedWalls!: THREE.InstancedMesh;
+  private bedrockWalls!: THREE.InstancedMesh;
+  /** Your floor, laid in flagstones; `floors` is open ground outside your domain. */
+  private claimed!: THREE.InstancedMesh;
+  private sconces!: THREE.InstancedMesh;
+  private flames!: THREE.InstancedMesh;
+  /** Where each torch's flame burns, in world units, for moving the few real lights to the nearest ones. */
+  private readonly sconceSpots: THREE.Vector3[] = [];
+  private readonly sconceLights = Array.from({ length: SCONCE_LIGHTS }, () => new THREE.PointLight(SCONCE_HEX, 0, 2.4, 1.5));
+  private sconceTimer = 0;
   private marks!: THREE.InstancedMesh;
   private wallMarks!: THREE.InstancedMesh;
   private routeArrows!: THREE.InstancedMesh;
@@ -438,7 +468,7 @@ export class GameRenderer {
   /** Measured from the camera's distance to its target each frame, so zooming out does not sink the map into fog. */
   private readonly fog = new THREE.Fog(0x040207, 18, 42);
   /** Brightened when zoomed out, where the torch and the Heart's light cover a smaller share of the view. */
-  private readonly ambient = new THREE.HemisphereLight(0x8a80b0, 0x2a1810, 0.8);
+  private readonly ambient = new THREE.HemisphereLight(0x9a90c0, 0x3a2418, 1.1);
   private readonly cursor: THREE.LineSegments;
   private readonly selection = new SelectionBox(SELECTION_HEIGHT, TILE_SIZE);
   private readonly dust: THREE.Points;
@@ -480,7 +510,7 @@ export class GameRenderer {
     this.torch.shadow.camera.far = 12;
     this.board.scale.set(TILE_SIZE, 1, TILE_SIZE);
     this.board.add(this.unitGroup, this.buildingGroup);
-    this.scene.add(moon, this.torch, this.flare, this.board);
+    this.scene.add(moon, this.torch, this.flare, this.board, ...this.sconceLights);
 
     this.cursor = new THREE.LineSegments(
       new THREE.EdgesGeometry(new THREE.BoxGeometry(1.02, 1, 1.02)),
@@ -571,8 +601,8 @@ export class GameRenderer {
     this.world.traverse((o) => {
       if (o instanceof THREE.InstancedMesh || o instanceof THREE.Light) o.dispose();
       if (!(o instanceof THREE.Mesh)) return;
-      if (o.geometry !== ROUTE_GEOMETRY) o.geometry.dispose();
-      (o.material as THREE.Material).dispose();
+      if (o.geometry !== ROUTE_GEOMETRY && o.geometry !== SCONCE_GEOMETRY && o.geometry !== FLAME_GEOMETRY) o.geometry.dispose();
+      for (const material of [o.material].flat()) material.dispose();
     });
   }
 
@@ -747,6 +777,10 @@ export class GameRenderer {
     (this.marks.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.sin(this.elapsed * 5) * 0.15;
     (this.wallMarks.material as THREE.MeshBasicMaterial).opacity = 0.2 + Math.sin(this.elapsed * 3) * 0.06;
     (this.lava.material as THREE.MeshBasicMaterial).color.setScalar(1.1 + Math.sin(this.elapsed * 1.7) * 0.25);
+    this.textures.lava.offset.set(this.elapsed * LAVA_FLOW[0], this.elapsed * LAVA_FLOW[1]);
+    this.textures.water.offset.set(this.elapsed * WATER_FLOW[0], this.elapsed * WATER_FLOW[1]);
+    (this.borders.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(this.elapsed * 1.6) * 0.15;
+    this.updateSconces(dt);
     this.updateRoute();
     this.updateBurningGround(dt);
     this.updateUnits(dt, selection, hover);
@@ -771,7 +805,7 @@ export class GameRenderer {
     this.camera.lookAt(shake.add(this.target));
     this.fog.near = offset.length();
     this.fog.far = this.fog.near + 24;
-    this.ambient.intensity = 0.8 + Math.max(0, this.zoom - 1) * 0.4;
+    this.ambient.intensity = 1.1 + Math.max(0, this.zoom - 1) * 0.4;
     this.crowd.update();
     this.renderer.info.reset();
     this.composer.render(dt);
@@ -800,19 +834,34 @@ export class GameRenderer {
         new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, emissive: 0xffffff, emissiveMap: glowMap, emissiveIntensity: 0.9, metalness, roughness: 0.55, vertexColors: true }),
         n,
       );
-    this.walls = new THREE.InstancedMesh(box, new THREE.MeshStandardMaterial({ map: t.rock, bumpMap: t.rock, bumpScale: 2, roughness: 0.95, vertexColors: true }), n);
+    /** One material for the sides and one for the crown, in BoxGeometry's face order (+x, -x, +y, -y, +z, -z). */
+    const wall = (side: THREE.Texture, top: THREE.Texture) => {
+      const material = (map: THREE.Texture) => new THREE.MeshStandardMaterial({ map, bumpMap: map, bumpScale: 2, roughness: 0.95, vertexColors: true });
+      const sides = material(side);
+      return new THREE.InstancedMesh(box, [sides, sides, material(top), sides, sides, sides], n);
+    };
+    this.walls = wall(t.rock, t.crown);
+    this.fortifiedWalls = wall(t.masonry, t.crown);
+    this.bedrockWalls = wall(t.basalt, t.basaltTop);
     this.goldWalls = ore(t.gold, t.goldGlow, 0.35);
     this.ironWalls = ore(t.iron, t.ironGlow, 0.6);
     this.crystalWalls = ore(t.crystal, t.crystalGlow, 0.2);
     const floorGeometry = new THREE.BoxGeometry(1, 0.1, 1).translate(0, -0.05, 0);
     this.floors = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.floor, bumpMap: t.floor, bumpScale: 1.5, roughness: 0.85 }), n);
-    this.lava = new THREE.InstancedMesh(floorGeometry, new THREE.MeshBasicMaterial({ map: t.floor }), n);
-    this.water = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.8, metalness: 0.3, roughness: 0.15 }), n);
+    this.claimed = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.flagstone, bumpMap: t.flagstone, bumpScale: 1.5, roughness: 0.8 }), n);
+    this.lava = new THREE.InstancedMesh(floorGeometry, new THREE.MeshBasicMaterial({ map: t.lava }), n);
+    this.water = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.water, transparent: true, opacity: 0.85, metalness: 0.3, roughness: 0.15 }), n);
     const white = new THREE.Color(0xffffff);
     for (const mesh of this.tileMeshes()) {
       for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
       mesh.receiveShadow = true;
-      mesh.castShadow = mesh === this.walls || mesh === this.goldWalls || mesh === this.ironWalls || mesh === this.crystalWalls;
+      mesh.castShadow = this.wallMeshes().includes(mesh);
+    }
+    this.sconces = new THREE.InstancedMesh(SCONCE_GEOMETRY, new THREE.MeshStandardMaterial({ color: 0x2a2420, metalness: 0.7, roughness: 0.5 }), n);
+    this.flames = new THREE.InstancedMesh(FLAME_GEOMETRY, new THREE.MeshBasicMaterial({ color: SCONCE_HEX }), n);
+    for (const mesh of [this.sconces, this.flames]) {
+      mesh.count = 0;
+      mesh.raycast = () => {};
     }
     this.marks = new THREE.InstancedMesh(
       new THREE.BoxGeometry(1.06, 1, 1.06),
@@ -849,7 +898,7 @@ export class GameRenderer {
     this.borders.raycast = () => {};
     this.wallMarks.raycast = () => {};
     this.routeShown = null;
-    this.world.add(...this.tileMeshes(), this.marks, this.wallMarks, this.routeArrows, this.burningTiles, this.borders);
+    this.world.add(...this.tileMeshes(), this.sconces, this.flames, this.marks, this.wallMarks, this.routeArrows, this.burningTiles, this.borders);
   }
 
   /** Glows over every burning tile, shrinking through its last second, and sends flames up from it. */
@@ -871,7 +920,11 @@ export class GameRenderer {
   }
 
   private tileMeshes(): THREE.InstancedMesh[] {
-    return [this.walls, this.goldWalls, this.ironWalls, this.crystalWalls, this.floors, this.lava, this.water];
+    return [...this.wallMeshes(), this.floors, this.claimed, this.lava, this.water];
+  }
+
+  private wallMeshes(): THREE.InstancedMesh[] {
+    return [this.walls, this.fortifiedWalls, this.bedrockWalls, this.goldWalls, this.ironWalls, this.crystalWalls];
   }
 
   /** Lays one arrow per tile of the predicted raid route: on the floor where open, on the wall top where heroes must tunnel, and larger at choke points. */
@@ -928,6 +981,9 @@ export class GameRenderer {
     let marks = 0;
     let wallMarks = 0;
     let borders = 0;
+    let sconces = 0;
+    this.sconceSpots.length = 0;
+    const sconce = new THREE.Matrix4();
     const road = new Set(this.game.raidRoute());
     const edge = new THREE.Matrix4();
     for (let i = 0; i < g.size; i++) {
@@ -950,11 +1006,29 @@ export class GameRenderer {
         c.copy(tileColor(TILE_COLORS[t])).multiplyScalar(0.85 + jitter * 0.3);
         if (solid(x - 1, y) + solid(x + 1, y) + solid(x, y - 1) + solid(x, y + 1) === 4) c.multiplyScalar(BURIED_SHADE);
         if (g.marked[i]) c.lerp(MARK_COLOR, 0.35);
-        const ore = t === Tile.Gold ? this.goldWalls : t === Tile.Iron || t === Tile.IronLode ? this.ironWalls : t === Tile.Crystal || t === Tile.CrystalLode ? this.crystalWalls : this.walls;
+        const ore =
+          t === Tile.Gold ? this.goldWalls
+          : t === Tile.Iron || t === Tile.IronLode ? this.ironWalls
+          : t === Tile.Crystal || t === Tile.CrystalLode ? this.crystalWalls
+          : t === Tile.Fortified ? this.fortifiedWalls
+          : t === Tile.Bedrock ? this.bedrockWalls
+          : this.walls;
         place(ore, i);
+        for (const nb of g.neighbors4(i)) {
+          if (g.tiles[nb] !== Tile.Floor || !this.game.isBuildable(nb) || hash(i * 4 + nb) >= SCONCE_CHANCE) continue;
+          const dx = g.x(nb) - x;
+          const dy = g.y(nb) - y;
+          sconce.makeRotationY(Math.atan2(dx, dy)).scale(UNSQUEEZE).setPosition(x + dx * 0.5, SCONCE_HEIGHT, y + dy * 0.5);
+          this.sconces.setMatrixAt(sconces, sconce);
+          this.flames.setMatrixAt(sconces++, sconce);
+          this.sconceSpots.push(new THREE.Vector3((x + dx * 0.5) * TILE_SIZE + dx * 0.16, SCONCE_HEIGHT + 0.12, (y + dy * 0.5) * TILE_SIZE + dy * 0.16));
+          break;
+        }
       } else {
-        m.makeRotationY(Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, floorLevel(t), y);
         const yours = this.game.isBuildable(i);
+        const flowing = t === Tile.Lava || t === Tile.Water;
+        // Lava and water stay unturned, so their tileable textures run on unbroken from tile to tile.
+        m.makeRotationY(flowing ? 0 : Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, floorLevel(t), y);
         // Crystal floor keeps its glow inside your domain, so you can see where a Prism Tower fits.
         c.copy(tileColor(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t])).multiplyScalar(0.9 + jitter * 0.2);
         if (t === Tile.Lava) {
@@ -964,7 +1038,7 @@ export class GameRenderer {
           for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) walls += solid(x + dx, y + dy);
           c.multiplyScalar(1 - Math.min(FLOOR_AO_MAX, walls * FLOOR_AO_STEP));
         }
-        place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : this.floors, i);
+        place(t === Tile.Lava ? this.lava : t === Tile.Water ? this.water : yours && t === Tile.Floor && !road.has(i) ? this.claimed : this.floors, i);
         if (!yours) continue;
         for (const nb of g.neighbors4(i)) {
           if (!g.isOpen(nb) || this.game.isBuildable(nb) || borders >= g.size * 2) continue;
@@ -992,11 +1066,33 @@ export class GameRenderer {
     this.borders.count = borders;
     this.borders.instanceMatrix.needsUpdate = true;
     this.borders.computeBoundingSphere();
+    for (const mesh of [this.sconces, this.flames]) {
+      mesh.count = sconces;
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+    this.sconceTimer = 0;
+  }
+
+  /** Flickers the torch flames and moves the few real torch lights to the torches nearest the view centre. */
+  private updateSconces(dt: number): void {
+    const flicker = 0.85 + Math.sin(this.elapsed * 11) * 0.1 + Math.sin(this.elapsed * 17.3) * 0.08;
+    (this.flames.material as THREE.MeshBasicMaterial).color.setHex(SCONCE_HEX).multiplyScalar(2.6 * flicker);
+    this.sconceTimer -= dt;
+    if (this.sconceTimer <= 0) {
+      this.sconceTimer = SCONCE_LIGHT_EVERY;
+      const nearest = [...this.sconceSpots].sort((a, b) => a.distanceToSquared(this.target) - b.distanceToSquared(this.target));
+      this.sconceLights.forEach((light, k) => {
+        light.visible = k < nearest.length;
+        if (light.visible) light.position.copy(nearest[k]);
+      });
+    }
+    for (const light of this.sconceLights) light.intensity = 3.2 * flicker;
   }
 
   /** Changes whenever the tiles change or a glowing building appears, moves, lights up or goes out. */
   private lightPoolsKey(): number {
-    let h = this.game.grid.version;
+    let h = this.game.grid.version * 977 + this.game.powerVersion;
     for (const b of this.game.buildings) {
       if (glows(b)) h = (Math.imul(h, 31) + b.id * 7 + b.x * 131 + b.y) | 0;
     }
@@ -1014,6 +1110,7 @@ export class GameRenderer {
       a.addPool(c.x, c.y, size, color, intensity);
     }
     for (const i of this.lavaShore) a.addPool(g.x(i), g.y(i), LAVA_POOL[1], LAVA_POOL[0], LAVA_POOL[2]);
+    for (const p of this.sconceSpots) a.addPool(p.x / TILE_SIZE, p.z / TILE_SIZE, SCONCE_POOL[1], SCONCE_POOL[0], SCONCE_POOL[2]);
     a.endPools();
     const portal = this.game.portal;
     const c = portal ? this.game.center(portal) : { x: 0, y: 0 };
@@ -1053,7 +1150,7 @@ export class GameRenderer {
     const touched = new Set<THREE.InstancedMesh>();
     for (const i of [...this.shaken, ...tiles.keys()]) {
       const mesh = this.tileMesh[i];
-      if (!mesh || mesh === this.floors) continue;
+      if (!mesh || mesh === this.floors || mesh === this.claimed) continue;
       this.wallMatrix(i, m);
       const s = tiles.get(i) ?? 0;
       m.elements[12] += (Math.random() - 0.5) * 0.08 * s;
