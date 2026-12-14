@@ -125,7 +125,7 @@ export const de: Strings = {
       trait: { name: 'Auftrennen', text: `Seine magischen Treffer ignorieren zusätzlich zu Entwirken ${percent(trait('hextower').ward!)} % mehr Magieschutz.` },
       awakening: { name: 'Bannfessel', text: `Zeichnet alle ${awakening('hextower').every} s den Helden in Reichweite mit den meisten LP für ${awakening('hextower').mark} s. Keine Reinigung nimmt dieses Zeichen, auch nicht die eines Kampfmagiers.` },
       branches: [
-        { name: 'Bannspitze', mastery: `Ihre Flüche richten ${masteredAttack('hextower', 0).damage} Schaden an. Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
+        { name: 'Bannspitze', mastery: `Ihre Flüche richten ${masteredAttack('hextower', 0).damage} Schaden an. Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Sonnenpriester.` },
         { name: 'Sturmsauger', mastery: `Sein Blitz richtet ${masteredAttack('hextower', 1).damage} Schaden an und springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
@@ -157,7 +157,7 @@ export const de: Strings = {
       },
       branches: [
         { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
-        { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
+        { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Sonnenpriester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
       ],
     },
     drum: {
@@ -168,7 +168,7 @@ export const de: Strings = {
       awakening: { name: 'Trommelwirbel', text: `Jeder ${awakening('drum').beat!.every}. Puls trifft ${awakening('drum').beat!.mul}× so hart und betäubt ${awakening('drum').beat!.mul}× so lange.` },
       branches: [
         {
-          name: 'Beben',
+          name: 'Bebenamboss',
           mastery: `Ihr Puls richtet ${masteredAttack('drum', 0).damage} Schaden an und reicht ${masteredAttack('drum', 0).range} Felder weit.`,
           text: `Ihr Puls betäubt jeden getroffenen Helden ${quake.quake} s lang und macht seine Grabarbeit zunichte: Ein Tunnel oder eine Engstelle, die er verbreitert, fängt von vorn an. Das Beben ist kein Blitz: Nässe verlängert es nicht, blitzanfällige Helden nehmen keinen Zusatzschaden, und Varros Sturmbann hält es nicht auf. Helden, die immun gegen Betäubung sind, schütteln es weiter ab.`,
         },
@@ -308,7 +308,7 @@ export const de: Strings = {
     skeleton: { name: 'Skelett', text: `Ein gezeichneter Held, von den Toten erweckt. Kämpft ${CONFIG.raiseDeadTime} s lang für dich und zerfällt dann. Braucht keinen Bevölkerungsplatz und frisst nichts.` },
     squire: { name: 'Knappe', text: 'Einfacher Fußsoldat: die Masse jeder Welle.' },
     archer: { name: 'Bogenschütze', text: 'Beschießt deine Kreaturen und Gebäude aus der Ferne.' },
-    priest: { name: 'Priester', text: 'Heilt andere Helden.' },
+    priest: { name: 'Sonnenpriester', text: 'Heilt andere Helden.' },
     dwarf: { name: 'Zwerg', text: 'Gräbt sich sehr schnell durch Erde.' },
     paladin: { name: 'Paladin', text: 'Heiliger Krieger: steckt die Hälfte allen magischen Schadens weg.' },
     knight: { name: 'Ritter', text: 'Schwer gepanzert: Körperliche Angriffe kratzen ihn kaum. Setze Magie ein.' },
@@ -332,7 +332,7 @@ export const de: Strings = {
   counterHints: {
     ram: `Der Rammbock ignoriert Kreaturen, rammt Gebäude, und seine ${UNIT_STATS.ram.armor} Rüstung stumpft Pfeile ab. Felsschleudern betäuben ihn mit jedem Treffer ${boulder.siegeStun} s lang und fressen ihm wie Markschützen mit Säure die Rüstung weg. Eine Fallgrube auf seiner Straße verschluckt ihn für ${pit.root} s und ${percent(pit.hpShare)} % seiner max. LP.`,
     gryphon: 'Greifen folgen der roten Straße, fliegen aber über Fallen und alles, was im Weg steht. Nur Knochentürme, andere Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen sie.',
-    priest: `Der Priester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Ein Schweigetotem hindert Priester in seiner Reichweite am Heilen, auch Mutter Elune. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Priestern, Champions oder regenerierenden Wellen.`,
+    priest: `Der Sonnenpriester heilt die anderen. Töte ihn zuerst: Der Fluchturm hat mehr Reichweite als er. Ein Schweigetotem hindert Sonnenpriester in seiner Reichweite am Heilen, auch Mutter Elune. Gift vom Seuchenmörser oder von Sporenkapseln lässt einem Helden nur ${percent(CONFIG.poisonHealMul)} % jeder Heilung, ob von Sonnenpriestern, Champions oder regenerierenden Wellen.`,
     paladin: 'Paladine stecken die Hälfte aller Magie weg. Setze Knochentürme und Knirscher gegen sie ein.',
     knight: 'Ritter stecken Pfeile und Klauen weg. Fluchtürme und Hexer wirken Magie, die Rüstung ignoriert.',
     dwarf: 'Zwerge graben sich schnell durch Erde. Erde auf der Straße hält sie kaum auf, und im Stau brechen sie Engstellen auf, indem sie deren Seiten wegraben, also stoppe sie mit Türmen, nicht mit Wänden.',
@@ -395,7 +395,7 @@ export const de: Strings = {
     hawkeye: { name: 'Falkenauge', text: `+${RELICS.hawkeye.range} Reichweite.` },
     quicksilver: { name: 'Quecksilberphiole', text: `${Math.round((1 - RELICS.quicksilver.cooldownMul) * 100)} % weniger Zeit zwischen Schüssen.` },
     frost: { name: 'Frostsplitter', text: `Seine Treffer bremsen Helden ${RELICS.frost.slow} s lang.` },
-    piercer: { name: 'Durchbohrerzahn', text: `Seine Treffer ignorieren ${RELICS.piercer.armor} Rüstung.` },
+    piercer: { name: 'Reißzahn', text: `Seine Treffer ignorieren ${RELICS.piercer.armor} Rüstung.` },
     skyhook: { name: 'Himmelshaken', text: 'Kann Flieger treffen.' },
   },
   modifiers: {
@@ -403,7 +403,7 @@ export const de: Strings = {
     warded: { name: 'Magiefest', text: `Jeder Held wehrt mindestens ${Math.round(CONFIG.wardedWard * 100)} % des Magieschadens ab.` },
     unslowable: { name: 'Unaufhaltsam', text: 'Helden ignorieren jede Verlangsamung. Wurzeln halten sie trotzdem fest.' },
     regenerating: { name: 'Regenerierend', text: `Helden heilen jede Sekunde ${Math.round(CONFIG.regeneratingRate * 100)} % ihrer maximalen LP, außer während sie einen Splitter tragen.` },
-    hasted: { name: 'Beschleunigt', text: `Helden marschieren ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)} % schneller.` },
+    hasted: { name: 'Gehetzt', text: `Helden marschieren ${Math.round((CONFIG.hastedSpeedMul - 1) * 100)} % schneller.` },
     shielded: { name: 'Beschirmt', text: `Ein Schild fängt die ersten ${CONFIG.shieldedAbsorb} Schaden jedes Helden ab.` },
     purified: { name: 'Geläutert', text: 'Helden sind immun gegen Gift. Gifttreffer richten ihren Schaden trotzdem an.' },
   },
@@ -452,7 +452,7 @@ export const de: Strings = {
     earthMastery: { name: 'Erdmeisterschaft', text: 'Spezialisierte Düstertotems, Bebentrommeln, Geysirtürme und Glutschreine können gemeistert werden' },
     bedrock: { name: 'Grundfels', text: `Helden brauchen ${fx.bedrock.fortifiedDigMul}× statt ${CONFIG.fortifiedDigMul}× so lange, um sich durch befestigte Erde zu graben` },
   },
-  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Rückholung', deluge: 'Sintflut', surge: 'Glutwoge', upheaval: 'Erdwelle', heartfire: 'Herzfeuer' },
+  spells: { bolt: 'Glutblitz', cavein: 'Einsturz', snare: 'Seelenschlinge', unveil: 'Entschleierung', reclaim: 'Hortruf', deluge: 'Sintflut', surge: 'Glutwoge', upheaval: 'Erdwelle', heartfire: 'Herzfeuer' },
   spellText: {
     bolt: (power) => `Klicke auf einen Helden: Ein Feuerblitz macht ${power} magischen Schaden.`,
     cavein: (power, wide) =>
