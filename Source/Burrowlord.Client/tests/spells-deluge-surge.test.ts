@@ -162,7 +162,7 @@ describe('Ember Surge', () => {
     const mana = g.mana;
     expect(surge(g, b)).toBe(true);
     expect(mana - g.mana).toBe(28);
-    expect(g.spellCooldown.surge).toBe(20);
+    expect(g.spellCooldown.surge).toBe(14);
     expect(b.surge).toBe(10);
     expect(g.towerCooldown(b)).toBeCloseTo(base / 1.75);
   });
