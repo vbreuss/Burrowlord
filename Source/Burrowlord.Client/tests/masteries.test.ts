@@ -195,7 +195,7 @@ describe('mastery perks', () => {
     ['eye', 0, 'cooldown'],
     ['eye', 1, 'stun'],
     ['maw', 0, 'swallow'],
-    ['maw', 1, 'spitTiles'],
+    ['maw', 1, 'digest'],
   ];
   it.each(STATS)('the mastered %s (branch %i) takes its own %s', (kind, branch, stat) => {
     const g = game();
