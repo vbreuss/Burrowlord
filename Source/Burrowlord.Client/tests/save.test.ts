@@ -235,6 +235,8 @@ describe('named saves', () => {
 describe('the moment a wave is sent', () => {
   it('has none of that wave\'s heroes on the map yet, so a save of it starts the wave afresh', () => {
     const game = Game.create(4242, { objectives: true });
+    // Stepping through the whole countdown to wave 1 takes close to the 5 s test timeout on a slow runner.
+    game.waves!.nextAt = game.time + 10 * STEP;
     while (game.waves!.sent === 0) game.step(STEP);
     expect(game.heroes().filter((h) => h.wave === 1), 'the step that sends wave 1 must not also bring out its first hero').toHaveLength(0);
     game.step(STEP);
