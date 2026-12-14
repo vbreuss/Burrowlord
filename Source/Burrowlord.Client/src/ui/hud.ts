@@ -3,11 +3,11 @@ import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { heroTraits, towerCounters, warningText, waveWarnings, type CounterTarget, type HeroTrait } from '../sim/counters';
-import { OBJECTIVES } from '../sim/objectives';
-import { nextTip, type NudgeId, type Tip } from '../sim/tips';
+import { heroTraits, warningText, waveWarnings } from '../sim/counters';
+import { chapterOf, CHAPTERS, OBJECTIVES } from '../sim/objectives';
+import { nextTip, type NudgeId, type Tip, type TipsMode } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
 import { DIFFICULTIES, RESOURCES, Tile, type Building, type Difficulty, type BuildingKind, type Cost, type GameEffect, type QueueItem, type RelicKind, type Resource, type SpellKind, type TechId, type Unit, type UnitKind, type WaveModifier } from '../sim/types';
@@ -15,15 +15,16 @@ import { bestScore, recordBest } from './best';
 import { groupMessages, IdleTracker, missingResources, RateTracker, toastTtl, type Toast } from './feed';
 import type { SaveInfo } from '../save-slot';
 import { TwoStep } from './confirm';
-import type { Input } from './input';
+import type { Input, SideTab } from './input';
+import { Codex, CODEX_CHAPTERS, entryForPick, entryForTip, STEP_ENTRY } from './codex';
 import { gemCentre, gemsMarkup, hubMarkup, sweepPath } from './hub';
 import { bannerState, bannerSvg } from './banner';
-import { crossedIcon, icon, immunityIcons } from './icons';
+import { icon } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
-import { BUILDING_ICON, HINT_PRIORITY, MODIFIER_COLORS, RESOURCE_COLORS, SPELL_ICON, spellText, TECH_ICON, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
-import { CALL_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
+import { attackTraits, BUILDING_ICON, counterParts, formatCost, HINT_PRIORITY, immunityMark, MODIFIER_COLORS, resIcon, SPELL_ICON, spellText, TECH_ICON, traitList, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
+import { CALL_KEY, CODEX_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
 import { buildingActions, cardCells, cardPages, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -34,6 +35,9 @@ export const HUB_SEEN_KEY = 'burrowlord.hubSeen';
 /** localStorage keys: the ids of the tips already shown, whether tips are switched off, and whether the "How it works" pages have been read. */
 const TIPS_SEEN_KEY = 'burrowlord.tipsSeen';
 const TIPS_OFF_KEY = 'burrowlord.tipsOff';
+/** localStorage key: which tips to show; a player who switched tips off before there was a choice keeps them off. */
+const TIPS_MODE_KEY = 'burrowlord.tipsMode';
+const TIPS_MODES: TipsMode[] = ['all', 'new', 'off'];
 const HOW_SEEN_KEY = 'burrowlord.howSeen';
 /** Seconds of play after a tip is closed before the next may show, so they never pile up. */
 const ADVICE_GAP = 30;
@@ -52,18 +56,8 @@ function formatTime(s: number): string {
   return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`;
 }
 
-function resIcon(r: Resource): string {
-  return `<i class="ri" style="color:${RESOURCE_COLORS[r]}">${icon(r)}</i>`;
-}
-
 function modifierChip(m: WaveModifier): string {
   return `<span class="mod" data-tip="mod:${m}"><i class="ri" style="color:${MODIFIER_COLORS[m]}">${icon(m)}</i> ${t().modifiers[m].name}</span>`;
-}
-
-function formatCost(cost: Cost, have?: Record<Resource, number>): string {
-  return RESOURCES.filter((r) => cost[r])
-    .map((r) => `<span class="${have && have[r] < cost[r]! ? 'short' : ''}">${resIcon(r)}${cost[r]}</span>`)
-    .join(' ');
 }
 
 /** Rewriting unchanged markup every frame would replace the element under the pointer and swallow clicks. */
@@ -153,68 +147,8 @@ function crewPerks(game: Game, b: Building): string[] {
   ].filter(Boolean);
 }
 
-/** The special abilities of a tower's attack, in a few words. */
-function attackTraits(a: TowerAttack): string[] {
-  const tr = t().hud.traits;
-  return [
-    a.magic ? tr.magic : '',
-    a.air ? tr.air : tr.ground,
-    a.splash ? tr.splash(a.splash) : '',
-    a.chain ? tr.chain(a.chain) : '',
-    a.multi ? tr.multi(a.multi) : '',
-    a.slow ? tr.slow(a.slow) : '',
-    a.root ? tr.root(a.root) : '',
-    a.stun ? tr.stun(a.stun) : '',
-    a.quake ? tr.quake(a.quake) : '',
-    a.wet ? tr.wet(a.wet) : '',
-    a.minRange ? tr.minRange(a.minRange) : '',
-    a.aura ? tr.aura : '',
-    a.cone ? tr.cone(a.cone) : '',
-    a.silence ? tr.silence : '',
-    a.poison ? tr.poison(a.poison) : '',
-    a.ground ? tr.grounds(a.ground) : '',
-    a.blind ? tr.blind(a.blind) : '',
-    a.flyerMul ? tr.flyerMul(a.flyerMul) : '',
-    a.preferFlyers ? tr.preferFlyers : '',
-    a.mark ? tr.mark(a.mark) : '',
-    a.fear ? tr.fear(a.fear) : '',
-    a.global ? tr.global : '',
-    a.reap ? tr.reap : '',
-    a.acid ? tr.acid(a.acid) : '',
-    a.siegeStun ? tr.siegeStun(a.siegeStun) : '',
-    a.pierce ? tr.pierce : '',
-    a.swallow ? tr.swallow(a.swallow) : '',
-    a.digest ? tr.digest(+(a.digest * 100).toFixed(1)) : '',
-    a.spit ? tr.spit(a.spit, a.spitTiles!) : '',
-  ].filter(Boolean);
-}
-
-/** A hero kind's traits with their names, then its immunity and weakness; armor and ward carry their values. */
-function traitList(kind: UnitKind): string {
-  const s = UNIT_STATS[kind];
-  const tx = t().hud;
-  const value = (tr: HeroTrait) => (tr === 'armored' ? ` ${s.armor}` : tr === 'warded' ? ` ${Math.round(s.ward! * 100)}%` : '');
-  const traits = heroTraits(kind).map((tr) => `${TRAIT_ICON[tr]} ${tx.heroTraits[tr]}${value(tr)}`);
-  if (s.immune?.length) traits.push(`${immunityMark(kind)} ${tx.immuneTo(s.immune.map((i) => tx.immunities[i] ?? i).join(', '))}`);
-  if (s.weak?.length) traits.push(tx.weakTo(s.weak.map((e) => tx.elements[e]).join(', '), CONFIG.weaknessMul));
-  return traits.join(' · ');
-}
-
-/** The hero kind's immunities as their status icons struck through, or nothing. */
-function immunityMark(kind: UnitKind): string {
-  return immunityIcons(UNIT_STATS[kind].immune ?? []).map(crossedIcon).join('');
-}
-
 function heroChip(kind: UnitKind): string {
   return `<span class="mod" data-tip="hero:${kind}">${UNIT_ICON[kind]} ${heroTraits(kind).map((tr) => TRAIT_ICON[tr]).join('')}</span>`;
-}
-
-/** "Strong vs", "Weak vs" and "Can't hit", each only when it names something. */
-function counterParts(a: TowerAttack): string[] {
-  const tx = t().hud;
-  const c = towerCounters(a);
-  const part = (label: string, list: CounterTarget[]) => (list.length ? `${label}: ${list.map((x) => `${TRAIT_ICON[x]} ${tx.heroTraits[x]}`).join(', ')}` : '');
-  return [part(tx.counters.strong, c.strong), part(tx.counters.weak, c.weak), part(tx.counters.cantHit, c.cantHit)].filter(Boolean);
 }
 
 const own = (b: Building) => b.faction === 'keeper';
@@ -260,7 +194,7 @@ export class Hud {
   private cardFor = -1;
   private goalsKey = '';
   private tipsSeen = new Set<string>(JSON.parse(localStorage.getItem(TIPS_SEEN_KEY) ?? '[]') as string[]);
-  private tipsOff = localStorage.getItem(TIPS_OFF_KEY) === '1';
+  private tipsMode = (localStorage.getItem(TIPS_MODE_KEY) as TipsMode | null) ?? (localStorage.getItem(TIPS_OFF_KEY) === '1' ? 'off' : 'all');
   /** The tip on show, the game it is for, and when in that game the last one was closed. */
   private advice: Tip | null = null;
   private adviceGame: Game | null = null;
@@ -276,8 +210,33 @@ export class Hud {
   private framedForStart = false;
   private howKey = '';
   private goalsDoneAt = -1;
-  /** Set once finished goals have lingered and closed the side panel, so it is closed only once. */
-  private goalsClosed = false;
+  /** Whether the goal card is folded down to its current step. */
+  private goalFolded = false;
+  private readonly codex: Codex;
+  /** The Grimoire page about what the pointer rests on, which F1 opens. */
+  private hoverEntry: string | null = null;
+  /** Point & ask: the next click anywhere looks up what it lands on instead of acting on it. */
+  private asking = false;
+  /** The pointer whose press answered point & ask, so its release does not act on the map either. */
+  private askPointer: number | null = null;
+  private controlsMode: 'keys' | 'touch' = matchMedia('(pointer: coarse)').matches ? 'touch' : 'keys';
+  private readonly onAskDown = (e: PointerEvent) => {
+    if (!this.asking || (e.target as Element).closest('#asking')) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    this.asking = false;
+    this.swallowClick = true;
+    this.askPointer = e.pointerId;
+    const target = e.target as Element;
+    const tip = this.root.contains(target) ? target.closest<HTMLElement | SVGElement>('[data-tip]')?.dataset.tip : undefined;
+    const id = tip ? entryForTip(tip, this.game, this.input.selectedBuilding) : target === this.renderer.canvas ? entryForPick(this.renderer.pick(e.clientX, e.clientY), this.game) : null;
+    if (id) this.openCodex(id);
+  };
+  private readonly onAskUp = (e: PointerEvent) => {
+    if (e.pointerId !== this.askPointer) return;
+    this.askPointer = null;
+    e.stopImmediatePropagation();
+  };
   private hubSeen = localStorage.getItem(HUB_SEEN_KEY) === '1';
   private paused = false;
   /** Upgrade level and next era the card was built for: either changes its upgrade button. */
@@ -302,6 +261,11 @@ export class Hud {
   private savesShown: SaveInfo[] = [];
   private readonly savesArm = new TwoStep<string>(MENU_CONFIRM);
   private readonly onSavesKey = (e: KeyboardEvent) => {
+    if (e.code === 'Escape' && this.asking) {
+      e.stopPropagation();
+      this.asking = false;
+      return;
+    }
     if (!this.savesView || e.code !== 'Escape') return;
     e.stopPropagation();
     this.closeSaves();
@@ -341,6 +305,8 @@ export class Hud {
     private readonly actions: {
       newGame: (seed?: number, difficulty?: Difficulty) => void;
       setDifficulty: (difficulty: Difficulty) => void;
+      /** Whether new runs start with the goals; the waiting run is made afresh to match. */
+      setGuided: (guided: boolean) => void;
       togglePause: () => void;
       setSpeed: (speed: number) => void;
       toggleMusic: () => void;
@@ -390,7 +356,8 @@ export class Hud {
         <div class="groove thin"><i data-el="scoutFill"></i></div>
         <button class="btn primary call" data-el="callNow" data-tip="r:call"></button>
       </div>
-      <div id="advice" class="stone" data-el="advice"></div>
+      <div id="leftcol"><div id="goal" class="stone" data-el="goal"></div><div id="advice" class="stone" data-el="advice"></div></div>
+      <div id="asking" class="stone" data-el="asking">${icon('hint')} ${tx.guide.pointHint}</div>
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
       <div id="card" class="plaque" data-el="card"></div>
@@ -408,14 +375,18 @@ export class Hud {
       <div id="hub" data-el="hub">
         <div id="side" class="stone" data-el="side">
           <h4 data-el="sideTitle"></h4>
-          <div class="goals" data-el="goals"></div>
-          <div class="keys" data-el="help">
-            <h5>${tx.howTitle}</h5>
-            ${tx.how.map(([title, text]) => `<b>${title}</b><span>${text}</span>`).join('\n            ')}
-            <h5>${tx.controlsTitle}</h5>
-            ${tx.help.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('\n            ')}
-            <h5 class="touch">${tx.touchHelpTitle}</h5>
-            ${tx.touchHelp.map(([gesture, what]) => `<b class="touch">${gesture}</b><span class="touch">${what}</span>`).join('\n            ')}
+          <div class="ask" data-el="ask">
+            <p class="lead">${tx.guide.askLead}</p>
+            <input type="search" class="search" data-el="askSearch" placeholder="${tx.guide.search}">
+            <div class="results" data-el="askResults"></div>
+            <div class="row"><button class="btn primary" data-el="askPoint">${icon('hint')} ${tx.guide.point}</button><button class="btn" data-el="askBook">${icon('journal')} ${tx.guide.openBook} ${kbd(CODEX_KEY)}</button></div>
+            <div class="chapters">${CODEX_CHAPTERS.map((c) => `<a data-entry="${c}">${tx.codex.chapters[c]}</a>`).join('')}</div>
+            <button class="btn" data-el="showGoals">${tx.showGoals}</button>
+          </div>
+          <div data-el="controls">
+            <div class="modes"><button class="btn" data-mode="keys">${tx.guide.keyboard}</button><button class="btn" data-mode="touch">${tx.guide.touch}</button></div>
+            <div class="keys" data-el="keysList">${tx.controls.map((group) => `<h5>${group.title}</h5>${group.rows.map(([key, what]) => `<b>${key}</b><span>${what}</span>`).join('')}`).join('')}</div>
+            <div class="keys" data-el="touchList">${tx.touchHelp.map(([gesture, what]) => `<b>${gesture}</b><span>${what}</span>`).join('')}</div>
           </div>
         </div>
         <div id="tray" class="stone" data-el="tray"></div>
@@ -425,7 +396,7 @@ export class Hud {
             ...TRAY_SECTIONS.map((section, s) => ({ tip: `menu:${s}`, icon: section.icon, key: MENU_KEYS[s], attr: `data-crest="${s}"` })),
             { tip: 'tool:wall', icon: WALL_ICON, key: WALL_KEY, attr: 'data-crest="wall"' },
           ],
-          { side: 'hub:side', menu: 'hub:menu', goals: 'hub:goals', help: 'hub:help' },
+          { side: 'hub:side', menu: 'hub:menu', ask: 'hub:ask', controls: 'hub:controls' },
         )}
       </div>
       <div id="menu-backdrop" data-el="menuBackdrop"><div id="menu" class="stone" data-el="menu"><h4>${tx.paused}</h4><button class="btn primary wide" data-el="resume">${tx.resume} <kbd>Esc</kbd></button><h5>${tx.audio}</h5><button class="mute" data-el="menuMusic"></button><input type="range" min="0" max="100" step="5" data-el="musicVolume" aria-label="${tx.musicVolume}" title="${tx.musicVolume}"><button class="mute" data-el="menuSfx"></button><input type="range" min="0" max="100" step="5" data-el="sfxVolume" aria-label="${tx.soundVolume}" title="${tx.soundVolume}"><h5>${tx.display}</h5><span>${tx.language}</span><button class="btn" data-el="menuLanguage">‹ ${LANGUAGES[language()]} ›</button><span>${tx.uiScale}</span><button class="btn" data-el="menuScale"></button><span>${tx.tips}</span><button class="btn" data-el="menuTips"></button><span data-el="menuSeed" title="${tx.seedTitle}"></span><button class="btn" data-el="seed" title="${tx.seedTitle}"></button><hr><div class="pair"><button class="btn" data-el="saveGame">${tx.saveGame}</button><button class="btn" data-el="loadGame">${tx.loadGame}</button></div><div class="pair"><button class="btn" data-el="restartMap">${tx.restart}</button><button class="btn" data-el="menuNewMap">${tx.newMap}</button></div><button class="btn danger wide" data-el="quit">${tx.quit}</button><span class="credits" data-tip="credits:">${tx.credits}</span></div></div>
@@ -440,6 +411,8 @@ export class Hud {
           <p class="or" data-el="orNew">${tx.orNewRun}</p>
           <div class="gates">${DIFFICULTIES.map((d) => `<button class="gate ${d}" data-level="${d}">${tx.difficulties[d].name}</button>`).join('')}</div>
           <p class="level-text" data-el="levelText"></p>
+          <div class="guided"><button class="btn" data-guided="1">${tx.guidedRun}</button><button class="btn" data-guided="0">${tx.freeRun}</button></div>
+          <p class="guided-text" data-el="guidedText"></p>
           <div><button class="btn" data-el="begin"></button></div>
         </div>
         <div class="start-foot" data-el="startFoot"><button class="music" data-el="introMusic"></button><span class="langs">${(Object.keys(LANGUAGES) as Language[]).map((l) => `<button class="${l === language() ? 'on' : ''}" data-lang="${l}">${LANGUAGES[l]}</button>`).join('')}</span><button data-el="howOpen">${tx.howTitle}</button></div>
@@ -448,6 +421,8 @@ export class Hud {
       <div id="paused" data-el="paused"><span class="stone" data-el="pausedChip">${tx.paused} · <kbd>Space</kbd></span></div>
       <div id="saves" data-el="saves"><div class="stone card" data-el="savesCard"><h2 data-el="savesTitle"></h2><p class="hint" data-el="savesHint"></p><label class="field" data-el="saveField">${tx.saveName}<input maxlength="60" data-el="saveName"></label><div class="row"><button class="btn primary" data-el="saveConfirm"></button><button class="btn" data-el="savesBack">${tx.back} <kbd>Esc</kbd></button></div><p class="sub" data-el="savesSub">${tx.overwriteSub}</p><ul data-el="savesList"></ul><p class="hint" data-el="savesEmpty">${tx.noSaves}</p></div></div>`,
     );
+    this.codex = new Codex({ game: getGame, tipsSeen: () => this.tipsSeen, close: () => (this.input.codexOpen = false) });
+    root.appendChild(this.codex.el);
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     // The help texts were written before the keyboard layout was known.
     relabelKeys(root);
@@ -482,10 +457,25 @@ export class Hud {
     this.el.sideKnob.addEventListener('click', () => {
       localStorage.setItem(HUB_SEEN_KEY, '1');
       this.hubSeen = true;
-      if (this.input.side) this.input.side = null;
-      else this.input.showSide('goals');
+      this.input.toggleGuide();
     });
-    this.el.sideTabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.input.showSide(b.dataset.tab as 'goals' | 'help')));
+    this.el.sideTabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.addEventListener('click', () => this.input.showSide(b.dataset.tab as SideTab)));
+    this.input.openCodex = () => this.openCodex(this.hoverEntry ?? undefined);
+    window.addEventListener('pointerdown', this.onAskDown, true);
+    window.addEventListener('pointerup', this.onAskUp, true);
+    this.el.askSearch.addEventListener('input', () => this.renderAsk((this.el.askSearch as HTMLInputElement).value));
+    this.el.side.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const entry = target.closest<HTMLElement>('[data-entry]')?.dataset.entry;
+      if (entry) return this.openCodex(entry);
+      const mode = target.closest<HTMLElement>('[data-mode]')?.dataset.mode;
+      if (mode) this.controlsMode = mode as 'keys' | 'touch';
+    });
+    this.el.askPoint.addEventListener('click', () => {
+      this.asking = true;
+      this.input.side = null;
+    });
+    this.el.askBook.addEventListener('click', () => this.openCodex());
     this.el.menuKnob.addEventListener('click', () => this.input.toggleMenu());
     this.el.status.querySelectorAll<HTMLElement>('[data-speed]').forEach((b) => {
       b.addEventListener('click', () => this.actions.setSpeed(Number(b.dataset.speed)));
@@ -590,6 +580,7 @@ export class Hud {
     });
     this.el.begin.addEventListener('click', () => this.begin());
     this.el.intro.querySelectorAll<HTMLElement>('[data-level]').forEach((b) => b.addEventListener('click', () => this.actions.setDifficulty(b.dataset.level as Difficulty)));
+    this.el.intro.querySelectorAll<HTMLElement>('[data-guided]').forEach((b) => b.addEventListener('click', () => this.actions.setGuided(b.dataset.guided === '1')));
     this.el.introMusic.addEventListener('click', () => this.actions.toggleMusic());
     this.el.continueRun.addEventListener('click', () => this.actions.continueRun());
     this.el.intro.querySelectorAll<HTMLElement>('[data-lang]').forEach((b) => b.addEventListener('click', () => this.actions.setLanguage(b.dataset.lang as Language)));
@@ -599,8 +590,8 @@ export class Hud {
     this.el.sfxVolume.addEventListener('input', () => this.actions.setVolume('sfx', Number((this.el.sfxVolume as HTMLInputElement).value) / 100));
     this.el.menuScale.addEventListener('click', () => this.actions.cycleUiScale());
     this.el.menuTips.addEventListener('click', () => {
-      this.tipsOff = !this.tipsOff;
-      localStorage.setItem(TIPS_OFF_KEY, this.tipsOff ? '1' : '0');
+      this.tipsMode = TIPS_MODES[(TIPS_MODES.indexOf(this.tipsMode) + 1) % TIPS_MODES.length];
+      localStorage.setItem(TIPS_MODE_KEY, this.tipsMode);
     });
     this.el.advice.addEventListener('click', (e) => {
       const action = (e.target as HTMLElement).closest<HTMLElement>('[data-advice]')?.dataset.advice;
@@ -625,18 +616,16 @@ export class Hud {
       const langs = Object.keys(LANGUAGES) as Language[];
       this.actions.setLanguage(langs[(langs.indexOf(language()) + 1) % langs.length]);
     });
-    const showGoals = () => {
-      getGame().showObjectives();
-      this.goalsClosed = false;
-      this.input.showSide('goals');
-    };
-    this.el.goals.addEventListener('click', (e) => {
-      const target = e.target as HTMLElement;
-      if (target.closest('[data-show-goals]')) return showGoals();
+    this.el.showGoals.addEventListener('click', () => getGame().showObjectives());
+    this.el.goal.addEventListener('click', (e) => {
+      const action = (e.target as HTMLElement).closest<HTMLElement>('[data-goal]')?.dataset.goal;
       const game = getGame();
-      const row = target.closest<HTMLElement>('[data-goal]');
-      const spot = row && Number(row.dataset.goal) === game.objective ? OBJECTIVES[game.objective].focus(game) : null;
+      const goal = OBJECTIVES[game.objective];
+      if (action === 'fold') this.goalFolded = !this.goalFolded;
+      if (!goal) return;
+      const spot = action === 'show' ? goal.focus(game) : null;
       if (spot) this.renderer.focus(spot.x, spot.y);
+      if (action === 'more') this.openCodex(STEP_ENTRY[goal.id]);
     });
     const confirmed = (name: string, run: () => void) =>
       this.el[name].addEventListener('click', () => {
@@ -741,6 +730,12 @@ export class Hud {
       setAttr(b, 'aria-pressed', String(b.dataset.level === level));
     });
     setText(this.el.levelText, tx.difficulties[level].text);
+    const guided = game.objective >= 0;
+    this.el.intro.querySelectorAll<HTMLElement>('[data-guided]').forEach((b) => {
+      b.classList.toggle('on', (b.dataset.guided === '1') === guided);
+      setAttr(b, 'aria-pressed', String((b.dataset.guided === '1') === guided));
+    });
+    setHtml(this.el.guidedText, guided ? tx.guidedText : tx.freeText);
     this.el.begin.classList.toggle('primary', !saved);
     setHtml(this.el.begin, saved ? tx.newRun : `${tx.begin} <kbd>Enter</kbd>`);
     setHtml(this.el.introMusic, `${icon(audio.musicMuted ? 'mute' : 'sound')} ${tx.music}: ${audio.musicMuted ? tx.off : tx.on}`);
@@ -790,11 +785,11 @@ export class Hud {
       this.advice = null;
       this.adviceClosedAt = -Infinity;
     }
-    const live = !this.tipsOff && game.status === 'playing' && !this.input.introOpen;
+    const live = this.tipsMode !== 'off' && game.status === 'playing' && !this.input.introOpen;
     const second = Math.floor(game.time);
     if (live && !this.advice && game.time - this.adviceClosedAt >= ADVICE_GAP && second !== this.adviceCheckedAt) {
       this.adviceCheckedAt = second;
-      this.advice = nextTip(game, this.tipsSeen) ?? null;
+      this.advice = nextTip(game, this.tipsSeen, this.tipsMode === 'new') ?? null;
     }
     const tip = live ? this.advice : null;
     this.el.advice.style.display = tip ? '' : 'none';
@@ -818,34 +813,76 @@ export class Hud {
     return `<small>${icon('hint')} ${tx.newDefence}</small><b>${BUILDING_ICON[kind] ?? ''} ${t().buildings[kind].name}</b><p>${t().buildings[kind].text}</p>${counters}${buttons}`;
   }
 
+  /** The goal card: one chapter of the goals at a time, its steps in order, the current one with why it matters and where to do it. */
   private updateGoals(game: Game): void {
-    const panel = this.el.goals;
+    const card = this.el.goal;
     const finished = game.objective >= OBJECTIVES.length;
     if (finished && this.goalsDoneAt < 0) {
       this.goalsDoneAt = game.time;
       localStorage.setItem(GOALS_DONE_KEY, '1');
     }
-    if (finished && !this.goalsClosed && game.time - this.goalsDoneAt > GOALS_LINGER) {
-      this.goalsClosed = true;
-      if (this.input.side === 'goals') this.input.side = null;
-    }
-    const key = String(game.objective);
-    if (key === this.goalsKey) return;
+    const shown = game.objective >= 0 && !(finished && game.time - this.goalsDoneAt > GOALS_LINGER) && !this.input.introOpen && game.status === 'playing';
+    card.style.display = shown ? '' : 'none';
+    const key = `${game.objective}:${this.goalFolded}:${language()}`;
+    if (!shown || key === this.goalsKey) return;
     this.goalsKey = key;
-    const rule = `<p class="rule">${t().hud.goalsRule}</p>`;
-    if (game.objective < 0) {
-      panel.innerHTML = `<button class="btn" data-show-goals>${t().hud.showGoals}</button>${rule}`;
-      return;
-    }
-    const rows = OBJECTIVES.map((o, k) => {
-      const state = k < game.objective ? 'done' : k === game.objective ? 'now' : '';
-      return `<div class="goal ${state}" data-goal="${k}"><span class="box"></span><span>${t().objectives[o.id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span></div>`;
+    const tx = t().hud.guide;
+    if (finished) return setHtml(card, `<p class="stands">${t().hud.goalsDone}</p>`);
+    const c = chapterOf(game.objective);
+    const chapter = CHAPTERS[c];
+    const text = t().chapters[chapter.id];
+    const pips = CHAPTERS.map((_, k) => `<i class="${k < c ? 'done' : k === c ? 'on' : ''}"></i>`).join('');
+    const head = `<div class="head" data-goal="fold"><small>${tx.goal(c + 1, CHAPTERS.length)}</small><span class="pips">${pips}</span><b>${text.name}</b><span class="fold">${this.goalFolded ? '▸' : '▾'}</span></div>`;
+    if (this.goalFolded) return setHtml(card, `${head}<p class="step">${t().objectives[OBJECTIVES[game.objective].id]}</p>`);
+    const steps = chapter.steps.map((id) => {
+      const k = OBJECTIVES.findIndex((o) => o.id === id);
+      const o = OBJECTIVES[k];
+      const now = k === game.objective;
+      const more = now
+        ? `<p class="why">${t().objectiveWhy[id]}</p><div class="row">${o.focus(game) ? `<button class="btn" data-goal="show">${tx.showMe}</button>` : ''}<button class="btn" data-goal="more">${tx.readMore}</button></div>`
+        : '';
+      return `<li class="${k < game.objective ? 'done' : now ? 'now' : ''}"><span class="box"></span><div><span class="txt">${t().objectives[id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span>${more}</div></li>`;
     });
-    panel.innerHTML = `${rows.join('')}${finished ? `<p class="stands">${t().hud.goalsDone}</p>` : ''}${rule}`;
+    setHtml(card, `${head}<p class="lead">${text.text}</p><ol>${steps.join('')}</ol>`);
+  }
+
+  /** Opens the Grimoire over the game, at a page or where it was left. */
+  private openCodex(id?: string): void {
+    this.codex.open(id && this.codex.has(id) ? id : undefined);
+    this.input.codexOpen = true;
+  }
+
+  /** The Ask tab's answers: control rows sharing a word with the question, then Grimoire pages. */
+  private renderAsk(query: string): void {
+    const q = query
+      .trim()
+      .toLowerCase()
+      .replace(/^(how do i|how to|wie kann ich|wie)\s*/, '');
+    const box = this.el.askResults;
+    if (!q) return setHtml(box, '');
+    const words = q.split(/\s+/).filter((w) => w.length >= 3);
+    const tx = t().hud;
+    const plain = (html: string) => html.replace(/<[^>]+>/g, '').toLowerCase();
+    const all = [...tx.controls.flatMap((g) => g.rows), ...(this.controlsMode === 'touch' ? tx.touchHelp : [])].map(([key, what]) => ({ key, what, text: plain(`${key} ${what}`) }));
+    // A word few rows share says more about the question than one most rows share.
+    const weight = (w: string) => 1 / Math.max(1, all.filter((r) => r.text.includes(w)).length);
+    const rows = all
+      .map((r) => ({ ...r, score: words.filter((w) => r.text.includes(w)).reduce((sum, w) => sum + weight(w), 0) }))
+      .filter((r) => r.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3);
+    const byRarity = words.map((w) => this.codex.search(w)).sort((a, b) => a.length - b.length);
+    const pages = this.codex.search(q).length ? this.codex.search(q) : byRarity.flat();
+    const links = [...new Map(pages.map((e) => [e.id, e])).values()].slice(0, 6).map((e) => `<a data-entry="${e.id}">${e.icon} ${e.name}</a>`);
+    const html = [...rows.map((r) => `<div class="krow"><b>${r.key}</b> ${r.what}</div>`), ...links].join('');
+    setHtml(box, html || `<p class="dim">${tx.guide.noResults}</p>`);
+    relabelKeys(box);
   }
 
   dispose(): void {
     window.removeEventListener('keydown', this.onSavesKey, true);
+    window.removeEventListener('pointerdown', this.onAskDown, true);
+    window.removeEventListener('pointerup', this.onAskUp, true);
     this.root.remove();
   }
 
@@ -1012,7 +1049,6 @@ export class Hud {
       this.cardFor = -1;
       this.goalsKey = '';
       this.goalsDoneAt = -1;
-      this.goalsClosed = false;
       this.refused = game.shortage;
       this.bestBefore = bestScore(localStorage, game.seed, game.level());
       this.framedForStart = false;
@@ -1101,19 +1137,25 @@ export class Hud {
     }
     setAttr(this.el.manaFill, 'stroke-dasharray', `${((100 * game.mana) / game.manaCap()).toFixed(1)} 100`);
     this.updateGems(game);
-    const openGoals = game.objective >= 0 ? Math.max(0, OBJECTIVES.length - game.objective) : 0;
     const knob = this.el.sideKnob;
     knob.classList.toggle('on', !!this.input.side);
     knob.classList.toggle('pulse', !this.hubSeen);
-    knob.classList.toggle('badged', openGoals > 0);
-    setText(this.el.goalBadge, String(openGoals));
     this.el.menuKnob.classList.toggle('on', this.input.menuOpen);
     this.el.side.style.display = this.input.side ? 'block' : 'none';
     this.el.sideTabs.classList.toggle('open', !!this.input.side);
-    setText(this.el.sideTitle, this.input.side === 'help' ? tx.helpTab : tx.goalsTab);
+    setText(this.el.sideTitle, `${tx.guide.title} · ${this.input.side === 'controls' ? tx.guide.controls : tx.guide.ask}`);
     this.el.sideTabs.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.classList.toggle('on', b.dataset.tab === this.input.side));
-    this.el.goals.style.display = this.input.side === 'goals' ? '' : 'none';
-    this.el.help.style.display = this.input.side === 'help' ? '' : 'none';
+    this.el.ask.style.display = this.input.side === 'ask' ? '' : 'none';
+    this.el.controls.style.display = this.input.side === 'controls' ? '' : 'none';
+    this.el.showGoals.style.display = game.objective < 0 ? '' : 'none';
+    this.el.keysList.style.display = this.controlsMode === 'keys' ? '' : 'none';
+    this.el.touchList.style.display = this.controlsMode === 'touch' ? '' : 'none';
+    this.el.controls.querySelectorAll<HTMLElement>('[data-mode]').forEach((b) => b.classList.toggle('primary', b.dataset.mode === this.controlsMode));
+    this.codex.el.style.display = this.input.codexOpen && game.status === 'playing' ? '' : 'none';
+    if (this.input.codexOpen) this.asking = false;
+    this.el.asking.style.display = this.asking ? '' : 'none';
+    this.root.classList.toggle('asking', this.asking);
+    this.codex.meet(game);
     this.el.pause.classList.toggle('on', paused);
     setText(this.el.pause, paused ? '▶' : '❚❚');
     for (const b of this.speedButtons) b.classList.toggle('on', Number(b.dataset.speed) === speed);
@@ -1121,7 +1163,7 @@ export class Hud {
     setHtml(this.el.menuMusic, `${icon(audio.musicMuted || !audio.music ? 'mute' : 'sound')} ${tx.music}`);
     setHtml(this.el.menuSfx, `${icon(audio.sfxMuted || !audio.sfx ? 'mute' : 'sound')} ${tx.sounds}`);
     setHtml(this.el.menuScale, `‹ ${Math.round(100 * this.uiScale())}% ›`);
-    setText(this.el.menuTips, this.tipsOff ? tx.off : tx.on);
+    setText(this.el.menuTips, `‹ ${tx.tipsModes[this.tipsMode]} ›`);
     for (const bus of ['music', 'sfx'] as const) {
       const slider = this.el[`${bus}Volume`] as HTMLInputElement;
       const value = String(audio[`${bus}Muted`] ? 0 : Math.round(audio[bus] * 100));
@@ -1144,8 +1186,10 @@ export class Hud {
     this.updateStack(game);
 
     const tip = this.describeTip(game);
-    const info = (tip && this.tipKey ? tip.replace('</b>', `</b> ${kbd(this.tipKey)}`) : tip) ?? (this.input.introOpen || this.input.menuOpen || this.input.overHud ? '' : this.describeHover(game));
-    this.placeTip(info);
+    const info = this.input.codexOpen ? '' : ((tip && this.tipKey ? tip.replace('</b>', `</b> ${kbd(this.tipKey)}`) : tip) ?? (this.input.introOpen || this.input.menuOpen || this.input.overHud ? '' : this.describeHover(game)));
+    this.hoverEntry = tip ? entryForTip(this.tip!, game, this.input.selectedBuilding) : !info ? null : this.input.placing ? `b:${this.input.placing}` : entryForPick(this.input.hover, game);
+    const more = info && this.hoverEntry && !this.heldTip ? `<div class="more">${kbd(CODEX_KEY)} ${tx.guide.readMore}</div>` : '';
+    this.placeTip(info + more);
     this.minimap.draw(performance.now() / 1000);
     const intro = this.input.introOpen && game.status === 'playing';
     this.root.classList.toggle('starting', intro);
@@ -1718,9 +1762,9 @@ export class Hud {
     if (kind === 'credits') return `<b>${tx.credits}</b><br>${tx.creditsText}`;
     if (kind === 'ctl') return id === 'pause' ? `<b>${this.paused ? tx.resume : tx.pause}</b> <kbd>Space</kbd>` : `<b>${tx.speedTitle}</b> ${kbd(SPEED_KEY)}<br>${tx.speedText}`;
     if (kind === 'hub') {
-      if (id === 'goals') return `<b>${tx.goalsTab}</b>`;
-      if (id === 'help') return `<b>${tx.helpTab}</b>`;
-      return id === 'side' ? `<b>${tx.goalsTab} · ${tx.helpTab}</b> ${kbd('KeyH')}` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
+      if (id === 'ask') return `<b>${tx.guide.ask}</b>`;
+      if (id === 'controls') return `<b>${tx.guide.controls}</b>`;
+      return id === 'side' ? `<b>${tx.guide.title}</b> ${kbd('KeyH')}` : `<b>${tx.menu}</b> <kbd>Esc</kbd>`;
     }
     if (kind === 'menu') {
       if (this.input.trayOpen) return null;

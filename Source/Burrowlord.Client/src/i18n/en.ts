@@ -1,8 +1,8 @@
 import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
-import { DIG_GOAL, type ObjectiveId } from '../sim/objectives';
-import type { NudgeId } from '../sim/tips';
+import { DIG_GOAL, type ChapterId, type ObjectiveId } from '../sim/objectives';
+import type { NudgeId, TipsMode } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
-import { Tile, type Activity, type BuildingKind, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionBuff, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
 
 export interface BuildingText {
   name: string;
@@ -533,6 +533,48 @@ const objectives: Record<ObjectiveId, string> = {
   era: 'Grow your Core into the Blaze Core: research it in the Core',
 };
 
+/** Why each goal matters, shown under it while it is the one to do. */
+const objectiveWhy: Record<ObjectiveId, string> = {
+  dig: 'Every tile you dig out is room to build and stone in your stores; Diglings haul home whatever they find.',
+  burrow: 'A powered Burrow earns gold for as long as it stands and houses the creatures you train.',
+  gnasher: 'Towers fight at full strength only with a creature inside, and the Gnasher is your first fighter.',
+  tower: `A tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%: build it where the heroes walk, then send your Gnasher in.`,
+  wave: 'The first heroes are on their way. Point at the wave counter at the top right to see who comes.',
+  spell: 'Spells cost mana, not resources, and reach anywhere on the map: hold heroes where your towers hit them.',
+  economy: 'Every creature eats fungus and most buildings cost stone: a farm and a quarry keep both coming without digging.',
+  brazier: 'Buildings work only within reach of the Core’s power; a Brazier carries it further, so you can build along the whole road.',
+  hextower: 'Armored heroes shrug off most physical hits, but magic ignores armor.',
+  call: 'Calling the next wave before its time pays gold for every hero in it.',
+  era: 'A new era opens new buildings, towers and spells.',
+};
+
+/** The goals one chapter at a time: its name and what it is about. */
+const chapters: Record<ChapterId, { name: string; text: string }> = {
+  dig: { name: 'Dig in', text: 'Carve out room around your Core and start earning gold.' },
+  road: { name: 'Hold the road', text: 'Put a manned tower where the heroes walk, beat the first wave and strike with a spell.' },
+  spread: { name: 'Spread out', text: 'Keep fungus and stone coming and carry your power further from the Core.' },
+  rise: { name: 'Rise', text: 'Answer armor with magic, earn gold by calling waves early and grow your Core into its next era.' },
+};
+
+/** The statuses towers, traps and spells put on heroes, as the Grimoire explains them. */
+const statuses: Record<Exclude<StatusKind, ChampionBuff>, { name: string; text: string }> = {
+  slow: { name: 'Slowed', text: 'Walks slower for a while. Slows do not add up: only the strongest one on a hero counts.' },
+  root: { name: 'Rooted', text: 'Held in place for a while, but still strikes whatever is in reach. Only the strongest root counts.' },
+  fire: { name: 'Burning', text: `${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Burning heroes cannot regenerate and set heroes packed against them alight. Wet heroes cannot catch fire.` },
+  tarred: { name: 'Tarred', text: `Stays sticky for ${CONFIG.tarredTime}s after leaving a Tar Pit: the next fire the hero catches burns away the tar and does ${CONFIG.tarredFireMul}× damage.` },
+  stun: { name: 'Stunned', text: `Cannot move or attack. Once it ends, the hero cannot be stunned again for ${STATUSES.stun.immunity}s. Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long.` },
+  wet: { name: 'Wet', text: `Lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them, and Wet heroes cannot catch fire.` },
+  poison: { name: 'Poisoned', text: poisonRule },
+  grounded: { name: 'Grounded', text: `A grounded flyer counts as a hero on foot, so every tower, trap and slow reaches it. It cannot be grounded again for ${STATUSES.grounded.immunity}s after.` },
+  blind: { name: 'Blind', text: 'Misses every second attack.' },
+  mark: { name: 'Marked', text: `Takes ${percent(CONFIG.markDamageMul - 1)}% more damage from everything: towers, crews, traps, spells, fire and poison alike.` },
+  fear: { name: 'Feared', text: fearRule },
+  acid: { name: 'Acid', text: acidRule },
+  shaken: { name: 'Shaken', text: `When a champion falls, its whole wave is ${percent(CONFIG.shakenSlow)}% slower for ${CONFIG.shakenTime}s.` },
+  unveiled: { name: 'Unveiled', text: 'Seen through stealth as if a Watch Post stood by, so towers and spells can strike it.' },
+  hushed: { name: 'Hushed', text: 'Cannot heal or be healed, as under a Hush Totem.' },
+};
+
 const nudges: Record<NudgeId, { title: string; text: string }> = {
   shard: { title: 'A shard is getting away', text: 'A hero has torn a shard out of your Core and runs for its portal. Kill it on the way and the shard drifts home; let it through and the Core loses HP.' },
   thief: { title: 'A thief', text: 'Thieves raid your stores and run off with the loot. A Watch Post sends your idle creatures after any thief that comes near it.' },
@@ -600,6 +642,9 @@ export const en = {
   stances,
   tiles,
   objectives,
+  objectiveWhy,
+  chapters,
+  statuses,
   nudges,
   traySections: ['Buildings', 'Towers', 'Traps'],
   trayText: [
@@ -716,34 +761,56 @@ export const en = {
     close: 'Close',
     attack: 'Attack',
     guardHere: 'Guard here',
-    help: [
-      ['Drag over earth', 'mark it for digging · Diglings dig and haul'],
-      ['Click a creature or drag over floor', 'select · right-click: move / attack / man a tower'],
-      ['Drag a creature', 'carry it in your hand · release in your domain to drop'],
-      [MENU_KEYS.map(kbd).join(' '), 'build menus for buildings, towers and traps · <kbd>Tab</kbd>: the next menu'],
-      [kbd(WALL_KEY), 'walls: fill up ground or fortify earth'],
-      ['Click a building', `train, research, upgrade, move (${kbd(MOVE_KEY)}) or demolish (<kbd>Del</kbd> twice)`],
-      [`${kbd(GRID[0])} … ${kbd(GRID.at(-1)!)}`, 'the slots of an open build menu or building card, in three rows of five like the keys · <kbd>Tab</kbd>: next page'],
-      ['<kbd>⇧</kbd> + click', 'keep placing the same building'],
-      [kbd(TARGET_KEY), 'selected tower: switch which hero it shoots first'],
-      ['Right-click ground or a tower', 'rally point, with the Core selected · right-click the Core itself: clear it'],
-      [[STANCE_KEYS.aggressive, STANCE_KEYS.guard, RETREAT_KEY].map(kbd).join(' '), 'selected creatures attack / stand guard / flee when hurt'],
-      [kbd(SELECT_ALL_KEY), 'select all creatures in the field'],
-      [`<kbd>Ctrl</kbd>+${kbd('Digit5')} … ${kbd('Digit0')}`, `save the selection as a group · <kbd>⇧</kbd>: add to it · ${kbd('Digit5')} … ${kbd('Digit0')}: select it, twice quickly: jump to it`],
-      [`${kbd(SPELL_KEYS[0])} … ${kbd(SPELL_KEYS.at(-1)!)}`, 'spell slots: ready a spell for mana, then click a target · click a spell button: choose its spell · right-click: empower it with souls'],
-      [`<kbd>Home</kbd> ${kbd(IDLE_KEY)} ${kbd(CALL_KEY)}`, 'jump to the Core · show the next idle Digling · call the next wave early'],
-      ['Arrow keys · screen edge · middle drag · minimap', 'move the view · wheel: zoom'],
-      [`<kbd>Space</kbd> ${kbd(SPEED_KEY)}`, 'pause · game speed 1× / 2× / 3×'],
-      ['<kbd>Esc</kbd> <kbd>H</kbd>', 'menu · this help (also <kbd>F1</kbd>)'],
-    ],
-    touchHelpTitle: 'On a touch screen',
+    controls: [
+      {
+        title: 'Dig and build',
+        rows: [
+          ['Drag over earth', 'mark it for digging · Diglings dig and haul'],
+          [MENU_KEYS.map(kbd).join(' '), 'build menus for buildings, towers and traps · <kbd>Tab</kbd>: the next menu'],
+          [`${kbd(GRID[0])} … ${kbd(GRID.at(-1)!)}`, 'the slots of an open build menu or building card, in three rows of five like the keys · <kbd>Tab</kbd>: next page'],
+          ['<kbd>⇧</kbd> + click', 'keep placing the same building'],
+          [kbd(WALL_KEY), 'walls: fill up ground or fortify earth'],
+          ['Click a building', `train, research, upgrade, move (${kbd(MOVE_KEY)}) or demolish (<kbd>Del</kbd> twice)`],
+        ],
+      },
+      {
+        title: 'Command creatures',
+        rows: [
+          ['Click a creature or drag over floor', 'select · right-click: move / attack / man a tower'],
+          ['Drag a creature', 'carry it in your hand · release in your domain to drop'],
+          [[STANCE_KEYS.aggressive, STANCE_KEYS.guard, RETREAT_KEY].map(kbd).join(' '), 'selected creatures attack / stand guard / flee when hurt'],
+          [kbd(SELECT_ALL_KEY), 'select all creatures in the field'],
+          [`<kbd>Ctrl</kbd>+${kbd('Digit5')} … ${kbd('Digit0')}`, `save the selection as a group · <kbd>⇧</kbd>: add to it · ${kbd('Digit5')} … ${kbd('Digit0')}: select it, twice quickly: jump to it`],
+        ],
+      },
+      {
+        title: 'Towers',
+        rows: [
+          [kbd(TARGET_KEY), 'selected tower: switch which hero it shoots first'],
+          ['Right-click ground or a tower', 'rally point, with the Core selected · right-click the Core itself: clear it'],
+        ],
+      },
+      {
+        title: 'Spells',
+        rows: [[`${kbd(SPELL_KEYS[0])} … ${kbd(SPELL_KEYS.at(-1)!)}`, 'spell slots: ready a spell for mana, then click a target · click a spell button: choose its spell · right-click: empower it with souls']],
+      },
+      {
+        title: 'View and time',
+        rows: [
+          ['Arrow keys · screen edge · middle drag · minimap', 'move the view · wheel: zoom'],
+          [`<kbd>Home</kbd> ${kbd(IDLE_KEY)} ${kbd(CALL_KEY)}`, 'jump to the Core · show the next idle Digling · call the next wave early'],
+          [`<kbd>Space</kbd> ${kbd(SPEED_KEY)}`, 'pause · game speed 1× / 2× / 3×'],
+          ['<kbd>Esc</kbd> <kbd>H</kbd> <kbd>F1</kbd>', 'menu · this guide · the Grimoire, open at whatever the pointer rests on'],
+        ],
+      },
+    ] as { title: string; rows: [string, string][] }[],
     touchHelp: [
       ['Tap', 'acts as a click: select, build, cast, press buttons'],
       ['Drag one finger', 'acts as a mouse drag: mark earth, select an area, carry a creature'],
       ['Hold on the map', 'acts as a right-click once the ring fills: move / attack, rally point, cancel'],
       ['Two fingers', 'drag to move the view · pinch to zoom'],
       ['Hold a button', 'shows what it does · hold a spell one second longer to empower it'],
-      ['Small knobs at the map', 'left: goals and help · right: menu, pause and interface size'],
+      ['Small knobs at the map', 'left: the Field Guide · right: menu, pause and interface size'],
     ],
     uiScale: 'Interface size',
     audio: 'Audio',
@@ -790,15 +857,80 @@ export const en = {
       `Drag over open floor to wall it up again, or over earth to fortify it (both cost stone). Walls go anywhere, even on the red road to force a detour; heroes can still tunnel through, just slowly. Heroes jammed in a narrow way dig its sides wider; fortified sides take them ${CONFIG.fortifiedDigMul}× as long, so the choke stays narrow. Diglings do the work; drag again to cancel. Right-click when done.`,
     wallCost: (fortify: string, fill: string): string => `Fortify ${fortify} · fill ${fill} per tile`,
     goalsDone: 'Your dungeon stands.',
-    goalsRule: 'Heroes who reach the Core tear out a shard of it, Thieves raid your stores: catch them before they reach their portal.',
-    goalsTab: 'Goals',
-    helpTab: 'Help',
+    guide: {
+      title: 'Field Guide',
+      ask: 'Ask',
+      controls: 'Controls',
+      goal: (n: number, total: number): string => `Goal ${n} of ${total}`,
+      showMe: 'Show me',
+      readMore: 'Read more',
+      askLead: 'Look anything up in the Grimoire: every hero, tower, spell and rule of the dungeon.',
+      search: 'Search, or “how do I…”',
+      point: 'Point at something',
+      pointHint: 'Click anything on the map or the HUD to look it up · <kbd>Esc</kbd> to stop',
+      openBook: 'Open the Grimoire',
+      noResults: 'Nothing found.',
+      keyboard: 'Keyboard',
+      touch: 'Touch',
+    },
+    codex: {
+      title: 'Grimoire',
+      chapters: {
+        basics: 'Basics',
+        heroes: 'Heroes',
+        champions: 'Champions & relics',
+        modifiers: 'Wave modifiers',
+        towers: 'Towers',
+        traps: 'Traps',
+        buildings: 'Buildings',
+        creatures: 'Your creatures',
+        spells: 'Spells',
+        statuses: 'Statuses',
+        ground: 'Ground',
+        atlas: 'Counter Atlas',
+        journal: 'Journal',
+      },
+      search: 'Search the Grimoire…',
+      sealed: 'Not met yet',
+      sealedText: 'You have not met this one yet. Its page fills in the first time it marches on your dungeon.',
+      showSealed: 'Show pages not met yet',
+      back: 'Back',
+      close: 'Close',
+      strongHere: 'Strong against it',
+      cantHitHere: 'Cannot hit it',
+      weakHere: 'Resisted by it',
+      grows: 'As it grows',
+      champion: 'Leads',
+      atlasText: 'Which tower answers which hero, from their traits: a tower is strong against a hero when it counters one of its traits, cannot hit it when the hero flies and the tower shoots only the ground, and is resisted when a ward blunts its magic. Click a square to see why.',
+      atlasLegend: { strong: 'Strong', weak: 'Resisted', cantHit: 'Cannot hit', even: 'Even' },
+      atlasWhy: (tower: string, hero: string, verdict: string, traits: string): string => `${tower} against ${hero}: ${verdict}${traits ? ` · ${traits}` : ''}`,
+      explain: {
+        manned: 'Manned',
+        empty: 'Empty',
+        base: 'Damage of a shot',
+        flyer: (mul: number): string => `Against flyers ×${mul}`,
+        crew: (pct: number): string => `Without a creature inside: ${pct}%`,
+        armor: (armor: number): string => `Armor ${armor}: that much less, at least 1`,
+        ward: (pct: number): string => `Ward ${pct}%: magic loses that share`,
+        shots: (hp: number): string => `Shots for ${hp} HP`,
+        seconds: (cooldown: number): string => `Seconds, a shot every ${cooldown}s`,
+        note: 'A level-1 tower against a single hero of the base kind. The crew’s own hits, links, ranks, research, auras, statuses and the wave’s extra HP come on top or are left out.',
+        noDamage: 'This tower deals no direct damage: what it does is in its page.',
+      },
+      journalText: 'Every tip you have read, to read again.',
+      journalEmpty: 'Tips you read during a run appear here.',
+      heroStats: (hp: number, damage: number, armor: number, speed: number): string => `HP ${hp} · Dmg ${damage} · Armor ${armor} · Speed ${speed}`,
+    },
     menu: 'Menu',
     pause: 'Pause',
     speedTitle: 'Game speed',
     speedText: 'Runs the game up to three times as fast. Pausing keeps the speed.',
     introGoal: 'Dig deep. Hold out.',
     begin: 'Begin',
+    guidedRun: 'Guided run',
+    freeRun: 'Free run',
+    guidedText: 'Goals take you through your first run one step at a time, each with why it matters and where to do it.',
+    freeText: `No goals. The Field Guide (${kbd('KeyH')}) and the Grimoire (<kbd>F1</kbd>) are there whenever you need them.`,
     difficulty: 'Difficulty',
     difficulties: {
       easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, your Ember Core has ${DIFFICULTY.easy.coreHp} HP instead of ${DIFFICULTY.medium.coreHp}, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more, beside a longer gold seam. For learning the game.` },
@@ -817,8 +949,8 @@ export const en = {
     howBack: 'Back',
     howSkip: 'Skip',
     howDone: 'To the dungeon',
-    controlsTitle: 'Controls',
     tips: 'Tips',
+    tipsModes: { all: 'All', new: 'New things only', off: 'Off' } satisfies Record<TipsMode, string>,
     on: 'On',
     off: 'Off',
     advice: { newDefence: 'You can build this now', tip: 'Tip', showMe: 'Show me', gotIt: 'Got it' },

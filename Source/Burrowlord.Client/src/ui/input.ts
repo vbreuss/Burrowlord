@@ -6,7 +6,7 @@ import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
 import { TwoStep } from './confirm';
 import { GestureTracker, type Gesture } from './gestures';
-import { GROUP_KEYS, keyCommand } from './keys';
+import { CODEX_KEY, GROUP_KEYS, keyCommand } from './keys';
 import {
   applyTool,
   cardCells,
@@ -63,6 +63,9 @@ function actionProblem(game: Game, b: Building, action: BuildingAction): string 
   return t().problems.locked;
 }
 
+/** The side panel's tabs: looking things up, and the controls. */
+export type SideTab = 'ask' | 'controls';
+
 export class Input {
   tool: Tool = 'dig';
   /** Building waiting to be placed with the next click. */
@@ -81,7 +84,13 @@ export class Input {
   /** Index of the open build menu in TRAY_SECTIONS, or -1. */
   tray = -1;
   /** The side panel beside the hub and the tab it shows, or null while it is closed. */
-  side: 'goals' | 'help' | null = null;
+  side: SideTab | null = null;
+  /** The tab the side panel last showed, which the help key opens it on again. */
+  private lastSide: SideTab = 'ask';
+  /** Whether the Grimoire is open over the game, which pauses it like the menu. */
+  codexOpen = false;
+  /** Opens the Grimoire at what the pointer rests on; the HUD knows what that is. */
+  openCodex: () => void = () => {};
   selectedBuildingId = -1;
   readonly demolishArm = new TwoStep<number>(DEMOLISH_CONFIRM);
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
@@ -152,14 +161,15 @@ export class Input {
     if (this.trayOpen) this.closePanels('tray');
   }
 
-  /** Opens the side panel on a tab, or closes it when it already shows that tab. */
-  toggleSide(tab: 'goals' | 'help'): void {
-    if (this.side === tab) this.side = null;
-    else this.showSide(tab);
+  /** The help key and the side knob: closes the side panel, or opens it on the tab it last showed. */
+  toggleGuide(): void {
+    if (this.side) this.side = null;
+    else this.showSide(this.lastSide);
   }
 
-  showSide(tab: 'goals' | 'help'): void {
+  showSide(tab: SideTab): void {
     this.side = tab;
+    this.lastSide = tab;
     this.closePanels('side');
   }
 
@@ -515,6 +525,15 @@ export class Input {
       if (e.code === 'Enter' || e.code === 'NumpadEnter') this.introPrimary();
       return;
     }
+    if (this.codexOpen) {
+      if (e.code === 'Escape' || e.code === CODEX_KEY) {
+        e.preventDefault();
+        this.codexOpen = false;
+      }
+      return;
+    }
+    // Letters typed into a search box are not shortcuts.
+    if ((e.target as Element | null)?.closest?.('input') && e.code !== 'Escape') return;
     if (e.code === 'Escape') {
       const busy = !!this.spell || this.picker >= 0 || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
@@ -600,7 +619,10 @@ export class Input {
         this.onTogglePause();
         break;
       case 'help':
-        this.toggleSide('help');
+        this.toggleGuide();
+        break;
+      case 'codex':
+        this.openCodex();
         break;
     }
   }

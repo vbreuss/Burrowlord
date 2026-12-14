@@ -8,7 +8,7 @@ import { GameRenderer } from './render/renderer';
 import { clearSave, deleteNamedSave, listSaves, loadNamedSave, loadSave, peekSave, snapshot, writeNamedSave, writeSave, type Snapshot } from './save-slot';
 import { Game } from './sim/game';
 import { DIFFICULTIES, type Difficulty } from './sim/types';
-import { GOALS_DONE_KEY, HUB_SEEN_KEY, Hud } from './ui/hud';
+import { GOALS_DONE_KEY, Hud } from './ui/hud';
 import { Input } from './ui/input';
 import { loadKeyboardLayout } from './ui/keys';
 import { initialScale, nextScale, UI_SCALE_KEY } from './ui/scale';
@@ -106,7 +106,6 @@ root.addEventListener('click', (e) => {
 });
 let lastStatus = game.status;
 const input = new Input(renderer, () => game, togglePause, () => setSpeed(nextSpeed(speed)));
-if (!localStorage.getItem(HUB_SEEN_KEY)) input.side = 'goals';
 if (stress) input.introOpen = false;
 const hudActions = {
   newGame: (seed = randomSeed(), level = difficulty) => {
@@ -126,6 +125,14 @@ const hudActions = {
     localStorage.setItem(DIFFICULTY_KEY, level);
     if (!input.introOpen || game.time > 0) return;
     game = createGame(game.seed, level);
+    renderer.setGame(game);
+  },
+  /** Guided runs are those that start with the goals; finishing the goals turns later runs free, and the start screen can turn them back on. */
+  setGuided: (guided: boolean) => {
+    if (guided) localStorage.removeItem(GOALS_DONE_KEY);
+    else localStorage.setItem(GOALS_DONE_KEY, '1');
+    if (!input.introOpen || game.time > 0) return;
+    game = createGame(game.seed, difficulty);
     renderer.setGame(game);
   },
   togglePause,
@@ -192,7 +199,7 @@ function frame(now: number): void {
   const started = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const running = !paused && !input.menuOpen && !input.introOpen;
+  const running = !paused && !input.menuOpen && !input.introOpen && !input.codexOpen;
   trackWaveStart();
   if (running) {
     const run = fixedSteps(acc, dt, speed);

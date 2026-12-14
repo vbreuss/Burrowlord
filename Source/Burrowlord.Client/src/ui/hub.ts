@@ -1,4 +1,4 @@
-import { icon } from './icons';
+import { icon, type IconName } from './icons';
 import { keyLabel } from './keys';
 
 /** Geometry of the minimap hub in SVG units, which the hub draws 1:1 in CSS pixels; taken from the approved mockup. */
@@ -9,7 +9,8 @@ const BOT = { x: 112, y: 270, w: 182, h: 84, r: 26 };
 const L = { cx: 94, cy: 294, r: 27 };
 const R = { cx: 312, cy: 294, r: 24 };
 const TAB_R = 19;
-const TABS = ['goals', 'help'] as const;
+const TABS = ['ask', 'controls'] as const;
+const TAB_ICON: Record<(typeof TABS)[number], IconName> = { ask: 'help', controls: 'keys' };
 const GEM_R = 19;
 const RUNES = ['ᚱ', 'ᚢ', 'ᚾ', 'ᛖ', 'ᛞ', 'ᛟ'];
 
@@ -112,7 +113,7 @@ function top(crest: HubSlot[], knob: HubKnobTips): string {
   const stalk = bar(10, 'fill="url(#hub-rim)" stroke="url(#hub-rim)" stroke-width="5"') + bar(6, 'style="fill:var(--bone-edge)"') + bar(2, 'class="vein"');
   const tabs = TABS.map((tab, i) => {
     const y = tabY(i);
-    return `<g class="well" data-tab="${tab}" data-tip="${knob[tab]}">${boss(L.cx, y, TAB_R)}${well(L.cx, y, TAB_R - 7)}${place(icon(tab), L.cx, y, 14)}</g>`;
+    return `<g class="well" data-tab="${tab}" data-tip="${knob[tab]}">${boss(L.cx, y, TAB_R)}${well(L.cx, y, TAB_R - 7)}${place(icon(TAB_ICON[tab]), L.cx, y, 14)}</g>`;
   }).join('');
   const crestMarkup = crest
     .map((s, i) => {
@@ -129,8 +130,7 @@ function top(crest: HubSlot[], knob: HubKnobTips): string {
     <g data-el="gems"></g>
     <g class="side-tabs" data-el="sideTabs">${stalk}${tabs}</g>
     <g class="well knob" data-el="sideKnob" data-knob="side" data-tip="${knob.side}">${well(L.cx, L.cy, 17)}${place(icon('journal'), L.cx, L.cy, 19)}
-      <circle class="pulse" cx="${L.cx}" cy="${L.cy}" r="21"><animate attributeName="r" values="19;24;19" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;.1;.8" dur="1.8s" repeatCount="indefinite"/></circle>
-      <g class="badge"><circle cx="${L.cx + 19}" cy="${L.cy - 18}" r="5.5"/><text data-el="goalBadge" x="${L.cx + 19}" y="${L.cy - 15.5}"></text></g></g>
+      <circle class="pulse" cx="${L.cx}" cy="${L.cy}" r="21"><animate attributeName="r" values="19;24;19" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;.1;.8" dur="1.8s" repeatCount="indefinite"/></circle></g>
     <g class="well" data-el="menuKnob" data-knob="menu" data-tip="${knob.menu}">${well(R.cx, R.cy, 14)}${place(icon('menu'), R.cx, R.cy, 15)}</g>
   </svg>`;
 }
