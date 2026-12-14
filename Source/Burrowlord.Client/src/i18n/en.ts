@@ -803,7 +803,7 @@ export const en = {
     difficulties: {
       easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, your Ember Core has ${DIFFICULTY.easy.coreHp} HP instead of ${DIFFICULTY.medium.coreHp}, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more, beside a longer gold seam. For learning the game.` },
       medium: { name: 'Medium', text: 'The waves and the start as the game is balanced.' },
-      hard: { name: 'Hard', text: `Heroes have ${percent(DIFFICULTY.hard.heroHp - 1)}% more HP and are quicker to hit harder, and you start with ${percent(1 - DIFFICULTY.hard.resources)}% less, beside a shorter gold seam.` },
+      hard: { name: 'Hard', text: `Heroes have ${percent(DIFFICULTY.hard.heroHp - 1)}% more HP and are quicker to hit harder, your Ember Core has ${DIFFICULTY.hard.coreHp} HP instead of ${DIFFICULTY.medium.coreHp}, and you start with ${percent(1 - DIFFICULTY.hard.resources)}% less, beside a shorter gold seam.` },
     },
     howTitle: 'How it works',
     how: [
