@@ -119,7 +119,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     trait: { name: 'Unravelling', text: `Its magic hits ignore ${percent(trait('hextower').ward!)}% more ward, on top of Unweaving.` },
     awakening: { name: 'Hexbind', text: `Every ${awakening('hextower').every}s, Marks the hero in range with the most HP for ${awakening('hextower').mark}s. No cleanse lifts this Mark, not even a Battle Mage's.` },
     branches: [
-      { name: 'Curse Spire', mastery: `Its hexes deal ${masteredAttack('hextower', 0).damage} damage. Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
+      { name: 'Curse Spire', mastery: `Its hexes deal ${masteredAttack('hextower', 0).damage} damage. Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Sun Priest.` },
       { name: 'Storm Siphon', mastery: `Its lightning deals ${masteredAttack('hextower', 1).damage} damage and jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
@@ -151,7 +151,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     },
     branches: [
       { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears for ${dread.fear}s every ${dread.cooldown}s, over ${dread.range} tiles.` },
-      { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
+      { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Sun Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
     ],
   },
   drum: {
@@ -162,7 +162,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     awakening: { name: 'Drumroll', text: `Every ${awakening('drum').beat!.every}th pulse hits ${awakening('drum').beat!.mul}× as hard and stuns ${awakening('drum').beat!.mul}× as long.` },
     branches: [
       {
-        name: 'Quake',
+        name: 'Quake Anvil',
         mastery: `Its pulse deals ${masteredAttack('drum', 0).damage} damage and reaches ${masteredAttack('drum', 0).range} tiles.`,
         text: `Its pulse stuns every hero it hits for ${quake.quake}s and wipes out their digging, so a tunnel or a widening choke point starts over. The quake is not lightning: Wet does not lengthen it, heroes weak to lightning take no extra damage and Varro's Stormward does not stop it. Heroes immune to stuns still shrug it off.`,
       },
@@ -303,7 +303,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   skeleton: { name: 'Skeleton', text: `A Marked hero risen from the dead. Fights for you for ${CONFIG.raiseDeadTime}s, then crumbles. Takes no population and eats nothing.` },
   squire: { name: 'Squire', text: 'Plain foot soldier: the bulk of every wave.' },
   archer: { name: 'Archer', text: 'Shoots your creatures and buildings from range.' },
-  priest: { name: 'Priest', text: 'Heals other heroes.' },
+  priest: { name: 'Sun Priest', text: 'Heals other heroes.' },
   dwarf: { name: 'Dwarf', text: 'Tunnels through earth very quickly.' },
   paladin: { name: 'Paladin', text: 'Holy warrior: shrugs off half of all magic damage.' },
   knight: { name: 'Knight', text: 'Heavily armored: physical attacks barely scratch it. Use magic.' },
@@ -328,7 +328,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
 const counterHints: Partial<Record<UnitKind, string>> = {
   ram: `The Ram ignores creatures, batters buildings and its ${UNIT_STATS.ram.armor} armor blunts arrows. Boulder Throwers stun it for ${boulder.siegeStun}s with every hit and, like Marrow Snipers, eat its armor away with Acid. A Pitfall on its road swallows it for ${pit.root}s and ${percent(pit.hpShare)}% of its max HP.`,
   gryphon: 'Gryphons follow the red road, but fly over traps and anything in their way. Only Bone Towers, other anti-air towers, ranged creatures and the Ember Bolt can hit them.',
-  priest: `The Priest heals the others. Kill it first: the Hex Tower outranges it. A Hush Totem stops Priests healing in its range, Mother Elune included. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Priests, champions and Regenerating waves alike.`,
+  priest: `The Sun Priest heals the others. Kill it first: the Hex Tower outranges it. A Hush Totem stops Sun Priests healing in its range, Mother Elune included. Poison from the Plague Mortar or Spore Pods leaves a hero only ${percent(CONFIG.poisonHealMul)}% of every heal, from Sun Priests, champions and Regenerating waves alike.`,
   paladin: 'Paladins shrug off half of all magic. Hit them with Bone Towers and Gnashers.',
   knight: 'Knights shrug off arrows and claws. Hex Towers and Warlocks deal magic that ignores armor.',
   dwarf: 'Dwarves tunnel through earth fast. Earth on the road barely slows them, and when jammed they break a choke point open by digging its sides away, so stop them with towers, not walls.',
@@ -395,7 +395,7 @@ const relics: Record<RelicKind, { name: string; text: string }> = {
   hawkeye: { name: 'Hawkeye Lens', text: `+${RELICS.hawkeye.range} range.` },
   quicksilver: { name: 'Quicksilver Vial', text: `${Math.round((1 - RELICS.quicksilver.cooldownMul) * 100)}% less time between shots.` },
   frost: { name: 'Frost Shard', text: `Its hits slow heroes for ${RELICS.frost.slow}s.` },
-  piercer: { name: 'Piercer Fang', text: `Its hits ignore ${RELICS.piercer.armor} armor.` },
+  piercer: { name: 'Rending Fang', text: `Its hits ignore ${RELICS.piercer.armor} armor.` },
   skyhook: { name: 'Skyhook', text: 'It can hit flyers.' },
 };
 
@@ -464,7 +464,7 @@ const requiresLine: Record<TowerLine, string> = {
   reap: 'Build a reaping tower first',
 };
 
-const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Reclaim', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval', heartfire: 'Heartfire' };
+const spells: Record<SpellKind, string> = { bolt: 'Ember Bolt', cavein: 'Cave-in', snare: 'Soul Snare', unveil: 'Unveil', reclaim: 'Hoard Call', deluge: 'Deluge', surge: 'Ember Surge', upheaval: 'Upheaval', heartfire: 'Heartfire' };
 /** What level 3 adds to each spell, shown after its text from level 3 on. */
 const spellLevel3: Record<SpellKind, string> = {
   bolt: 'Level 3: the bolt is real fire and sets the hero alight. Fire immunity and weakness count, tar makes it burn hotter, and your fire research applies.',

@@ -11,6 +11,42 @@ export interface Textures {
   crystal: THREE.Texture;
   crystalGlow: THREE.Texture;
   floor: THREE.Texture;
+  /** Wall crowns: a chipped, lumpy lid with a dark rim, the part the camera sees most. */
+  crown: THREE.Texture;
+  /** Fortified walls: dressed masonry held by two riveted iron bands. */
+  masonry: THREE.Texture;
+  /** Bedrock: basalt columns on the sides, their hexagonal ends on top. */
+  basalt: THREE.Texture;
+  basaltTop: THREE.Texture;
+  /** Your floor: laid flagstones with dark grout; open ground outside it stays trodden dirt (`floor`). */
+  flagstone: THREE.Texture;
+  /** Tileable, so the scrolling surface runs on unbroken across neighbouring tiles. */
+  lava: THREE.Texture;
+  water: THREE.Texture;
+  /** Your floor in each era of the Core, Ember to Abyssal, and the glow of its grout where it has one. */
+  eraFloors: readonly THREE.Texture[];
+  eraFloorGlows: readonly (THREE.Texture | null)[];
+  /** Pale salt-and-pepper speckle with straight fractures: granite breaks in planes. */
+  granite: THREE.Texture;
+  mud: THREE.Texture;
+  /** Crystal floor slabs, and the pink seams between them that glow. */
+  crystalFloor: THREE.Texture;
+  crystalFloorGlow: THREE.Texture;
+  /** The stone skirt at the foot of a dressed wall face. */
+  stoneBlocks: THREE.Texture;
+  /** Glyphs and glows, white on black for additive blending. */
+  cross: THREE.Texture;
+  brick: THREE.Texture;
+  rune: THREE.Texture;
+  /** A crack running up a face. */
+  crack: THREE.Texture;
+  /** Cracks spreading over a wall about to break. */
+  fracture: THREE.Texture;
+  star: THREE.Texture;
+  /** A soft line along the u axis, brightest in the middle. */
+  seam: THREE.Texture;
+  /** A worn, painted chevron pointing to the top of the texture, white in a transparent field. */
+  chevron: THREE.Texture;
 }
 
 function canvas(): [HTMLCanvasElement, CanvasRenderingContext2D] {
@@ -89,23 +125,438 @@ function paintVeins(base: string, vein: string, glow: string, veins: number, max
   return [oreCanvas, glowCanvas];
 }
 
+
+/** Draws a filled circle on a tileable canvas, wrapping it around every edge it crosses. */
+function wrappedArc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+  for (const ox of [-SIZE, 0, SIZE]) {
+    for (const oy of [-SIZE, 0, SIZE]) {
+      if (x + ox + r < 0 || x + ox - r > SIZE || y + oy + r < 0 || y + oy - r > SIZE) continue;
+      ctx.beginPath();
+      ctx.arc(x + ox, y + oy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+/** Horizontal earth layers, pebbles and paired chisel strokes, so every wall face looks hand-dug. */
+function paintStrata(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#b4b4b4';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  for (let y = 0; y < SIZE; ) {
+    const h = 10 + Math.random() * 34;
+    const v = 150 + Math.floor(Math.random() * 80);
+    ctx.fillStyle = `rgba(${v},${v},${v},0.55)`;
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    for (let x = 0; x <= SIZE; x += 16) ctx.lineTo(x, y + Math.sin(x * 0.05 + y) * 3);
+    ctx.lineTo(SIZE, y + h);
+    ctx.lineTo(0, y + h);
+    ctx.fill();
+    y += h;
+  }
+  blotches(ctx, 500, 0.8, 3, ['#ffffff', '#4a4a4a'], 0.35);
+  ctx.lineCap = 'round';
+  for (let k = 0; k < 26; k++) {
+    const x = Math.random() * SIZE;
+    const y = Math.random() * SIZE;
+    const a = (Math.random() < 0.5 ? -1 : 1) * (0.5 + Math.random() * 0.5);
+    for (const [dx, color, w] of [[0, 'rgba(40,32,26,0.55)', 2.4], [2, 'rgba(255,255,255,0.25)', 1]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      for (const off of [0, 6]) {
+        ctx.beginPath();
+        ctx.moveTo(x + off + dx, y);
+        ctx.lineTo(x + off + dx + Math.cos(a) * 10, y + Math.sin(a) * 10);
+        ctx.stroke();
+      }
+    }
+  }
+  cracks(ctx, 8, 'rgba(30,25,20,0.6)');
+}
+
+function paintCrown(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#c4c4c4';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  blotches(ctx, 40, 18, 46, ['#e6e6e6', '#a8a8a8', '#d4d4d4'], 0.45);
+  blotches(ctx, 600, 0.6, 2.5, ['#ffffff', '#505050'], 0.3);
+  cracks(ctx, 6, 'rgba(30,25,20,0.55)');
+  // A dark, chipped rim, so neighbouring crowns read as separate blocks of rock.
+  for (const side of [0, 1, 2, 3]) {
+    ctx.save();
+    ctx.translate(SIZE / 2, SIZE / 2);
+    ctx.rotate((side * Math.PI) / 2);
+    ctx.translate(-SIZE / 2, -SIZE / 2);
+    ctx.fillStyle = 'rgba(20,16,12,0.55)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let x = 0; x <= SIZE; x += 12) ctx.lineTo(x, 6 + Math.random() * 12);
+    ctx.lineTo(SIZE, 0);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function paintMasonry(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#3a3a3a';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const rows = 6;
+  const h = SIZE / rows;
+  for (let r = 0; r < rows; r++) {
+    const offset = r % 2 ? h * 0.9 : 0;
+    for (let x = -offset; x < SIZE; x += h * 1.8) {
+      const v = 175 + Math.floor(Math.random() * 50);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.fillRect(x + 2, r * h + 2, h * 1.8 - 4, h - 4);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fillRect(x + 2, r * h + 2, h * 1.8 - 4, 3);
+    }
+  }
+  blotches(ctx, 400, 0.6, 2.5, ['#ffffff', '#4a4a4a'], 0.25);
+  for (const y of [SIZE * 0.22, SIZE * 0.7]) {
+    ctx.fillStyle = '#202020';
+    ctx.fillRect(0, y, SIZE, 16);
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillRect(0, y, SIZE, 2);
+    for (let x = 10; x < SIZE; x += 32) {
+      ctx.fillStyle = '#8a8a8a';
+      ctx.beginPath();
+      ctx.arc(x, y + 8, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function paintBasalt(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  for (let x = 0; x < SIZE; ) {
+    const w = 18 + Math.random() * 22;
+    const v = 120 + Math.floor(Math.random() * 60);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x + 2, 0, w - 4, SIZE);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(x + 2, 0, 3, SIZE);
+    x += w;
+  }
+  blotches(ctx, 300, 0.6, 2, ['#ffffff', '#303030'], 0.25);
+  for (let k = 0; k < 18; k++) {
+    ctx.fillStyle = 'rgba(10,10,10,0.7)';
+    ctx.fillRect(Math.random() * SIZE, Math.random() * SIZE, 30, 2);
+  }
+}
+
+function paintBasaltTop(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#141414';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const r = SIZE / 6;
+  for (let row = -1; row < 6; row++) {
+    for (let col = -1; col < 5; col++) {
+      const cx = col * r * 1.5 * 1.15 + (row % 2 ? r * 0.86 : 0);
+      const cy = row * r * 1.0;
+      const v = 110 + Math.floor(Math.random() * 70);
+      ctx.fillStyle = `rgb(${v},${v},${v})`;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) ctx.lineTo(cx + Math.cos((k * Math.PI) / 3) * r * 0.8, cy + Math.sin((k * Math.PI) / 3) * r * 0.8);
+      ctx.fill();
+    }
+  }
+}
+
+function paintDirt(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = 'rgb(190,190,190)';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  blotches(ctx, 220, 3, 16, ['#ffffff', '#8a8a8a', '#a0a0a0'], 0.14);
+  // Pebbles, each lit from the top left.
+  for (let k = 0; k < 70; k++) {
+    const x = Math.random() * SIZE;
+    const y = Math.random() * SIZE;
+    const r = 1.5 + Math.random() * 4;
+    ctx.fillStyle = 'rgba(40,40,40,0.5)';
+    ctx.beginPath();
+    ctx.arc(x + 1, y + 1.5, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = `rgba(235,235,235,0.6)`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  cracks(ctx, 4, 'rgba(40,40,40,0.45)');
+  ctx.strokeStyle = 'rgba(40,40,40,0.5)';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(0, 0, SIZE, SIZE);
+}
+
+/** Four slabs of uneven size per tile, each with a lit and a shaded edge. */
+function paintFlagstone(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#2a2a2a';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const split = SIZE * (0.4 + Math.random() * 0.2);
+  const splitTop = SIZE * (0.35 + Math.random() * 0.3);
+  const splitBottom = SIZE * (0.35 + Math.random() * 0.3);
+  const slabs = [[0, 0, splitTop, split], [splitTop, 0, SIZE - splitTop, split], [0, split, splitBottom, SIZE - split], [splitBottom, split, SIZE - splitBottom, SIZE - split]];
+  for (const [x, y, w, h] of slabs) {
+    const v = 185 + Math.floor(Math.random() * 45);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+    ctx.fillStyle = 'rgba(255,255,255,0.3)';
+    ctx.fillRect(x + 4, y + 4, w - 8, 3);
+    ctx.fillRect(x + 4, y + 4, 3, h - 8);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)';
+    ctx.fillRect(x + 4, y + h - 7, w - 8, 3);
+    ctx.fillRect(x + w - 7, y + 4, 3, h - 8);
+  }
+  blotches(ctx, 160, 2, 12, ['#ffffff', '#8a8a8a'], 0.1);
+  blotches(ctx, 500, 0.5, 1.6, ['#ffffff', '#555555'], 0.3);
+  cracks(ctx, 3, 'rgba(30,30,30,0.5)');
+}
+
+/** Dark crust plates drifting on hot channels with bright yellow veins. */
+function paintLava(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#ff6a14';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = '#ffc040';
+  for (let k = 0; k < 90; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 2 + Math.random() * 7);
+  ctx.fillStyle = '#c03808';
+  for (let k = 0; k < 40; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 10 + Math.random() * 16);
+  ctx.fillStyle = '#3a1006';
+  for (let k = 0; k < 26; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 8 + Math.random() * 14);
+  ctx.fillStyle = '#1e0804';
+  for (let k = 0; k < 20; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 4 + Math.random() * 8);
+}
+
+/** Pale ripple rings on white, tinted by the tile colour and scrolled while the game runs. */
+function paintWater(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#b8b8b8';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  for (let k = 0; k < 60; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 4 + Math.random() * 18);
+  ctx.fillStyle = 'rgba(90,90,90,0.16)';
+  for (let k = 0; k < 40; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 6 + Math.random() * 20);
+  ctx.fillStyle = 'rgba(255,255,255,0.55)';
+  for (let k = 0; k < 60; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 0.8 + Math.random() * 1.4);
+}
+
+function paintGranite(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#b0b0b0';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  blotches(ctx, 90, 6, 20, ['#d0d0d0', '#8a8a8a'], 0.3);
+  blotches(ctx, 2600, 0.5, 1.6, ['#ffffff', '#1a1a1a', '#e0c8c8'], 0.55);
+  for (let k = 0; k < 5; k++) {
+    const x = Math.random() * SIZE;
+    const y = Math.random() * SIZE;
+    const a = Math.random() * Math.PI;
+    const len = 60 + Math.random() * 120;
+    for (const [off, color, w] of [[0, 'rgba(30,30,36,0.7)', 2], [1.5, 'rgba(255,255,255,0.45)', 1]] as const) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x + off, y + off);
+      ctx.lineTo(x + off + Math.cos(a) * len, y + off + Math.sin(a) * len);
+      ctx.stroke();
+    }
+  }
+}
+
+/** Ember era: rough, uneven slabs laid by hand. */
+function paintRoughSlabs(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#262626';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const cell = SIZE / 2;
+  for (let k = 0; k < 4; k++) {
+    const x = (k % 2) * cell + 4 + Math.random() * 6;
+    const y = Math.floor(k / 2) * cell + 4 + Math.random() * 6;
+    const s = cell - 14;
+    const v = 160 + Math.floor(Math.random() * 70);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.beginPath();
+    ctx.moveTo(x + Math.random() * 8, y);
+    ctx.lineTo(x + s, y + Math.random() * 8);
+    ctx.lineTo(x + s - Math.random() * 6, y + s);
+    ctx.lineTo(x, y + s - Math.random() * 6);
+    ctx.closePath();
+    ctx.fill();
+  }
+  blotches(ctx, 500, 0.5, 2, ['#ffffff', '#3a3a3a'], 0.3);
+  cracks(ctx, 3, 'rgba(30,30,30,0.5)');
+}
+
+/** Inferno era: hexagonal slabs; the glow map lights their grout. */
+function paintHexes(ctx: CanvasRenderingContext2D, glow: boolean): void {
+  ctx.fillStyle = glow ? '#ffffff' : '#2a2a2a';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  // Two hexes to a row and two rows to a repeat, so the pattern runs on across neighbouring tiles.
+  const w = SIZE / 2;
+  const r = SIZE / 3;
+  for (let row = -1; row <= 2; row++) {
+    for (let col = -1; col <= 2; col++) {
+      const cx = col * w + (row % 2 ? w / 2 : 0);
+      const cy = row * r * 1.5;
+      const v = 150 + Math.floor(Math.random() * 70);
+      ctx.fillStyle = glow ? '#000000' : `rgb(${v},${v},${v})`;
+      ctx.beginPath();
+      for (let k = 0; k < 6; k++) ctx.lineTo(cx + Math.cos(((k + 0.5) * Math.PI) / 3) * (r - 4) * 0.87, cy + Math.sin(((k + 0.5) * Math.PI) / 3) * (r - 4));
+      ctx.fill();
+    }
+  }
+  if (!glow) blotches(ctx, 400, 0.5, 2, ['#ffffff', '#3a3a3a'], 0.25);
+}
+
+/** Abyssal era: four polished black slabs around a violet inlay ring; the glow map holds the inlay. */
+function paintObsidian(ctx: CanvasRenderingContext2D, glow: boolean): void {
+  ctx.fillStyle = '#101010';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const half = SIZE / 2;
+  for (const [x, y] of glow ? [] : [[0, 0], [half, 0], [0, half], [half, half]]) {
+    const v = 70 + Math.floor(Math.random() * 30);
+    ctx.fillStyle = `rgb(${v},${v},${v})`;
+    ctx.fillRect(x + 3, y + 3, half - 6, half - 6);
+    ctx.fillStyle = 'rgba(255,255,255,0.22)';
+    ctx.fillRect(x + 8, y + 8, half - 30, 4);
+  }
+  ctx.strokeStyle = glow ? '#ffffff' : '#606060';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(half, half, SIZE * 0.17, 0, Math.PI * 2);
+  ctx.stroke();
+}
+
+/** Glossy mud with darker puddles and a few pale bits of bone. */
+function paintMud(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#b0b0b0';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = 'rgba(70,70,70,0.45)';
+  for (let k = 0; k < 30; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 8 + Math.random() * 22);
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  for (let k = 0; k < 40; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 3 + Math.random() * 8);
+  blotches(ctx, 30, 1, 2.5, ['#ffffff'], 0.6);
+}
+
+function paintCrystalFloor(ctx: CanvasRenderingContext2D, glow: boolean): void {
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  // Fixed slab shapes, so the glow map's seams line up with the slabs.
+  const cell = SIZE / 2;
+  for (let k = 0; k < 4; k++) {
+    const x = (k % 2) * cell + 3;
+    const y = Math.floor(k / 2) * cell + 3;
+    const v = 150 + Math.floor(Math.random() * 80);
+    ctx.fillStyle = glow ? '#000000' : `rgb(${v},${v},${v})`;
+    ctx.beginPath();
+    ctx.moveTo(x + 4 + k * 2, y);
+    ctx.lineTo(x + cell - 6, y + 6 - k);
+    ctx.lineTo(x + cell - 9 + k, y + cell - 6);
+    ctx.lineTo(x, y + cell - 4 - k * 2);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function paintStoneBlocks(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#18120e';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  for (let row = 0; row < 2; row++) {
+    for (let col = -1; col < 3; col++) {
+      const x = col * 108 + (row % 2) * 54;
+      const y = row * 128;
+      const v = 0.8 + Math.random() * 0.35;
+      ctx.fillStyle = `rgb(${Math.round(175 * v)},${Math.round(160 * v)},${Math.round(145 * v)})`;
+      ctx.fillRect(x + 4, y + 4, 100, 120);
+      ctx.fillStyle = 'rgba(255,240,220,0.18)';
+      ctx.fillRect(x + 4, y + 4, 100, 8);
+    }
+  }
+  blotches(ctx, 400, 0.5, 2.5, ['#000000', '#bbbbbb'], 0.2);
+}
+
+/** Strokes the path `draw` traces on a 128 grid, white with a soft halo on black. */
+function paintGlyph(ctx: CanvasRenderingContext2D, width: number, draw: (ctx: CanvasRenderingContext2D) => void): void {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.scale(SIZE / 128, SIZE / 128);
+  ctx.strokeStyle = '#fff';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = width;
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 8;
+  ctx.beginPath();
+  draw(ctx);
+  ctx.stroke();
+}
+
+function paintChevron(ctx: CanvasRenderingContext2D): void {
+  ctx.scale(SIZE / 128, SIZE / 128);
+  ctx.strokeStyle = '#fff';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 16;
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(22, 96);
+  ctx.lineTo(64, 40);
+  ctx.lineTo(106, 96);
+  ctx.stroke();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.shadowBlur = 0;
+  // Worn paint: specks knocked out of it.
+  ctx.globalCompositeOperation = 'destination-out';
+  blotches(ctx, 260, 0.8, 3, ['#000'], 0.55);
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+function paintFracture(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 6;
+  cracks(ctx, 7, '#ffffff');
+}
+
+/** A soft glow crossed by two thin rays: the glint of a gold nugget. */
+function paintStar(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const c = SIZE / 2;
+  const glow = ctx.createRadialGradient(c, c, 0, c, c, c * 0.35);
+  glow.addColorStop(0, '#fff');
+  glow.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  ctx.fillStyle = '#fff';
+  for (const [w, h] of [[c * 0.06, c], [c, c * 0.06]]) {
+    ctx.beginPath();
+    ctx.ellipse(c, c, w, h, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+function paintSeam(ctx: CanvasRenderingContext2D): void {
+  const g = ctx.createLinearGradient(0, 0, 0, SIZE);
+  g.addColorStop(0, '#000');
+  g.addColorStop(0.4, '#444');
+  g.addColorStop(0.5, '#fff');
+  g.addColorStop(0.6, '#444');
+  g.addColorStop(1, '#000');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+}
+
 /** Textures are grayscale where the per-instance colour should tint them (rock, floor) and coloured where it should not (ores). */
 export function createTextures(): Textures {
   const [rockCanvas, rockCtx] = canvas();
-  paintRock(rockCtx, '#bdbdbd');
+  paintStrata(rockCtx);
 
   const [goldCanvas, glowCanvas] = paintVeins('#7a6450', '#ffd24a', '#ffb800', 7, 4);
   const [ironCanvas, ironGlowCanvas] = paintVeins('#4e4a52', '#c9d4e0', '#5a8cc8', 10, 2.5);
   const [crystalCanvas, crystalGlowCanvas] = paintVeins('#3a2a38', '#ffc4ec', '#ff3cb8', 5, 6);
 
-  const [floorCanvas, floorCtx] = canvas();
-  floorCtx.fillStyle = 'rgb(200,200,200)';
-  floorCtx.fillRect(0, 0, SIZE, SIZE);
-  blotches(floorCtx, 200, 2, 14, ['#ffffff', '#8a8a8a'], 0.12);
-  cracks(floorCtx, 5, 'rgba(40,40,40,0.5)');
-  floorCtx.strokeStyle = '#3a3a3a';
-  floorCtx.lineWidth = 5;
-  floorCtx.strokeRect(0, 0, SIZE, SIZE);
+  const painted = (paint: (ctx: CanvasRenderingContext2D) => void, srgb = true) => {
+    const [c, ctx] = canvas();
+    paint(ctx);
+    return texture(c, srgb);
+  };
+  const flagstone = painted(paintFlagstone);
 
   return {
     rock: texture(rockCanvas),
@@ -115,6 +566,49 @@ export function createTextures(): Textures {
     ironGlow: texture(ironGlowCanvas),
     crystal: texture(crystalCanvas),
     crystalGlow: texture(crystalGlowCanvas),
-    floor: texture(floorCanvas),
+    floor: painted(paintDirt),
+    crown: painted(paintCrown),
+    masonry: painted(paintMasonry),
+    basalt: painted(paintBasalt),
+    basaltTop: painted(paintBasaltTop),
+    flagstone,
+    lava: painted(paintLava),
+    water: painted(paintWater),
+    eraFloors: [painted(paintRoughSlabs), flagstone, painted((ctx) => paintHexes(ctx, false)), painted((ctx) => paintObsidian(ctx, false))],
+    eraFloorGlows: [null, null, painted((ctx) => paintHexes(ctx, true)), painted((ctx) => paintObsidian(ctx, true))],
+    granite: painted(paintGranite),
+    mud: painted(paintMud),
+    crystalFloor: painted((ctx) => paintCrystalFloor(ctx, false)),
+    crystalFloorGlow: painted((ctx) => paintCrystalFloor(ctx, true)),
+    stoneBlocks: painted(paintStoneBlocks),
+    cross: painted((ctx) => paintGlyph(ctx, 12, (c) => {
+      c.moveTo(30, 30);
+      c.lineTo(98, 98);
+      c.moveTo(98, 30);
+      c.lineTo(30, 98);
+    })),
+    brick: painted((ctx) => paintGlyph(ctx, 8, (c) => {
+      c.rect(22, 30, 84, 68);
+      for (const [x0, y0, x1, y1] of [[22, 64, 106, 64], [64, 30, 64, 64], [44, 64, 44, 98], [84, 64, 84, 98]]) {
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+      }
+    })),
+    rune: painted((ctx) => paintGlyph(ctx, 7, (c) => {
+      for (const [x0, y0, x1, y1] of [[64, 14, 64, 114], [36, 40, 92, 88], [36, 88, 92, 40], [30, 14, 98, 14]]) {
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
+      }
+    })),
+    crack: painted((ctx) => paintGlyph(ctx, 4, (c) => {
+      for (const line of [[[52, 128], [60, 92], [50, 70], [70, 40], [62, 0]], [[50, 70], [30, 58]], [[70, 40], [92, 30]]]) {
+        c.moveTo(line[0][0], line[0][1]);
+        for (const [x, y] of line.slice(1)) c.lineTo(x, y);
+      }
+    })),
+    fracture: painted(paintFracture),
+    star: painted(paintStar),
+    seam: painted(paintSeam),
+    chevron: painted(paintChevron),
   };
 }

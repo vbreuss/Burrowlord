@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { Crowd } from '../src/render/crowd';
+import { buildUnitModel } from '../src/render/models';
 
 const FLASH = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
@@ -37,7 +38,7 @@ describe('crowd', () => {
     const scene = new THREE.Scene();
     const crowd = new Crowd(FLASH);
     const { body } = member(scene, crowd, 3);
-    body.rotation.y = 1;
+    body.rotation.y = Math.PI / 2;
     crowd.update();
     const template = crowd.template('knight')!.model.root;
     template.updateMatrixWorld(true);
@@ -92,7 +93,26 @@ describe('crowd', () => {
     expect(drawn(crowd)).toEqual([]);
   });
 
-  it('leaves models that animate their own parts to their own meshes', () => {
-    expect(new Crowd(FLASH).template('digling')).toBeNull();
+  it('draws an animated kind where each unit posed its own model, leaving out the parts its pose hides', () => {
+    const scene = new THREE.Scene();
+    const crowd = new Crowd(FLASH);
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    group.add(body);
+    scene.add(group);
+    const model = buildUnitModel('digling', 1);
+    crowd.add('digling', group, body, model.root);
+    crowd.update();
+    const lit = () => drawn(crowd).filter((m) => !m.castShadow);
+    const parts = lit().length;
+    model.root.position.y = 2;
+    model.animate!(0, { activity: 'farm', working: true, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0, carrying: false });
+    crowd.update();
+    expect(lit().length, 'the pick is put away while farming').toBeLessThan(parts);
+    const m = new THREE.Matrix4();
+    for (const mesh of lit()) {
+      mesh.getMatrixAt(0, m);
+      expect(new THREE.Vector3().setFromMatrixPosition(m).y).toBeGreaterThan(1.5);
+    }
   });
 });

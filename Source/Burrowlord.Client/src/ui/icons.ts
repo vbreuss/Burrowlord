@@ -1,15 +1,15 @@
 /**
- * The game's one icon family: engraved line glyphs on a 24-unit grid, a 1.8 stroke with round ends and a faint fill for
+ * The game's one icon family: chiselled glyphs on a 24-unit grid, a 2 stroke with round ends and a 42% fill for
  * weight, all in currentColor so each icon takes the colour of where it sits.
  */
 
 import type { Immunity } from '../sim/types';
 
 const line = (d: string) => `<path d="${d}"/>`;
-const fill = (d: string) => `<path d="${d}" fill="currentColor" fill-opacity=".3"/>`;
+const fill = (d: string) => `<path d="${d}" fill="currentColor" fill-opacity=".42"/>`;
 const solid = (d: string) => `<path d="${d}" fill="currentColor" stroke="none"/>`;
 const ring = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}"/>`;
-const disc = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" fill-opacity=".3"/>`;
+const disc = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" fill-opacity=".42"/>`;
 const dot = (x: number, y: number, r: number) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor" stroke="none"/>`;
 /** Double chevron in the top-right corner marking the second rank of a research; the base glyph shrinks out of its way. */
 const rank2 = (base: string) => `<g transform="translate(-1.5 1.5) scale(.9)">${base}</g>${line('M17.5 6.5 20 4l2.5 2.5M17.5 10 20 7.5l2.5 2.5')}`;
@@ -87,13 +87,13 @@ const ICONS = {
   forge: fill('M3.5 8h12c0 2.5 2 4 5 4h-6.5v2.5l2.5 4.5H7.5l2.5-4.5V12C6 12 3.5 10.5 3.5 8z'),
   shrine: fill('M5 20.5h14l-2-5H7z') + fill('M12 3c1 2.5 3.5 3.5 3.5 6.5a3.5 3.5 0 0 1-7 0c0-1.5 1-2.5 1.5-3.5.2 1.2.8 2 1.6 2.2C11.4 6.5 11.4 4.6 12 3z') + line('M3 20.5h18'),
   watch: fill('M7 3.5h10l-1.5 4h-7z') + line('M9 7.5l-2 13M15 7.5l2 13M8 14h8M3 5.5h2M19 5.5h2'),
-  portal: '<ellipse cx="12" cy="12" rx="6.5" ry="9" fill="currentColor" fill-opacity=".3"/>' + line('M12 16a4 4 0 1 1 4-4 2 2 0 1 1-2-2'),
+  portal: '<ellipse cx="12" cy="12" rx="6.5" ry="9" fill="currentColor" fill-opacity=".42"/>' + line('M12 16a4 4 0 1 1 4-4 2 2 0 1 1-2-2'),
   wall: WALL,
   bonetower: fill('M5 11a7 7 0 0 1 14 0c0 2.5-1.5 3.5-2 4.5V19H7v-3.5C6.5 14.5 5 13.5 5 11z') + dot(9.3, 11.5, 1.7) + dot(14.7, 11.5, 1.7) + line('M10.5 19v-2M13.5 19v-2'),
   hextower: disc(12, 10, 6.5) + ring(12, 10, 6.5) + line('M8 20.5h8l-1.5-4h-5z') + solid('M10 6l.7 1.8 1.8.7-1.8.7L10 11l-.7-1.8-1.8-.7 1.8-.7z'),
   mortar: disc(11, 14, 6.5) + ring(11, 14, 6.5) + line('M15.5 9.5l2-2M19 4v1.5M21 6h-1.5'),
   totem: fill('M8 3h8v18H8z') + line('M8 12h8M4 10l4 2M20 10l-4 2M10.5 9.5h3M10.5 15.5h1M12.5 15.5h1') + dot(10.5, 6.5, 0.9) + dot(13.5, 6.5, 0.9),
-  drum: fill('M7 9.5v7c0 1.7 2.2 3 5 3s5-1.3 5-3v-7') + '<ellipse cx="12" cy="9.5" rx="5" ry="2.2" fill="currentColor" fill-opacity=".3"/>' + line('M7 11l2.5 7M12 11.7v7.8M17 11l-2.5 7M3.5 7.5a10 10 0 0 0 0 9M20.5 7.5a10 10 0 0 1 0 9'),
+  drum: fill('M7 9.5v7c0 1.7 2.2 3 5 3s5-1.3 5-3v-7') + '<ellipse cx="12" cy="9.5" rx="5" ry="2.2" fill="currentColor" fill-opacity=".42"/>' + line('M7 11l2.5 7M12 11.7v7.8M17 11l-2.5 7M3.5 7.5a10 10 0 0 0 0 9M20.5 7.5a10 10 0 0 1 0 9'),
   geyser: fill('M4 20.5a8 3.5 0 0 1 16 0z') + line('M12 17V5.5M12 6c-2.5 0-4.5 1.5-5 4M12 6c2.5 0 4.5 1.5 5 4M8 14l-1 1.5M16 14l1 1.5'),
   magma: fill('M3 20.5l6-10h6l6 10z') + line('M12 10.5V4M9 7.5 7 4.5M15 7.5l2-3') + solid('M9 10.5l1.5 3 1.5-2 1.5 2 1.5-3z'),
   flue: fill('M5 21V10.5h6V21z') + fill('M4 10.5V7.5L7 4.5h4l4.5 2.5-1.5 2H11v1.5z') + dot(8.5, 6.5, 0.8) + line('M16.5 7l4.5-2.5M17 8.5h4.5M16.5 10l4.5 2.5M3 21h10'),
@@ -180,7 +180,7 @@ export function immunityIcons(immunities: Immunity[]): IconName[] {
   return [...new Set(immunities.flatMap((i) => IMMUNITY_ICON[i] ?? []))];
 }
 
-const ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const ATTRS = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
 
 /** Inline markup for an icon; it is sized by the font size around it. */
 export function icon(name: IconName): string {
