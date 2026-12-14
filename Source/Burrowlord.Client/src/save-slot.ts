@@ -1,13 +1,11 @@
 import type { Game } from './sim/game';
 import type { Difficulty } from './sim/types';
-import { restoreGame, serializeGame, type SaveData } from './sim/save';
+import { restoreGame, SAVE_VERSION, serializeGame, type SaveData } from './sim/save';
 
 /** The autosave, which the start screen offers to continue and which ends with its run. */
 export const SAVE_KEY = 'burrowlord.save';
 /** The index of the named saves; each save itself is stored under this key, a slash and its name. */
 export const SAVES_KEY = 'burrowlord.saves';
-/** Bump when a change to the game makes older saves unplayable, e.g. a new field the game cannot do without; every save with another version is thrown away. */
-const SAVE_VERSION = 1;
 
 export type SaveStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
@@ -125,10 +123,26 @@ function read(storage: SaveStorage, key: string): Stored | null {
   if (!raw) return null;
   try {
     const stored = JSON.parse(raw) as Stored;
-    if (stored.version === SAVE_VERSION && stored.data) return stored;
+    // A save from a newer build than this one, e.g. after a rollback, may hold anything.
+    if (stored.version >= 1 && stored.version <= SAVE_VERSION && stored.data) return stored.version === SAVE_VERSION ? stored : upgrade(storage, key, stored);
   } catch {
     // An unreadable slot is treated like a stale one.
   }
   storage.removeItem(key);
   return null;
+}
+
+/** The save migrated to this build's version and stored again, so it is migrated only once; null if it cannot be. */
+function upgrade(storage: SaveStorage, key: string, stored: Stored): Stored | null {
+  const migrate = (data: SaveData) => serializeGame(restoreGame(data, stored.version));
+  try {
+    const waveStart = stored.waveStart && { ...stored.waveStart, data: migrate(stored.waveStart.data) };
+    const upgraded = { ...stored, version: SAVE_VERSION, data: migrate(stored.data), waveStart };
+    put(storage, key, upgraded);
+    return upgraded;
+  } catch (e) {
+    console.warn('Discarding a save that cannot be migrated', e);
+    storage.removeItem(key);
+    return null;
+  }
 }

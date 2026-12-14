@@ -1,7 +1,11 @@
 import { Game } from './game';
 import { Grid } from './grid';
+import { MIGRATIONS } from './migrations';
 import { createRng, type Rng } from './rng';
 import { WaveDirector } from './waves';
+
+/** The version of the saves this build writes; older ones are migrated when they are loaded. */
+export const SAVE_VERSION = MIGRATIONS.length + 1;
 
 /**
  * A whole game as plain JSON. The object graph is walked as it is, so fields added to the game later are saved without
@@ -48,7 +52,8 @@ export function serializeGame(game: Game): SaveData {
   return { root: encode(game) };
 }
 
-export function restoreGame(data: SaveData): Game {
+/** The saved game, brought up to this build's save version from the one it was saved at. */
+export function restoreGame(data: SaveData, version = SAVE_VERSION): Game {
   const objects = new Map<number, unknown>();
   const decode = (e: Encoded): unknown => {
     if (e === null || typeof e !== 'object') return e;
@@ -97,5 +102,6 @@ export function restoreGame(data: SaveData): Game {
   };
   const game = decode(data.root);
   if (!(game instanceof Game)) throw new Error('Corrupt save');
+  for (const migrate of MIGRATIONS.slice(version - 1)) migrate(game);
   return game;
 }
