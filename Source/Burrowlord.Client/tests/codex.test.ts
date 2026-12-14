@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { setLanguage } from '../src/i18n';
-import { BUILDINGS, KEEPER_BUILDINGS, SPELL_KINDS, UNIT_STATS } from '../src/sim/config';
+import { BUILDINGS, CONFIG, KEEPER_BUILDINGS, SPELL_KINDS, UNIT_STATS } from '../src/sim/config';
 import { OBJECTIVES } from '../src/sim/objectives';
 import type { UnitKind } from '../src/sim/types';
-import { codexEntries, entryForPick, entryForTip, STEP_ENTRY, verdict } from '../src/ui/codex';
+import { codexEntries, entryForPick, entryForTip, shotSteps, STEP_ENTRY, verdict } from '../src/ui/codex';
 import { HOME, makeGame } from './helpers';
 
 describe('the Grimoire', () => {
@@ -40,6 +40,17 @@ describe('the Grimoire', () => {
     expect(verdict(groundOnly, flyer).verdict).toBe('cantHit');
     expect(BUILDINGS.hextower.attack!.magic).toBe(true);
     expect(verdict('hextower', armored).verdict).toBe('strong');
+  });
+
+  it('works a shot out the way the game does: armor off physical hits, at least 1; ward off magic; an empty tower at its share', () => {
+    const per = (tower: 'bonetower' | 'hextower', hero: UnitKind) => shotSteps(tower, hero).at(-3)!;
+    const bone = BUILDINGS.bonetower.attack!.damage;
+    const knight = UNIT_STATS.knight;
+    expect(per('bonetower', 'knight')).toMatchObject({ manned: String(Math.max(1, bone - knight.armor)), empty: String(+Math.max(1, bone * CONFIG.unmannedDamageMul - knight.armor).toFixed(1)) });
+    const hex = BUILDINGS.hextower.attack!.damage;
+    expect(per('hextower', 'knight').manned).toBe(String(+(hex * (1 - (knight.ward ?? 0))).toFixed(1)));
+    const shots = shotSteps('hextower', 'knight').at(-2)!;
+    expect(shots.manned).toBe(String(Math.ceil(knight.hp / (hex * (1 - (knight.ward ?? 0))))));
   });
 
   it('finds the page for what a HUD element or the map points at', () => {

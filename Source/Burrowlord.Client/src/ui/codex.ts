@@ -93,6 +93,30 @@ export function verdict(tower: BuildingKind, hero: UnitKind): { verdict: Verdict
   return weak.length ? { verdict: 'weak', traits: weak } : { verdict: 'even', traits: [] };
 }
 
+/**
+ * One level-1 shot of the tower at one hero of the kind, manned and empty, as `Game.towerDamage` and `Game.mitigate` work it out; the crew's own hits,
+ * links, ranks, research, auras and statuses are left out, so these are the least the tower does.
+ */
+export function shotSteps(tower: BuildingKind, hero: UnitKind): { label: string; manned: string; empty: string }[] {
+  const a = BUILDINGS[tower].attack!;
+  const s = UNIT_STATS[hero];
+  const tx = t().hud.codex.explain;
+  const round = (n: number) => String(+n.toFixed(1));
+  const flyer = s.flying ? (a.flyerMul ?? 1) : 1;
+  const raw = [1, CONFIG.unmannedDamageMul].map((crew) => a.damage * flyer * crew);
+  const hit = raw.map((r) => (a.magic ? r * (1 - (s.ward ?? 0)) : Math.max(1, r - s.armor)));
+  const shots = hit.map((h) => Math.ceil(s.hp / h));
+  const row = (label: string, [manned, empty]: string[]) => ({ label, manned, empty });
+  return [
+    row(tx.base, [round(a.damage), round(a.damage)]),
+    ...(flyer !== 1 ? [row(tx.flyer(flyer), raw.map((r, k) => round(r / [1, CONFIG.unmannedDamageMul][k])))] : []),
+    row(tx.crew(Math.round(CONFIG.unmannedDamageMul * 100)), raw.map(round)),
+    row(a.magic ? tx.ward(Math.round((s.ward ?? 0) * 100)) : tx.armor(s.armor), hit.map(round)),
+    row(tx.shots(s.hp), shots.map(String)),
+    row(tx.seconds(a.cooldown), shots.map((n) => round(n * a.cooldown))),
+  ];
+}
+
 const VERDICT_MARK: Record<Verdict, string> = { strong: '★', weak: '◐', cantHit: '✕', even: '·' };
 
 /** Every attack a building can have: its own and those of its specialisations and masteries. */
@@ -474,8 +498,16 @@ export class Codex {
     const legend = (['strong', 'weak', 'cantHit', 'even'] as Verdict[]).map((v) => `<span class="v-${v}">${VERDICT_MARK[v]} ${tx.atlasLegend[v]}</span>`).join('');
     const [tw, h] = this.atlasPick.split('|') as [BuildingKind, UnitKind];
     const why = this.atlasPick ? verdict(tw, h) : null;
-    const reason = why ? `<p class="why">${tx.atlasWhy(t().buildings[tw].name, t().units[h].name, tx.atlasLegend[why.verdict], why.traits.join(', '))}</p>` : '';
+    const reason = why ? `<p class="why">${tx.atlasWhy(t().buildings[tw].name, t().units[h].name, tx.atlasLegend[why.verdict], why.traits.join(', '))}</p>${why.verdict === 'cantHit' ? '' : this.steps(tw, h)}` : '';
     return `${para(tx.atlasText, 'dim')}<div class="legend">${legend}</div>${reason}<div class="atlas"><table>${head}${rows}</table></div>${heroes.length < HEROES.length ? para(`${icon('lock')} ${tx.sealedText}`, 'dim') : ''}`;
+  }
+
+  /** The square's damage worked out step by step, under its reason. */
+  private steps(tower: BuildingKind, hero: UnitKind): string {
+    const tx = t().hud.codex.explain;
+    if (!(BUILDINGS[tower].attack!.damage > 0)) return para(tx.noDamage, 'dim');
+    const rows = shotSteps(tower, hero).map((r) => `<tr><th>${r.label}</th><td>${r.manned}</td><td>${r.empty}</td></tr>`).join('');
+    return `<table class="steps"><tr><th></th><th>${tx.manned}</th><th>${tx.empty}</th></tr>${rows}</table>${para(tx.note, 'dim')}`;
   }
 
   /** The tips already read, in the order the game gives them. */
