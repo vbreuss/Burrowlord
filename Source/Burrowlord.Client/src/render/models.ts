@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../sim/config';
 import type { Activity, Building, BuildingKind, UnitKind } from '../sim/types';
+import { buildCreatureModel } from './creatures';
 
 const materials = new Map<string, THREE.Material>();
 
-function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}): THREE.Material {
+export function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}): THREE.Material {
   const key = `${color}:${JSON.stringify(options)}`;
   let m = materials.get(key);
   if (!m) {
@@ -14,7 +15,7 @@ function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}):
   return m;
 }
 
-function basic(options: THREE.MeshBasicMaterialParameters): THREE.Material {
+export function basic(options: THREE.MeshBasicMaterialParameters): THREE.Material {
   const key = `basic:${JSON.stringify(options)}`;
   let m = materials.get(key);
   if (!m) {
@@ -30,7 +31,7 @@ const geometries = new Map<unknown, Map<string, THREE.BufferGeometry>>();
  * Shared geometry, so models rebuilt on every spawn, pick-up or garrison change allocate nothing new on the GPU.
  * Never mutate or dispose the result.
  */
-function geo<T extends new (...args: never[]) => THREE.BufferGeometry>(type: T, ...args: ConstructorParameters<T>): InstanceType<T> {
+export function geo<T extends new (...args: never[]) => THREE.BufferGeometry>(type: T, ...args: ConstructorParameters<T>): InstanceType<T> {
   let byArgs = geometries.get(type);
   if (!byArgs) geometries.set(type, (byArgs = new Map()));
   const key = JSON.stringify(args);
@@ -42,7 +43,7 @@ function geo<T extends new (...args: never[]) => THREE.BufferGeometry>(type: T, 
   return g as InstanceType<T>;
 }
 
-function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+export function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(x, y, z);
   mesh.castShadow = true;
@@ -50,7 +51,7 @@ function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
 }
 
 /** Eyes, gems, lamps and rings: too small for their shadow to show, but each would cost the torch's six shadow passes. */
-function shadowless(mesh: THREE.Mesh): THREE.Mesh {
+export function shadowless(mesh: THREE.Mesh): THREE.Mesh {
   mesh.castShadow = false;
   return mesh;
 }
@@ -66,6 +67,15 @@ export interface UnitPose {
   working: boolean;
   /** Seconds spent with nothing to do. */
   idleTime: number;
+  /** Walked this frame. */
+  moving: boolean;
+  /** Seconds since its last blow landed; Infinity before the first. */
+  strikeAge: number;
+  /** Seconds before a raised skeleton crumbles; Infinity for everything else. */
+  lifeLeft: number;
+  /** Forge research tiers its kind wears, 0 to 2: claws add damage, hides add armour. */
+  claws: number;
+  hide: number;
 }
 
 export interface UnitModel {
@@ -73,126 +83,6 @@ export interface UnitModel {
   height: number;
   /** Poses the model; returns true on the frame a tool strikes, so the renderer can throw chips or dust. */
   animate?: (time: number, pose: UnitPose) => boolean;
-}
-
-function digling(seed: number): UnitModel {
-  const root = new THREE.Group();
-  const body = new THREE.Group();
-  root.add(body);
-  body.add(part(geo(THREE.ConeGeometry, 0.2, 0.42, 10), mat(0xa85a24), 0, 0.21, 0));
-  const head = new THREE.Group();
-  head.position.y = 0.5;
-  body.add(head);
-  head.add(part(geo(THREE.SphereGeometry, 0.15, 12, 10), mat(0xd9822b)));
-  [-1, 1].forEach((side) => {
-    const ear = part(geo(THREE.ConeGeometry, 0.05, 0.18, 6), mat(0xd9822b), side * 0.13, 0.12, 0);
-    ear.rotation.z = -side * 0.7;
-    head.add(ear);
-  });
-  const eyeGroup = new THREE.Group();
-  eyes(eyeGroup, 0.02, 0.13, 0.055, 0.035, 0xff5533);
-  head.add(eyeGroup);
-  const mouth = part(geo(THREE.SphereGeometry, 0.045, 8, 6), mat(0x2a0a05), 0, -0.06, 0.13);
-  mouth.scale.set(1, 0.2, 0.5);
-  head.add(mouth);
-  const pick = new THREE.Group();
-  pick.add(part(geo(THREE.CylinderGeometry, 0.018, 0.018, 0.42, 6), mat(0x6b4a2a), 0, 0.17, 0));
-  pick.add(part(geo(THREE.BoxGeometry, 0.24, 0.04, 0.04), mat(0x9aa0a8, { metalness: 0.7, roughness: 0.3 }), 0, 0.37, 0));
-  pick.position.set(0.2, 0.26, 0.04);
-  body.add(pick);
-
-  let lastPhase = 0;
-  /** Phase 0..1 of a repeating swing; true once per cycle when it passes the strike point. */
-  const cycle = (t: number, rate: number, strike: number) => {
-    const phase = (t * rate + seed * 0.37) % 1;
-    const struck = lastPhase < strike && phase >= strike;
-    lastPhase = phase;
-    return { phase, struck };
-  };
-
-  return {
-    root,
-    height: 0.68,
-    animate(t, pose) {
-      body.position.y = 0;
-      body.rotation.set(0, 0, 0);
-      head.rotation.x = 0;
-      pick.visible = true;
-      pick.rotation.set(0, 0, -0.35);
-      eyeGroup.scale.set(1, 1, 1);
-      mouth.scale.set(1, 0.2, 0.5);
-      if (!pose.working) {
-        if (pose.activity !== 'idle' || pose.idleTime < 1.5) return false;
-        body.position.y = -0.1;
-        body.rotation.x = -0.15;
-        pick.rotation.set(0.3, 0, -1.3);
-        const yawn = (t + seed) % 7 < 0.9;
-        if (yawn) {
-          mouth.scale.set(1, 1.1, 0.6);
-          eyeGroup.scale.y = 0.25;
-          head.rotation.x = -0.25;
-        } else head.rotation.x = Math.sin(t * 0.8 + seed) * 0.08;
-        return false;
-      }
-      switch (pose.activity) {
-        case 'dig': {
-          const { phase, struck } = cycle(t, 1.6, 0.75);
-          const angle = phase < 0.7 ? -1.7 * (phase / 0.7) : -1.7 + 3 * Math.min(1, (phase - 0.7) / 0.08);
-          pick.rotation.set(angle, 0, -0.15);
-          body.rotation.x = phase > 0.7 && phase < 0.9 ? 0.25 : -0.05;
-          return struck;
-        }
-        case 'build':
-        case 'fill':
-        case 'fortify':
-        case 'mend':
-        case 'repair': {
-          const { phase, struck } = cycle(t, 3, 0.8);
-          pick.rotation.set(phase < 0.8 ? -1.1 * (phase / 0.8) : -1.1 + 2 * ((phase - 0.8) / 0.2), 0, -0.2);
-          body.rotation.x = 0.1;
-          return struck;
-        }
-        case 'farm': {
-          const { phase, struck } = cycle(t, 1.2, 0.6);
-          body.position.y = -0.08;
-          body.rotation.x = 0.35 + Math.sin(phase * Math.PI * 2) * 0.12;
-          pick.visible = false;
-          return struck;
-        }
-      }
-      return false;
-    },
-  };
-}
-
-function gnasher(): UnitModel {
-  const root = new THREE.Group();
-  root.add(part(geo(THREE.CapsuleGeometry, 0.28, 0.3, 4, 12), mat(0x5f7f25), 0, 0.45, 0));
-  const belly = part(geo(THREE.SphereGeometry, 0.22, 12, 10), mat(0x8fa84a), 0, 0.4, 0.12);
-  belly.scale.z = 0.6;
-  root.add(belly);
-  root.add(part(geo(THREE.SphereGeometry, 0.2, 12, 10), mat(0x6f8f2a), 0, 0.82, 0.08));
-  for (const side of [-1, 1]) {
-    const horn = part(geo(THREE.ConeGeometry, 0.05, 0.24, 6), mat(0xe8dcc0), side * 0.15, 1, 0.04);
-    horn.rotation.z = -side * 0.55;
-    root.add(horn);
-    const arm = part(geo(THREE.CapsuleGeometry, 0.07, 0.25, 4, 8), mat(0x5f7f25), side * 0.33, 0.45, 0.02);
-    arm.rotation.z = side * 0.3;
-    root.add(arm);
-  }
-  eyes(root, 0.86, 0.25, 0.075, 0.04, 0xff5533);
-  return { root, height: 1.05 };
-}
-
-function shade(): UnitModel {
-  const root = new THREE.Group();
-  const ghost = mat(0x7a4fb0, { emissive: 0x6a3cc8, emissiveIntensity: 0.6, transparent: true, opacity: 0.78 });
-  root.add(part(geo(THREE.CapsuleGeometry, 0.2, 0.42, 4, 12), ghost, 0, 0.66, 0));
-  const tail = part(geo(THREE.ConeGeometry, 0.2, 0.45, 12), ghost, 0, 0.24, 0);
-  tail.rotation.x = Math.PI;
-  root.add(tail);
-  eyes(root, 0.84, 0.17, 0.07, 0.05, 0xff66ff);
-  return { root, height: 1.05 };
 }
 
 /** The plain human body every foot hero shares; each hero kind adds its own signature gear so they read apart at a distance. */
@@ -304,69 +194,6 @@ function robed(robe: number, skin: number, eye: number): THREE.Group {
   return root;
 }
 
-function warlock(): UnitModel {
-  const root = robed(0x3a1a5a, 0x9ab890, 0xff66ff);
-  root.add(part(geo(THREE.ConeGeometry, 0.17, 0.32, 10), mat(0x2a1040), 0, 0.95, -0.02));
-  root.add(part(geo(THREE.CylinderGeometry, 0.02, 0.02, 1, 6), mat(0x4a3020), 0.28, 0.5, 0.05));
-  root.add(part(geo(THREE.SphereGeometry, 0.07, 10, 8), mat(0xb060ff, { emissive: 0xa040ff, emissiveIntensity: 2 }), 0.28, 1.03, 0.05));
-  return { root, height: 1.1 };
-}
-
-function horror(): UnitModel {
-  const root = new THREE.Group();
-  const skin = mat(0x3a2a3a, { roughness: 0.4 });
-  const body = part(geo(THREE.SphereGeometry, 0.45, 16, 12), skin, 0, 0.62, 0);
-  body.scale.set(1, 0.85, 1.1);
-  root.add(body);
-  root.add(part(geo(THREE.SphereGeometry, 0.18, 12, 8), mat(0x600010, { emissive: 0xaa0020, emissiveIntensity: 0.8 }), 0, 0.5, 0.36));
-  for (let k = 0; k < 6; k++) {
-    const a = (k / 6) * Math.PI * 2;
-    const t = part(geo(THREE.ConeGeometry, 0.07, 0.5, 6), skin, Math.cos(a) * 0.32, 0.2, Math.sin(a) * 0.32);
-    t.rotation.x = Math.PI;
-    root.add(t);
-  }
-  eyes(root, 0.82, 0.38, 0.12, 0.045, 0xffdd33);
-  eyes(root, 0.94, 0.3, 0.2, 0.035, 0xffdd33);
-  return { root, height: 1.1 };
-}
-
-const FIEND_WING = new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.6, 0.35), new THREE.Vector2(0.45, -0.25)]));
-
-function fiend(): UnitModel {
-  const root = new THREE.Group();
-  const red = mat(0xa02018, { roughness: 0.45 });
-  root.add(part(geo(THREE.CapsuleGeometry, 0.22, 0.4, 4, 12), red, 0, 0.55, 0));
-  root.add(part(geo(THREE.SphereGeometry, 0.17, 12, 10), red, 0, 1.0, 0.04));
-  for (const side of [-1, 1]) {
-    const horn = part(geo(THREE.ConeGeometry, 0.04, 0.26, 6), mat(0x1a1010), side * 0.12, 1.2, 0);
-    horn.rotation.z = -side * 0.4;
-    root.add(horn);
-    const w = part(FIEND_WING, mat(0x4a0a0a, { side: THREE.DoubleSide }), side * 0.15, 0.75, -0.15);
-    w.rotation.y = side > 0 ? -0.5 : Math.PI + 0.5;
-    root.add(w);
-  }
-  eyes(root, 1.02, 0.15, 0.06, 0.035, 0xffee55);
-  return { root, height: 1.3 };
-}
-
-function skeleton(): UnitModel {
-  const root = new THREE.Group();
-  const bone = mat(0xe6dcc4, { roughness: 0.8 });
-  root.add(part(geo(THREE.CylinderGeometry, 0.035, 0.035, 0.5, 6), bone, 0, 0.7, 0));
-  for (let k = 0; k < 3; k++) root.add(part(geo(THREE.TorusGeometry, 0.15 - k * 0.02, 0.02, 6, 16), bone, 0, 0.85 - k * 0.1, 0).rotateX(Math.PI / 2));
-  root.add(part(geo(THREE.SphereGeometry, 0.15, 12, 10), bone, 0, 1.08, 0.02));
-  for (const side of [-1, 1]) {
-    const leg = part(geo(THREE.CylinderGeometry, 0.03, 0.03, 0.48, 6), bone, side * 0.09, 0.24, 0);
-    leg.rotation.z = side * 0.08;
-    root.add(leg);
-    const arm = part(geo(THREE.CylinderGeometry, 0.025, 0.025, 0.45, 6), bone, side * 0.2, 0.7, 0.03);
-    arm.rotation.z = side * 0.25;
-    root.add(arm);
-  }
-  eyes(root, 1.1, 0.13, 0.055, 0.035, 0x66ffcc);
-  return { root, height: 1.25 };
-}
-
 function priest(): UnitModel {
   const root = robed(0xe8e4d8, 0xe0b090, 0x66ccff);
   root.add(part(geo(THREE.TorusGeometry, 0.13, 0.015, 6, 24), mat(0xffd860, { emissive: 0xffc030, emissiveIntensity: 1.5 }), 0, 1.0, 0));
@@ -378,19 +205,13 @@ function priest(): UnitModel {
 export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
   switch (kind) {
     case 'digling':
-      return digling(seed);
     case 'gnasher':
-      return gnasher();
     case 'shade':
-      return shade();
     case 'warlock':
-      return warlock();
     case 'horror':
-      return horror();
     case 'fiend':
-      return fiend();
     case 'skeleton':
-      return skeleton();
+      return buildCreatureModel(kind, seed);
     case 'squire':
       return squire();
     case 'archer':
@@ -533,7 +354,7 @@ export interface BuildingModel {
   update?: (time: number, b: Building) => void;
 }
 
-const glow = (color: number, intensity = 1.5) => mat(color, { emissive: color, emissiveIntensity: intensity });
+export const glow = (color: number, intensity = 1.5) => mat(color, { emissive: color, emissiveIntensity: intensity });
 const stone = (color: number) => mat(color, { roughness: 0.9 });
 const metal = (color: number) => mat(color, { metalness: 0.7, roughness: 0.35 });
 
@@ -556,7 +377,7 @@ function add<T extends THREE.Object3D>(root: THREE.Object3D, o: T): T {
 }
 
 /** Stretches a part built one unit tall along y so it runs from a to b. */
-function span(mesh: THREE.Mesh, a: V3, b: V3): THREE.Mesh {
+export function span(mesh: THREE.Mesh, a: V3, b: V3): THREE.Mesh {
   const from = new THREE.Vector3(...a);
   const dir = new THREE.Vector3(...b).sub(from);
   mesh.position.copy(from).addScaledVector(dir, 0.5);

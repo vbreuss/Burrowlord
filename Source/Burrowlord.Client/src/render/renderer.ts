@@ -28,6 +28,7 @@ import {
   unpoweredMaterial,
   type BuildingModel,
   type UnitModel,
+  type UnitPose,
 } from './models';
 import { SelectionBox } from './preview';
 import { Projectiles } from './projectiles';
@@ -224,8 +225,8 @@ interface UnitView {
   /** A sphere above the unit's feet holding all its parts in any facing, so picking only raycasts units the ray comes near. */
   pickY: number;
   pickRadius: number;
-  /** The kind the crowd draws this unit as, or null when the model is the unit's own meshes. */
-  crowdKind: UnitKind | null;
+  /** The kind the crowd draws this unit as. */
+  crowdKind: UnitKind;
   /** The body's main colour, for the burst it leaves on death. */
   color: number;
 }
@@ -234,6 +235,8 @@ const STRIKE_DURATION = 0.35;
 /** Swapped onto every part of a model that was just hit; shared, so flashing allocates nothing. */
 const FLASH_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const FLASH_SECONDS = 0.08;
+/** Filled in anew for each unit it poses, so posing allocates nothing. */
+const POSE: UnitPose = { activity: 'idle', working: false, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0 };
 const DEATH_SECONDS = 0.3;
 const POP_SECONDS = 0.25;
 /** Big waves land many hits a frame; beyond this many, hits only flash, so sparks cannot drain the particle pool. */
@@ -661,7 +664,7 @@ export class GameRenderer {
       if (!this.raycaster.ray.intersectsSphere(this.pickSphere)) continue;
       hits.length = 0;
       this.raycaster.intersectObject(view.group, true, hits);
-      if (view.crowdKind) this.crowd.raycast(view.crowdKind, view.body, this.raycaster, hits);
+      this.crowd.raycast(view.crowdKind, view.body, this.raycaster, hits);
       const distance = Math.min(...hits.map((h) => h.distance));
       if (distance >= nearest) continue;
       const found = this.game.units.find((u) => u.id === id);
@@ -1602,7 +1605,6 @@ export class GameRenderer {
       const ox = (((u.id * 37) % 7) - 3) * 0.1;
       const oz = (((u.id * 53) % 7) - 3) * 0.1;
       const bob = moving ? Math.abs(Math.sin(this.elapsed * 12 + u.id)) * 0.08 : 0;
-      const float = u.kind === 'shade' ? 0.12 + Math.sin(this.elapsed * 2 + u.id) * 0.06 : 0;
       let reach = 0;
       let lean = 0;
       const strike = view.strike;
@@ -1613,10 +1615,12 @@ export class GameRenderer {
         lean = swing * (strike.ranged ? -0.2 : 0.4);
       }
       const facing = view.group.rotation.y;
-      view.group.position.set(u.x + ox + Math.sin(facing) * reach, bob + float, u.y + oz + Math.cos(facing) * reach);
+      view.group.position.set(u.x + ox + Math.sin(facing) * reach, bob, u.y + oz + Math.cos(facing) * reach);
       view.body.rotation.x = lean;
       view.group.visible = !this.game.isSheltered(u);
+      view.idleTime = (u.activity === 'idle' || u.activity === 'guard') && !moving ? view.idleTime + dt : 0;
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
+      else view.model.animate?.(this.elapsed, this.pose(u, view, moving, false));
 
       const carried = RESOURCES.reduce<Resource | null>((best, r) => (u.cargo[r] > 0 && (!best || u.cargo[r] > u.cargo[best]) ? r : best), null);
       view.cargo.visible = carried !== null || !!u.shard || !!u.relic;
@@ -1684,10 +1688,9 @@ export class GameRenderer {
   /** Work poses, the dust and chips they throw, and a ring showing how far the job is. */
   private animateDigling(u: Unit, view: UnitView, dt: number, moving: boolean, shaking: Map<number, number>): void {
     const working = isWorking(u);
-    view.idleTime = u.activity === 'idle' && !moving ? view.idleTime + dt : 0;
     const target = working ? workTarget(this.game, u) : null;
     if (target && (target.x !== u.x || target.y !== u.y)) view.group.rotation.y = Math.atan2(target.x - u.x, target.y - u.y);
-    const struck = view.model.animate?.(this.elapsed, { activity: u.activity, working, idleTime: view.idleTime }) ?? false;
+    const struck = view.model.animate?.(this.elapsed, this.pose(u, view, moving, working)) ?? false;
 
     if (moving) {
       view.stepTimer -= dt;
@@ -1721,16 +1724,31 @@ export class GameRenderer {
     }
   }
 
+  private pose(u: Unit, view: UnitView, moving: boolean, working: boolean): UnitPose {
+    const techs = this.game.techs;
+    const keeper = u.faction === 'keeper';
+    POSE.activity = u.activity;
+    POSE.working = working;
+    POSE.idleTime = view.idleTime;
+    POSE.moving = moving;
+    POSE.strikeAge = view.strike ? this.elapsed - view.strike.at : Infinity;
+    POSE.lifeLeft = u.raised?.time ?? Infinity;
+    POSE.claws = keeper ? (techs.has('claws2') ? 2 : techs.has('claws1') ? 1 : 0) : 0;
+    POSE.hide = keeper ? (techs.has('hide2') ? 2 : techs.has('hide1') ? 1 : 0) : 0;
+    return POSE;
+  }
+
   private createView(u: Unit): UnitView {
     const template = this.crowd.template(u.kind);
-    const model = template ? { root: new THREE.Group(), height: template.model.height } : buildUnitModel(u.kind, u.id);
+    const model = template.model.animate ? buildUnitModel(u.kind, u.id) : { root: new THREE.Group(), height: template.model.height };
     const group = new THREE.Group();
     group.userData.unitId = u.id;
     const body = new THREE.Group();
-    body.add(model.root);
+    // An animated model is posed out of the scene, and the crowd draws it where its parts end up.
+    if (!model.animate) body.add(model.root);
     const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);
     const cargo = new THREE.Mesh(CARGO_GEOMETRY, CARGO_MATERIALS.gold);
-    if (u.kind === 'digling') cargo.position.set(0, 0.34, -0.2);
+    if (u.kind === 'digling') cargo.position.set(0, 0.46, -0.2);
     else cargo.position.y = model.height + 0.08;
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
@@ -1809,11 +1827,11 @@ export class GameRenderer {
     for (const s of Object.values(buffs)) s.position.y = acid.position.y + 0.35;
     // Measured before the squeeze-undoing scale, so the box is in world units; the margin covers a strike's lean.
     const box = new THREE.Box3().setFromObject(group);
-    if (template) box.union(template.bounds.clone().applyMatrix4(body.matrix.compose(body.position, body.quaternion, body.scale)));
+    box.union(template.bounds.clone().applyMatrix4(body.matrix.compose(body.position, body.quaternion, body.scale)));
     const bounds = box.getBoundingSphere(new THREE.Sphere());
     const pickRadius = bounds.radius + Math.hypot(bounds.center.x, bounds.center.z) + 0.1;
     group.scale.copy(UNSQUEEZE);
-    if (template) this.crowd.add(u.kind, group, body, model.root);
-    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: template ? u.kind : null, color: bodyColor(template?.model.root ?? model.root) };
+    this.crowd.add(u.kind, group, body, model.root);
+    return { group, body, model, bar, cargo, ring, snare, marks, chill, burn, daze, crowd, hush, poison, acid, grounded, blind, mark, fear, buffs, immune, lastX: u.x, lastY: u.y, idleTime: 0, stepTimer: 0, strike: null, pickY: bounds.center.y, pickRadius, crowdKind: u.kind, color: bodyColor(template.model.root) };
   }
 }
