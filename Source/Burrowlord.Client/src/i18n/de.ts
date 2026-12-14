@@ -113,7 +113,7 @@ export const de: Strings = {
       branches: [
         { name: 'Markschütze', mastery: `Ihre Schüsse richten ${masteredAttack('bonetower', 0).damage} Schaden an, und sie beschießt Helden mit einer Aura, etwa Schildträger und Bannerträger, vor allen anderen.`, text: `Langsame, wuchtige Schüsse auf große Entfernung, die sich durch Rüstung fressen: Jeder Treffer legt ${sniper.acid} Säure auf den Helden. ${acidRule}` },
         {
-          name: 'Splittersalve', mastery: `Beschießt ${masteredAttack('bonetower', 1).multi} Helden auf einmal.`,
+          name: 'Splittersalve', mastery: `Beschießt ${masteredAttack('bonetower', 1).multi} Helden auf einmal, mit je ${masteredAttack('bonetower', 1).damage} Schaden.`,
           text: `Trifft ${volley.multi} Helden auf einmal und holt jeden getroffenen Flieger ${volley.ground} s lang vom Himmel: Am Boden gehaltene Flieger zählen als Helden zu Fuß, also erreicht sie jeder Turm, jede Falle und jede Bremse. Danach kann der Flieger ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden geholt werden.`,
         },
       ],
@@ -263,7 +263,7 @@ export const de: Strings = {
       trait: { name: 'Scharfe Säfte', text: `Verdaut ${percent(trait('maw').digest!)} % schneller.` },
       awakening: { name: 'Vielfraß', text: `Verschlingt auch Champions, lässt jeden aber nach höchstens ${awakening('maw').champions} s wieder frei.` },
       branches: [
-        { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
+        { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich und verdaut pro Sekunde ${percent(masteredAttack('maw', 0).digest!)} % ihrer maximalen LP.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
         {
           name: 'Speier', mastery: `Speit Helden ${masteredAttack('maw', 1).spitTiles} Felder zurück.`,
           text: `Fasst ${spit.swallow} Helden zugleich. Speit jeden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,

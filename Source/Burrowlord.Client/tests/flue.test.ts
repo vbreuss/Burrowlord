@@ -131,7 +131,7 @@ describe('Wyrm Flue', () => {
     }
     b.level = 4;
     breathe(g, b);
-    expect(target.statuses.poison!.stacks).toBe(1 + BUILDINGS.flue.branches![1].mastery!.attack!.poison!);
+    expect(target.statuses.poison!.stacks).toBe(BUILDINGS.flue.branches![1].attack.poison! + BUILDINGS.flue.branches![1].mastery!.attack!.poison!);
   });
 
   it('Inferno Breath leaves the tiles in its cone burning, and longer once mastered', () => {
