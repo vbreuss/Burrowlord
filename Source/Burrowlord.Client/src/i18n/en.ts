@@ -264,12 +264,12 @@ const buildings: Record<BuildingKind, BuildingText> = {
       },
     ],
   },
-  spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it. Impales the hero who steps on it, then re-arms.' },
+  spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it until it re-arms. Impales the hero who steps on it, then re-arms.' },
   tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s and stay tarred for ${CONFIG.tarredTime}s after leaving: the next fire they catch burns away the tar and does ${CONFIG.tarredFireMul}× damage.` },
-  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm.` },
+  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm.` },
   spore: {
     name: 'Spore Pod',
-    text: `Hidden until it goes off, then heroes attack it. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule}`,
+    text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule}`,
   },
   pitfall: {
     name: 'Pitfall',
