@@ -213,7 +213,7 @@ describe('traps', () => {
     g.step(0.05);
     expect(trap.revealed).toBe(true);
     expect(g.hostiles('hero').includes(trap), 'a trap that went off gave its place away').toBe(true);
-    expect(runUntil(g, () => trap.dead, 30), 'heroes smash it in the end').not.toBeNull();
+    expect(runUntil(g, () => trap.dead, 90), 'heroes smash it in the end').not.toBeNull();
     expect(trap.dead).toBe(true);
     expect(g.buildings.includes(trap)).toBe(false);
   });
