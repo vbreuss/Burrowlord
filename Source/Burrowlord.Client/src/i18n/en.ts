@@ -120,7 +120,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     awakening: { name: 'Hexbind', text: `Every ${awakening('hextower').every}s, Marks the hero in range with the most HP for ${awakening('hextower').mark}s. No cleanse lifts this Mark, not even a Battle Mage's.` },
     branches: [
       { name: 'Curse Spire', mastery: `Its hexes deal ${masteredAttack('hextower', 0).damage} damage. Every Mark it puts on a hero also lands on the nearest other hero within ${masteredAttack('hextower', 0).markSpread} tiles.`, text: `Its hexes Mark heroes for ${curse.mark}s: Marked heroes take ${percent(CONFIG.markDamageMul - 1)}% more damage from everything, towers, crews, traps, spells, fire and poison alike. A Marked hero that dies rises as a skeleton and fights for you for ${CONFIG.raiseDeadTime}s with ${percent(CONFIG.raiseDeadShare)}% of its max HP and damage, unless it falls within ${CONFIG.raiseDeadPriestRange} tiles of a living Priest.` },
-      { name: 'Storm Siphon', mastery: `Its lightning jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
+      { name: 'Storm Siphon', mastery: `Its lightning deals ${masteredAttack('hextower', 1).damage} damage and jumps ${masteredAttack('hextower', 1).chain} times, and Wet heroes count double: they take ${masteredAttack('hextower', 1).wetMul}× its damage.`, text: `Lightning arcs between up to ${siphon.chain! + 1} heroes and stuns each for ${siphon.stun}s.` },
     ],
   },
   mortar: {
@@ -163,7 +163,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       {
         name: 'Quake',
-        mastery: `Its pulse reaches ${masteredAttack('drum', 0).range} tiles.`,
+        mastery: `Its pulse deals ${masteredAttack('drum', 0).damage} damage and reaches ${masteredAttack('drum', 0).range} tiles.`,
         text: `Its pulse stuns every hero it hits for ${quake.quake}s and wipes out their digging, so a tunnel or a widening choke point starts over. The quake is not lightning: Wet does not lengthen it, heroes weak to lightning take no extra damage and Varro's Stormward does not stop it. Heroes immune to stuns still shrug it off.`,
       },
       { name: 'Bone Burst', mastery: `Its pulse deals ${masteredAttack('drum', 1).damage} damage.`, text: `A heavier pulse of ${boneBurst.damage} damage over ${boneBurst.range} tiles that hits flyers too.` },
@@ -177,7 +177,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     awakening: { name: 'Torrent', text: `Every ${awakening('geyser').every}s, its blast washes every hero on foot in its splash ${awakening('geyser').push!.tiles} tiles back along its road, siege engines ${awakening('geyser').push!.siege}.` },
     branches: [
       { name: 'Steam Vent', mastery: `Its blasts deal ${masteredAttack('geyser', 0).damage} damage, and heroes it hits stay Wet for ${masteredAttack('geyser', 0).wet}s.`, text: 'Scalding blasts that ignore armor.' },
-      { name: 'Whirlpool', mastery: `Roots heroes every ${masteredAttack('geyser', 1).rootEvery}s.`, text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
+      { name: 'Whirlpool', mastery: `Its blasts deal ${masteredAttack('geyser', 1).damage} damage, and it roots heroes every ${masteredAttack('geyser', 1).rootEvery}s.`, text: `Every ${whirlpool.rootEvery}s holds a whole column in place for ${whirlpool.root}s, and keeps it slowed in between.` },
     ],
   },
   magma: {

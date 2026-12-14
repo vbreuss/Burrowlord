@@ -208,7 +208,8 @@ describe('traps', () => {
   it('are revealed once they fire, then heroes attack and destroy them', () => {
     const g = game();
     const trap = g.addBuilding('spikes', 16, 4, true);
-    g.spawnUnit('paladin', g.grid.idx(16, 4));
+    const paladin = g.spawnUnit('paladin', g.grid.idx(16, 4));
+    paladin.hp = paladin.maxHp = 5000;
     g.step(0.05);
     expect(trap.revealed).toBe(true);
     expect(g.hostiles('hero').includes(trap), 'a trap that went off gave its place away').toBe(true);

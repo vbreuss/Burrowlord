@@ -126,7 +126,7 @@ export const de: Strings = {
       awakening: { name: 'Bannfessel', text: `Zeichnet alle ${awakening('hextower').every} s den Helden in Reichweite mit den meisten LP für ${awakening('hextower').mark} s. Keine Reinigung nimmt dieses Zeichen, auch nicht die eines Kampfmagiers.` },
       branches: [
         { name: 'Bannspitze', mastery: `Ihre Flüche richten ${masteredAttack('hextower', 0).damage} Schaden an. Jedes Zeichen, das sie einem Helden gibt, trifft auch den nächsten anderen Helden im Umkreis von ${masteredAttack('hextower', 0).markSpread} Feldern.`, text: `Seine Flüche zeichnen Helden ${curse.mark} s lang: Gezeichnete Helden nehmen ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift. Ein gezeichneter Held, der stirbt, erhebt sich als Skelett und kämpft ${CONFIG.raiseDeadTime} s lang mit ${percent(CONFIG.raiseDeadShare)} % seiner maximalen LP und seines Schadens für dich, außer er fällt im Umkreis von ${CONFIG.raiseDeadPriestRange} Feldern um einen lebenden Priester.` },
-        { name: 'Sturmsauger', mastery: `Sein Blitz springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
+        { name: 'Sturmsauger', mastery: `Sein Blitz richtet ${masteredAttack('hextower', 1).damage} Schaden an und springt ${masteredAttack('hextower', 1).chain}-mal, und nasse Helden zählen doppelt: Sie nehmen ${masteredAttack('hextower', 1).wetMul}× seinen Schaden.`, text: `Blitze springen zwischen bis zu ${siphon.chain! + 1} Helden über und betäuben jeden für ${siphon.stun} s.` },
       ],
     },
     mortar: {
@@ -169,7 +169,7 @@ export const de: Strings = {
       branches: [
         {
           name: 'Beben',
-          mastery: `Ihr Puls reicht ${masteredAttack('drum', 0).range} Felder weit.`,
+          mastery: `Ihr Puls richtet ${masteredAttack('drum', 0).damage} Schaden an und reicht ${masteredAttack('drum', 0).range} Felder weit.`,
           text: `Ihr Puls betäubt jeden getroffenen Helden ${quake.quake} s lang und macht seine Grabarbeit zunichte: Ein Tunnel oder eine Engstelle, die er verbreitert, fängt von vorn an. Das Beben ist kein Blitz: Nässe verlängert es nicht, blitzanfällige Helden nehmen keinen Zusatzschaden, und Varros Sturmbann hält es nicht auf. Helden, die immun gegen Betäubung sind, schütteln es weiter ab.`,
         },
         { name: 'Knochenstoß', mastery: `Ihr Puls macht ${masteredAttack('drum', 1).damage} Schaden.`, text: `Ein wuchtigerer Puls mit ${boneBurst.damage} Schaden über ${boneBurst.range} Felder, der auch Flieger trifft.` },
@@ -183,7 +183,7 @@ export const de: Strings = {
       awakening: { name: 'Sturzflut', text: `Alle ${awakening('geyser').every} s spült sein Stoß jeden Helden zu Fuß in seinem Spritzbereich ${awakening('geyser').push!.tiles} Felder auf seiner Straße zurück, Belagerungsgerät ${awakening('geyser').push!.siege} Feld.` },
       branches: [
         { name: 'Dampfschlot', mastery: `Seine Stöße richten ${masteredAttack('geyser', 0).damage} Schaden an, und getroffene Helden bleiben ${masteredAttack('geyser', 0).wet} s lang nass.`, text: 'Brühend heiße Stöße, die Rüstung ignorieren.' },
-        { name: 'Strudel', mastery: `Fesselt Helden alle ${masteredAttack('geyser', 1).rootEvery} s.`, text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
+        { name: 'Strudel', mastery: `Seine Stöße richten ${masteredAttack('geyser', 1).damage} Schaden an, und er fesselt Helden alle ${masteredAttack('geyser', 1).rootEvery} s.`, text: `Hält alle ${whirlpool.rootEvery} s eine ganze Kolonne ${whirlpool.root} s lang fest und bremst sie dazwischen.` },
       ],
     },
     magma: {

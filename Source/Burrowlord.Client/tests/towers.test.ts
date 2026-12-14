@@ -292,7 +292,7 @@ describe('specialisation', () => {
 });
 
 describe('rebuilding ruins', () => {
-  const RUIN_COST = { stone: 54, gold: 36 };
+  const RUIN_COST = { stone: 42, gold: 36 };
 
   function ruinedTower(stone: number): { g: Game; tower: Building } {
     const g = makeGame(MAP, { resources: { stone, gold: 1000, iron: 1000 }, heroAI: false });

@@ -514,7 +514,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     attack: { damage: 10, range: 10, cooldown: 2, air: true },
     garrison: true,
     links: true,
-    upgrades: [{ cost: { stone: 100, iron: 60 }, time: 25, era: 2 }],
+    upgrades: [{ cost: { stone: 60, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'boneMastery',
     trait: { range: 2 },
     awakening: { frenzy: { step: 0.1, max: 2.5, idle: 2 } },
@@ -539,7 +539,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { every: 20, mark: 6 },
     branches: [
       { cost: { gold: 150, iron: 60 }, time: 30, era: 2, attack: { damage: 24, mark: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { markSpread: 3, damage: 32 } } },
-      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { chain: 4, wetMul: 2 } } },
+      { cost: { gold: 150, iron: 80 }, time: 30, era: 2, attack: { damage: 21, chain: 3, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 26, chain: 4, wetMul: 2 } } },
     ],
   },
   mortar: {
@@ -569,7 +569,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 80, iron: 30 },
     buildTime: 12,
     era: 2,
-    attack: { damage: 0, range: 7, cooldown: 8, aura: true, fear: 1.5, air: true },
+    attack: { damage: 0, range: 7, cooldown: 8, aura: true, fear: 2.5, air: true },
     upgrades: [{ cost: { stone: 100, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
     trait: { range: 2 },
@@ -594,7 +594,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     trait: { range: 1 },
     awakening: { beat: { every: 5, mul: 2 } },
     branches: [
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { quake: 0.8 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { range: 7 } } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { damage: 48, quake: 0.8 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 60, range: 7 } } },
       { cost: { gold: 100, crystal: 40 }, time: 30, era: 3, attack: { damage: 40, range: 7, air: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 55 } } },
     ],
   },
@@ -606,7 +606,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 15,
     era: 2,
     on: Tile.Water,
-    attack: { damage: 16, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
+    attack: { damage: 22, range: 9, cooldown: 4.5, splash: 3, slow: 3, slowMul: 0.5, wet: 4 },
     garrison: true,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
@@ -614,7 +614,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { every: 20, push: { tiles: 2, siege: 1 } },
     branches: [
       { cost: { gold: 80, crystal: 50 }, time: 30, era: 3, attack: { damage: 40, splash: 4, magic: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { wet: 6, damage: 52 } } },
-      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { range: 12, splash: 4, root: 1.5, rootEvery: 9 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { rootEvery: 6 } } },
+      { cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, attack: { damage: 36, range: 12, splash: 4, root: 1.5, rootEvery: 9 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 46, rootEvery: 6 } } },
     ],
   },
   magma: {
@@ -632,7 +632,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     trait: { slag: { seconds: 3, acid: 1 } },
     awakening: { every: 30, burn: { radius: 4, seconds: 5 } },
     branches: [
-      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 120, splash: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 150 } } },
+      { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { damage: 100, splash: 4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { damage: 125 } } },
       { cost: { gold: 100, crystal: 80 }, time: 40, era: 3, attack: { range: 9, burningGround: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { burningGround: 8 } } },
     ],
   },
@@ -690,7 +690,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     trait: { reveal: true },
     awakening: { execute: 0.15 },
     branches: [
-      { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 180, cooldown: 9, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 7.5 } } },
+      { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 240, cooldown: 9, global: true, reap: true }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { cooldown: 7.5 } } },
       { cost: { souls: 80, gold: 200 }, time: 40, era: 4, attack: { damage: 55, chain: 5, stun: 0.4 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { stun: 0.6 } } },
     ],
   },
@@ -720,7 +720,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 30,
     era: 3,
     on: Tile.Mud,
-    attack: { damage: 0, range: 4, cooldown: 2, swallow: 1, digest: 0.12 },
+    attack: { damage: 0, range: 4, cooldown: 1, swallow: 1, digest: 0.12 },
     garrison: true,
     upgrades: [{ cost: { stone: 120, crystal: 60 }, time: 35, era: 3 }],
     masteredBy: 'earthMastery',
@@ -728,10 +728,10 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { champions: 4 },
     branches: [
       { cost: { fungus: 150, crystal: 60 }, time: 40, era: 3, attack: { swallow: 3, digest: 0.15 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { swallow: 4 } } },
-      { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, spit: 2, spitTiles: 8, acid: 3, fear: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { spitTiles: 11 } } },
+      { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, digest: 0.15, spit: 5, spitTiles: 8, acid: 3, fear: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { spitTiles: 11 } } },
     ],
   },
-  spikes: { faction: 'keeper', size: 2, hp: 200, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 70, radius: 0, rearm: 6 } },
+  spikes: { faction: 'keeper', size: 2, hp: 200, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 120, radius: 0, rearm: 4 } },
   tar: { faction: 'keeper', size: 2, hp: 200, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
   vent: { faction: 'keeper', size: 2, hp: 200, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
   spore: { faction: 'keeper', size: 2, hp: 200, cost: { stone: 40, fungus: 40, iron: 20 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 } },
