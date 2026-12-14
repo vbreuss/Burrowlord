@@ -111,14 +111,16 @@ describe('level 3 of every spell', () => {
     }
   });
 
-  it('Unveil also Marks the heroes it reveals only at level 3', () => {
-    for (const level of [2, 3]) {
+  it('Unveil Marks the heroes it reveals at every level, and every hero in its reach only at level 3', () => {
+    for (const level of [1, 2, 3]) {
       const g = field('unveil', level);
       const thief = hero(g, 20, 5, 'thief');
       applyStatus(thief, 'shroud', 1000, CHAMPIONS.shadow.buff.strength);
+      const squire = hero(g, 21, 5);
       expect(cast(g, 'unveil', 20, 5)).toBe(true);
       expect(hasStatus(thief, 'unveiled')).toBe(true);
-      expect(thief.statuses.mark?.time ?? 0, `level ${level}`).toBe(level === 3 ? SPELLS.unveil.level3.mark : 0);
+      expect(thief.statuses.mark?.time, `level ${level}`).toBe(SPELLS.unveil.seconds![level - 1]);
+      expect(squire.statuses.mark?.time ?? 0, `level ${level}`).toBe(level === 3 ? SPELLS.unveil.seconds![2] : 0);
     }
   });
 

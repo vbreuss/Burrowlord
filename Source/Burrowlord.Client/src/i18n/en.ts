@@ -470,7 +470,7 @@ const spellLevel3: Record<SpellKind, string> = {
   bolt: 'Level 3: the bolt is real fire and sets the hero alight. Fire immunity and weakness count, tar makes it burn hotter, and your fire research applies.',
   cavein: `Level 3: the earth comes down fortified, so heroes take ${CONFIG.fortifiedDigMul}× as long to tunnel through it.`,
   snare: 'Level 3: while snared, heroes can neither heal nor be healed, as if silenced by a Hush Totem.',
-  unveil: `Level 3: every hero it reveals is also Marked for ${SPELLS.unveil.level3.mark}s.`,
+  unveil: 'Level 3: it Marks every hero in its reach, not only the stealthed ones.',
   reclaim: `Level 3: every shard it brings home also heals the Core for ${percent(SPELLS.reclaim.level3.shardBonus!)}% of the shard's worth.`,
   deluge: `Level 3: the slow takes ${percent(SPELLS.deluge.level3.slow!)}% of a hero's speed instead of ${percent(CONFIG.delugeSlow)}%.`,
   surge: `Level 3: while it surges, the tower's hits also ignore ${SPELLS.surge.level3.pierce} armor.`,
@@ -579,11 +579,11 @@ export const en = {
   spellText: {
     bolt: (power: number): string => `Click a hero: a bolt of fire deals ${power} magic damage.`,
     cavein: (power: number, wide: boolean): string =>
-      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage and are shoved aside (flyers escape it), and the heroes must tunnel through the new earth.`,
+      `Click open floor: the ceiling comes down${wide ? ' over a wide area' : ' on it and the tiles around it'}. Heroes under it take ${power} damage, less their armour, and are shoved aside (flyers escape it), and the heroes must tunnel through the new earth.`,
     snare: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles, flyers too, is held in place for ${seconds}s. Snared heroes still strike whatever is in reach. Cast it ahead of them to catch them on the way.`,
-    unveil: (seconds: number, radius: number): string =>
-      `Click open ground: every stealthed hero within ${radius} tiles is revealed for ${seconds}s, wherever it walks, so your towers and spells can strike it as if a Watch Post stood by.`,
+    unveil: (seconds: number, radius: number, mark: number): string =>
+      `Click open ground: every stealthed hero within ${radius} tiles is revealed for ${seconds}s, wherever it walks, so your towers and spells can strike it as if a Watch Post stood by, and is Marked for ${mark}s: it takes ${percent(CONFIG.markDamageMul - 1)}% more damage from everything.`,
     reclaim: (seconds: number, radius: number): string =>
       `Click open ground: every hero within ${radius} tiles carrying a Core shard or stolen loot is stunned for ${seconds}s and drops it, the loot straight back into your stores. Then every Core shard lying within reach flies home to the Core at once. Battering Rams and Iron Golems shrug off the stun but still drop what they carry.`,
     deluge: (wet: number, radius: number, slow: number, share: number): string =>

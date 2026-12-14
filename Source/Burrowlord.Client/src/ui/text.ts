@@ -17,7 +17,7 @@ function spellNumbers(kind: SpellKind, level: number): string {
   const k = level - 1;
   if (kind === 'bolt') return t().spellText.bolt(s.power![k]);
   if (kind === 'cavein') return t().spellText.cavein(s.power![k], s.radius![k] > 1);
-  if (kind === 'unveil') return t().spellText.unveil(s.power![k], s.radius![k]);
+  if (kind === 'unveil') return t().spellText.unveil(s.power![k], s.radius![k], s.seconds![k]);
   if (kind === 'reclaim') return t().spellText.reclaim(s.power![k], s.radius![k]);
   if (kind === 'deluge') return t().spellText.deluge(s.power![k], s.radius![k], s.seconds![k], (level >= 3 && s.level3.slow) || CONFIG.delugeSlow);
   if (kind === 'surge') return t().spellText.surge(s.power![k], s.seconds![k]);
