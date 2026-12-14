@@ -265,8 +265,8 @@ export const de: Strings = {
       branches: [
         { name: 'Schlinger', mastery: `Hält ${masteredAttack('maw', 0).swallow} Helden zugleich und verdaut pro Sekunde ${percent(masteredAttack('maw', 0).digest!)} % ihrer maximalen LP.`, text: `Hält ${gorge.swallow} Helden zugleich und verdaut pro Sekunde ${percent(gorge.digest!)} % ihrer maximalen LP.` },
         {
-          name: 'Speier', mastery: `Speit Helden ${masteredAttack('maw', 1).spitTiles} Felder zurück.`,
-          text: `Fasst ${spit.swallow} Helden zugleich. Speit jeden nach ${spit.spit} s ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,
+          name: 'Speier', mastery: `Verdaut pro Sekunde ${percent(masteredAttack('maw', 1).digest!)} % ihrer maximalen LP.`,
+          text: `Fasst ${spit.swallow} Helden zugleich und verdaut pro Sekunde ${percent(spit.digest!)} % ihrer maximalen LP. Speit jeden, der nach ${spit.spit} s noch lebt, ${spit.spitTiles} Felder seine Straße zurück, mit ${spit.acid} Säure und ${spit.fear} s Furcht, und hat dann wieder Platz. ${acidRule}`,
         },
       ],
     },
