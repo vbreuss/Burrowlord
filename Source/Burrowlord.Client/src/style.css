@@ -1,29 +1,42 @@
 :root {
-  /* Bone & Soulfire: bleached bone rim on near-black stone, soulfire green for what is active, violet for mana. */
-  --bone-face1: #232622;
-  --bone-face2: #090b0a;
-  --bone-rim: #6a6656;
-  --bone-rim-hi: #d8d0b8;
-  --bone-edge: #030403;
-  --bone-well1: #1e2420;
-  --bone-well2: #050605;
-  --bone-icon: #e4dcc6;
+  /* Carved stone & black iron (the names stay from Bone & Soulfire): slab stone faces, iron rims and brackets, soulfire green for what is yours and active, ember for what wants acting on now, violet for mana, gold for rank. */
+  --bone-face1: #3a2f28;
+  --bone-face2: #17110e;
+  --bone-rim: #4a4a54;
+  --bone-rim-hi: #9a9aa6;
+  --bone-edge: #0c0806;
+  --bone-well1: #1e1612;
+  --bone-well2: #050303;
+  --bone-icon: #e8dcc0;
   --soul: #7af0c0;
   --soul-ring: #7af0c0aa;
   --soul-halo: #5ae0b044;
   --mana: #9a7aff;
   --mana-glow: #7a4aff;
-  --stone-1: #1d1417f6;
-  --stone-2: #0c0709f6;
-  --stone-border: #3a4038;
+  --stone-1: #3a2f28f4;
+  --stone-2: #17110ef6;
+  --stone-border: #0c0806;
   --amber: #f0b45a;
   --amber-ring: #f0b45a99;
   --amber-halo: #f0a03a33;
   --ember: #ff5a3c;
   --ember-ring: #ff5a3caa;
   --ember-halo: #ff3a2a44;
-  --text: #e4dcc6;
-  --text-dim: #9a9484;
+  --gold: #f2c94c;
+  --royal-1: #2c56a8;
+  --royal-2: #0e1e44;
+  --text: #e4d6bc;
+  --text-dim: #a89a80;
+  --font-body: 'Palatino Linotype', 'Book Antiqua', Palatino, 'URW Palladio L', Georgia, serif;
+  /* A chisel bevel inside, a soot edge and a deep drop shadow outside. */
+  --stone-shadow: inset 0 1px 0 #ffe0b82e, inset 0 -2px 0 #0008, inset 0 0 26px #0009, 0 0 0 1px #000a, 0 10px 28px #000d;
+  /* Riveted iron L-brackets on the four corners of a slab, sized by --bracket. */
+  --iron-brackets:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%239a9aa6'/%3E%3Cstop offset='.4' stop-color='%234a4a54'/%3E%3Cstop offset='1' stop-color='%231e1e24'/%3E%3C/linearGradient%3E%3Cg transform=''%3E%3Cpath d='M.5.5H17.5V5H5V17.5H.5Z' fill='url(%23g)' stroke='%230a0a0c'/%3E%3Ccircle cx='10' cy='2.7' r='1.2' fill='%23c8c8d4'/%3E%3Ccircle cx='2.7' cy='10' r='1.2' fill='%23c8c8d4'/%3E%3C/g%3E%3C/svg%3E") left top / var(--bracket, 14px) no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%239a9aa6'/%3E%3Cstop offset='.4' stop-color='%234a4a54'/%3E%3Cstop offset='1' stop-color='%231e1e24'/%3E%3C/linearGradient%3E%3Cg transform='matrix(-1 0 0 1 18 0)'%3E%3Cpath d='M.5.5H17.5V5H5V17.5H.5Z' fill='url(%23g)' stroke='%230a0a0c'/%3E%3Ccircle cx='10' cy='2.7' r='1.2' fill='%23c8c8d4'/%3E%3Ccircle cx='2.7' cy='10' r='1.2' fill='%23c8c8d4'/%3E%3C/g%3E%3C/svg%3E") right top / var(--bracket, 14px) no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%239a9aa6'/%3E%3Cstop offset='.4' stop-color='%234a4a54'/%3E%3Cstop offset='1' stop-color='%231e1e24'/%3E%3C/linearGradient%3E%3Cg transform='matrix(1 0 0 -1 0 18)'%3E%3Cpath d='M.5.5H17.5V5H5V17.5H.5Z' fill='url(%23g)' stroke='%230a0a0c'/%3E%3Ccircle cx='10' cy='2.7' r='1.2' fill='%23c8c8d4'/%3E%3Ccircle cx='2.7' cy='10' r='1.2' fill='%23c8c8d4'/%3E%3C/g%3E%3C/svg%3E") left bottom / var(--bracket, 14px) no-repeat,
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3ClinearGradient id='g' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%239a9aa6'/%3E%3Cstop offset='.4' stop-color='%234a4a54'/%3E%3Cstop offset='1' stop-color='%231e1e24'/%3E%3C/linearGradient%3E%3Cg transform='matrix(-1 0 0 -1 18 18)'%3E%3Cpath d='M.5.5H17.5V5H5V17.5H.5Z' fill='url(%23g)' stroke='%230a0a0c'/%3E%3Ccircle cx='10' cy='2.7' r='1.2' fill='%23c8c8d4'/%3E%3Ccircle cx='2.7' cy='10' r='1.2' fill='%23c8c8d4'/%3E%3C/g%3E%3C/svg%3E") right bottom / var(--bracket, 14px) no-repeat;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 2.5 0 0 0 -1.1'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.5'/%3E%3Cpath d='M0 61h180M0 133h180' stroke='%23000' stroke-opacity='.25'/%3E%3Cpath d='M0 62h180M0 134h180' stroke='%23fff' stroke-opacity='.04'/%3E%3C/svg%3E");
 }
 
 html,
@@ -33,7 +46,8 @@ body {
   overflow: hidden;
   background: #050308;
   color: #ecdcc4;
-  font-family: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+  font-family: var(--font-body);
+  font-variant-numeric: lining-nums;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -94,12 +108,12 @@ kbd {
   min-width: 15px;
   height: 15px;
   padding: 0 3px;
-  border-radius: 4px;
-  font-family: inherit;
+  border-radius: 2px;
+  font-family: Georgia, serif;
   font-size: 10px;
-  background: #050605;
+  background: linear-gradient(#141012, #050404);
   color: var(--soul);
-  box-shadow: inset 0 1px 2px #000, 0 0 0 1px #2c3a32;
+  box-shadow: inset 0 1px 0 #ffffff14, 0 0 0 1px var(--bone-rim), 0 1px 0 1px #000;
 }
 
 .i {
@@ -148,8 +162,40 @@ kbd {
   gap: 3px;
   height: 34px;
   padding: 0 6px;
-  border-radius: 14px;
+  border-radius: 4px;
   font-size: 15px;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+#res .seg:not(.locked) {
+  height: 28px;
+  margin: 3px 1px;
+  padding: 0 6px 0 3px;
+  background: linear-gradient(#050303, #1a1210);
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #000, 0 1px 0 1px #7a6a5a38;
+}
+
+/* Everything owned sits on a round coin. */
+#res .seg > .ri,
+#res .seg > .i {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: 0 1px 0 0;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a2f28, #120c0a 75%);
+  box-shadow: inset 0 0 0 1px currentColor, inset 0 0 0 3px #0008;
+}
+
+#res .seg > .ri .i {
+  width: 15px;
+  height: 15px;
+}
+
+#res .seg > .i {
+  box-sizing: border-box;
+  padding: 3.5px;
 }
 
 #res .ri {
@@ -157,7 +203,7 @@ kbd {
 }
 
 #res .seg:hover {
-  background: #ffffff10;
+  background: linear-gradient(#120c0a, #2a1e18);
 }
 
 #res .seg b {
@@ -429,6 +475,15 @@ kbd {
   font-size: 13px;
 }
 
+/* The coming wave is the heroes' business: royal blue enamel in a gold rim, so theirs never reads as yours. */
+#scout.stone {
+  --text-dim: #9ab0d8;
+  color: #fff4d8;
+  background: var(--grain), linear-gradient(180deg, var(--royal-1), var(--royal-2) 80%);
+  border-color: #0a1430;
+  box-shadow: inset 0 0 0 2px var(--royal-2), inset 0 0 0 3px #f2c94ccc, inset 0 1px 0 4px #ffffff22, inset 0 0 26px #0008, 0 0 0 1px #000a, 0 10px 28px #000d;
+}
+
 /* Bridges the gap to the status bar, so the pointer can move from the wave into the panel without closing it. */
 #scout::before {
   content: '';
@@ -609,6 +664,13 @@ kbd {
   font-size: 14px;
 }
 
+/* Calling the wave early is the one act-now button of the panel: ember, not soulfire. */
+#scout .btn.call {
+  color: #ffe6c8;
+  background: linear-gradient(160deg, #5a2a14, #1a0a06);
+  box-shadow: inset 0 1px 0 #ffb08040, inset 0 -2px 0 #0006, 0 0 0 1px #ff7a1a, 0 2px 0 1px #000a, 0 0 14px #ff7a1a55;
+}
+
 #toasts {
   position: absolute;
   top: 64px;
@@ -627,7 +689,8 @@ kbd {
   align-items: center;
   gap: 8px;
   padding: 4px 12px 4px 6px;
-  border-radius: 15px;
+  border-radius: 4px;
+  --bracket: 10px;
   font-size: 13px;
   color: var(--text);
   white-space: nowrap;
@@ -696,17 +759,34 @@ kbd {
   transform-origin: left;
 }
 
+/* A cloth dropped from an iron rod: oxblood for a wave, the heroes' royal blue with a gold edge for a boss wave. */
 #wave-banner {
+  --cloth: #3a1218;
+  --cloth-2: #1e080c;
+  --hem: #7a3a3a;
   position: absolute;
   top: 212px;
   left: 50%;
   max-width: 480px;
-  padding: 10px 34px 12px;
+  padding: 16px 40px 26px;
   text-align: center;
-  border-radius: 6px 6px 22px 22px;
   pointer-events: none;
   opacity: 0;
   transform: translateX(-50%);
+  transform-origin: 50% 0;
+  background: linear-gradient(var(--hem) 0 5px, transparent 5px 11px, var(--hem) 11px 12px, transparent 12px), var(--grain), linear-gradient(var(--cloth), var(--cloth-2));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 90% calc(100% - 12px), 80% 100%, 70% calc(100% - 10px), 60% 100%, 50% calc(100% - 12px), 40% 100%, 30% calc(100% - 10px), 20% 100%, 10% calc(100% - 12px), 0 100%);
+  box-shadow: inset 0 -24px 30px #0006;
+}
+
+#wave-banner::before {
+  content: none;
+}
+
+#wave-banner.boss {
+  --cloth: var(--royal-1);
+  --cloth-2: var(--royal-2);
+  --hem: var(--gold);
 }
 
 #wave-banner .t {
@@ -714,8 +794,8 @@ kbd {
   letter-spacing: 6px;
   font-variant: small-caps;
   white-space: nowrap;
-  color: #f0e8d0;
-  text-shadow: 0 0 18px #7af0c055;
+  color: #f4e0b0;
+  text-shadow: 0 0 2px #000, 0 2px 3px #000, 0 0 18px #7af0c055;
 }
 
 #wave-banner .t b {
@@ -724,7 +804,8 @@ kbd {
 }
 
 #wave-banner.boss .t {
-  text-shadow: 0 0 18px #ff5a3c66;
+  color: #fff4d8;
+  text-shadow: 0 0 2px #000, 0 2px 3px #000, 0 0 18px #ff5a3c66;
 }
 
 #wave-banner.boss .t b,
@@ -738,7 +819,7 @@ kbd {
   justify-content: center;
   gap: 8px;
   margin-top: 4px;
-  color: var(--bone-rim);
+  color: var(--hem);
 }
 
 #wave-banner .rule::before,
@@ -746,7 +827,7 @@ kbd {
   content: '';
   width: 60px;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--bone-rim));
+  background: linear-gradient(90deg, transparent, var(--hem));
 }
 
 #wave-banner .rule::after {
@@ -767,7 +848,8 @@ kbd {
   gap: 4px 14px;
   margin-top: 6px;
   font-size: 12px;
-  color: var(--text-dim);
+  font-style: italic;
+  color: #e8d8c0cc;
 }
 
 #wave-banner .sub span {
@@ -783,10 +865,11 @@ kbd {
 
 /* Drops in below the toast stack, which can hold four rows under the top bars. */
 @keyframes wave-banner {
-  0% { opacity: 0; transform: translate(-50%, -24px); }
-  12% { opacity: 1; transform: translate(-50%, 0); }
-  80% { opacity: 1; transform: translate(-50%, 0); }
-  100% { opacity: 0; transform: translate(-50%, 0); }
+  0% { opacity: 0; transform: translate(-50%, -24px) scaleY(0.2); }
+  12% { opacity: 1; transform: translate(-50%, 0) scaleY(1.06); }
+  18% { transform: translate(-50%, 0) scaleY(1); }
+  80% { opacity: 1; transform: translate(-50%, 0) scaleY(1); }
+  100% { opacity: 0; transform: translate(-50%, 0) scaleY(0.9); }
 }
 
 .core-vignette {
@@ -837,17 +920,17 @@ button {
   color: var(--bone-icon);
   background: radial-gradient(circle at 50% 30%, var(--bone-well1), var(--bone-well2) 70%);
   border: none;
-  box-shadow: inset 0 2px 5px #000, 0 0 0 1px var(--bone-rim), 0 0 0 3px var(--bone-edge), 0 1px 0 3px #d8d0b818;
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1px #000, 0 0 0 3px var(--bone-rim), 0 -1px 0 3px var(--bone-rim-hi), 0 0 0 4px #000;
   padding: 0;
 }
 
 .round:hover:not(:disabled) {
-  box-shadow: inset 0 2px 5px #000, 0 0 0 1px var(--bone-rim-hi), 0 0 0 3px var(--bone-edge);
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1px #000, 0 0 0 3px var(--bone-rim-hi), 0 0 0 4px #000;
 }
 
 .round.on {
   color: #fff0d8;
-  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--soul), 0 0 0 3px var(--bone-edge), 0 0 14px var(--soul-halo);
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--soul), 0 0 0 3px var(--bone-rim), 0 0 0 4px #000, 0 0 14px var(--soul-halo);
 }
 
 .round:disabled {
@@ -981,7 +1064,8 @@ button {
   align-items: center;
   min-width: 0;
   padding: 6px 10px 6px 6px;
-  border-radius: 24px;
+  border-radius: 6px;
+  --bracket: 18px;
   font-size: 13px;
   color: var(--text);
   pointer-events: auto;
@@ -1075,14 +1159,14 @@ button {
   position: relative;
   padding: 9px 3px 6px;
   text-align: center;
-  border-radius: 8px;
-  background: radial-gradient(circle at 50% 30%, var(--bone-well1), var(--bone-well2) 80%);
-  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--stone-border);
+  border-radius: 4px;
+  background: linear-gradient(#050303, #1a1210);
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px #000, 0 1px 0 1px #7a6a5a40;
   cursor: pointer;
 }
 
 .bcard:hover {
-  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--soul-ring), 0 0 12px var(--soul-halo);
+  box-shadow: inset 0 2px 6px #000, 0 0 0 1px var(--gold), 0 0 12px #f2c94c55;
 }
 
 .bcard kbd {
@@ -1115,8 +1199,15 @@ button {
 }
 
 .bcard.locked {
-  opacity: 0.4;
+  opacity: 0.55;
   cursor: default;
+}
+
+/* Locked or idle icons are carved, not greyed: dark ink pressed into the stone with a light lower edge. */
+.bcard.locked .ic,
+.gem.off .ic {
+  color: #1a120c;
+  filter: drop-shadow(0 1px 0 #d8cbb066);
 }
 
 .bcard.poor {
@@ -1134,11 +1225,11 @@ button {
 .btn {
   padding: 8px 18px;
   font-size: 15px;
-  color: #c8c0a8;
-  background: #0a0b0a;
+  color: #d8cbb0;
+  background: linear-gradient(160deg, #4a3e36, #1c1512);
   border: none;
-  border-radius: 16px;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #2c302a;
+  border-radius: 4px;
+  box-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 #0006, 0 0 0 1px #0c0806, 0 2px 0 1px #000a;
   transition:
     color 0.12s,
     box-shadow 0.12s,
@@ -1147,17 +1238,17 @@ button {
 
 .btn:hover:not(:disabled) {
   color: #fff0d8;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--bone-rim);
+  box-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 #0006, 0 0 0 1px var(--bone-rim-hi), 0 2px 0 1px #000a;
 }
 
 .btn.primary {
   color: #e8fff4;
-  background: linear-gradient(#10241c, #06100c);
-  box-shadow: inset 0 1px 0 #7af0c022, 0 0 0 1px var(--soul-ring), 0 0 14px var(--soul-halo);
+  background: linear-gradient(160deg, #2a4a3e, #0a1a14);
+  box-shadow: inset 0 1px 0 #7af0c040, inset 0 -2px 0 #0006, 0 0 0 1px var(--soul-ring), 0 2px 0 1px #000a, 0 0 14px var(--soul-halo);
 }
 
 .btn.primary:hover:not(:disabled) {
-  box-shadow: inset 0 1px 0 #7af0c022, 0 0 0 1px var(--soul), 0 0 16px var(--soul-halo);
+  box-shadow: inset 0 1px 0 #7af0c040, inset 0 -2px 0 #0006, 0 0 0 1px var(--soul), 0 2px 0 1px #000a, 0 0 16px var(--soul-halo);
 }
 
 .btn.danger {
@@ -1166,14 +1257,14 @@ button {
 
 .btn.danger:hover:not(:disabled) {
   color: #fff;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember-ring);
+  box-shadow: inset 0 1px 0 #ffffff30, inset 0 -2px 0 #0006, 0 0 0 1px var(--ember-ring), 0 2px 0 1px #000a;
 }
 
 .btn.armed,
 .btn.armed:hover:not(:disabled) {
   color: #fff;
-  background: #2a0a06;
-  box-shadow: inset 0 1px 3px #000, 0 0 0 1px var(--ember), 0 0 14px var(--ember-halo);
+  background: linear-gradient(160deg, #4a1a10, #1a0604);
+  box-shadow: inset 0 1px 0 #ffb08040, 0 0 0 1px var(--ember), 0 2px 0 1px #000a, 0 0 14px var(--ember-halo);
 }
 
 .btn kbd {
@@ -1650,6 +1741,26 @@ button {
   white-space: nowrap;
 }
 
+/* A wave's rules sit on hexagonal chips rimmed in their colour. */
+.mod > .ri {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 20px;
+  vertical-align: -5px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+.mod > .ri .i {
+  box-sizing: border-box;
+  width: 16px;
+  height: 18px;
+  padding: 2px;
+  background: #120c0a;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
 .raid .champ-hp {
   display: inline-flex;
   align-items: center;
@@ -1687,25 +1798,28 @@ button {
 /* ---- Bone & Soulfire: top bars, hub and its panels ---- */
 
 .stone {
-  background: linear-gradient(180deg, var(--stone-1), var(--stone-2));
+  background: var(--iron-brackets), var(--grain), linear-gradient(180deg, var(--stone-1), var(--stone-2) 85%, #0e0a08f6);
   border: 1px solid var(--stone-border);
-  border-radius: 12px;
-  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d;
+  border-radius: 5px;
+  box-shadow: var(--stone-shadow);
 }
 
+/* The selection plaque: the same slab, a size heavier, with a gold hairline along its foot. */
 .plaque {
   position: relative;
-  background: linear-gradient(180deg, var(--bone-face1), var(--bone-face2));
-  border-radius: 12px;
-  box-shadow: 0 0 0 1px var(--bone-rim), 0 0 0 3px var(--bone-edge), 0 1px 0 3px #d8d0b822, 0 14px 34px #000e, inset 0 1px 0 #ffffff14;
+  --bracket: 18px;
+  background: var(--iron-brackets), var(--grain), linear-gradient(180deg, var(--bone-face1), var(--bone-face2));
+  border-radius: 6px;
+  box-shadow: var(--stone-shadow), 0 0 0 3px var(--bone-edge), 0 14px 34px #000e;
 }
 
 .plaque::before {
   content: '';
   position: absolute;
   inset: 3px;
-  border-radius: 9px;
-  border: 1px solid #7af0c014;
+  border-radius: 4px;
+  border: 1px solid #0007;
+  border-bottom-color: #f2c94c55;
   pointer-events: none;
 }
 
@@ -1718,8 +1832,8 @@ button {
   position: relative;
   height: 9px;
   border-radius: 5px;
-  background: var(--bone-edge);
-  box-shadow: inset 0 1px 3px #000, 0 1px 0 #ffffff10;
+  background: linear-gradient(#050303, #1a1210);
+  box-shadow: inset 0 1px 3px #000, 0 0 0 1px #000, 0 1px 0 1px #7a6a5a40;
 }
 
 .groove i {
@@ -1729,27 +1843,27 @@ button {
   bottom: 2.5px;
   max-width: calc(100% - 4px);
   border-radius: 3px;
-  background: var(--soul);
+  background: linear-gradient(#fff6 0 35%, #0000 35% 70%, #0004), var(--soul);
   box-shadow: 0 0 8px var(--soul);
 }
 
 .groove.amber i {
-  background: var(--amber);
+  background: linear-gradient(#fff6 0 35%, #0000 35% 70%, #0004), var(--amber);
   box-shadow: 0 0 8px var(--amber);
 }
 
 .groove.ember i {
-  background: var(--ember);
+  background: linear-gradient(#fff6 0 35%, #0000 35% 70%, #0004), var(--ember);
   box-shadow: 0 0 8px var(--ember);
 }
 
 .groove.bone i {
-  background: var(--bone-rim-hi);
-  box-shadow: 0 0 6px #d8d0b844;
+  background: linear-gradient(#fff6 0 35%, #0000 35% 70%, #0004), #d8cbb0;
+  box-shadow: 0 0 6px #d8cbb044;
 }
 
 .groove.mana i {
-  background: var(--mana);
+  background: linear-gradient(#fff6 0 35%, #0000 35% 70%, #0004), var(--mana);
   box-shadow: 0 0 8px var(--mana-glow);
 }
 
@@ -1777,22 +1891,18 @@ button {
   align-items: center;
 }
 
+/* Iron diamonds, lit soulfire when filled: the crew and stage marks of the plaque. */
 .pips b {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--bone-edge);
-  box-shadow: 0 0 0 0.8px var(--bone-rim);
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: #0a0808;
+  box-shadow: 0 0 0 1px var(--bone-rim);
 }
 
 .pips b.on {
   background: var(--soul);
-  box-shadow: 0 0 6px var(--soul);
-}
-
-#res,
-#status {
-  border-radius: 16px;
+  box-shadow: 0 0 0 1px var(--bone-rim), 0 0 6px var(--soul);
 }
 
 .ctl {
@@ -1802,11 +1912,11 @@ button {
   height: 22px;
   padding: 0 6px;
   border: none;
-  border-radius: 11px;
+  border-radius: 3px;
   font-size: 11px;
   color: #c8b090;
-  background: #0a0507;
-  box-shadow: inset 0 1px 3px #000;
+  background: linear-gradient(#050303, #1a1210);
+  box-shadow: inset 0 1px 3px #000, 0 1px 0 #7a6a5a40;
 }
 
 .ctl:hover {
@@ -1856,8 +1966,9 @@ button {
 
 .hub-base .inner-rim {
   fill: none;
-  stroke: var(--bone-rim-hi);
-  stroke-opacity: 0.08;
+  stroke: #000;
+  stroke-opacity: 0.45;
+  stroke-width: 1.2;
 }
 
 .hub-base .rune {
@@ -1917,8 +2028,13 @@ button {
 
 .well .ring {
   fill: none;
-  stroke: var(--bone-rim);
-  stroke-width: 1;
+  stroke: url(#hub-iron);
+  stroke-width: 2.6;
+}
+
+.well .rivet {
+  fill: #c8c8d4;
+  pointer-events: none;
 }
 
 .well:hover .ring {
@@ -1938,9 +2054,6 @@ button {
   pointer-events: none;
 }
 
-.gem.off .ic {
-  opacity: 0.45;
-}
 
 .gem .cd {
   fill: #000;
@@ -2060,7 +2173,7 @@ button {
   padding-bottom: 38px;
   border-color: var(--soul-ring);
   border-radius: 12px 12px 0 12px;
-  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  box-shadow: var(--stone-shadow), 0 0 14px var(--soul-halo);
   animation: tray-out 160ms ease-out;
 }
 
@@ -2079,7 +2192,7 @@ button {
   font-size: 12.5px;
   pointer-events: auto;
   border-color: var(--soul-ring);
-  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  box-shadow: var(--stone-shadow), 0 0 14px var(--soul-halo);
   animation: side-out 160ms ease-out;
 }
 
@@ -2196,7 +2309,7 @@ button {
   box-sizing: border-box;
   border-color: var(--soul-ring);
   border-radius: 12px 12px 0 12px;
-  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  box-shadow: var(--stone-shadow), 0 0 14px var(--soul-halo);
   scrollbar-color: var(--bone-rim) transparent;
   scrollbar-width: thin;
   animation: side-out 160ms ease-out;
@@ -2410,6 +2523,7 @@ button {
   font-size: 12.5px;
 }
 
+/* A small stone tablet with a gold hairline inside its rim. */
 #tip {
   position: absolute;
   z-index: 1;
@@ -2419,6 +2533,14 @@ button {
   font-size: 13px;
   line-height: 1.45;
   pointer-events: none;
+  --bracket: 10px;
+  box-shadow: inset 0 0 0 2px #0008, inset 0 0 0 3px #f2c94c40, var(--stone-shadow);
+}
+
+#tip > b:first-child {
+  font-variant: small-caps;
+  letter-spacing: 1px;
+  color: #f4e8cc;
 }
 
 #tip .cost {
@@ -2452,9 +2574,9 @@ button {
   font-size: 26px;
   font-weight: normal;
   font-variant: small-caps;
-  letter-spacing: 2px;
-  color: var(--bone-icon);
-  text-shadow: 0 0 18px var(--soul-halo);
+  letter-spacing: 4px;
+  color: #f4e0b0;
+  text-shadow: 0 0 2px #000, 0 2px 3px #000, 0 0 18px var(--soul-halo);
 }
 
 #overlay .btn.primary {
@@ -2626,15 +2748,19 @@ button {
   gap: 22px;
 }
 
+/* The display style: small caps, wide tracking, a gold gradient with a soot edge. */
 #intro h1 {
   margin: 0;
   font-size: 84px;
   font-weight: normal;
   font-variant: small-caps;
-  letter-spacing: 3px;
+  letter-spacing: 6px;
   line-height: 0.9;
-  color: var(--bone-rim-hi);
-  text-shadow: 0 0 40px #ff3a2a33;
+  color: transparent;
+  background: linear-gradient(#fff4c0 10%, #f2c94c 45%, #b07a20 58%, #ffd27a 90%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 2px 0 #1a0806) drop-shadow(0 0 1px #1a0806) drop-shadow(0 0 30px #ff3a2a33);
 }
 
 #intro .lead {
@@ -2676,11 +2802,11 @@ button {
   justify-content: center;
   width: 116px;
   padding: 0 0 14px;
-  border: 2px solid var(--bone-rim);
+  border: 3px solid var(--bone-rim);
   border-bottom: none;
   border-radius: 58px 58px 0 0;
-  background: linear-gradient(#1a1214, #0c0709);
-  box-shadow: inset 0 -24px 34px #000a;
+  background: var(--grain), linear-gradient(#2a201c, #0c0709);
+  box-shadow: inset 0 -24px 34px #000a, inset 0 2px 0 #000, 0 -1px 0 #9a9aa655, 0 0 0 1px #000;
   font-size: 19px;
   font-family: inherit;
   color: var(--text-dim);
@@ -2690,11 +2816,12 @@ button {
 #intro .gate::after {
   content: '';
   position: absolute;
-  right: -10px;
-  bottom: -2px;
-  left: -10px;
-  height: 2px;
-  background: var(--bone-rim);
+  right: -12px;
+  bottom: -4px;
+  left: -12px;
+  height: 4px;
+  background: linear-gradient(#5a4c42, #17110e);
+  box-shadow: 0 0 0 1px #0c0806;
 }
 
 #intro .gate.easy {
@@ -2919,7 +3046,7 @@ button {
   padding: 10px 12px 12px;
   font-size: 13px;
   border-color: var(--soul-ring);
-  box-shadow: inset 0 1px 0 #ffd0a01c, inset 0 0 30px #000a, 0 10px 30px #000d, 0 0 14px var(--soul-halo);
+  box-shadow: var(--stone-shadow), 0 0 14px var(--soul-halo);
 }
 
 #goal .head {

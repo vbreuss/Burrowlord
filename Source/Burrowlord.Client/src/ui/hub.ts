@@ -66,8 +66,10 @@ function place(svg: string, x: number, y: number, s: number): string {
   return svg.replace('<svg class="i"', `<svg class="ic" x="${x - s / 2}" y="${y - s / 2}" width="${s}" height="${s}"`);
 }
 
+/** An iron socket: a soot edge, an iron ring with four rivets, and the dark well (or gem) inside. */
 function well(x: number, y: number, r: number, gem = false): string {
-  return `<circle class="edge" cx="${x}" cy="${y}" r="${r + 3}"/><circle class="ring" cx="${x}" cy="${y}" r="${r + 1.5}"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#hub-${gem ? 'gem' : 'well'})"/><ellipse cx="${x}" cy="${y - r * 0.45}" rx="${r * 0.6}" ry="${r * 0.25}" fill="#fff" opacity="${gem ? 0.12 : 0.05}"/>`;
+  const rivets = [1, 3, 5, 7].map((k) => `<circle class="rivet" cx="${(x + Math.cos((k * Math.PI) / 4) * (r + 1.6)).toFixed(1)}" cy="${(y + Math.sin((k * Math.PI) / 4) * (r + 1.6)).toFixed(1)}" r="0.9"/>`).join('');
+  return `<circle class="edge" cx="${x}" cy="${y}" r="${r + 3.5}"/><circle class="ring" cx="${x}" cy="${y}" r="${r + 1.6}"/>${rivets}<circle cx="${x}" cy="${y}" r="${r}" fill="url(#hub-${gem ? 'gem' : 'well'})"/><ellipse cx="${x}" cy="${y - r * 0.45}" rx="${r * 0.6}" ry="${r * 0.25}" fill="#fff" opacity="${gem ? 0.12 : 0.05}"/>`;
 }
 
 function shapes(attrs: string): string {
@@ -91,10 +93,13 @@ function base(): string {
       <filter id="hub-glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <filter id="hub-mglow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       <filter id="hub-shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".85"/></filter>
+      <linearGradient id="hub-iron" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a9aa6"/><stop offset=".35" stop-color="#4a4a54"/><stop offset="1" stop-color="#1e1e24"/></linearGradient>
+      <pattern id="hub-chisel" width="14" height="10" patternUnits="userSpaceOnUse"><path d="M0 9.5h14M7 0v5M0 4.5h14" stroke="#000" stroke-opacity=".22" stroke-width=".8"/><path d="M2 2h3M9 7h3" stroke="#fff" stroke-opacity=".06"/></pattern>
     </defs>
     <g filter="url(#hub-shadow)">${shapes('fill="url(#hub-rim)" stroke="url(#hub-rim)" stroke-width="7" stroke-linejoin="round"')}</g>
     <g class="edge-fill">${shapes('stroke-width="3"')}</g>
     ${shapes('fill="url(#hub-face)"')}
+    ${shapes('fill="url(#hub-chisel)"')}
     <rect class="inner-rim" x="${F.x + 4}" y="${F.y + 4}" width="${F.w - 8}" height="${F.h - 8}" rx="${F.r - 4}"/>
     ${runes}
   </svg>`;
