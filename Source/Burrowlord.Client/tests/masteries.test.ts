@@ -148,7 +148,7 @@ describe('mastery perks', () => {
     expect(g.towerDamage(siphon, true, wet)).toBeCloseTo(g.towerDamage(siphon, true, dry));
   });
 
-  it('Dread Totem makes feared heroes take 30 % more damage from everything', () => {
+  it('Dread Totem makes feared heroes take 50 % more damage from everything', () => {
     const taken = (level: number, feared: boolean) => {
       const g = game();
       tower(g, 'totem', 0, level);
@@ -159,7 +159,7 @@ describe('mastery perks', () => {
     };
     expect(taken(3, true)).toBeCloseTo(100);
     expect(taken(4, false)).toBeCloseTo(100);
-    expect(taken(4, true)).toBeCloseTo(130);
+    expect(taken(4, true)).toBeCloseTo(150);
   });
 
   it('Hush Totem makes the heroes it silences take 25 % more damage from everything', () => {
