@@ -1074,10 +1074,12 @@ export const CONFIG = {
    * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
    * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
    */
-  waveStrength: 640,
+  waveStrength: 655,
   waveStrengthStep: 0.2,
   waveStrengthGrowth: 1.075,
-  waveArmorHit: 20,
+  waveArmorHit: 14,
+  /** However thick its armour, a hero never weighs more than this many times its HP in a wave's strength, so one armoured champion cannot eat a whole wave. */
+  waveArmorMaxMul: 3,
   /** Every hero of wave n has this to the power of n - 1 times its normal HP; the rest of a wave's growth is more heroes. */
   waveHpGrowth: 1.05,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */

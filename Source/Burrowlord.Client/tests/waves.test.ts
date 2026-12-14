@@ -28,7 +28,7 @@ function effectiveHp(n: number, difficulty: Difficulty = 'medium'): number {
   const wave = waveFor(n, difficulty);
   const armor = (wave.modifiers.includes('armored') ? CONFIG.armoredArmor : 0) + (wave.champions.includes('aldric') ? CHAMPIONS.aldric.buff.strength : 0);
   const one = (kind: UnitKind, hpMul: number) =>
-    (Math.round(UNIT_STATS[kind].hp * hpMul) * CONFIG.waveArmorHit) / Math.max(1, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + (wave.modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0);
+    (Math.round(UNIT_STATS[kind].hp * hpMul) * CONFIG.waveArmorHit) / Math.max(CONFIG.waveArmorHit / CONFIG.waveArmorMaxMul, CONFIG.waveArmorHit - UNIT_STATS[kind].armor - armor) + (wave.modifiers.includes('shielded') ? CONFIG.shieldedAbsorb : 0);
   const escort = wave.groups.reduce((s, g) => s + g.count * one(g.kind, wave.hpMul), 0);
   return escort + wave.champions.reduce((s, c) => s + one(CHAMPIONS[c].kind, wave.hpMul * CONFIG.championHpMul), 0);
 }
@@ -82,6 +82,13 @@ describe('wave plan', () => {
   it('keeps climbing faster in the long run, so any defence is overrun in the end', () => {
     expect(effectiveHp(60) - effectiveHp(50)).toBeGreaterThan(effectiveHp(50) - effectiveHp(40));
     expect(effectiveHp(100) / effectiveHp(90)).toBeGreaterThan(1.5);
+  });
+
+  it('sends more than a handful of heroes with every champion, however thick its armour', () => {
+    for (let n = CONFIG.championEvery; n <= 40; n += CONFIG.championEvery) {
+      const escort = waveFor(n).groups.filter((g) => g.kind !== 'thief').reduce((s, g) => s + g.count, 0);
+      expect(escort, `wave ${n}`).toBeGreaterThanOrEqual(5);
+    }
   });
 
   it('never sends flyers that could tear out half the Core in the first 30 waves, since early towers barely reach the air', () => {
