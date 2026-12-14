@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Game } from '../src/sim/game';
-import { restoreGame, serializeGame } from '../src/sim/save';
+import { restoreGame, SAVE_VERSION, serializeGame } from '../src/sim/save';
 import { clearSave, deleteNamedSave, listSaves, loadNamedSave, loadSave, peekSave, SAVE_KEY, SAVES_KEY, snapshot as snapshotOf, writeNamedSave, writeSave, type SaveStorage } from '../src/save-slot';
 import { STEP } from '../src/loop';
 import { RICH, run } from './helpers';
+import saveV1 from './fixtures/save-v1.json?raw';
 
 /** A real generated map with digging, a manned tower, training and heroes on the way in. */
 function playGame(): Game {
@@ -138,10 +139,10 @@ describe('the save slot', () => {
     expect(loadSave(storage)!.waveStart, 'such a save has no wave start yet').toBeNull();
   });
 
-  it('rejects and removes a save from another save version, whose game code may no longer fit it', () => {
+  it('rejects and removes a save from a newer build, which this game code may not fit', () => {
     const storage = memoryStorage();
     writeSave(storage, playedGame(), null);
-    storage.setItem(SAVE_KEY, storage.getItem(SAVE_KEY)!.replace('{"version":1,', '{"version":0,'));
+    storage.setItem(SAVE_KEY, storage.getItem(SAVE_KEY)!.replace(`{"version":${SAVE_VERSION},`, `{"version":${SAVE_VERSION + 1},`));
     expect(peekSave(storage)).toBeNull();
     expect(loadSave(storage)).toBeNull();
     expect(storage.items.has(SAVE_KEY), 'a stale save is thrown away').toBe(false);
@@ -168,6 +169,22 @@ describe('the save slot', () => {
     clearSave(storage);
     expect(peekSave(storage)).toBeNull();
   });
+});
+
+describe('a save from an older build', () => {
+  it('still loads and plays on, so a change to the shape of the game needs a migration in migrations.ts', () => {
+    const storage = memoryStorage();
+    storage.setItem(SAVE_KEY, saveV1);
+    const loaded = loadSave(storage)!;
+    expect(loaded, 'the version 1 save must load').not.toBeNull();
+    const current = playedGame();
+    const fields = (o: object) => Object.keys(o).sort();
+    for (const [old, now] of [[loaded.game, current], [loaded.game.grid, current.grid], [loaded.game.waves!, current.waves!]] as const) {
+      expect(fields(old), `the migrated ${now.constructor.name} must have the fields of a current one`).toEqual(fields(now));
+    }
+    expect(restoreGame(loaded.waveStart!.data).waves!.sent).toBe(loaded.waveStart!.wave);
+    run(loaded.game, 20);
+  }, 30000);
 });
 
 describe('named saves', () => {
