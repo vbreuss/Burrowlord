@@ -270,12 +270,12 @@ export const de: Strings = {
         },
       ],
     },
-    spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
+    spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
     tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo und bleiben nach dem Verlassen ${CONFIG.tarredTime} s lang geteert: Das nächste Feuer, das sie fangen, brennt den Teer weg und macht ${CONFIG.tarredFireMul}× Schaden.` },
-    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu.` },
+    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an, bis er sich neu spannt. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu.` },
     spore: {
       name: 'Sporenkapsel',
-      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule}`,
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule}`,
     },
     pitfall: {
       name: 'Fallgrube',

@@ -868,10 +868,12 @@ export function updateWatch(g: Game, b: Building): void {
   }
 }
 
-/** Fires when a hero stands on the trap, which gives it away, then waits to re-arm. */
+/** Fires when a hero stands on the trap, which gives it away, then waits to re-arm, hidden again. */
 export function updateTrap(g: Game, b: Building, dt: number): void {
   const trap = BUILDINGS[b.kind].trap!;
+  const rearming = b.cooldown > 0;
   b.cooldown = Math.max(0, b.cooldown - dt);
+  if (rearming && b.cooldown === 0) b.revealed = false;
   if (b.cooldown > 0 || b.sprung) return;
   const tiles = g.footprint(b);
   const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0) && !(trap.tar && hasStatus(u, 'skyborne')));

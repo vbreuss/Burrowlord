@@ -218,6 +218,19 @@ describe('traps', () => {
     expect(g.buildings.includes(trap)).toBe(false);
   });
 
+  it('hide again once they re-arm, until they fire anew', () => {
+    const g = game();
+    const trap = g.addBuilding('spikes', 16, 4, true);
+    const paladin = g.spawnUnit('paladin', g.grid.idx(16, 4));
+    paladin.hp = paladin.maxHp = 5000;
+    g.step(0.05);
+    expect(trap.revealed).toBe(true);
+    paladin.dead = true;
+    run(g, BUILDINGS.spikes.trap!.rearm + 0.1);
+    expect(trap.revealed, 're-armed and out of sight').toBe(false);
+    expect(g.hostiles('hero').includes(trap)).toBe(false);
+  });
+
   it('are hidden again once moved', () => {
     const g = game();
     const trap = g.addBuilding('spikes', 16, 4, true);
