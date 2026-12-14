@@ -65,7 +65,7 @@ const shieldAura = UNIT_STATS.shieldbearer.aura!;
 const banner = UNIT_STATS.standardbearer.aura!;
 const mageCleanse = UNIT_STATS.battlemage.cleanse!;
 const cure = UNIT_STATS.plaguedoctor.cleanse!;
-const fearRule = `Feared heroes turn and walk back along their road for ${totem.fear}s and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
+const fearRule = `Feared heroes turn and walk back along their road and drop any Core shard they carry, then cannot be feared again for ${STATUSES.fear.immunity}s. Champions are immune. In a narrow way a feared hero jams the heroes behind it.`;
 
 /** What the mastery of a tower's specialisation changes. */
 const mastered = (kind: BuildingKind, branch: number) => BUILDINGS[kind].branches![branch].mastery!;
@@ -142,7 +142,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   totem: {
     name: 'Gloom Totem',
-    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach, flyers too, and works on Unslowable waves. ${fearRule}`,
+    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach for ${totem.fear}s, flyers too, and works on Unslowable waves. ${fearRule}`,
     upgrades: ['Deep Gloom'],
     trait: { name: 'Spreading Gloom', text: `+${trait('totem').range} radius.` },
     awakening: {
@@ -150,7 +150,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
       text: `Once a wave, as soon as ${awakening('totem').pall!.heroes} heroes stand in its reach, Fears every one of them for ${awakening('totem').pall!.seconds}s, even those only just out of a fear. Heroes that cannot be feared still shrug it off.`,
     },
     branches: [
-      { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears every ${dread.cooldown}s, over ${dread.range} tiles.` },
+      { name: 'Dread Totem', mastery: `While it stands, feared heroes take ${percent(masteredAttack('totem', 0).fearedDamage!)}% more damage from everything.`, text: `Fears for ${dread.fear}s every ${dread.cooldown}s, over ${dread.range} tiles.` },
       { name: 'Hush Totem', mastery: `Heroes it silences take ${percent(masteredAttack('totem', 1).silencedDamage!)}% more damage from everything.`, text: 'Priests in range cannot heal, and Mother Elune can use neither her once-only heal at half HP nor her Mending Light.' },
     ],
   },
