@@ -259,8 +259,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once and digests ${percent(masteredAttack('maw', 0).digest!)}% of their max HP a second.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
       {
-        name: 'Spit', mastery: `Spits heroes ${masteredAttack('maw', 1).spitTiles} tiles back.`,
-        text: `Holds ${spit.swallow} heroes at once. After ${spit.spit}s it spits each one ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
+        name: 'Spit', mastery: `Digests ${percent(masteredAttack('maw', 1).digest!)}% of their max HP a second.`,
+        text: `Holds ${spit.swallow} heroes at once and digests ${percent(spit.digest!)}% of their max HP a second. After ${spit.spit}s it spits any still alive ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
       },
     ],
   },

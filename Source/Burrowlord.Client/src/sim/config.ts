@@ -728,7 +728,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     awakening: { champions: 4 },
     branches: [
       { cost: { fungus: 150, crystal: 60 }, time: 40, era: 3, attack: { swallow: 3, digest: 0.2 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { swallow: 4, digest: 0.3 } } },
-      { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, digest: 0.18, spit: 5, spitTiles: 8, acid: 3, fear: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { spitTiles: 11 } } },
+      { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, digest: 0.22, spit: 5, spitTiles: 8, acid: 3, fear: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { digest: 0.27 } } },
     ],
   },
   spikes: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 120, radius: 0, rearm: 4 } },
