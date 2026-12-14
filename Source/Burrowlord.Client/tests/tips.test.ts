@@ -75,6 +75,14 @@ describe('tower introductions', () => {
     expect(nextTip(g, new Set([...nudges, first.id]))!.id).not.toBe(first.id);
     expect(nextTip(g, new Set(TIPS.map((x) => x.id)))).toBeUndefined();
   });
+
+  it('skip every nudge for a player who wants only new things', () => {
+    const g = world(10);
+    beatFirstWave(g);
+    g.resources.souls = CONFIG.spellEmpowerCost[0];
+    expect(nextTip(g, new Set())?.building, 'a nudge is due').toBeUndefined();
+    expect(nextTip(g, new Set(), true)?.building).toBe('bonetower');
+  });
 });
 
 describe('nudges', () => {

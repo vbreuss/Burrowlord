@@ -100,7 +100,10 @@ export const TIPS: Tip[] = [
   ...(['attack', 'trap', 'watch'] as const).flatMap((what) => KEEPER_BUILDINGS.filter((k) => BUILDINGS[k][what])).map(introduction),
 ];
 
-/** The first tip not yet seen whose moment has come, if any. */
-export function nextTip(g: Game, seen: ReadonlySet<string>): Tip | undefined {
-  return TIPS.find((tip) => !seen.has(tip.id) && tip.when(g));
+/** How many tips the player wants: all of them, only the introductions of new defences, or none. */
+export type TipsMode = 'all' | 'new' | 'off';
+
+/** The first tip not yet seen whose moment has come, if any; with `newOnly`, only the introduction of a defence. */
+export function nextTip(g: Game, seen: ReadonlySet<string>, newOnly = false): Tip | undefined {
+  return TIPS.find((tip) => !seen.has(tip.id) && (!newOnly || !!tip.building) && tip.when(g));
 }
