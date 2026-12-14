@@ -134,10 +134,10 @@ function raider(g: Game, x: number, kind: UnitKind = 'squire'): Unit {
 const totemAt = (g: Game, x: number) => g.addBuilding('totem', x, MID + 2, true);
 
 describe('Fear', () => {
-  it('is what the Gloom Totem puts on every hero in reach every 5 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears every 4.5 s over 12 tiles', () => {
+  it('is what the Gloom Totem puts on every hero in reach every 5 s, flyers too; Deep Gloom adds 2 range, the Dread Totem fears for 2.5 s instead of 1.5 s, every 4.5 s over 12 tiles', () => {
     const g = hall();
     const totem = totemAt(g, 24);
-    expect(g.towerAttack(totem)).toMatchObject({ damage: 0, cooldown: 5, range: 9, fear: 2.5, aura: true, air: true });
+    expect(g.towerAttack(totem)).toMatchObject({ damage: 0, cooldown: 5, range: 9, fear: 1.5, aura: true, air: true });
     expect(g.towerAttack(totem)!.slow, 'no slow any more').toBeUndefined();
     const heroes = [raider(g, 22), raider(g, 26), raider(g, 24, 'gryphon')];
     fire(g, totem);
@@ -149,7 +149,7 @@ describe('Fear', () => {
     totem.branch = 0;
     expect(g.towerAttack(totem)).toMatchObject({ cooldown: 4.5, range: 12, fear: 2.5 });
     totem.branch = 1;
-    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 5, silence: true, fear: 2.5 });
+    expect(g.towerAttack(totem)).toMatchObject({ cooldown: 5, silence: true, fear: 1.5 });
     expect(g.towerAttack(totem)!.slow, 'the Hush Totem keeps its silence but loses the slow').toBeUndefined();
   });
 
@@ -161,16 +161,16 @@ describe('Fear', () => {
     expect(hasStatus(u, 'fear')).toBe(true);
   });
 
-  it('turns a raider back along its road towards its portal for 2.5 s, after which it marches on', () => {
+  it('turns a raider back along its road towards its portal for 1.5 s, after which it marches on', () => {
     const g = hall();
     const u = raider(g, 24);
     run(g, 0.5);
     const before = u.x;
     expect(before, 'it marches on the Core').toBeGreaterThan(24);
     fire(g, totemAt(g, Math.round(u.x)));
-    run(g, 2.45);
+    run(g, 1.45);
     expect(hasStatus(u, 'fear')).toBe(true);
-    expect(before - u.x, 'it walked back towards the portal').toBeGreaterThan(3);
+    expect(before - u.x, 'it walked back towards the portal').toBeGreaterThan(1);
     const back = u.x;
     run(g, 1);
     expect(hasStatus(u, 'fear')).toBe(false);
@@ -183,7 +183,7 @@ describe('Fear', () => {
     u.rootTimer = 99;
     const totem = totemAt(g, 24);
     fire(g, totem);
-    run(g, 2, exactStep);
+    run(g, 1, exactStep);
     fire(g, totem);
     expect(u.statuses.fear!.time, 'a second Totem does not stretch the fear').toBeCloseTo(0.5);
     run(g, 0.5, exactStep);

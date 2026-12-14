@@ -53,7 +53,7 @@ const banner = UNIT_STATS.standardbearer.aura!;
 const mageCleanse = UNIT_STATS.battlemage.cleanse!;
 const cure = UNIT_STATS.plaguedoctor.cleanse!;
 const weakness = String(CONFIG.weaknessMul).replace('.', ',');
-const fearRule = `Verängstigte Helden machen kehrt und laufen ${totem.fear} s lang ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
+const fearRule = `Verängstigte Helden machen kehrt und laufen ihre Straße zurück und lassen jeden Kernsplitter fallen, den sie tragen; danach sind sie ${STATUSES.fear.immunity} s lang furchtlos. Champions sind immun. In engen Gängen staut ein verängstigter Held die Helden hinter sich.`;
 const shaken = `Töte den Champion und die Stärkung bricht: Die Welle ist erschüttert und ${CONFIG.shakenTime} s lang ${percent(CONFIG.shakenSlow)} % langsamer.`;
 
 /** What the mastery of a tower's specialisation changes. */
@@ -148,7 +148,7 @@ export const de: Strings = {
     },
     totem: {
       name: 'Düstertotem',
-      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
+      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite ${totem.fear} s lang in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
       upgrades: ['Tiefe Düsternis'],
       trait: { name: 'Wachsende Düsternis', text: `+${trait('totem').range} Radius.` },
       awakening: {
@@ -156,7 +156,7 @@ export const de: Strings = {
         text: `Einmal pro Welle, sobald ${awakening('totem').pall!.heroes} Helden in seiner Reichweite stehen, versetzt es jeden von ihnen ${awakening('totem').pall!.seconds} s lang in Furcht, auch die, deren Furcht gerade erst endete. Helden, die sich nicht verängstigen lassen, schütteln es weiter ab.`,
       },
       branches: [
-        { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s Furcht, über ${dread.range} Felder.` },
+        { name: 'Grauentotem', mastery: `Solange es steht, nehmen verängstigte Helden ${percent(masteredAttack('totem', 0).fearedDamage!)} % mehr Schaden von allem.`, text: `Verbreitet alle ${dread.cooldown} s ${dread.fear} s lang Furcht, über ${dread.range} Felder.` },
         { name: 'Schweigetotem', mastery: `Helden, die es zum Schweigen bringt, nehmen ${percent(masteredAttack('totem', 1).silencedDamage!)} % mehr Schaden von allem.`, text: 'Priester in Reichweite können nicht heilen, und Mutter Elune kann weder ihre einmalige Heilung bei halben LP noch ihr Heilendes Licht wirken.' },
       ],
     },
