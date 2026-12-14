@@ -1,10 +1,60 @@
 import * as THREE from 'three';
 import { BUILDINGS } from '../sim/config';
 import type { Activity, Building, BuildingKind, UnitKind } from '../sim/types';
+import {
+  boneBurstDrum,
+  bonePost,
+  boneSpire,
+  boulderThrower,
+  curseSpire,
+  deepGloom,
+  doomGaze,
+  dreadTotem,
+  drumPost,
+  emberSpear,
+  eruption,
+  flameJet,
+  flueA,
+  flueB,
+  flueLevel1,
+  flueLevel2,
+  focusedPrism,
+  gloomPost,
+  gorgeMaw,
+  greaterHex,
+  greatGeyser,
+  heavyMortar,
+  hexStone,
+  hushTotem,
+  lavaKiln,
+  longSpear,
+  magmaBattery,
+  marrowSniper,
+  mawLevel1,
+  mawLevel2,
+  openEye,
+  plagueMortar,
+  quakeDrum,
+  railspear,
+  refractor,
+  searingBeam,
+  shard,
+  soulSiphon,
+  spitMaw,
+  splinterVolley,
+  sporePot,
+  spring,
+  steamVent,
+  stormEye,
+  sunLance,
+  warDrum,
+  watchingMound,
+  whirlpool,
+} from './towers';
 
 const materials = new Map<string, THREE.Material>();
 
-function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}): THREE.Material {
+export function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}): THREE.Material {
   const key = `${color}:${JSON.stringify(options)}`;
   let m = materials.get(key);
   if (!m) {
@@ -14,7 +64,7 @@ function mat(color: number, options: THREE.MeshStandardMaterialParameters = {}):
   return m;
 }
 
-function basic(options: THREE.MeshBasicMaterialParameters): THREE.Material {
+export function basic(options: THREE.MeshBasicMaterialParameters): THREE.Material {
   const key = `basic:${JSON.stringify(options)}`;
   let m = materials.get(key);
   if (!m) {
@@ -30,7 +80,7 @@ const geometries = new Map<unknown, Map<string, THREE.BufferGeometry>>();
  * Shared geometry, so models rebuilt on every spawn, pick-up or garrison change allocate nothing new on the GPU.
  * Never mutate or dispose the result.
  */
-function geo<T extends new (...args: never[]) => THREE.BufferGeometry>(type: T, ...args: ConstructorParameters<T>): InstanceType<T> {
+export function geo<T extends new (...args: never[]) => THREE.BufferGeometry>(type: T, ...args: ConstructorParameters<T>): InstanceType<T> {
   let byArgs = geometries.get(type);
   if (!byArgs) geometries.set(type, (byArgs = new Map()));
   const key = JSON.stringify(args);
@@ -530,7 +580,8 @@ function ram(): UnitModel {
 export interface BuildingModel {
   root: THREE.Group;
   height: number;
-  update?: (time: number, b: Building) => void;
+  /** `rank` is the tower rank, 0..5. */
+  update?: (time: number, b: Building, rank?: number) => void;
 }
 
 const glow = (color: number, intensity = 1.5) => mat(color, { emissive: color, emissiveIntensity: intensity });
@@ -538,7 +589,6 @@ const stone = (color: number) => mat(color, { roughness: 0.9 });
 const metal = (color: number) => mat(color, { metalness: 0.7, roughness: 0.35 });
 
 const BONE = 0xe0d4b4;
-const HORN = 0x4a3430;
 const WOOD = 0x4a3020;
 const OBSIDIAN = 0x1e141c;
 const SOUL = 0xb070ff;
@@ -620,15 +670,6 @@ function haze(root: THREE.Object3D, x: number, y: number, z: number, r: number, 
   return mesh;
 }
 
-/** A flat ring of mist on the floor, showing an aura's reach. */
-function mistRing(root: THREE.Object3D, inner: number, outer: number, color: number, opacity: number): THREE.Mesh {
-  const mist = add(root, new THREE.Mesh(geo(THREE.RingGeometry, inner, outer, 32), basic({ color, transparent: true, opacity, depthWrite: false })));
-  mist.position.y = 0.06;
-  mist.rotation.x = -Math.PI / 2;
-  mist.userData.effect = true;
-  return mist;
-}
-
 /** A crackling bolt between two points, bent once so it reads as lightning. */
 function zap(root: THREE.Object3D, a: V3, b: V3): THREE.Group {
   const bolt = add(root, new THREE.Group());
@@ -645,14 +686,6 @@ function around(count: number, radius: number, phase = 0): [number, number][] {
     const a = phase + (k / count) * Math.PI * 2;
     return [Math.cos(a) * radius, Math.sin(a) * radius];
   });
-}
-
-const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-
-/** A barrel from a to b with darker iron bands at the given fractions of its length. */
-function barrel(root: THREE.Object3D, a: V3, b: V3, r: number, material: THREE.Material, bands: number[]): void {
-  rod(root, a, b, r, material);
-  for (const t of bands) rod(root, lerp3(a, b, t), lerp3(a, b, t + 0.08), r * 1.08, metal(0x2a2a30));
 }
 
 function base(root: THREE.Group, size: number, color: number): void {
@@ -1272,955 +1305,6 @@ function boneSanctum(root: THREE.Group): BuildingModel {
   return { root, height: 1.9, update: (t) => (soul.position.y = 1.75 + Math.sin(t * 2) * 0.06) };
 }
 
-// ---- Towers: level I, II, then one look per specialisation ----
-
-/** Garrisoned creatures shown as souls circling the tower. */
-function garrisonSouls(root: THREE.Group, y: number, radius: number): (t: number, b: Building) => void {
-  const souls = [0, 1, 2, 3].map(() => add(root, part(geo(THREE.SphereGeometry, 0.06, 8, 6), glow(0xb070ff, 3))));
-  return (t, b) => {
-    souls.forEach((s, k) => {
-      s.visible = k < b.garrison.length;
-      const a = t * 1.5 + (k * Math.PI * 2) / souls.length;
-      s.position.set(Math.cos(a) * radius, y + Math.sin(t * 2 + k) * 0.15, Math.sin(a) * radius);
-    });
-  };
-}
-
-function bonePost(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a2028);
-  const show = rank(root, 0.6);
-  boneRod(root, [-0.36, 0.11, -0.1], [-0.15, 0.11, 0.36], 0.03);
-  cyl(root, 0, 0, 0.08, 0.22, 0.3, 0.26, mat(BONE), 10);
-  cyl(root, 0, 0, 0.32, 0.2, 0.24, 0.21, mat(BONE), 10);
-  cyl(root, 0, 0, 0.52, 0.42, 0.035, 0.035, mat(WOOD), 6);
-  ball(root, 0, 1.02, 0, 0.16, mat(BONE));
-  eyes(root, 1.03, 0.14, 0.06, 0.03, 0xff3322);
-  const souls = garrisonSouls(root, 0.7, 0.36);
-  return {
-    root,
-    height: 1.15,
-    update(t, b) {
-      show(b);
-      souls(t, b);
-    },
-  };
-}
-
-function boneSpire(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a2028);
-  const show = rank(root, 1.18);
-  const bone = mat(BONE);
-  [0.3, 0.26, 0.22, 0.19, 0.16].forEach((r, k) => root.add(part(geo(THREE.CylinderGeometry, r * 0.85, r, 0.24, 10), bone, 0, 0.2 + k * 0.28, 0)));
-  for (const x of [-1, 1]) boneRod(root, [x * 0.4, 0.1, 0.38], [x * 0.18, 0.95, 0.12], 0.028);
-  root.add(part(geo(THREE.SphereGeometry, 0.2, 14, 10), bone, 0, 1.68, 0));
-  eyes(root, 1.7, 0.17, 0.07, 0.045, 0xff3322);
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2;
-    const horn = part(geo(THREE.ConeGeometry, 0.05, 0.4, 6), mat(HORN), Math.cos(a) * 0.2, 1.85, Math.sin(a) * 0.2);
-    horn.rotation.set(Math.sin(a) * 0.5, 0, -Math.cos(a) * 0.5);
-    root.add(horn);
-  }
-  const coal = lamp(root, 0, 2.15, 0, 0.08, 0xff3322);
-  const souls = garrisonSouls(root, 1.1, 0.38);
-  return {
-    root,
-    height: 2.2,
-    update(t, b) {
-      show(b);
-      souls(t, b);
-      coal.rotation.y = t * 2;
-    },
-  };
-}
-
-function marrowSniper(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a1a1c);
-  const show = rank(root, 1.3, 0.2);
-  for (const [x, z] of CORNERS) boneRod(root, [x * 0.4, 0.1, z * 0.4], [0, 1.2, z * 0.04], 0.026);
-  for (let k = 0; k < 8; k++) {
-    const r = 0.27 - k * 0.019;
-    cyl(root, 0, 0, 0.08 + k * 0.29, 0.25, r, r * 0.85, mat(BONE), 10);
-  }
-  box(root, 0, 0.2, 0.85, 0.34, 0.42, 0.02, mat(0x8a1a14, { side: THREE.DoubleSide }));
-  for (const x of [-1, 1]) spike(root, [x * 0.08, 2.72, -0.05], [x * 0.3, 3.25, -0.2], 0.05, mat(HORN));
-  ball(root, 0, 2.62, 0, 0.2, mat(BONE));
-  ball(root, 0, 2.55, 0.15, 0.13, mat(BONE));
-  const gun = add(root, new THREE.Group());
-  gun.position.set(0, 2.5, 0.1);
-  boneRod(gun, [0, 0, 0], [0.26, -0.06, 0.22], 0.035);
-  lamp(gun, 0.27, -0.06, 0.23, 0.05, 0xff5040, 3);
-  eyes(root, 2.66, 0.17, 0.07, 0.04, 0xff5040);
-  const souls = garrisonSouls(root, 1.6, 0.38);
-  return {
-    root,
-    height: 3.3,
-    update(t, b) {
-      show(b);
-      souls(t, b);
-      gun.rotation.y = Math.sin(t * 0.4) * 0.5;
-    },
-  };
-}
-
-function splinterVolley(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a2028);
-  const show = rank(root, 1.18, 0.26);
-  [0.34, 0.3, 0.26, 0.24, 0.22].forEach((r, k) => cyl(root, 0, 0, 0.08 + k * 0.28, 0.24, r, r * 0.88, mat(BONE), 10));
-  const crown = add(root, new THREE.Group());
-  for (const [x, z] of around(8, 0.4, 0.2)) {
-    boneRod(crown, [x * 0.3, 1.5, z * 0.3], [x, 2.2, z], 0.02);
-    spike(crown, [x, 2.2, z], [x * 1.1, 2.48, z * 1.1], 0.03, mat(0xd8e8f0));
-    lamp(crown, x * 1.1, 2.48, z * 1.1, 0.025, 0x40c0ff, 3);
-  }
-  ball(root, 0, 1.78, 0, 0.2, mat(BONE));
-  eyes(root, 1.8, 0.17, 0.07, 0.04, 0x40c0ff);
-  const souls = garrisonSouls(root, 1.0, 0.42);
-  return {
-    root,
-    height: 2.5,
-    update(t, b) {
-      show(b);
-      souls(t, b);
-      crown.rotation.y = t * 0.3;
-    },
-  };
-}
-
-/** The Hex Tower's orb: bobs and turns. */
-function hexOrb(root: THREE.Group, y: number, r: number, color: number): (t: number) => void {
-  const orb = add(root, part(geo(THREE.IcosahedronGeometry, r), glow(color, 2.5), 0, y, 0));
-  return (t) => {
-    orb.position.y = y + Math.sin(t * 2) * 0.06;
-    orb.rotation.y = t;
-  };
-}
-
-function hexStone(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x241a30);
-  const show = rank(root, 0.55, 0.24);
-  cyl(root, 0, 0, 0.08, 0.5, 0.3, 0.2, stone(0x3a2a50), 6);
-  box(root, 0.32, 0.3, 0.08, 0.12, 0.1, 0.12, stone(0x3a2a50));
-  const orb = hexOrb(root, 0.78, 0.09, 0xb060ff);
-  return {
-    root,
-    height: 0.95,
-    update(t, b) {
-      orb(t);
-      show(b);
-    },
-  };
-}
-
-function greaterHex(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x241a30);
-  const show = rank(root, 1.15, 0.2);
-  for (const [x, z] of CORNERS) box(root, x * 0.36, z * 0.36, 0.08, 0.12, 0.38, 0.12, stone(0x4a3a60));
-  cyl(root, 0, 0, 0.08, 1.3, 0.3, 0.14, stone(0x3a2a50), 6);
-  ring(root, 0, 0.45, 0, 0.26, glow(0xb060ff, 2), 0.015);
-  ring(root, 0, 0.85, 0, 0.21, glow(0xb060ff, 2), 0.015);
-  const halo = ring(root, 0, 1.62, 0, 0.27, glow(0xd0a0ff, 1.5), 0.012);
-  const orb = hexOrb(root, 1.62, 0.16, 0xb060ff);
-  return {
-    root,
-    height: 1.9,
-    update(t, b) {
-      orb(t);
-      halo.rotation.set(Math.PI / 2 + Math.sin(t) * 0.4, 0, t);
-      show(b);
-    },
-  };
-}
-
-function curseSpire(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a1420);
-  const show = rank(root, 1.2, 0.22);
-  const mist = [haze(root, -0.3, 0.15, 0.2, 0.25, 0x7aff6a, 0.08), haze(root, 0.3, 0.12, -0.1, 0.22, 0x7aff6a, 0.07)];
-  for (const [x, z] of CORNERS) box(root, x * 0.36, z * 0.36, 0.08, 0.12, 0.55, 0.12, stone(0x3a2a40));
-  for (const [x, y, h, rb, rt] of [[0, 0.08, 0.6, 0.32, 0.27], [0.05, 0.68, 0.5, 0.27, 0.21], [-0.05, 1.18, 0.5, 0.21, 0.15], [0.04, 1.68, 0.45, 0.15, 0.09]]) {
-    cyl(root, x, 0, y, h, rb, rt, stone(0x2e2040), 6).rotation.y = y * 1.3;
-  }
-  for (const [x, z] of [[-1, 1], [1, 1]]) rod(root, [x * 0.16, 1.85, 0.08], [x * 0.36, 0.63, z * 0.36], 0.01, metal(0x8a8090));
-  for (const x of [-1, 1]) spike(root, [x * 0.05, 2.1, 0], [x * 0.34, 2.75, 0], 0.06, mat(HORN));
-  const orb = hexOrb(root, 2.42, 0.15, 0x9dff5a);
-  return {
-    root,
-    height: 2.8,
-    update(t, b) {
-      orb(t);
-      mist.forEach((m, k) => m.scale.setScalar(1 + Math.sin(t * 0.8 + k * 2) * 0.25));
-      show(b);
-    },
-  };
-}
-
-function soulSiphon(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a1a30);
-  const show = rank(root, 1.3, 0.22);
-  cyl(root, 0, 0, 0.08, 1.6, 0.32, 0.18, stone(0x2e2a50), 6);
-  ring(root, 0, 0.5, 0, 0.27, glow(0x80b0ff, 2), 0.015);
-  ring(root, 0, 1.0, 0, 0.23, glow(0x80b0ff, 2), 0.015);
-  const tips: V3[] = [[0, 2.4, -0.3], [-0.34, 2.25, 0.1], [0.34, 2.25, 0.1]];
-  spike(root, [0, 1.68, -0.05], tips[0], 0.05, stone(0x2e2a50));
-  spike(root, [-0.08, 1.68, 0], tips[1], 0.05, stone(0x2e2a50));
-  spike(root, [0.08, 1.68, 0], tips[2], 0.05, stone(0x2e2a50));
-  const orbs = tips.map((p) => lamp(root, ...p, 0.09, 0xa080ff));
-  const bolts = [zap(root, tips[0], tips[1]), zap(root, tips[0], tips[2]), zap(root, tips[1], tips[2])];
-  const wisps = [0, 1, 2].map(() => lamp(root, 0, 0, 0, 0.03, 0xc0b0ff, 3));
-  return {
-    root,
-    height: 2.5,
-    update(t, b) {
-      orbs.forEach((o, k) => o.scale.setScalar(1 + Math.sin(t * 3 + k * 2) * 0.15));
-      bolts.forEach((bolt, k) => (bolt.visible = flicker(t, k)));
-      wisps.forEach((w, k) => {
-        const p = (t * 0.3 + k / 3) % 1;
-        const a = p * Math.PI * 4 + k;
-        w.position.set(Math.cos(a) * 0.36, 1.6 - p * 1.4, Math.sin(a) * 0.36);
-      });
-      show(b);
-    },
-  };
-}
-
-/** A spore-glowing mushroom outside the mortar: wild at first, an overgrown carpet once it rots into the Plague Mortar. */
-function sporePot(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a2420);
-  const show = rank(root, 0.4, 0.3);
-  cyl(root, 0, 0, 0.08, 0.25, 0.55, 0.55, mat(0x5a4030), 12);
-  rod(root, [0, 0.3, 0.1], [0.3, 0.75, -0.15], 0.2, mat(0x3a5a30, { metalness: 0.3 }));
-  const spore = lamp(root, 0.3, 0.76, -0.15, 0.08, 0x60ff80, 1.5);
-  for (const [x, z] of [[-0.7, 0.5], [0.72, 0.3], [0.5, 0.7]]) mushroom(root, x, z, 0.08, 0.14, 0.1);
-  return {
-    root,
-    height: 0.9,
-    update(t, b) {
-      spore.scale.setScalar(0.9 + Math.sin(t * 2) * 0.1);
-      show(b);
-    },
-  };
-}
-
-function heavyMortar(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a2420);
-  cyl(root, 0, 0, 0.08, 0.4, 0.8, 0.72, stone(0x4a4038), 12);
-  const show = rank(root, 0.5, 0.34);
-  barrel(root, [0, 0.4, 0.15], [0.45, 1.25, -0.3], 0.32, mat(0x3a5a30, { metalness: 0.3 }), [0.3, 0.75]);
-  const spore = lamp(root, 0.45, 1.27, -0.3, 0.16, 0x60ff80, 1.2);
-  for (const x of [-1, 1]) {
-    ball(root, x * 0.62, 0.55, 0.35, 0.14, mat(0x3a8a40));
-    lamp(root, x * 0.62, 0.55, 0.47, 0.05, 0x60ff80);
-  }
-  return {
-    root,
-    height: 1.4,
-    update(t, b) {
-      spore.scale.setScalar(0.9 + Math.sin(t * 2) * 0.1);
-      show(b);
-    },
-  };
-}
-
-function plagueMortar(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x22201a);
-  cyl(root, 0, 0, 0.08, 0.4, 0.8, 0.72, stone(0x3e3a30), 12);
-  cyl(root, 0, 0, 0.48, 0.7, 0.28, 0.22, mat(0xd8d0b8), 12);
-  const show = rank(root, 0.55, 0.34);
-  dome(root, 0, 0, 1.15, 0.72, 0.45, mat(0x6a9a40, { emissive: 0x3a7a20, emissiveIntensity: 0.4 }));
-  for (const [x, y, z] of [[-0.35, 1.35, 0.35], [0.3, 1.45, 0.3], [0, 1.55, 0.2], [0.4, 1.3, 0.45]]) lamp(root, x, y, z, 0.03, 0xc0ff80);
-  const clouds = [0, 1, 2].map((k) => haze(root, 0, 1.9, 0, 0.3 + k * 0.04, 0x60ff80, 0.12));
-  for (const [x, z] of [[-0.75, 0.6], [0.7, 0.65], [-0.5, 0.8], [0.82, 0.2], [-0.82, 0.1]]) mushroom(root, x, z, 0.08, 0.18, 0.12);
-  return {
-    root,
-    height: 2.1,
-    update(t, b) {
-      clouds.forEach((c, k) => {
-        const p = (t * 0.15 + k / 3) % 1;
-        c.position.set(Math.sin(k * 2.1) * 0.3 * p, 1.7 + p * 0.9, Math.cos(k * 2.1) * 0.2 * p);
-        c.scale.setScalar(0.6 + p);
-      });
-      show(b);
-    },
-  };
-}
-
-function boulderThrower(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a2622);
-  cyl(root, 0, 0, 0.08, 0.6, 0.88, 0.82, stone(0x5a5048), 14);
-  for (const [x, z] of around(10, 0.78)) box(root, x, z, 0.68, 0.16, 0.16, 0.16, stone(0x6a6058));
-  const show = rank(root, 0.72, 0.45);
-  barrel(root, [0, 0.65, 0.2], [-0.4, 1.6, -0.35], 0.42, mat(0x2a3a30, { metalness: 0.3 }), [0.2, 0.5, 0.8]);
-  for (const [x, y, z] of [[0.58, 0.85, 0.42], [0.32, 0.85, 0.55], [0.46, 1.1, 0.48]]) ball(root, x, y, z, 0.17, stone(0x8a8070));
-  return { root, height: 1.9, update: (_t, b) => show(b) };
-}
-
-/** A totem's stacked blocks, each with its own pair of eyes, brighter towards the top. */
-function totemBlocks(root: THREE.Group, widths: number[], color: number, eye: number): void {
-  widths.forEach((w, k) => {
-    box(root, 0, 0, 0.08 + k * 0.42, w, 0.4, w, mat(color, { roughness: 0.9 }));
-    eyes(root, 0.3 + k * 0.42, w / 2 + 0.01, 0.09, 0.02 + k * 0.006, eye);
-  });
-}
-
-/** The slowing aura's mist, slowly turning and breathing. */
-function auraMist(mist: THREE.Mesh, speed = 0.5): (t: number) => void {
-  return (t) => {
-    mist.rotation.z = t * speed;
-    mist.scale.setScalar(1 + Math.sin(t * 1.5) * 0.1);
-  };
-}
-
-function gloomPost(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a1a20);
-  const show = rank(root, 0.8);
-  box(root, 0, 0, 0.08, 0.38, 0.35, 0.38, mat(0x2a2a3a, { roughness: 0.9 }));
-  box(root, 0, 0, 0.43, 0.32, 0.35, 0.32, mat(0x2a2a3a, { roughness: 0.9 }));
-  eyes(root, 0.62, 0.17, 0.08, 0.03, 0x80a0ff);
-  const mist = auraMist(mistRing(root, 0.2, 0.5, 0x6070c0, 0.2));
-  return {
-    root,
-    height: 0.85,
-    update(t, b) {
-      mist(t);
-      show(b);
-    },
-  };
-}
-
-function deepGloom(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a1a20);
-  const show = rank(root, 1.45);
-  totemBlocks(root, [0.42, 0.36, 0.3], 0x2a2a3a, 0x80a0ff);
-  box(root, 0, 0, 1.0, 0.8, 0.07, 0.08, mat(0x3a3a4a));
-  const mist = auraMist(mistRing(root, 0.3, 0.9, 0x6070c0, 0.25));
-  return {
-    root,
-    height: 1.6,
-    update(t, b) {
-      mist(t);
-      show(b);
-    },
-  };
-}
-
-function dreadTotem(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a1420);
-  const show = rank(root, 1.3);
-  totemBlocks(root, [0.42, 0.38, 0.34, 0.3], 0x2a2238, 0xa080ff);
-  box(root, 0, 0, 1.76, 0.9, 0.1, 0.1, mat(0x3a2a3a));
-  for (const x of [-1, 1]) spike(root, [x * 0.15, 2.05, 0], [x * 0.44, 2.5, -0.05], 0.06, mat(HORN));
-  box(root, 0, 0, 1.76, 0.42, 0.36, 0.3, mat(0x2a2238, { roughness: 0.9 }));
-  eyes(root, 1.98, 0.16, 0.1, 0.05, 0xff5060);
-  const inner = auraMist(mistRing(root, 0.3, 1.0, 0x8060c0, 0.28));
-  const outer = auraMist(mistRing(root, 1.2, 1.5, 0x8060c0, 0.15), -0.3);
-  return {
-    root,
-    height: 2.5,
-    update(t, b) {
-      inner(t);
-      outer(t);
-      show(b);
-    },
-  };
-}
-
-function hushTotem(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x181c22);
-  const show = rank(root, 0.92);
-  box(root, 0, 0, 0.08, 0.42, 0.4, 0.42, mat(0x2a2a3a, { roughness: 0.9 }));
-  box(root, 0, 0, 0.48, 0.36, 0.38, 0.36, mat(0x2a2a3a, { roughness: 0.9 }));
-  cyl(root, 0, 0, 0.86, 1.0, 0.34, 0, mat(0x1e2230), 10);
-  box(root, 0, 0, 1.42, 0.85, 0.06, 0.08, mat(0x3a3a4a));
-  const bell = add(root, new THREE.Group());
-  bell.position.set(0.37, 1.42, 0.04);
-  rod(bell, [0, 0, 0], [0, -0.16, 0], 0.008, mat(0x8a8070));
-  cyl(bell, 0, 0, -0.32, 0.16, 0.08, 0.03, mat(0xc0a050, { metalness: 0.7, roughness: 0.3 }), 10);
-  ball(root, 0, 1.88, 0, 0.2, mat(0x14161f));
-  for (const x of [-1, 1]) box(root, x * 0.07, 0.19, 1.85, 0.06, 0.012, 0.01, glow(0xa0f0ff, 2));
-  ring(root, 0, 2.18, 0, 0.18, glow(0xa0f0ff, 2), 0.015);
-  const runes = auraMist(mistRing(root, 0.85, 0.9, 0x80e0f0, 0.35), 0.2);
-  return {
-    root,
-    height: 2.25,
-    update(t, b) {
-      runes(t);
-      bell.rotation.z = Math.sin(t * 1.2) * 0.15;
-      show(b);
-    },
-  };
-}
-
-const HIDE = 0xc8a878;
-
-/** A drum standing at `y0`: a wooden shell with iron hoops, a hide head and lacing down its side. Returns the head, so it can kick. */
-function drumShell(root: THREE.Group, y0: number, r: number, h: number, shell: number): THREE.Mesh {
-  cyl(root, 0, 0, y0, h, r * 0.92, r, mat(shell, { roughness: 0.8 }), 14);
-  for (const y of [y0 + 0.04, y0 + h - 0.04]) ring(root, 0, y, 0, r + 0.01, metal(0x3a3a40), 0.022);
-  for (const [x, z] of around(8, r + 0.005)) rod(root, [x, y0 + 0.06, z], [x * 0.94, y0 + h - 0.06, z * 0.94], 0.008, mat(HIDE));
-  return cyl(root, 0, 0, y0 + h, 0.03, r * 0.98, r * 0.98, mat(HIDE, { roughness: 0.95 }), 14);
-}
-
-/** Kicks the drum head down and back up each time the tower's cooldown restarts, that is on every pulse. */
-function drumBeat(head: THREE.Mesh, mallets?: THREE.Object3D): (t: number, b: Building) => void {
-  let last = 0;
-  let struck = -Infinity;
-  const y = head.position.y;
-  return (t, b) => {
-    if (b.cooldown > last + 0.5) struck = t;
-    last = b.cooldown;
-    const k = Math.max(0, 1 - (t - struck) / 0.3);
-    head.position.y = y - 0.04 * k;
-    if (mallets) mallets.rotation.x = -0.5 + 0.5 * (1 - k);
-  };
-}
-
-function drumPost(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a2622);
-  for (const [x, z] of around(3, 0.28, 0.4)) box(root, x, z, 0.08, 0.16, 0.12, 0.16, stone(0x6a6460));
-  const head = drumShell(root, 0.2, 0.3, 0.38, WOOD);
-  const show = rank(root, 0.72);
-  const beat = drumBeat(head);
-  return {
-    root,
-    height: 0.75,
-    update(t, b) {
-      beat(t, b);
-      show(b);
-    },
-  };
-}
-
-function warDrum(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a2622);
-  cyl(root, 0, 0, 0.08, 0.2, 0.44, 0.4, stone(0x5a5450), 10);
-  const head = drumShell(root, 0.28, 0.38, 0.55, 0x5a3424);
-  for (const [x, z] of around(4, 0.36, Math.PI / 4)) spike(root, [x, 0.6, z], [x * 1.3, 0.95, z * 1.3], 0.04, mat(HORN));
-  const mallets = add(root, new THREE.Group());
-  mallets.position.set(0, 0.95, 0.1);
-  for (const x of [-0.15, 0.15]) {
-    rod(mallets, [x, 0, 0], [x * 1.4, 0.32, 0.12], 0.018, mat(WOOD));
-    ball(mallets, x * 1.4, 0.34, 0.13, 0.05, mat(HIDE));
-  }
-  const show = rank(root, 1.05, 0.26);
-  const beat = drumBeat(head, mallets);
-  return {
-    root,
-    height: 1.35,
-    update(t, b) {
-      beat(t, b);
-      show(b);
-    },
-  };
-}
-
-/** Quake: a heavy drum sunk into cracked granite, glowing where the stone splits, with a stone hammer hung above it. */
-function quakeDrum(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x221e1c);
-  for (const [x, z] of around(6, 0.38)) box(root, x, z, 0.08, 0.2, 0.18 + Math.abs(x) * 0.2, 0.2, stone(0x5a5654));
-  for (const a of [0.3, 2.2, 4.1]) rod(root, [0, 0.09, 0], [Math.cos(a) * 0.46, 0.09, Math.sin(a) * 0.46], 0.015, glow(0xff8030, 2));
-  const head = drumShell(root, 0.16, 0.36, 0.5, 0x3a2418);
-  for (const x of [-0.4, 0.4]) box(root, x, 0, 0.08, 0.1, 1.3, 0.1, stone(0x4a4644));
-  box(root, 0, 0, 1.38, 0.92, 0.1, 0.12, stone(0x4a4644));
-  const hammer = add(root, new THREE.Group());
-  hammer.position.y = 1.38;
-  rod(hammer, [0, 0, 0], [0, -0.45, 0], 0.025, mat(WOOD));
-  box(hammer, 0, 0, -0.62, 0.3, 0.18, 0.22, stone(0x6a6460));
-  const show = rank(root, 1.5, 0.26);
-  const beat = drumBeat(head);
-  let last = 0;
-  let struck = -Infinity;
-  return {
-    root,
-    height: 1.55,
-    update(t, b) {
-      beat(t, b);
-      if (b.cooldown > last + 0.5) struck = t;
-      last = b.cooldown;
-      hammer.position.y = 1.38 + 0.12 * Math.min(1, (t - struck) / 0.6);
-      show(b);
-    },
-  };
-}
-
-/** Bone Burst: a drum caged in ribs, a skull on its front, beaten with thigh bones. */
-function boneBurstDrum(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x2a2622);
-  cyl(root, 0, 0, 0.08, 0.16, 0.44, 0.42, stone(0x5a5450), 10);
-  const head = drumShell(root, 0.24, 0.36, 0.55, 0x4a2c20);
-  for (const [x, z] of around(6, 0.42)) boneRod(root, [x, 0.24, z], [x * 0.6, 1.45, z * 0.6], 0.022);
-  ball(root, 0, 0.55, 0.38, 0.11, mat(BONE));
-  eyes(root, 0.58, 0.48, 0.04, 0.025, 0xff6040);
-  const mallets = add(root, new THREE.Group());
-  mallets.position.set(0, 1.0, 0.1);
-  for (const x of [-0.16, 0.16]) boneRod(mallets, [x, 0, 0], [x * 1.4, 0.35, 0.12], 0.024);
-  const show = rank(root, 1.25, 0.26);
-  const beat = drumBeat(head, mallets);
-  return {
-    root,
-    height: 1.55,
-    update(t, b) {
-      beat(t, b);
-      show(b);
-    },
-  };
-}
-
-/** The geyser's water column, surging up and down. */
-function spout(root: THREE.Group, y0: number, min: number, range: number, rb: number, rt: number): (t: number) => void {
-  const water = add(
-    root,
-    new THREE.Mesh(geo(THREE.CylinderGeometry, rt, rb, 1, 10, 1, true), basic({ color: 0x9ad8ff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide })),
-  );
-  water.userData.effect = true;
-  return (t) => {
-    const h = min + Math.abs(Math.sin(t * 1.3)) * range;
-    water.scale.y = h;
-    water.position.y = y0 + h / 2;
-  };
-}
-
-function spring(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x20303a);
-  const show = rank(root, 0.4, 0.3);
-  cyl(root, 0, 0, 0.08, 0.2, 0.38, 0.36, stone(0x506070), 12);
-  const pool = add(root, part(geo(THREE.CircleGeometry, 0.28, 16), mat(0x4a90b0, { roughness: 0.1 }), 0, 0.285, 0));
-  pool.rotation.x = -Math.PI / 2;
-  for (const [x, z] of [[-0.4, 0.38], [0.42, 0.3]]) ball(root, x, 0.12, z, 0.06, stone(0x607080));
-  const water = spout(root, 0.28, 0.2, 0.3, 0.1, 0.05);
-  return {
-    root,
-    height: 0.8,
-    update(t, b) {
-      water(t);
-      show(b);
-    },
-  };
-}
-
-function greatGeyser(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x20303a);
-  cyl(root, 0, 0, 0.08, 0.8, 0.38, 0.3, stone(0x506070), 12);
-  const brass = mat(0xc09040, { metalness: 0.7, roughness: 0.35 });
-  ring(root, 0, 0.3, 0, 0.36, brass, 0.03);
-  ring(root, 0, 0.65, 0, 0.32, brass, 0.03);
-  for (const x of [-1, 1]) rod(root, [x * 0.3, 0.6, 0.15], [x * 0.42, 0.12, 0.35], 0.05, brass);
-  const show = rank(root, 0.95, 0.22);
-  const water = spout(root, 0.88, 0.5, 0.6, 0.2, 0.08);
-  return {
-    root,
-    height: 2.0,
-    update(t, b) {
-      water(t);
-      show(b);
-    },
-  };
-}
-
-function steamVent(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1e2228);
-  cyl(root, 0, 0, 0.08, 1.0, 0.42, 0.36, metal(0x3a4450), 12);
-  ring(root, 0, 0.4, 0, 0.4, metal(0x806040), 0.03);
-  const show = rank(root, 0.75, 0.4);
-  const stacks: [number, number][] = [[-0.18, -0.12], [0.18, -0.12], [0, 0.18]];
-  const steam = stacks.flatMap(([x, z]) => {
-    cyl(root, x, z, 1.08, 0.45, 0.08, 0.07, metal(0x2a2a30), 10);
-    ring(root, x, 1.53, z, 0.07, glow(0xff6040, 2.5), 0.015);
-    return [0, 1].map(() => haze(root, x, 1.8, z, 0.14, 0xfff0f0, 0.35));
-  });
-  return {
-    root,
-    height: 2.4,
-    update(t, b) {
-      steam.forEach((s, k) => {
-        const [x, z] = stacks[Math.floor(k / 2)];
-        const p = (t * 0.5 + (k % 2) * 0.5 + k * 0.13) % 1;
-        s.position.set(x * (1 + p * 0.5), 1.6 + p * 0.9, z);
-        s.scale.setScalar(0.7 + p * 0.9);
-      });
-      show(b);
-    },
-  };
-}
-
-function whirlpool(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x20303a);
-  cyl(root, 0, 0, 0.08, 0.85, 0.3, 0.2, stone(0x506070), 12);
-  const show = rank(root, 0.6, 0.28);
-  cyl(root, 0, 0, 0.9, 0.3, 0.2, 0.48, stone(0x607888), 16);
-  const pool = add(root, part(geo(THREE.CircleGeometry, 0.44, 24), mat(0x3a80b0, { roughness: 0.1 }), 0, 1.205, 0));
-  pool.rotation.x = -Math.PI / 2;
-  const vortex = add(root, new THREE.Group());
-  const water = basic({ color: 0x9ad8ff, transparent: true, opacity: 0.6, depthWrite: false });
-  const swirls = Array.from({ length: 7 }, (_, k) => ring(vortex, 0, 1.25 + (k / 6) * 1.25, 0, 0.42 - (k / 6) * 0.32, water, 0.02));
-  return {
-    root,
-    height: 2.6,
-    update(t, b) {
-      vortex.rotation.y = t * 2;
-      swirls.forEach((s, k) => (s.position.x = Math.sin(t * 3 + k * 0.9) * 0.05));
-      show(b);
-    },
-  };
-}
-
-/** The molten heart of a Magma Cannon, throbbing. */
-function magmaCore(root: THREE.Group, x: number, y: number, z: number, r: number): (t: number) => void {
-  const core = lamp(root, x, y, z, r, 0xff5a10);
-  return (t) => core.scale.setScalar(0.9 + Math.sin(t * 4) * 0.1);
-}
-
-function lavaKiln(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a1810);
-  const show = rank(root, 0.5, 0.66);
-  dome(root, 0, 0, 0.08, 0.62, 0.65, stone(0x6a3a22));
-  rod(root, [0, 0.6, 0.05], [0, 0.95, -0.15], 0.14, stone(0x4a2a1a));
-  const mouth = ball(root, 0, 0.25, 0.58, 0.16, glow(0xff7020, 2.5));
-  mouth.scale.set(1, 0.35, 0.3);
-  const core = magmaCore(root, 0, 0.96, -0.15, 0.08);
-  return {
-    root,
-    height: 1.0,
-    update(t, b) {
-      core(t);
-      show(b);
-    },
-  };
-}
-
-function magmaBattery(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a1810);
-  cyl(root, 0, 0, 0.08, 0.5, 0.9, 0.75, stone(0x3a2418), 10);
-  for (const x of [-1, 1]) rod(root, [x * 0.6, 0.35, 0.55], [x * 0.22, 0.2, 0.72], 0.02, glow(0xff7020, 2.5));
-  const show = rank(root, 0.6, 0.4);
-  barrel(root, [0, 0.6, -0.1], [0, 1.45, 0.45], 0.36, metal(0x1a1210), [0.25, 0.7]);
-  rod(root, [0.55, 0.6, -0.3], [0.25, 1.0, 0], 0.05, metal(0x6a5a50));
-  const core = magmaCore(root, 0, 1.46, 0.46, 0.2);
-  return {
-    root,
-    height: 1.7,
-    update(t, b) {
-      core(t);
-      show(b);
-    },
-  };
-}
-
-function eruption(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x2a1810);
-  cyl(root, 0, 0, 0.08, 1.5, 0.95, 0.35, stone(0x3a2418), 10);
-  const crater = add(root, part(geo(THREE.CircleGeometry, 0.3, 16), glow(0xff5a10, 2.5), 0, 1.585, 0));
-  crater.rotation.x = -Math.PI / 2;
-  for (const [x, l] of [[-0.12, 0.7], [0.1, 1.0], [0.25, 0.5], [-0.3, 0.6]]) {
-    const top: V3 = [x, 1.55, 0.3];
-    const k = l / 1.5;
-    rod(root, top, [x * 2.6, 1.55 - l, 0.3 + k * 0.6], 0.02, glow(0xff7020, 2.5));
-  }
-  const show = rank(root, 1.58, 0.36);
-  const core = magmaCore(root, 0, 1.7, 0, 0.16);
-  const smoke = [0, 1, 2].map(() => haze(root, 0, 2, 0, 0.28, 0x2a2424, 0.5));
-  return {
-    root,
-    height: 2.4,
-    update(t, b) {
-      core(t);
-      smoke.forEach((s, k) => {
-        const p = (t * 0.2 + k / 3) % 1;
-        s.position.set(Math.sin(k * 2) * 0.2 * p, 1.9 + p * 1.0, -0.15 * p);
-        s.scale.setScalar(0.6 + p * 0.8);
-      });
-      show(b);
-    },
-  };
-}
-
-function flameJet(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x20181a);
-  for (const x of [-1, 1]) {
-    cyl(root, x * 0.55, -0.45, 0.08, 1.55, 0.24, 0.24, metal(0x2a2a30), 12);
-    for (const y of [0.55, 1.05, 1.45]) ring(root, x * 0.55, y, -0.45, 0.245, glow(0xff7020, 1.5), 0.02);
-    dome(root, x * 0.55, -0.45, 1.63, 0.24, 0.15, metal(0x2a2a30));
-    rod(root, [x * 0.45, 1.2, -0.3], [x * 0.08, 1.05, 0.25], 0.025, metal(0x8a7a70));
-  }
-  cyl(root, 0, 0.1, 0.08, 0.45, 0.6, 0.5, stone(0x3a2418), 12);
-  const show = rank(root, 0.55, 0.4);
-  rod(root, [0, 0.55, 0], [0, 1.15, 0.7], 0.18, metal(0x1a1210));
-  rod(root, [0, 1.15, 0.7], [0, 1.3, 0.92], 0.1, metal(0x4a4048));
-  const pilot = lamp(root, 0, 1.32, 0.94, 0.06, 0x80c0ff, 3);
-  return {
-    root,
-    height: 1.8,
-    update(t, b) {
-      pilot.scale.setScalar(1 + Math.sin(t * 23) * 0.25);
-      show(b);
-    },
-  };
-}
-
-/** A stone chimney over a lava vent, crowned with a wyrm's head that turns to breathe on its target; it grows taller and horned with each stage. */
-function wyrmFlue(height: number, breath: number, rock: number, horned: boolean): MakeBuilding {
-  return (root) => {
-    base(root, 1, 0x2a1810);
-    cyl(root, 0, 0, 0.08, height, 0.38, 0.24, stone(rock), 8);
-    for (let y = 0.35; y < height; y += 0.45) ring(root, 0, y, 0, 0.38 - (0.14 * y) / height, glow(breath, 1.5), 0.02);
-    const show = rank(root, 0.25, 0.42);
-    const head = add(root, new THREE.Group());
-    head.position.y = 0.08 + height;
-    const skin = stone(rock);
-    box(head, 0, 0, 0, 0.36, 0.26, 0.36, skin);
-    box(head, 0, 0.26, 0.06, 0.24, 0.12, 0.3, skin);
-    box(head, 0, 0.24, 0, 0.22, 0.06, 0.28, stone(0x1a1010));
-    for (const x of [-1, 1]) {
-      lamp(head, x * 0.12, 0.2, 0.16, 0.035, breath);
-      if (horned) rod(head, [x * 0.12, 0.24, -0.1], [x * 0.24, 0.48, -0.32], 0.035, mat(HORN));
-    }
-    const maw = lamp(head, 0, 0.12, 0.42, 0.06, breath, 3);
-    return {
-      root,
-      height: height + 0.4,
-      update(t, b) {
-        if (b.aim !== undefined) head.rotation.y = b.aim;
-        maw.scale.setScalar(1 + Math.sin(t * 9) * 0.2);
-        show(b);
-      },
-    };
-  };
-}
-
-function shard(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a2a30);
-  const show = rank(root, 0.45, 0.28);
-  gem(root, -0.3, 0.18, 0.3, 0.06, crystalMat(), 2);
-  gem(root, 0.32, 0.16, -0.2, 0.05, crystalMat(), 2);
-  cyl(root, 0, 0, 0.08, 0.3, 0.28, 0.24, stone(0x2a3a44), 6);
-  const crystal = gem(root, 0, 0.68, 0, 0.13, crystalMat(), 2.2);
-  return {
-    root,
-    height: 1.0,
-    update(t, b) {
-      crystal.rotation.y = t * 0.5;
-      show(b);
-    },
-  };
-}
-
-function focusedPrism(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a2a30);
-  cyl(root, 0, 0, 0.08, 0.9, 0.28, 0.12, stone(0x2a3a44), 6);
-  const show = rank(root, 0.95, 0.18);
-  for (const [x, z] of around(3, 0.22, Math.PI / 2)) spike(root, [x * 0.3, 0.95, z * 0.3], [x, 1.25, z], 0.03, stone(0x5a6a74));
-  const crystal = gem(root, 0, 1.38, 0, 0.27, crystalMat(), 1.5);
-  return {
-    root,
-    height: 1.8,
-    update(t, b) {
-      crystal.rotation.y = t * 0.8;
-      show(b);
-    },
-  };
-}
-
-function refractor(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a2a30);
-  cyl(root, 0, 0, 0.08, 1.05, 0.3, 0.16, stone(0x2a3a44), 6);
-  const show = rank(root, 1.1, 0.22);
-  const orbit = add(root, new THREE.Group());
-  orbit.position.y = 1.55;
-  for (const [x, z] of around(6, 0.4)) {
-    gem(orbit, x, 0, z, 0.07, mat(0xff9080, { emissive: 0xff6050, emissiveIntensity: 1.5 }), 1.6);
-    rod(orbit, [0, 0, 0], [x, 0, z], 0.006, spark());
-  }
-  const crystal = gem(root, 0, 1.55, 0, 0.22, crystalMat(), 1.5);
-  return {
-    root,
-    height: 2.0,
-    update(t, b) {
-      orbit.rotation.y = t * 0.9;
-      crystal.rotation.y = -t * 0.6;
-      show(b);
-    },
-  };
-}
-
-function sunLance(root: THREE.Group): BuildingModel {
-  base(root, 1, 0x1a2a30);
-  cyl(root, 0, 0, 0.08, 2.25, 0.26, 0.06, stone(0x2a3a44), 6);
-  const gold = mat(0xffd060, { metalness: 0.8, roughness: 0.3, emissive: 0x806020, emissiveIntensity: 0.6 });
-  ring(root, 0, 0.4, 0, 0.23, gold, 0.03);
-  const show = rank(root, 0.8, 0.22);
-  const lenses = [[1.25, 0.3], [1.75, 0.24], [2.2, 0.18]].map(([y, r]) => ring(root, 0, y, 0, r, gold, 0.025));
-  gem(root, 0, 2.45, 0, 0.12, glow(0xfff4c0, 3), 1.4);
-  const beam = rod(root, [0, 2.55, 0], [0, 3.05, 0], 0.02, basic({ color: 0xfff4c0, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
-  return {
-    root,
-    height: 3.05,
-    update(t, b) {
-      lenses.forEach((l, k) => (l.rotation.z = t * (k % 2 ? -1 : 1) * (0.6 + k * 0.3)));
-      beam.visible = flicker(t * 0.3, 1);
-      show(b);
-    },
-  };
-}
-
-/** A long spear on twin rails atop a mast, tipped with an ember and slowly sweeping the corridor ahead. `length` stays within the footprint. */
-function spearLauncher(root: THREE.Group, mast: number, length: number): { gun: THREE.Group; show: (b: Building) => void; sweep: (t: number) => void } {
-  base(root, 2, 0x221a18);
-  cyl(root, 0, 0, 0.08, mast, 0.42, 0.3, stone(0x3a2c26), 8);
-  const show = rank(root, mast + 0.06, 0.34);
-  const gun = add(root, new THREE.Group());
-  gun.position.y = mast + 0.2;
-  gun.rotation.x = -0.15;
-  const back = -length / 2;
-  const front = length / 2;
-  box(gun, 0, back + 0.2, -0.12, 0.36, 0.24, 0.36, metal(0x2a2a30));
-  for (const x of [-0.1, 0.1]) rod(gun, [x, 0, back], [x, 0, front - 0.1], 0.035, metal(0x3a3438));
-  rod(gun, [0, 0.08, back + 0.1], [0, 0.08, front - 0.2], 0.028, mat(WOOD));
-  spike(gun, [0, 0.08, front - 0.22], [0, 0.08, front], 0.07, glow(0xff7020, 1.8));
-  return { gun, show, sweep: (t) => (gun.rotation.y = Math.sin(t * 0.35) * 0.3) };
-}
-
-function emberSpear(root: THREE.Group): BuildingModel {
-  const { show, sweep } = spearLauncher(root, 0.55, 1.5);
-  return {
-    root,
-    height: 1.0,
-    update(t, b) {
-      sweep(t);
-      show(b);
-    },
-  };
-}
-
-function longSpear(root: THREE.Group): BuildingModel {
-  const { gun, show, sweep } = spearLauncher(root, 0.95, 1.8);
-  for (const z of [-0.3, 0.3]) ring(gun, 0, 0, z, 0.16, metal(0x5a4a40), 0.03).rotation.set(0, 0, 0);
-  return {
-    root,
-    height: 1.4,
-    update(t, b) {
-      sweep(t);
-      show(b);
-    },
-  };
-}
-
-/** Coils along the rails that swell as the Railspear charges. */
-function railspear(root: THREE.Group): BuildingModel {
-  const { gun, show, sweep } = spearLauncher(root, 1.25, 1.85);
-  const coils = [-0.45, -0.15, 0.15, 0.45].map((z) => ring(gun, 0, 0.03, z, 0.17, glow(0x80c8ff, 2), 0.035));
-  for (const c of coils) c.rotation.set(0, 0, 0);
-  return {
-    root,
-    height: 1.75,
-    update(t, b) {
-      sweep(t);
-      const charge = Math.min(1, (b.charge ?? 0) / (BUILDINGS.spear.branches![0].attack.charge?.time ?? 1));
-      coils.forEach((c, k) => c.scale.setScalar(1 + charge * (0.25 + Math.sin(t * 12 + k) * 0.08)));
-      show(b);
-    },
-  };
-}
-
-/** A burning lens at the muzzle that focuses the beam. */
-function searingBeam(root: THREE.Group): BuildingModel {
-  const { gun, show, sweep } = spearLauncher(root, 1.25, 1.85);
-  ring(gun, 0, 0.08, 0.6, 0.15, metal(0xffd060), 0.03).rotation.set(0, 0, 0);
-  const lens = gem(gun, 0, 0.08, 0.6, 0.11, glow(0xffa040, 3), 1);
-  for (const z of [-0.3, 0.1]) ring(gun, 0, 0.03, z, 0.15, glow(0xff6020, 1.5), 0.025).rotation.set(0, 0, 0);
-  return {
-    root,
-    height: 1.75,
-    update(t, b) {
-      sweep(t);
-      lens.rotation.z = t * 2;
-      show(b);
-    },
-  };
-}
-
-/** An eyeball that turns to look around. */
-function eyeball(root: THREE.Group, y: number, r: number, iris: number, z = 0): THREE.Group {
-  const pivot = add(root, new THREE.Group());
-  pivot.position.set(0, y, z);
-  ball(pivot, 0, 0, 0, r, mat(0xf0e8e0, { roughness: 0.3 }));
-  const irisMesh = ball(pivot, 0, 0, r * 0.72, r * 0.44, glow(iris, 2.5));
-  irisMesh.scale.z = 0.4;
-  ball(pivot, 0, 0, r * 0.92, r * 0.13, mat(0x100005));
-  return pivot;
-}
-
-function watchingMound(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x140a18);
-  const show = rank(root, 0.7, 0.3);
-  for (const [x, z] of [[-0.75, 0.4], [0.7, 0.55]]) spike(root, [x, 0.08, z], [x * 1.1, 0.38, z * 1.1], 0.06, mat(0x3a1a2a));
-  dome(root, 0, 0, 0.08, 0.75, 0.6, mat(0x3a1a2a, { roughness: 0.5 }));
-  const lid = ball(root, 0, 0.45, 0.52, 0.22, glow(0xff2040, 2));
-  lid.scale.set(1, 0.12, 0.3);
-  return {
-    root,
-    height: 0.8,
-    update(t, b) {
-      lid.scale.y = 0.08 + Math.max(0, Math.sin(t * 0.7)) * 0.1;
-      show(b);
-    },
-  };
-}
-
-function openEye(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x140a18);
-  root.add(part(geo(THREE.CylinderGeometry, 0.4, 0.75, 1.6, 10), mat(0x3a1a2a, { roughness: 0.5 }), 0, 0.8, 0));
-  const pivot = eyeball(root, 2, 0.45, 0xff2040);
-  const show = rank(root, 1.65);
-  return {
-    root,
-    height: 2.5,
-    update(t, b) {
-      pivot.rotation.y = Math.sin(t * 0.4) * 1.2;
-      show(b);
-    },
-  };
-}
-
-function doomGaze(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x140a18);
-  for (const [y, h, rb, rt] of [[0.08, 0.7, 0.8, 0.6], [0.78, 0.7, 0.58, 0.48], [1.48, 0.6, 0.48, 0.42]]) {
-    cyl(root, 0, 0, y, h, rb, rt, mat(0x3a1a2a, { roughness: 0.5 }), 12);
-    ring(root, 0, y + h, 0, rt * 1.05, mat(0x5a2a3a), 0.04);
-  }
-  const show = rank(root, 2.05, 0.35);
-  for (const [x, z] of around(10, 0.52)) spike(root, [x, 2.1, z], [x * 1.15, 2.62, z * 1.15], 0.06, mat(0xe8dcc0));
-  const pivot = eyeball(root, 2.6, 0.58, 0xff2040);
-  return {
-    root,
-    height: 3.2,
-    update(t, b) {
-      pivot.rotation.y = Math.sin(t * 0.3) * 1.4;
-      show(b);
-    },
-  };
-}
-
-function stormEye(root: THREE.Group): BuildingModel {
-  base(root, 2, 0x100a18);
-  cyl(root, 0, 0, 0.08, 1.1, 0.75, 0.45, mat(0x2e1a34, { roughness: 0.5 }), 12);
-  const show = rank(root, 1.0, 0.5);
-  const ends: V3[] = [[0, 2.5, -0.3], [-0.6, 2.05, 0.1], [0.6, 2.0, 0.15]];
-  const eyesOnStalks = ends.map((e) => {
-    rod(root, [0, 1.15, 0], e, 0.1, mat(0x3a1a3a, { roughness: 0.5 }));
-    const pivot = eyeball(root, e[1], 0.22, 0x40c0ff, e[2]);
-    pivot.position.x = e[0];
-    return pivot;
-  });
-  const bolts = [zap(root, ends[0], ends[1]), zap(root, ends[0], ends[2]), zap(root, ends[1], ends[2])];
-  return {
-    root,
-    height: 2.75,
-    update(t, b) {
-      eyesOnStalks.forEach((p, k) => (p.rotation.y = Math.sin(t * 0.6 + k * 2) * 1.2));
-      bolts.forEach((bolt, k) => (bolt.visible = flicker(t, k)));
-      show(b);
-    },
-  };
-}
-
 // ---- unchanging: the heroes' portal and the traps ----
 
 function portal(root: THREE.Group): BuildingModel {
@@ -2368,77 +1452,6 @@ function watchPost(root: THREE.Group): BuildingModel {
     },
   };
 }
-
-/** How many heroes the Bog Maw holds at its level and specialisation; it bites shut once that many are inside. */
-function mawRoom(b: Building): number {
-  const def = BUILDINGS.maw;
-  const branch = b.branch >= 0 ? def.branches![b.branch] : undefined;
-  return (b.level >= 4 ? branch?.mastery?.attack?.swallow : undefined) ?? branch?.attack.swallow ?? def.attack!.swallow ?? 1;
-}
-
-/**
- * A mossy mud mound with a flytrap mouth on top: two toothed jaws gape while it has room and bite shut once it is full,
- * chewing while it digests. Gorge has a fatter belly and a double row of teeth; Spit an acid sac that drools.
- */
-function bogMaw({ mound, mouth, gorge = false, spit = false }: { mound: number; mouth: number; gorge?: boolean; spit?: boolean }): MakeBuilding {
-  return (root) => {
-    base(root, 2, 0x2a2416);
-    const belly = dome(root, 0, 0, 0.08, mound, gorge ? 0.6 : 0.5, stone(0x4a3a22));
-    const moss = mat(0x3a5a2a, { roughness: 1 });
-    for (const [x, z, r] of [[-0.45, 0.3, 0.22], [0.4, -0.35, 0.18], [0.1, 0.55, 0.15], [-0.3, -0.5, 0.16]]) dome(root, x * mound, z * mound, 0.1, r, 0.08, moss);
-    for (const [x, z, l] of [[-0.8, 0.6, 0.6], [-0.7, 0.75, 0.45], [0.82, 0.5, 0.5], [0.7, -0.8, 0.55]]) rod(root, [x, 0.08, z], [x * 1.05, 0.08 + l, z * 1.05], 0.015, mat(0x6a7a3a));
-    const show = rank(root, 0.22, mound + 0.04);
-    const top = (gorge ? 0.6 : 0.5) + 0.02;
-    const gullet = lamp(root, 0, top, 0, mouth * 0.4, 0xb03020, 1.6);
-    const shell = mat(0x5a4628, { roughness: 0.9, side: THREE.DoubleSide });
-    const tooth = mat(BONE);
-    const jaws = [1, -1].map((side) => {
-      const turn = add(root, new THREE.Group());
-      turn.position.set(0, top, 0);
-      turn.rotation.y = side > 0 ? 0 : Math.PI;
-      const hinge = add(turn, new THREE.Group());
-      add(hinge, part(geo(THREE.SphereGeometry, mouth, 16, 8, 0, Math.PI, 0, Math.PI / 2), shell));
-      const rows = gorge ? [0.95, 0.75] : [0.95];
-      for (const f of rows) {
-        for (let k = 1; k < 8; k++) {
-          const a = (k / 8) * Math.PI;
-          const x = Math.cos(a) * mouth * f;
-          const y = Math.sin(a) * mouth * f;
-          spike(hinge, [x, y, 0.03], [x * 0.85, y * 0.85, -0.12], 0.035, tooth);
-        }
-      }
-      return hinge;
-    });
-    const sac = spit ? ball(root, 0, top * 0.75, -mound * 0.75, 0.2, glow(0x8aff30, 1.4)) : undefined;
-    const drool = spit ? [0, 1].map(() => haze(root, 0, top, mouth, 0.05, 0x9aff40, 0.7)) : [];
-    let open = 0.9;
-    let last = 0;
-    return {
-      root,
-      height: top + mouth,
-      update(t, b) {
-        const dt = Math.min(0.1, Math.max(0, t - last));
-        last = t;
-        const held = b.belly?.length ?? 0;
-        const room = mawRoom(b);
-        const chew = held > 0 ? Math.max(0, Math.sin(t * 6)) * 0.08 : 0;
-        const goal = held >= room ? chew : 0.9 - 0.35 * (held / room) + Math.sin(t * 1.5) * 0.05 + chew;
-        open += (goal - open) * Math.min(1, dt * 8);
-        for (const j of jaws) j.rotation.x = open;
-        gullet.visible = open > 0.15;
-        belly.scale.x = belly.scale.z = 1 + (held > 0 ? Math.sin(t * 3) * 0.03 : 0);
-        if (sac) sac.scale.setScalar(0.9 + Math.sin(t * 2) * 0.1);
-        drool.forEach((d, k) => {
-          const p = (t * 0.6 + k / 2) % 1;
-          d.position.set(0, top - p * top, mouth * (1 + p * 0.1));
-          d.scale.setScalar(1 - p * 0.5);
-        });
-        show(b);
-      },
-    };
-  };
-}
-
 type MakeBuilding = (root: THREE.Group) => BuildingModel;
 
 /**
@@ -2452,12 +1465,12 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   totem: [gloomPost, deepGloom, dreadTotem, hushTotem],
   drum: [drumPost, warDrum, quakeDrum, boneBurstDrum],
   geyser: [spring, greatGeyser, steamVent, whirlpool],
-  flue: [wyrmFlue(0.8, 0xff7020, 0x4a3024, false), wyrmFlue(1.2, 0xff7020, 0x4a3024, true), wyrmFlue(1.5, 0xffb030, 0x3a2418, true), wyrmFlue(1.5, 0x90d040, 0x34402a, true)],
+  flue: [flueLevel1, flueLevel2, flueA, flueB],
   magma: [lavaKiln, magmaBattery, eruption, flameJet],
   prism: [shard, focusedPrism, refractor, sunLance],
   spear: [emberSpear, longSpear, railspear, searingBeam],
   eye: [watchingMound, openEye, doomGaze, stormEye],
-  maw: [bogMaw({ mound: 0.8, mouth: 0.42 }), bogMaw({ mound: 0.88, mouth: 0.5 }), bogMaw({ mound: 0.95, mouth: 0.55, gorge: true }), bogMaw({ mound: 0.88, mouth: 0.52, spit: true })],
+  maw: [mawLevel1, mawLevel2, gorgeMaw, spitMaw],
   spikes: [spikes],
   tar: [tar],
   vent: [vent],
