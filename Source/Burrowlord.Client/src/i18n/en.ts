@@ -247,7 +247,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
         name: 'Doom Gaze', mastery: `Blasts every ${masteredAttack('eye', 0).cooldown}s.`,
         text: `Sees the whole map: every ${doomGaze.cooldown}s it blasts the hero with the most HP left, wherever it is, for ${doomGaze.damage} magic damage. It reaps: +1% damage for every 1% of HP the target is missing, and a kill on a hero below ${percent(CONFIG.reapSoulBelow)}% HP yields ${percent(CONFIG.reapSoulMul - 1)}% more souls.`,
       },
-      { name: 'Storm Eye', mastery: `Stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
+      { name: 'Storm Eye', mastery: `Hits for ${masteredAttack('eye', 1).damage} and stuns every hero it hits for ${masteredAttack('eye', 1).stun}s.`, text: 'Lightning that leaps through a whole wave, stunning every hero it hits.' },
     ],
   },
   maw: {
