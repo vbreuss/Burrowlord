@@ -134,7 +134,7 @@ describe('Bog Maw', () => {
     g.step(0.05);
     expect(u.dead).toBe(true);
     const next = hero(g);
-    run(g, 1.5);
+    run(g, 0.5);
     expect(g.units).toContain(next);
     run(g, 1);
     expect(inside(b)).toEqual([next]);
@@ -222,15 +222,15 @@ describe('Bog Maw', () => {
   });
 
   describe('Spit', () => {
-    it('spits the hero back along its road after 2 s, with 3 Acid and 3 s of Fear, and has room again', () => {
+    it('spits the hero back along its road after 5 s, with 3 Acid and 3 s of Fear, and has room again', () => {
       const g = game();
       const b = maw(g, { branch: 1 });
       const u = hero(g, 'knight');
       g.step(0.05);
       expect(inside(b)).toEqual([u]);
-      const out = runUntil(g, () => g.units.includes(u), 4);
-      expect(out).toBeGreaterThanOrEqual(1.95);
-      expect(out).toBeLessThanOrEqual(2.1);
+      const out = runUntil(g, () => g.units.includes(u), 7);
+      expect(out).toBeGreaterThanOrEqual(4.95);
+      expect(out).toBeLessThanOrEqual(5.1);
       expect(inside(b)).toEqual([]);
       // Out at the east edge (28, 9), then 8 tiles on towards the portal.
       expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(8);
@@ -245,7 +245,7 @@ describe('Bog Maw', () => {
       const b = maw(g, { branch: 1, mastered: true });
       const u = hero(g, 'knight');
       runUntil(g, () => inside(b).length > 0, 1);
-      runUntil(g, () => g.units.includes(u), 4);
+      runUntil(g, () => g.units.includes(u), 7);
       expect(Math.abs(Math.round(u.x) - 28) + Math.abs(Math.round(u.y) - 9)).toBe(11);
     });
   });
