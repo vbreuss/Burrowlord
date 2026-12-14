@@ -205,7 +205,7 @@ describe('Bog Maw', () => {
   });
 
   describe('Gorge', () => {
-    it('holds 3 heroes, 4 once mastered, and digests 15% a second', () => {
+    it('holds 3 heroes and digests 15% a second, 4 and 20% once mastered', () => {
       for (const [mastered, room] of [
         [false, 3],
         [true, 4],
@@ -216,7 +216,7 @@ describe('Bog Maw', () => {
         run(g, 0.5);
         expect(inside(b)).toHaveLength(room);
         expect(g.units.filter((o) => heroes.includes(o))).toHaveLength(5 - room);
-        expect(g.towerAttack(b)!.digest).toBe(0.15);
+        expect(g.towerAttack(b)!.digest).toBe(mastered ? 0.2 : 0.15);
       }
     });
   });

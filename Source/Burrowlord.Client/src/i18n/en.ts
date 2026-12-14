@@ -107,7 +107,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     branches: [
       { name: 'Marrow Sniper', mastery: `Its shots deal ${masteredAttack('bonetower', 0).damage} damage, and it shoots heroes that lend an aura, like Shieldbearers and Standard-bearers, before any other.`, text: `Slow, heavy long-range shots that eat through armor: every hit puts ${sniper.acid} Acid on the hero. ${acidRule}` },
       {
-        name: 'Splinter Volley', mastery: `Showers ${masteredAttack('bonetower', 1).multi} heroes at once.`,
+        name: 'Splinter Volley', mastery: `Showers ${masteredAttack('bonetower', 1).multi} heroes at once, for ${masteredAttack('bonetower', 1).damage} damage each.`,
         text: `Showers ${volley.multi} heroes at once and grounds every flyer it hits for ${volley.ground}s: grounded flyers count as heroes on foot, so every tower, trap and slow reaches them. A flyer cannot be grounded again for ${STATUSES.grounded.immunity}s after.`,
       },
     ],
@@ -257,7 +257,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
     trait: { name: 'Sharp Juices', text: `Digests ${percent(trait('maw').digest!)}% faster.` },
     awakening: { name: 'Glutton', text: `Swallows champions too, but lets each one go after at most ${awakening('maw').champions}s.` },
     branches: [
-      { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
+      { name: 'Gorge', mastery: `Holds ${masteredAttack('maw', 0).swallow} heroes at once and digests ${percent(masteredAttack('maw', 0).digest!)}% of their max HP a second.`, text: `Holds ${gorge.swallow} heroes at once and digests ${percent(gorge.digest!)}% of their max HP a second.` },
       {
         name: 'Spit', mastery: `Spits heroes ${masteredAttack('maw', 1).spitTiles} tiles back.`,
         text: `Holds ${spit.swallow} heroes at once. After ${spit.spit}s it spits each one ${spit.spitTiles} tiles back along its road with ${spit.acid} Acid and ${spit.fear}s of Fear, which makes room again. ${acidRule}`,
