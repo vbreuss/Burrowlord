@@ -914,6 +914,10 @@ export const en = {
     speedText: 'Runs the game up to three times as fast. Pausing keeps the speed.',
     introGoal: 'Dig deep. Hold out.',
     begin: 'Begin',
+    guidedRun: 'Guided run',
+    freeRun: 'Free run',
+    guidedText: 'Goals take you through your first run one step at a time, each with why it matters and where to do it.',
+    freeText: `No goals. The Field Guide (${kbd('KeyH')}) and the Grimoire (<kbd>F1</kbd>) are there whenever you need them.`,
     difficulty: 'Difficulty',
     difficulties: {
       easy: { name: 'Easy', text: `Heroes have ${percent(1 - DIFFICULTY.easy.heroHp)}% less HP and are slower to hit harder, your Ember Core has ${DIFFICULTY.easy.coreHp} HP instead of ${DIFFICULTY.medium.coreHp}, and you start with ${percent(DIFFICULTY.easy.resources - 1)}% more, beside a longer gold seam. For learning the game.` },
