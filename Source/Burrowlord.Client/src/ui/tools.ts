@@ -274,13 +274,14 @@ export function rangeMarks(
   return marks;
 }
 
-export type RightClick = 'cancelPlacing' | 'cancelTool' | 'drop' | 'rally' | 'command' | 'none';
+export type RightClick = 'cancelDrag' | 'cancelPlacing' | 'cancelTool' | 'drop' | 'rally' | 'command' | 'none';
 
-/** What a right-click means; units held in the hand always take precedence over orders. Only buildings that train fighters have a rally point. */
+/** What a right-click means; aborting a drag comes first, then units held in the hand take precedence over orders. Only buildings that train fighters have a rally point. */
 export function rightClickAction(
   game: Game,
-  state: { placing: boolean; tool: Tool; selected: number; building: Building | null },
+  state: { dragging: boolean; placing: boolean; tool: Tool; selected: number; building: Building | null },
 ): RightClick {
+  if (state.dragging) return 'cancelDrag';
   if (state.placing) return 'cancelPlacing';
   if (game.hand.length > 0) return 'drop';
   if (state.tool !== 'dig') return 'cancelTool';
