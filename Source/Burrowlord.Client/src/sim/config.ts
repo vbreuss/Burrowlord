@@ -914,7 +914,7 @@ export const CONFIG = {
 
   /** The lodes by the hero portal never run out, but yield several times less for the work than a vein. */
   digWork: { rock: 0.75, gold: 1, iron: 1.25, fortified: 3, granite: 3.75, crystal: 1.5, ironLode: 3.5, crystalLode: 5 },
-  digYield: { rock: 1, gold: 15, iron: 20, crystal: 10, ironLode: 2, crystalLode: 1 },
+  digYield: { rock: 1, gold: 20, iron: 20, crystal: 10, ironLode: 2, crystalLode: 1 },
   carry: { gold: 60, stone: 15, iron: 90, fungus: 25, souls: 0, crystal: 40 } as Record<Resource, number>,
   /** Fungus every fighter eats per second for each population slot it takes; Diglings eat nothing. */
   fighterUpkeep: 0.4,
@@ -924,9 +924,9 @@ export const CONFIG = {
   farmYield: 15,
   quarryYield: 20,
   /** Gold every finished, powered Burrow earns per second: the steady gold income. */
-  burrowGold: 20 / 60,
-  /** Seconds between a Burrow's payouts: one visible chunk instead of a silent trickle. */
-  burrowPayInterval: 15,
+  burrowGold: 30 / 60,
+  /** Seconds between a Burrow's payouts: one visible chunk instead of a silent trickle. A whole number of gold at every Burrow level, so rounding never skews the rate. */
+  burrowPayInterval: 10,
   /** Stone every Burrow you already have adds to the price of the next. */
   burrowCostStep: 35,
   maxBuilders: 3,
