@@ -1142,7 +1142,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
 
   const siteAt = new Map<number, number>();
   for (const b of g.buildings) {
-    if (b.built || b.ruined || b.dead || b.faction !== 'keeper' || count('build', b.id) >= CONFIG.maxBuilders) continue;
+    if (b.built || b.ruined || b.dead || b.faction !== 'keeper' || count('build', b.id) > 0) continue;
     for (const i of g.tilesAround(b)) siteAt.set(i, b.id);
   }
   if (siteAt.size > 0) {
@@ -1172,7 +1172,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
 
   const mendAt = new Map<number, number>();
   for (const b of g.buildings) {
-    if (!mendable(g, b) || count('mend', b.id) >= 2) continue;
+    if (!mendable(g, b) || count('mend', b.id) > 0) continue;
     for (const i of g.tilesAround(b)) mendAt.set(i, b.id);
   }
   if (mendAt.size > 0) {
