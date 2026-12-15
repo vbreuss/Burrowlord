@@ -944,7 +944,19 @@ function cargoFull(g: Game, u: Unit): boolean {
 /** A harvest that would overfill the pack is cut short and takes only the share of the time it brings in. */
 function harvestTime(g: Game, u: Unit, b: Building): number {
   const r = BUILDINGS[b.kind].farm!;
-  return g.farmWork(b) * Math.min(1, (g.carryCap(r) - u.cargo[r]) / g.farmYield(r));
+  return (CONFIG.farmWork * harvestAmount(g, u, b)) / g.farmYield(r);
+}
+
+/** One harvest's worth, cut short by what the farm has grown and what still fits in the pack. */
+function harvestAmount(g: Game, u: Unit, b: Building): number {
+  const r = BUILDINGS[b.kind].farm!;
+  return Math.max(0, Math.min(g.farmYield(r), g.carryCap(r) - u.cargo[r], Math.floor(b.stock ?? 0)));
+}
+
+/** Worth the walk once it has grown a full pack, or as much as it can hold. */
+function farmReady(g: Game, u: Unit, b: Building): boolean {
+  const r = BUILDINGS[b.kind].farm!;
+  return Math.floor(b.stock ?? 0) >= Math.min(g.carryCap(r) - u.cargo[r], g.farmCap(b));
 }
 
 function hasCargo(u: Unit): boolean {
@@ -1031,11 +1043,12 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       u.timer -= work;
       if (u.timer <= 0) {
-        const r = BUILDINGS[b.kind].farm!;
-        u.cargo[r] += Math.min(g.farmYield(r), g.carryCap(r) - u.cargo[r]);
-        g.effect({ type: 'harvest', x: u.x, y: u.y });
-        if (cargoFull(g, u)) return setIdle(u);
+        const take = harvestAmount(g, u, b);
+        u.cargo[BUILDINGS[b.kind].farm!] += take;
+        b.stock = (b.stock ?? 0) - take;
+        if (take > 0) g.effect({ type: 'harvest', x: u.x, y: u.y });
         u.timer = harvestTime(g, u, b);
+        if (cargoFull(g, u) || u.timer <= 0) return setIdle(u);
       }
       return;
     }
@@ -1125,8 +1138,8 @@ function nearRelic(g: Game, i: number, drop: RelicDrop): boolean {
 }
 
 /**
- * Picks the nearest job by priority: farms given priority, then construction, then fetching relics no hero is near, then farms (one tender each, at most half the diglings),
- * then digging and wall work, then any untended farm. Without the farm quota, digging always outranks farming and fungus never comes in.
+ * Picks the nearest job by priority: farms given priority, then construction, then fetching relics no hero is near, then farms,
+ * then digging and wall work. A farm is a job only once it has grown enough to fill a pack, so farming never crowds out digging.
  */
 function findDiglingJob(g: Game, u: Unit): boolean {
   const grid = g.grid;
@@ -1137,7 +1150,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const tendFarm = (priorityOnly = false): boolean => {
     const farmAt = new Map<number, number>();
     for (const b of g.buildings) {
-      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0 || (priorityOnly && !b.priority)) continue;
+      if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0 || (priorityOnly && !b.priority) || !farmReady(g, u, b)) continue;
       for (const i of g.tilesAround(b, true)) farmAt.set(i, b.id);
     }
     if (farmAt.size === 0) return false;
@@ -1201,8 +1214,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     }
   }
 
-  const farmers = others.filter((o) => o.activity === 'farm').length;
-  if (farmers < Math.floor((others.length + 1) / 2) && tendFarm()) return true;
+  if (tendFarm()) return true;
 
   const found: { activity?: 'dig' | 'fill' | 'fortify'; target?: number } = {};
   const path = findPath(
@@ -1230,7 +1242,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     const times = { fill: CONFIG.fillWork, fortify: CONFIG.fortifyWork, dig: digWorkFor(grid.tiles[found.target]) };
     return assign(u, found.activity, found.target, path, times[found.activity]);
   }
-  return tendFarm();
+  return false;
 }
 
 /** A damaged or ruined tower of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */

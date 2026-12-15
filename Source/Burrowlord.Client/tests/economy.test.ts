@@ -15,11 +15,11 @@ const BASE = [
 ];
 
 describe('stone quarries', () => {
-  it('idle diglings work a quarry and haul the stone home, without ever exhausting it', () => {
+  it('idle diglings fetch the stone a quarry yields and haul it home, without ever exhausting it', () => {
     const game = makeGame(BASE, { diglings: 1, resources: { stone: 0 } });
     game.addBuilding('quarry', 12, 4, true);
-    expect(runUntil(game, () => game.resources.stone > 0, 40)).not.toBeNull();
-    expect(runUntil(game, () => game.resources.stone >= CONFIG.quarryYield * 4, 120)).not.toBeNull();
+    expect(runUntil(game, () => game.resources.stone > 0, 60)).not.toBeNull();
+    expect(runUntil(game, () => game.resources.stone >= 4 * game.carryCap('stone'), 240)).not.toBeNull();
   });
 });
 
@@ -36,7 +36,7 @@ describe('stone storage', () => {
   it('diglings keep working a quarry however much stone is stored', () => {
     const game = makeGame(BASE, { diglings: 1, resources: { stone: 2000 } });
     game.addBuilding('quarry', 12, 4, true);
-    expect(runUntil(game, () => game.resources.stone > 2000, 60), 'a large stockpile must not stop quarrying').not.toBeNull();
+    expect(runUntil(game, () => game.resources.stone > 2000, 90), 'a large stockpile must not stop quarrying').not.toBeNull();
   });
 });
 
@@ -99,7 +99,17 @@ describe('burrow gold', () => {
     expect(game.isPowered(burrow), 'the burrow stands beyond the Core’s reach').toBe(false);
     run(game, 60.1);
     expect(game.resources.gold).toBe(0);
-    expect(game.effects.some((e) => e.type === 'deliver')).toBe(false);
+    expect(game.effects.some((e) => e.type === 'deliver' && e.resource === 'gold')).toBe(false);
+  });
+});
+
+describe('core fungus', () => {
+  it('the Core grows a little fungus on its own, in chunks shown at the Core', () => {
+    const game = makeGame(BASE, { diglings: 0, resources: { fungus: 0 } });
+    run(game, 60.1);
+    expect(game.resources.fungus).toBe(Math.round(CONFIG.coreFungus * 60));
+    const chunk = Math.round(CONFIG.coreFungus * CONFIG.burrowPayInterval);
+    expect(game.effects.filter((e) => e.type === 'deliver' && e.resource === 'fungus')).toEqual(Array(6).fill({ type: 'deliver', ...game.center(game.heart), resource: 'fungus', amount: chunk }));
   });
 });
 

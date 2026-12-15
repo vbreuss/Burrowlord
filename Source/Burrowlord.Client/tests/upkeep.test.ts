@@ -40,9 +40,10 @@ describe('fighter upkeep', () => {
   it('leaves fighters hungry and hitting half as hard when the fungus runs out, until fed again', () => {
     const g = game(2);
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(10, 4));
+    for (const x of [14, 18]) g.spawnUnit('gnasher', g.grid.idx(x, 4)).stance = 'guard';
     gnasher.stance = 'guard';
     const full = g.damageOf(gnasher);
-    run(g, 20);
+    run(g, 19);
     expect(g.resources.fungus).toBe(0);
     expect(g.hungry).toBe(true);
     expect(g.damageOf(gnasher)).toBeCloseTo(full * CONFIG.hungryDamageMul);

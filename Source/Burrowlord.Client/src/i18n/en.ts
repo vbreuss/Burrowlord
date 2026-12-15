@@ -36,6 +36,8 @@ export function live(kind: BuildingKind, textAt: (now: BuildingNow) => string): 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 const percent = (share: number): number => Math.round(share * 100);
+/** What a farm or quarry of the base level grows in a minute. */
+export const perMinute = (r: Resource): number => Math.round(CONFIG.farmGrowth[r]! * 60);
 const linkBonus = percent(CONFIG.towerLinkBonus);
 const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
@@ -101,8 +103,8 @@ const buildings: Record<BuildingKind, BuildingText> = {
     text: 'Carries power from the Core. Powers buildings close by and links to every brazier or the Core in reach; extra links keep the grid alive when heroes cut a line.',
   },
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips.` },
-  farm: { name: 'Fungus Farm', text: 'A Digling tends it until its pack is full and brings the fungus home. Upgrades make it harvest faster; give it priority to keep a Digling on it at all times.', upgrades: ['Tended Farm', 'Spore Grove', 'Mycelium Hall'] },
-  quarry: { name: 'Stone Quarry', text: 'A Digling hews stone from it until its pack is full and brings it home, without ever running dry. Upgrades make it hew faster; give it priority to keep a Digling on it at all times.', upgrades: ['Deep Quarry', 'Stepped Quarry', 'Great Quarry'] },
+  farm: { name: 'Fungus Farm', text: `Grows ${perMinute('fungus')} fungus a minute while powered, up to ${CONFIG.farmStock.fungus}; a Digling fetches it once it has grown a full pack. More farms bring in more fungus. Upgrades make it grow faster and hold more; give it priority to have it fetched before any other work.`, upgrades: ['Tended Farm', 'Spore Grove', 'Mycelium Hall'] },
+  quarry: { name: 'Stone Quarry', text: `Yields ${perMinute('stone')} stone a minute while powered, up to ${CONFIG.farmStock.stone}, and never runs dry; a Digling fetches it once there is a full pack. More quarries bring in more stone. Upgrades make it yield faster and hold more; give it priority to have it fetched before any other work.`, upgrades: ['Deep Quarry', 'Stepped Quarry', 'Great Quarry'] },
   archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, the crafts that unlock the Spore Mortar and the Prism Tower, and the arcane, elemental and earthworks research for your towers, traps and Shrines.' },
   forge: { name: 'Forge', text: 'Forges claws and hides for your creatures, and drills them to man towers.' },
   sanctum: { name: 'Bone Sanctum', text: 'Researches the craft of the physical towers: bolts that pierce armor, wider shells and barbs for flyers.' },
@@ -434,7 +436,7 @@ const techs: Record<TechId, { name: string; text: string }> = {
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
   bigPacks: { name: 'Bigger Packs', text: 'Diglings carry 50% more' },
   ladenPacks: { name: 'Laden Packs', text: 'Diglings carry twice as much as without packs' },
-  fungalBloom: { name: 'Fungal Bloom', text: 'Farms yield 50% more fungus' },
+  fungalBloom: { name: 'Fungal Bloom', text: 'Farms grow fungus 50% faster' },
   sporecraft: { name: 'Sporecraft', text: 'Unlocks the Spore Mortar' },
   runecraft: { name: 'Runecraft', text: 'Unlocks the Prism Tower' },
   claws1: { name: 'Sharpened Claws', text: '+3 damage for creatures' },
@@ -625,7 +627,7 @@ export const en = {
     gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (glowing yellow) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
     iron: 'Dig iron veins (bluish speckled).',
-    fungus: `Grown in Fungus Farms, tended by Diglings. Every creature eats ${Math.round(CONFIG.fighterUpkeep * 60)} per minute for each population slot; without fungus they hit only half as hard.`,
+    fungus: `Grown in Fungus Farms, more with every farm, and a little by the Core itself (${Math.round(CONFIG.coreFungus * 60)} a minute). Every creature eats ${Math.round(CONFIG.fighterUpkeep * 60)} per minute for each population slot; without fungus they hit only half as hard.`,
     souls: `Harvested from slain heroes; a fallen champion brings ${CONFIG.championBounty} more.`,
     crystal: 'Dig crystal veins (glowing pink).',
   } satisfies Record<Resource, string>,
@@ -1090,7 +1092,9 @@ export const en = {
       linksTitle: (building: string): string => `Linked ${building}s`,
       linksText: (building: string, pct: number): string => `Every other ${building} in reach adds +${pct}% damage.`,
       priorityTitle: 'Priority',
-      priorityText: 'While on, a Digling always works here, ahead of building, repairs and digging. Click to switch.',
+      priorityText: 'While on, Diglings fetch what grew here ahead of building, repairs and digging. Click to switch.',
+      stockTitle: 'Stock',
+      stockText: (perMinute: number, cap: number, resource: string): string => `Grows ${perMinute} ${resource} a minute while powered, up to ${cap}. A Digling fetches it once there is a full pack.`,
       housingTitle: 'Housing',
       housingText: 'Room for this many creatures.',
       healingTitle: 'Healing',
@@ -1239,7 +1243,7 @@ export const en = {
       housing: (n: number): string => `+${n} housing`,
       healReach: (r: number): string => `+${r} healing reach`,
       healing: (pct: number): string => `+${pct}% healing`,
-      harvest: (pct: number): string => `+${pct}% harvest speed`,
+      harvest: (pct: number): string => `+${pct}% growth and stock`,
       gold: (pct: number): string => `+${pct}% gold`,
       hp: (pct: number): string => `+${pct}% HP`,
       slowTime: (s: number): string => `slows ${s}s`,

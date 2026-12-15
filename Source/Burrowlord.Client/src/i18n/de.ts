@@ -2,7 +2,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TEC
 import { DIG_GOAL } from '../sim/objectives';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
-import { live, type Strings } from './en';
+import { live, perMinute, type Strings } from './en';
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
@@ -72,7 +72,7 @@ export const de: Strings = {
     gold: 'Jede Höhle mit Kraft bringt Gold, solange sie steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
     iron: 'Grabe Eisenadern ab (bläulich gesprenkelt).',
-    fungus: `Wächst in Pilzfarmen, gepflegt von Gräberlingen. Jede Kreatur frisst ${Math.round(CONFIG.fighterUpkeep * 60)} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
+    fungus: `Wächst in Pilzfarmen, mehr mit jeder Farm, und ein wenig im Kern selbst (${Math.round(CONFIG.coreFungus * 60)} pro Minute). Jede Kreatur frisst ${Math.round(CONFIG.fighterUpkeep * 60)} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
     souls: `Gewonnen von erschlagenen Helden; ein gefallener Champion bringt ${CONFIG.championBounty} mehr.`,
     crystal: 'Grabe Kristalladern ab (rosa leuchtend).',
   },
@@ -91,8 +91,8 @@ export const de: Strings = {
       text: 'Leitet Kraft vom Kern weiter. Versorgt Gebäude in der Nähe und verbindet sich mit jedem Glutbecken und dem Kern in Reichweite; zusätzliche Verbindungen halten das Netz am Leben, wenn Helden eine Leitung kappen.',
     },
     storage: { name: 'Vorratsgrube', text: `Gräberlinge lagern hier ihre Beute ab: Bau sie nahe an deinen Grabungen für kürzere Wege.` },
-    farm: { name: 'Pilzfarm', text: 'Ein Gräberling pflegt sie, bis sein Sack voll ist, und bringt die Pilze nach Hause. Ausbauten lassen sie schneller ernten; mit Vorrang arbeitet immer ein Gräberling an ihr.', upgrades: ['Gepflegte Farm', 'Sporenhain', 'Myzelhalle'] },
-    quarry: { name: 'Steinbruch', text: 'Ein Gräberling haut hier Stein, bis sein Sack voll ist, und bringt ihn nach Hause; der Bruch erschöpft sich nie. Ausbauten lassen ihn schneller hauen; mit Vorrang arbeitet immer ein Gräberling an ihm.', upgrades: ['Tiefer Steinbruch', 'Gestufter Steinbruch', 'Großer Steinbruch'] },
+    farm: { name: 'Pilzfarm', text: `Lässt mit Kraft ${perMinute('fungus')} Pilze pro Minute wachsen, bis zu ${CONFIG.farmStock.fungus}; ein Gräberling holt sie, sobald ein voller Sack gewachsen ist. Mehr Farmen bringen mehr Pilze. Ausbauten lassen sie schneller wachsen und mehr fassen; mit Vorrang wird sie vor jeder anderen Arbeit abgeerntet.`, upgrades: ['Gepflegte Farm', 'Sporenhain', 'Myzelhalle'] },
+    quarry: { name: 'Steinbruch', text: `Liefert mit Kraft ${perMinute('stone')} Stein pro Minute, bis zu ${CONFIG.farmStock.stone}, und erschöpft sich nie; ein Gräberling holt ihn, sobald ein voller Sack bereitliegt. Mehr Steinbrüche bringen mehr Stein. Ausbauten lassen ihn schneller liefern und mehr fassen; mit Vorrang wird er vor jeder anderen Arbeit geleert.`, upgrades: ['Tiefer Steinbruch', 'Gestufter Steinbruch', 'Großer Steinbruch'] },
     archive: { name: 'Dunkles Archiv', text: 'Erforscht Verbesserungen für deine Gräberlinge und Farmen, die Künste, die den Sporenmörser und den Prismenturm freischalten, sowie arkane, elementare und Erdwerk-Forschung für deine Türme, Fallen und Schreine.' },
     forge: { name: 'Schmiede', text: 'Schmiedet Klauen und Panzer für deine Kreaturen und drillt sie für den Dienst in Türmen.' },
     sanctum: { name: 'Knochensanktum', text: 'Erforscht das Handwerk der physischen Türme: rüstungsbrechende Bolzen, weitere Granaten und Widerhaken gegen Flieger.' },
@@ -416,7 +416,7 @@ export const de: Strings = {
     tireless: { name: 'Unermüdliche Gräberlinge', text: 'Gräberlinge arbeiten 25 % schneller' },
     bigPacks: { name: 'Größere Säcke', text: 'Gräberlinge tragen 50 % mehr' },
     ladenPacks: { name: 'Prall gefüllte Säcke', text: 'Gräberlinge tragen doppelt so viel wie ohne Säcke' },
-    fungalBloom: { name: 'Pilzblüte', text: 'Farmen bringen 50 % mehr Pilze' },
+    fungalBloom: { name: 'Pilzblüte', text: 'Pilze wachsen in Farmen 50 % schneller' },
     sporecraft: { name: 'Sporenkunde', text: 'Schaltet den Sporenmörser frei' },
     runecraft: { name: 'Runenkunde', text: 'Schaltet den Prismenturm frei' },
     claws1: { name: 'Geschärfte Klauen', text: '+3 Schaden für Kreaturen' },
@@ -1014,7 +1014,9 @@ export const de: Strings = {
       linksTitle: (building) => `Verbund: ${building}`,
       linksText: (building, pct) => `Jeder andere ${building} in Reichweite gibt +${pct} % Schaden.`,
       priorityTitle: 'Vorrang',
-      priorityText: 'Solange er an ist, arbeitet hier immer ein Gräberling, noch vor Bauen, Reparieren und Graben. Klicken zum Wechseln.',
+      priorityText: 'Solange er an ist, holen Gräberlinge das hier Gewachsene noch vor Bauen, Reparieren und Graben. Klicken zum Wechseln.',
+      stockTitle: 'Vorrat',
+      stockText: (perMinute, cap, resource) => `Mit Kraft wachsen ${perMinute} ${resource} pro Minute nach, bis zu ${cap}. Ein Gräberling holt sie, sobald ein voller Sack bereitliegt.`,
       housingTitle: 'Unterkunft',
       housingText: 'Platz für so viele Kreaturen.',
       healingTitle: 'Heilung',
@@ -1168,7 +1170,7 @@ export const de: Strings = {
       housing: (n) => `+${n} Platz`,
       healReach: (r) => `+${r} Heilreichweite`,
       healing: (pct) => `+${pct} % Heilung`,
-      harvest: (pct) => `+${pct} % Erntetempo`,
+      harvest: (pct) => `+${pct} % Wachstum und Vorrat`,
       gold: (pct) => `+${pct} % Gold`,
       hp: (pct) => `+${pct} % LP`,
       slowTime: (s) => `verlangsamt ${s} s`,
