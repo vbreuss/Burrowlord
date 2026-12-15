@@ -15,7 +15,7 @@ import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type RelicDrop } from '../sim/types';
 import { bannerState } from '../ui/banner';
 import { immunityIcons, type IconName } from '../ui/icons';
-import { Atmosphere, GRADE_SHADER } from './atmosphere';
+import { Atmosphere, GRADE_SHADER, SANITIZE_SHADER } from './atmosphere';
 import { PORTAL_OPENING, setPortalWave } from './buildings';
 import { Crowd } from './crowd';
 import { BANNER_CANVAS, Effects, type BurstOptions } from './effects';
@@ -506,6 +506,7 @@ export class GameRenderer {
     const samples = Math.min(4, this.renderer.capabilities.maxSamples);
     this.composer = new EffectComposer(this.renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples }));
     this.composer.addPass(new RenderPass(this.scene, this.camera));
+    this.composer.addPass(new ShaderPass(SANITIZE_SHADER));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), LOW_QUALITY ? 0.5 : 0.65, 0.5, 0.82);
     this.composer.addPass(this.bloom);
     this.composer.addPass(this.grade);

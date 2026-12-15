@@ -1,5 +1,30 @@
 import * as THREE from 'three';
 
+/**
+ * Replaces NaN with black and caps runaway brightness before the bloom. Bloom blurs at a fraction of the
+ * resolution, so a single NaN or infinite pixel would otherwise spread into a large black block.
+ */
+export const SANITIZE_SHADER = {
+  name: 'SanitizeShader',
+  uniforms: {
+    tDiffuse: { value: null },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec4 c = texture2D(tDiffuse, vUv);
+      if (any(isnan(c))) c = vec4(0.0);
+      gl_FragColor = clamp(c, 0.0, 1000.0);
+    }`,
+};
+
 /** Soft vignette, warm highlights over cool shadows, and a red edge `vignetteBoost` can pulse. Runs on linear HDR colour, before tone mapping. */
 export const GRADE_SHADER = {
   name: 'GradeShader',
