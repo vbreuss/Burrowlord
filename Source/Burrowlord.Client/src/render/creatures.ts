@@ -168,56 +168,94 @@ function forge(hands: THREE.Object3D[], plates: [THREE.Object3D, number, number]
 
 // ---- Digling ----
 
-/** The tallow candle on every Digling's pot helmet, and the Fiend's lava seams: shared, so one flicker per frame lights them all. */
+/** The Horror's candles and the Fiend's lava seams: shared, so one flicker per frame lights them all. */
 const CANDLE = new THREE.MeshStandardMaterial({ color: 0xffb030, emissive: 0xffb030, emissiveIntensity: 3 });
 
+const DIGLING_HIPS = 0.42;
+
+/**
+ * A gaunt, stooped thing of red hide stretched over bone: ochre ribs and knuckles showing through, arms long enough to drag its
+ * knuckles past its knees, a bald grimacing head pushed forward, and a wicker basket riding high on its back.
+ */
 function digling(seed: number): UnitModel {
   const root = new THREE.Group();
-  const skin = mat(0xd09a50, { roughness: 0.6 });
-  const skinDark = mat(0xa86a34, { roughness: 0.7 });
-  const iron = mat(0x3a3a42, { metalness: 0.6, roughness: 0.4 });
+  const skin = mat(0x8e2a1e, { roughness: 0.6 });
+  const skinDark = mat(0x5a1812, { roughness: 0.7 });
+  const ochre = mat(0xd8a83c, { roughness: 0.5 });
+  const wicker = mat(0xa87838, { roughness: 0.9 });
+  const weave = mat(0x6a4420, { roughness: 0.9 });
+  const tooth = mat(0xf0e8d0);
   const legs = [-1, 1].map((side) => {
-    const leg = group(root, side * 0.07, 0.17, 0);
-    cyl(leg, skinDark, 0.035, 0.04, 0.14, 0, -0.07, 0);
-    ball(leg, mat(0x8a4a1c), 0.05, 0, -0.15, 0.03, [0.9, 0.5, 1.4]);
+    const leg = group(root, side * 0.055, DIGLING_HIPS, 0);
+    shape(leg, 'digling-leg', () => [
+      segment([0, 0, 0], [0, -0.2, 0.015], 0.03, 0.022),
+      at(new THREE.SphereGeometry(0.026, 8, 6), [0, -0.2, 0.015]),
+      segment([0, -0.2, 0.015], [0, -0.39, 0], 0.022, 0.017),
+      at(new THREE.SphereGeometry(0.04, 8, 6), [0, -0.405, 0.035], [0, 0, 0], [0.8, 0.4, 1.7]),
+    ], skin);
+    shape(leg, 'digling-leg-glint', () => [segment([0, -0.01, 0.016], [0, -0.2, 0.027], 0.015, 0.011), segment([0, -0.2, 0.027], [0, -0.38, 0.01], 0.011, 0.008)], ochre);
     return leg;
   });
-  const body = group(root, 0, 0.16, 0);
-  lathe(body, skin, [[0, -0.02], [0.13, 0.02], [0.16, 0.1], [0.14, 0.2], [0.09, 0.27], [0, 0.29]]);
-  box(body, mat(0x5a3a24, { roughness: 0.9 }), 0.2, 0.17, 0.03, 0, 0.11, 0.135, 0.12);
-  torus(body, mat(0x2a1a0a), 0.15, 0.015, 0, 0.06, 0, Math.PI / 2);
-  box(body, mat(0xb08a30, { metalness: 0.7 }), 0.04, 0.035, 0.02, 0, 0.06, 0.155);
-  const head = group(body, 0, 0.34, 0.02);
-  ball(head, skin, 0.13, 0, 0, 0);
-  cone(head, skin, 0.06, 0.16, 0, -0.02, 0.17, Math.PI / 2);
-  ball(head, mat(0xe8784a, { roughness: 0.5 }), 0.035, 0, -0.02, 0.25);
-  shape(head, 'digling-teeth', () => [-0.015, 0.015].map((x) => at(new THREE.BoxGeometry(0.022, 0.03, 0.01), [x, -0.07, 0.15])), mat(0xf0e8d0));
-  const eyes = group(head, 0, 0.03, 0.1);
-  for (const side of [-1, 1]) shadowless(ball(eyes, basic({ color: 0xff5533 }), 0.025, side * 0.055, 0, 0));
+  const body = group(root, 0, DIGLING_HIPS, 0);
+  ball(body, skinDark, 0.06, 0, 0, 0, [1.15, 0.65, 0.85]);
+  limb(body, skin, [0, 0, 0], [0, 0.11, 0.01], 0.05, 0.038);
+  // Stooped for good: everything above the waist hangs forward.
+  const chest = group(body, 0, 0.1, 0, 0.3);
+  lathe(chest, skin, [[0.045, 0], [0.08, 0.04], [0.1, 0.1], [0.105, 0.17], [0.1, 0.22], [0.07, 0.26], [0.03, 0.28], [0, 0.285]]).scale.set(1, 1, 0.8);
+  const ribArc = Math.PI * 0.75;
+  shape(chest, 'digling-ribs', () => [
+    ...([[0.08, 0.097], [0.115, 0.104], [0.15, 0.107], [0.185, 0.107], [0.22, 0.103]] as const).map(([y, r]) => at(new THREE.TorusGeometry(r, 0.01, 5, 14, ribArc), [0, y, 0], [Math.PI / 2, 0, Math.PI / 2 - ribArc / 2])),
+    segment([0, 0.07, 0.106], [0, 0.23, 0.104], 0.009),
+  ], ochre).scale.set(1, 1, 0.8);
+  limb(chest, skin, [0, 0.25, 0], [0, 0.31, 0.05], 0.03, 0.025);
+  const head = group(chest, 0, 0.34, 0.07);
+  ball(head, skin, 0.075, 0, 0.01, 0, [0.85, 1.05, 0.95]);
+  shape(head, 'digling-face', () => [
+    at(new THREE.SphereGeometry(0.03, 8, 6), [0, 0.03, 0.058], [0, 0, 0], [1.7, 0.5, 0.8]),
+    ...[-1, 1].map((x) => at(new THREE.SphereGeometry(0.018, 6, 5), [x * 0.038, -0.018, 0.055])),
+  ], ochre);
+  shape(head, 'digling-sockets', () => [-1, 1].map((x) => at(new THREE.SphereGeometry(0.019, 8, 6), [x * 0.028, 0.01, 0.058])), basic({ color: 0x1a0806 }));
+  const eyes = group(head, 0, 0.01, 0.072);
+  for (const side of [-1, 1]) shadowless(ball(eyes, basic({ color: 0xffe9a0 }), 0.008, side * 0.028, 0, 0));
+  box(head, basic({ color: 0x1a0806 }), 0.06, 0.03, 0.02, 0, -0.045, 0.058);
+  shape(head, 'digling-teeth', () => [-0.037, -0.053].flatMap((y) => [-2, -1, 0, 1, 2].map((i) => at(new THREE.BoxGeometry(0.009, 0.013, 0.008), [i * 0.011, y, 0.068]))), tooth);
   const ears = [-1, 1].map((side) => {
-    const ear = group(head, side * 0.1, 0.04, -0.02, 0, 0, -side);
-    put(ear, part(slab(`digling-ear${side}`, [[0, 0], [0.2 * side, 0.05], [0.26 * side, 0.14], [0.05 * side, 0.06]], 0.012), skinDark));
+    const ear = group(head, side * 0.062, 0, -0.005, 0, 0, -side * 0.3);
+    put(ear, part(slab(`digling-ear${side}`, [[0, 0], [0.035 * side, 0.015], [0.04 * side, 0.045], [0.01 * side, 0.035]], 0.01), skinDark));
     return ear;
   });
-  lathe(head, iron, [[0.14, 0.045], [0.15, 0.05], [0.14, 0.06], [0.12, 0.1], [0.07, 0.15], [0, 0.16]]);
-  cyl(head, mat(0xe8dcc0), 0.02, 0.022, 0.07, 0.02, 0.2, 0);
-  const flame = shadowless(cone(head, CANDLE, 0.014, 0.05, 0.02, 0.26, 0));
+  const wrist: V3 = [0, -0.45, 0.025];
   const arms = [-1, 1].map((side) => {
-    const arm = group(body, side * 0.13, 0.2, 0.02);
-    limb(arm, skinDark, [0, 0, 0], [side * 0.02, -0.12, 0.03], 0.028);
-    ball(arm, skin, 0.035, side * 0.02, -0.13, 0.03);
+    const arm = group(chest, side * 0.11, 0.23, 0);
+    const [wx, wy, wz] = [side * 0.005, wrist[1], wrist[2]];
+    shape(arm, `digling-arm${side}`, () => [
+      at(new THREE.SphereGeometry(0.032, 8, 6), [0, 0, 0]),
+      segment([0, 0, 0], [side * 0.01, -0.22, 0.01], 0.024, 0.02),
+      at(new THREE.SphereGeometry(0.022, 8, 6), [side * 0.01, -0.22, 0.01]),
+      segment([side * 0.01, -0.22, 0.01], [wx, wy + 0.03, wz], 0.02, 0.017),
+      at(new THREE.SphereGeometry(0.035, 8, 6), [wx, wy, wz], [0, 0, 0], [0.8, 1.2, 0.6]),
+      ...[-1, 0, 1].map((f) => segment([wx + f * 0.012, wy - 0.02, wz], [wx + f * 0.016, wy - 0.08, wz + 0.012], 0.008, 0.005)),
+      segment([wx - side * 0.018, wy, wz + 0.01], [wx - side * 0.024, wy - 0.05, wz + 0.03], 0.008, 0.005),
+    ], skin);
+    shape(arm, `digling-arm-glint${side}`, () => [segment([0, -0.02, 0.014], [side * 0.01, -0.22, 0.021], 0.012, 0.01), segment([side * 0.01, -0.22, 0.021], [wx, wy + 0.03, wz + 0.01], 0.01, 0.008)], ochre);
     return arm;
   });
   // Held with the handle running forward from the fist, so swinging the arm overhead brings the spike down in front.
-  const pick = group(arms[1], 0.02, -0.13, 0.03);
+  const pick = group(arms[1], 0.005, wrist[1], wrist[2] + 0.005);
   cyl(pick, mat(0x7a5530), 0.013, 0.013, 0.34, 0, 0, 0.15, Math.PI / 2);
   const steel = mat(0xc8ccd4, { metalness: 0.8, roughness: 0.3 });
   cone(pick, steel, 0.022, 0.13, 0, -0.06, 0.3, Math.PI);
   cone(pick, steel, 0.018, 0.09, 0, 0.045, 0.3);
-  const pack = group(body, 0, 0.17, -0.18);
-  cyl(pack, mat(0xa07040, { roughness: 0.9 }), 0.085, 0.07, 0.2, 0, 0, 0);
-  shape(pack, 'digling-pack-bands', () => [at(new THREE.TorusGeometry(0.087, 0.008, 5, 16), [0, 0.07, 0], [Math.PI / 2, 0, 0]), at(new THREE.TorusGeometry(0.08, 0.008, 5, 16), [0, -0.04, 0], [Math.PI / 2, 0, 0])], mat(0x4a3018));
-  const coin = shadowless(ball(arms[0], glow(0xffcc33, 1.2), 0.022, -0.02, -0.16, 0.05, [1, 1, 0.3]));
+  // Tipped back so its mouth rises above the head, where the renderer sets a carried load.
+  const basket = group(chest, 0, 0.2, -0.17, -0.35);
+  lathe(basket, wicker, [[0, -0.1], [0.06, -0.1], [0.08, -0.08], [0.095, 0], [0.11, 0.1], [0.115, 0.12]]);
+  lathe(basket, mat(0x3a2410, { roughness: 0.9 }), [[0.11, 0.12], [0.105, 0.1], [0.09, 0], [0, -0.08]]);
+  shape(basket, 'digling-weave', () => [
+    ...([[-0.06, 0.087], [-0.02, 0.093], [0.02, 0.1], [0.06, 0.106], [0.09, 0.111]] as const).map(([y, r]) => at(new THREE.TorusGeometry(r, 0.006, 4, 18), [0, y, 0], [Math.PI / 2, 0, 0])),
+    at(new THREE.TorusGeometry(0.115, 0.012, 5, 20), [0, 0.12, 0], [Math.PI / 2, 0, 0]),
+  ], weave);
+  shape(chest, 'digling-straps', () => [-1, 1].flatMap((x) => [segment([x * 0.07, 0.25, -0.07], [x * 0.07, 0.29, 0.03], 0.008), segment([x * 0.07, 0.29, 0.03], [x * 0.07, 0.12, 0.095], 0.008)]), weave);
+  const coin = shadowless(ball(arms[0], glow(0xffcc33, 1.2), 0.022, -0.005, wrist[1] - 0.03, wrist[2] + 0.03, [1, 1, 0.3]));
   coin.visible = false;
 
   let lastPhase = 0;
@@ -233,9 +271,9 @@ function digling(seed: number): UnitModel {
 
   return {
     root,
-    height: 0.68,
+    height: 0.92,
     animate(t, pose) {
-      body.position.y = 0.16;
+      body.position.y = DIGLING_HIPS;
       body.rotation.set(0, 0, 0);
       head.rotation.set(0, 0, 0);
       arms[0].rotation.set(0, 0, 0);
@@ -246,7 +284,7 @@ function digling(seed: number): UnitModel {
       pick.rotation.set(-0.9, 0, 0);
       coin.visible = false;
       eyes.scale.y = blinking(t, 3.3, seed) ? 0.15 : 1;
-      flame.scale.y = 1 + Math.sin(t * 23 + seed) * 0.2;
+      // Every keeper has Diglings, so they drive the flicker shared by the other creatures' flames.
       CANDLE.emissiveIntensity = 2.6 + Math.sin(t * 17) * 0.4;
       if (pose.moving) {
         const sw = stride(t, seed);
@@ -297,13 +335,13 @@ function digling(seed: number): UnitModel {
           arms[1].rotation.x = -0.5 - 1.2 * up;
           pick.rotation.x = 0.2;
           body.rotation.x = pose.activity === 'repair' ? 0.4 : 0.1;
-          if (pose.activity === 'repair') body.position.y = 0.12;
+          if (pose.activity === 'repair') body.position.y = DIGLING_HIPS - 0.04;
           return struck;
         }
         case 'farm': {
           // Plucks a cap from the bed and tosses it over its shoulder into the pack.
           const { phase, struck } = cycle(t, 1.2, 0.6);
-          body.position.y = 0.12;
+          body.position.y = DIGLING_HIPS - 0.04;
           body.rotation.x = 0.55 + Math.sin(phase * Math.PI * 2) * 0.1;
           arms[0].rotation.x = phase < 0.6 ? -0.4 - Math.sin((phase / 0.6) * Math.PI) * 0.6 : -0.4 - Math.sin(((phase - 0.6) / 0.4) * Math.PI) * 2.4;
           arms[1].rotation.x = -0.6;

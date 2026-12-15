@@ -1792,7 +1792,7 @@ export class GameRenderer {
     if (!model.animate) body.add(model.root);
     const bar = createBar(0.6, u.faction === 'hero', model.height + 0.25);
     const cargo = new THREE.Mesh(CARGO_GEOMETRY, CARGO_MATERIALS.gold);
-    if (u.kind === 'digling') cargo.position.set(0, 0.46, -0.2);
+    if (u.kind === 'digling') cargo.position.set(0, 0.86, -0.13);
     else cargo.position.y = model.height + 0.08;
     const ring = new THREE.Mesh(RING_GEOMETRY, RING_MATERIAL);
     ring.position.y = 0.03;
