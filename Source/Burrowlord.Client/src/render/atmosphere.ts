@@ -1,16 +1,11 @@
 import * as THREE from 'three';
 
-/**
- * Soft vignette, warm highlights over cool shadows, and a red edge `vignetteBoost` can pulse. `alert` (0..1, while a wave is under way)
- * adds a faint red wash and a slow red throb at the edge, beating with `time`. Runs on linear HDR colour, before tone mapping.
- */
+/** Soft vignette, warm highlights over cool shadows, and a red edge `vignetteBoost` can pulse. Runs on linear HDR colour, before tone mapping. */
 export const GRADE_SHADER = {
   name: 'GradeShader',
   uniforms: {
     tDiffuse: { value: null },
     vignetteBoost: { value: 0 },
-    alert: { value: 0 },
-    time: { value: 0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -21,18 +16,14 @@ export const GRADE_SHADER = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform float vignetteBoost;
-    uniform float alert;
-    uniform float time;
     varying vec2 vUv;
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb *= mix(vec3(0.93, 0.97, 1.07), vec3(1.07, 1.0, 0.91), smoothstep(0.02, 0.5, l));
-      c.rgb *= mix(vec3(1.0), vec3(1.12, 0.86, 0.82), alert * 0.6);
       float v = smoothstep(0.45, 1.05, length(vUv - 0.5) * 1.414);
       c.rgb *= 1.0 - v * 0.5;
-      float throb = alert * (0.18 + 0.17 * sin(time * 4.0));
-      c.rgb = mix(c.rgb, vec3(0.6, 0.03, 0.01), v * clamp(vignetteBoost + throb, 0.0, 1.0));
+      c.rgb = mix(c.rgb, vec3(0.6, 0.03, 0.01), v * clamp(vignetteBoost, 0.0, 1.0));
       gl_FragColor = c;
     }`,
 };

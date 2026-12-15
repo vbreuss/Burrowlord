@@ -255,7 +255,7 @@ const SCONCE_HEX = 0xffa040;
 const ABYSSAL_SCONCE_POOL = 0x8a3ad8;
 const ABYSSAL_SCONCE_HEX = 0xc080ff;
 const ABYSSAL_ERA = 4;
-/** Seconds for the alert grade to come up when a wave is under way, and to fade once it is beaten. */
+/** Seconds for the alert to come up when a wave is under way, and to fade once it is beaten. */
 const ALERT_FADE = 1.5;
 /** Phones and tablets: no shadow map, half-resolution and softer bloom, and torches without real lights. */
 const LOW_QUALITY = window.matchMedia('(pointer: coarse)').matches;
@@ -408,8 +408,10 @@ export class GameRenderer {
   private readonly sconceSpots: THREE.Vector3[] = [];
   private readonly sconceLights = Array.from({ length: LOW_QUALITY ? 0 : SCONCE_LIGHTS }, () => new THREE.PointLight(SCONCE_HEX, 0, 2.4, 1.5));
   private sconceTimer = 0;
-  /** 0..1, rising while a wave is under way; drives the alert grade and the route's pulse. */
+  /** 0..1, rising while a wave is under way; drives the route's pulse. */
   private alert = 0;
+  /** 0..1, rising while Core shards are out of the Core; drives the red edge's pulse. */
+  private shardAlarm = 0;
   private routePhase = 0;
   private routeArrows!: THREE.InstancedMesh;
   private burningTiles!: THREE.InstancedMesh;
@@ -1062,14 +1064,15 @@ export class GameRenderer {
     return this.era === ABYSSAL_ERA ? ABYSSAL_SCONCE_HEX : SCONCE_HEX;
   }
 
-  /** Eases the alert in while a wave is under way and out once it is beaten, and hands it to the grade. */
+  /** Eases the alert in while a wave is under way and out once it is beaten, and pulses the red edge while shards are out of the Core. */
   private updateAlert(dt: number): void {
     const waves = this.game.waves;
     const active = !!waves && waves.cleared(this.game) < waves.sent;
     this.alert = Math.min(1, Math.max(0, this.alert + (active ? dt : -dt) / ALERT_FADE));
     this.routePhase += dt * (ROUTE_PULSE_CALM + (ROUTE_PULSE_ALERT - ROUTE_PULSE_CALM) * this.alert);
-    this.grade.uniforms.alert.value = this.alert;
-    this.grade.uniforms.time.value = this.elapsed;
+    const stolen = this.game.shardsAtLarge().count > 0;
+    this.shardAlarm = Math.min(1, Math.max(0, this.shardAlarm + (stolen ? dt : -dt) / ALERT_FADE));
+    this.grade.uniforms.vignetteBoost.value = this.shardAlarm * 0.22 * (0.5 + 0.5 * Math.sin(this.elapsed * 4)) ** 3;
   }
 
   /** Flickers the torch flames and moves the few real torch lights to the torches nearest the view centre. */
