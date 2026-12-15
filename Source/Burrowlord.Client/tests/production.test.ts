@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BUILDINGS, CONFIG, UNIT_STATS } from '../src/sim/config';
+import { walkCost } from '../src/sim/ai';
+import { findPath } from '../src/sim/path';
 import { makeGame, RICH, run, runUntil } from './helpers';
 
 const BASE = [
@@ -138,6 +140,20 @@ describe('fungus farms', () => {
     const game = makeGame(BASE, { diglings: 3 });
     run(game, 15);
     expect(game.units.filter((u) => u.activity === 'farm')).toHaveLength(1);
+  });
+
+  it.each(['farm', 'quarry', 'storage'] as const)('a %s filling a corridor lets creatures through only if it is a farm or quarry', (kind) => {
+    const game = makeGame([
+      '################',
+      '#Hcc############',
+      '#ccc############',
+      '#ccccccccccccc##',
+      '#ccccccccccccc##',
+      '################',
+    ]);
+    game.addBuilding(kind, 16, 6, true);
+    const path = findPath(game.grid, game.grid.idx(24, 7), (i) => i === game.grid.idx(8, 7), walkCost(game));
+    expect(path !== null).toBe(!!BUILDINGS[kind].farm);
   });
 });
 

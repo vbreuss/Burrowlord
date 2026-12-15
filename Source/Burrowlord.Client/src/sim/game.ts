@@ -2089,10 +2089,10 @@ export class Game {
     return b;
   }
 
-  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap. */
+  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap, farm or quarry. */
   private occupy(b: Building): void {
     const tiles = this.footprint(b);
-    const passable = !!BUILDINGS[b.kind].trap || b.kind === 'portal';
+    const passable = !!BUILDINGS[b.kind].trap || !!BUILDINGS[b.kind].farm || b.kind === 'portal';
     for (const i of tiles) this.grid.setOccupant(i, b.id, passable);
     if (!passable) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
   }
