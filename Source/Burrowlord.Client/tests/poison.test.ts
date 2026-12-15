@@ -179,7 +179,7 @@ describe('Plague Mortar', () => {
 
 describe('Spore Pod', () => {
   it('is a trap of the second era costing stone, fungus and iron', () => {
-    expect(BUILDINGS.spore).toMatchObject({ era: 2, cost: { stone: 40, fungus: 40, iron: 20 }, trap: { radius: 2.5, rearm: 12, poison: 3 } });
+    expect(BUILDINGS.spore).toMatchObject({ era: 2, cost: { stone: 20, fungus: 20, iron: 10 }, trap: { radius: 2.5, rearm: 12, poison: 3 } });
     expect(makeGame(MAP, { resources: RICH, heroAI: false }).placementProblem('spore', 16, 8)).toMatch(/Blaze/);
     expect(game().placementProblem('spore', 16, 8)).toBeNull();
   });

@@ -50,6 +50,7 @@ const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
 const mudBoost = BUILDINGS.mortar.terrainBoost!;
 const pit = BUILDINGS.pitfall.trap!.pit!;
+const trapRule = `Every hero it catches is Exposed for ${CONFIG.exposedTime}s. On a choke point it re-arms ${CONFIG.chokeTrap.rearmSpeed}× as fast and hits ${percent(CONFIG.chokeTrap.power - 1)}% harder.`;
 const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
 const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
@@ -275,16 +276,22 @@ const buildings: Record<BuildingKind, BuildingText> = {
       },
     ],
   },
-  spikes: { name: 'Spike Trap', text: 'Hidden until it goes off, then heroes attack it until it re-arms. Impales the hero who steps on it, then re-arms.' },
-  tar: { name: 'Tar Pit', text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s and stay tarred for ${CONFIG.tarredTime}s after leaving: the next fire they catch burns away the tar and does ${CONFIG.tarredFireMul}× damage.` },
-  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm.` },
+  spikes: { name: 'Spike Trap', text: `Hidden until it goes off, then heroes attack it until it re-arms. Impales the hero who steps on it, then re-arms. ${trapRule}`, upgrades: ['Barbed Spikes'] },
+  tar: {
+    name: 'Tar Pit',
+    text: `Hidden until it goes off, then heroes attack it. Heroes wading through it slow to ${percent(tarTrap.slowMul!)}% speed for ${tarTrap.slow}s and stay tarred for ${CONFIG.tarredTime}s after leaving: the next fire they catch burns away the tar and does ${CONFIG.tarredFireMul}× damage. ${trapRule}`,
+    upgrades: ['Deep Tar'],
+  },
+  vent: { name: 'Fire Vent', text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into flame, setting every hero within ${BUILDINGS.vent.trap!.radius} tiles on fire. Slow to re-arm. ${trapRule}`, upgrades: ['Roaring Vent'] },
   spore: {
     name: 'Spore Pod',
-    text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule}`,
+    text: `Hidden until it goes off, then heroes attack it until it re-arms. Bursts into a spore cloud that poisons every hero on foot within ${sporeTrap.radius} tiles with ${sporeTrap.poison} stacks, then re-arms in ${sporeTrap.rearm}s. ${poisonRule} ${trapRule}`,
+    upgrades: ['Bursting Pod'],
   },
   pitfall: {
     name: 'Pitfall',
-    text: `Hidden until it goes off, then heroes attack it. Only heroes of at least ${pit.minMaxHp} max HP are heavy enough to fall in: held for ${pit.root}s and losing ${percent(pit.hpShare)}% of their max HP, past armor. Works once, then a Digling must dig it out again before it arms again.`,
+    text: `Hidden until it goes off, then heroes attack it. Only heroes of at least ${pit.minMaxHp} max HP are heavy enough to fall in: held for ${pit.root}s and losing ${percent(pit.hpShare)}% of their max HP, past armor. Works once, then a Digling must dig it out again before it arms again. ${trapRule}`,
+    upgrades: ['Deep Pit'],
   },
   shrine: {
     name: 'Ember Shrine',
@@ -578,6 +585,7 @@ const statuses: Record<Exclude<StatusKind, ChampionBuff>, { name: string; text: 
   poison: { name: 'Poisoned', text: poisonRule },
   grounded: { name: 'Grounded', text: `A grounded flyer counts as a hero on foot, so every tower, trap and slow reaches it. It cannot be grounded again for ${STATUSES.grounded.immunity}s after.` },
   blind: { name: 'Blind', text: 'Misses every second attack.' },
+  exposed: { name: 'Exposed', text: `Set off a trap: takes ${percent(CONFIG.exposedDamageMul - 1)}% more damage from towers.` },
   mark: { name: 'Marked', text: `Takes ${percent(CONFIG.markDamageMul - 1)}% more damage from everything: towers, crews, traps, spells, fire and poison alike.` },
   fear: { name: 'Feared', text: fearRule },
   acid: { name: 'Acid', text: acidRule },
@@ -1234,6 +1242,8 @@ export const en = {
       harvest: (pct: number): string => `+${pct}% harvest speed`,
       gold: (pct: number): string => `+${pct}% gold`,
       hp: (pct: number): string => `+${pct}% HP`,
+      slowTime: (s: number): string => `slows ${s}s`,
+      rootTime: (s: number): string => `holds ${s}s`,
     },
     keepsWorking: 'It keeps working while it upgrades.',
     moveText: (pct: number): string => `Pick a new spot in your domain. Costs ${pct}% of its base cost in basic resources, paid now, and Diglings must rebuild it there; until then it does not work.`,

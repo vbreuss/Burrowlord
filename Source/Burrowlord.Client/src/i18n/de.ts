@@ -21,6 +21,7 @@ const sniper = BUILDINGS.bonetower.branches![0].attack;
 const boulder = BUILDINGS.mortar.branches![1].attack;
 const mudBoost = BUILDINGS.mortar.terrainBoost!;
 const pit = BUILDINGS.pitfall.trap!.pit!;
+const trapRule = `Jeder Held, den sie erwischt, ist ${CONFIG.exposedTime} s lang entblößt. Auf einem Engpass spannt sie sich ${CONFIG.chokeTrap.rearmSpeed}× so schnell neu und trifft ${percent(CONFIG.chokeTrap.power - 1)} % härter.`;
 const shrine = BUILDINGS.shrine.shrine!;
 const reach = BUILDINGS.shrine.branches![0].shrine!.reach;
 const plunder = BUILDINGS.shrine.branches![1].shrine!.plunder;
@@ -265,16 +266,22 @@ export const de: Strings = {
         },
       ],
     },
-    spikes: { name: 'Stachelfalle', text: 'Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu.' },
-    tar: { name: 'Teergrube', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo und bleiben nach dem Verlassen ${CONFIG.tarredTime} s lang geteert: Das nächste Feuer, das sie fangen, brennt den Teer weg und macht ${CONFIG.tarredFireMul}× Schaden.` },
-    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an, bis er sich neu spannt. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu.` },
+    spikes: { name: 'Stachelfalle', text: `Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Spießt den Helden auf, der darauf tritt, und spannt sich dann neu. ${trapRule}`, upgrades: ['Widerhakenfalle'] },
+    tar: {
+      name: 'Teergrube',
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Helden, die hindurchwaten, laufen ${tarTrap.slow} s lang nur mit ${percent(tarTrap.slowMul!)} % Tempo und bleiben nach dem Verlassen ${CONFIG.tarredTime} s lang geteert: Das nächste Feuer, das sie fangen, brennt den Teer weg und macht ${CONFIG.tarredFireMul}× Schaden. ${trapRule}`,
+      upgrades: ['Tiefe Teergrube'],
+    },
+    vent: { name: 'Feuerschlot', text: `Versteckt, bis er auslöst, dann greifen Helden ihn an, bis er sich neu spannt. Bricht in Flammen aus und setzt jeden Helden im Umkreis von ${BUILDINGS.vent.trap!.radius} Feldern in Brand. Spannt sich langsam neu. ${trapRule}`, upgrades: ['Tosender Schlot'] },
     spore: {
       name: 'Sporenkapsel',
-      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule}`,
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an, bis sie sich neu spannt. Platzt zu einer Sporenwolke, die jeden Helden zu Fuß im Umkreis von ${sporeTrap.radius} Feldern mit ${sporeTrap.poison} Ladungen vergiftet, und spannt sich nach ${sporeTrap.rearm} s neu. ${poisonRule} ${trapRule}`,
+      upgrades: ['Berstende Kapsel'],
     },
     pitfall: {
       name: 'Fallgrube',
-      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Nur Helden mit mindestens ${pit.minMaxHp} max. LP sind schwer genug, um hineinzufallen: Sie werden ${pit.root} s lang festgehalten und verlieren ${percent(pit.hpShare)} % ihrer max. LP, an der Rüstung vorbei. Wirkt einmal, dann muss ein Gräberling sie neu ausheben, bevor sie wieder scharf ist.`,
+      text: `Versteckt, bis sie auslöst, dann greifen Helden sie an. Nur Helden mit mindestens ${pit.minMaxHp} max. LP sind schwer genug, um hineinzufallen: Sie werden ${pit.root} s lang festgehalten und verlieren ${percent(pit.hpShare)} % ihrer max. LP, an der Rüstung vorbei. Wirkt einmal, dann muss ein Gräberling sie neu ausheben, bevor sie wieder scharf ist. ${trapRule}`,
+      upgrades: ['Tiefe Fallgrube'],
     },
     shrine: {
       name: 'Glutschrein',
@@ -574,6 +581,7 @@ export const de: Strings = {
     poison: { name: 'Vergiftet', text: poisonRule },
     grounded: { name: 'Zu Boden gezwungen', text: `Ein zu Boden gezwungener Flieger zählt als Held zu Fuß, also erreicht ihn jeder Turm, jede Falle und jede Bremse. Danach kann er ${STATUSES.grounded.immunity} s lang nicht erneut zu Boden gezwungen werden.` },
     blind: { name: 'Geblendet', text: 'Verfehlt jeden zweiten Angriff.' },
+    exposed: { name: 'Entblößt', text: `Hat eine Falle ausgelöst: nimmt ${percent(CONFIG.exposedDamageMul - 1)} % mehr Schaden von Türmen.` },
     mark: { name: 'Gezeichnet', text: `Nimmt ${percent(CONFIG.markDamageMul - 1)} % mehr Schaden von allem, ob Türme, Besatzungen, Fallen, Zauber, Feuer oder Gift.` },
     fear: { name: 'Verängstigt', text: fearRule },
     acid: { name: 'Säure', text: acidRule },
@@ -1163,6 +1171,8 @@ export const de: Strings = {
       harvest: (pct) => `+${pct} % Erntetempo`,
       gold: (pct) => `+${pct} % Gold`,
       hp: (pct) => `+${pct} % LP`,
+      slowTime: (s) => `verlangsamt ${s} s`,
+      rootTime: (s) => `hält ${s} s fest`,
     },
     keepsWorking: 'Es arbeitet während des Ausbaus weiter.',
     moveText: (pct) => `Wähle einen neuen Platz in deinem Herrschaftsgebiet. Kostet ${pct} % seiner Grundkosten in Grundrohstoffen, sofort bezahlt, und Gräberlinge müssen es dort neu bauen; bis dahin arbeitet es nicht.`,

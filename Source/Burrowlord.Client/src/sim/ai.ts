@@ -870,11 +870,16 @@ export function updateWatch(g: Game, b: Building): void {
   }
 }
 
-/** Fires when a hero stands on the trap, which gives it away, then waits to re-arm, hidden again. */
+/**
+ * Fires when a hero stands on the trap, which gives it away, then waits to re-arm, hidden again. Every hero it catches is Exposed to towers for a while.
+ * On a choke point it re-arms faster and hits harder.
+ */
 export function updateTrap(g: Game, b: Building, dt: number): void {
-  const trap = BUILDINGS[b.kind].trap!;
+  const trap = g.trapStats(b);
+  const choke = g.onChokePoint(b);
+  const power = choke ? CONFIG.chokeTrap.power : 1;
   const rearming = b.cooldown > 0;
-  b.cooldown = Math.max(0, b.cooldown - dt);
+  b.cooldown = Math.max(0, b.cooldown - dt * (choke ? CONFIG.chokeTrap.rearmSpeed : 1));
   if (rearming && b.cooldown === 0) b.revealed = false;
   if (b.cooldown > 0 || b.sprung) return;
   const tiles = g.footprint(b);
@@ -887,17 +892,19 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   if (trap.slow || trap.tar || trap.ignite || trap.poison) for (const u of g.units) if (!u.dead && u.faction !== b.faction && immunities(u).includes('ground') && reaches(u)) u.shrugged = true;
   const slowMul = trap.tar && g.techs.has('deeperTar') ? TECH_EFFECTS.deeperTar.slowMul : trap.slowMul!;
   const acid = b.kind === 'spikes' && g.techs.has('corrodedSpikes') ? TECH_EFFECTS.corrodedSpikes.acid : 0;
+  const damage = trap.damage * power;
   for (const u of victims) {
-    if (trap.slow) slowDown(u, slowMul, trap.slow);
+    if (trap.slow) slowDown(u, slowMul, trap.slow * power);
     if (trap.tar) applyStatus(u, 'tarred', CONFIG.tarredTime);
     if (trap.ignite) ignite(u, g.burnTime());
-    if (trap.poison) g.poison(u, trap.poison);
+    if (trap.poison) g.poison(u, Math.round(trap.poison * power));
     if (acid) g.corrode(u, acid);
-    if (trap.damage > 0) g.land(u, trap.damage, Math.max(1, trap.damage - g.armorOf(u)), false);
+    if (damage > 0) g.land(u, damage, Math.max(1, damage - g.armorOf(u)), false);
     if (trap.pit) {
-      applyStatus(u, 'root', g.rootTime(trap.pit.root), 1, UNIT_STATS[u.kind].siegeCountered);
+      applyStatus(u, 'root', g.rootTime(trap.pit.root * power), 1, UNIT_STATS[u.kind].siegeCountered);
       g.land(u, u.maxHp * trap.pit.hpShare, u.maxHp * trap.pit.hpShare, false);
     }
+    applyStatus(u, 'exposed', CONFIG.exposedTime);
   }
   if (trap.pit) b.sprung = true;
   b.cooldown = trap.rearm;
