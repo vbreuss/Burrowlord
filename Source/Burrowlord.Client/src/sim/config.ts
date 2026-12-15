@@ -929,7 +929,6 @@ export const CONFIG = {
   burrowPayInterval: 10,
   /** Stone every Burrow you already have adds to the price of the next. */
   burrowCostStep: 35,
-  maxBuilders: 3,
   demolishRefund: 0.5,
   /** Share of a building's base cost, basic resources only, that moving it costs. */
   moveCostShare: 0.25,

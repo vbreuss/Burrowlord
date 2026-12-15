@@ -62,19 +62,11 @@ describe('construction', () => {
     expect(game.messages.some((m) => m.text.includes('Burrow completed'))).toBe(true);
   });
 
-  it('several builders finish sooner, up to a limit', () => {
-    const timeWith = (diglings: number) => {
-      const game = makeGame(HOME, { diglings, resources: RICH });
-      const b = game.placeBuilding('burrow', 10, 2)!;
-      return runUntil(game, () => b.built, 120)!;
-    };
-    const one = timeWith(1);
-    const three = timeWith(3);
-    expect(three).toBeLessThan(one * 0.6);
-    const game = makeGame(HOME, { diglings: CONFIG.maxBuilders + 2, resources: RICH });
+  it('sends only one Digling to build a site', () => {
+    const game = makeGame(HOME, { diglings: 4, resources: RICH });
     const b = game.placeBuilding('burrow', 10, 2)!;
     run(game, 1);
-    expect(game.units.filter((u) => u.activity === 'build' && u.target === b.id)).toHaveLength(CONFIG.maxBuilders);
+    expect(game.units.filter((u) => u.activity === 'build' && u.target === b.id)).toHaveLength(1);
   });
 });
 

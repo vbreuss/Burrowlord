@@ -383,6 +383,15 @@ describe('tower repair', () => {
     expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
   });
 
+  it('sends only one Digling to mend a tower', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 16, 4, true);
+    tower.hp = tower.maxHp / 2;
+    for (let k = 0; k < 4; k++) g.spawnUnit('digling', g.grid.idx(8, 6));
+    run(g, 1);
+    expect(g.units.filter((u) => u.activity === 'mend' && u.target === tower.id)).toHaveLength(1);
+  });
+
   it('leaves a destroyed tower as a harmless, walkable ruin that Diglings rebuild to a working tower', () => {
     const g = game();
     const tower = g.addBuilding('bonetower', 16, 4, true);
