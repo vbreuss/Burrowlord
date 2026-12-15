@@ -18,6 +18,9 @@ const INTENSITY_STEP = 0.2;
 const INHARMONICITY = 0.0004;
 /** Gain of a recorded piano note at full velocity, matched by ear to the rest of the mix. */
 const PIANO_LEVEL = 0.3;
+/** How much slower and softer the music comes back after a quiet interlude, easing to normal over its first bars. */
+const WAKING_SLOWER = 0.3;
+const WAKING_SOFTER = 0.6;
 /** Gain of each recorded string instrument at full velocity. */
 const CHAMBER_LEVELS: Record<StringInstrument, number> = { cello: 0.12, pizzicato: 0.2, violin: 0.12, contrabass: 0.15, contrabassPizzicato: 0.25, tremolo: 0.1 };
 
@@ -30,6 +33,8 @@ export class Music {
   private musicBus!: GainNode;
   private sfxBus!: GainNode;
   private sfx: Sfx | null = null;
+  /** Everything but the drums, so the music can come back softly after an interlude while the drum keeps its level. */
+  private level!: GainNode;
   private dry!: GainNode;
   private wet!: GainNode;
   private noise!: AudioBuffer;
@@ -59,8 +64,10 @@ export class Music {
     this.sfxBus.connect(master);
     this.applyVolumes(0);
     this.sfx = new Sfx(ctx, this.sfxBus, this.hear);
+    this.level = ctx.createGain();
+    this.level.connect(this.musicBus);
     this.dry = ctx.createGain();
-    this.dry.connect(this.musicBus);
+    this.dry.connect(this.level);
     const reverb = ctx.createConvolver();
     reverb.buffer = this.impulse(3.5);
     this.wet = ctx.createGain();
@@ -68,7 +75,7 @@ export class Music {
     const lowCut = ctx.createBiquadFilter();
     lowCut.type = 'highpass';
     lowCut.frequency.value = 250;
-    this.wet.connect(lowCut).connect(reverb).connect(this.musicBus);
+    this.wet.connect(lowCut).connect(reverb).connect(this.level);
     this.noise = this.whiteNoise(0.05);
     this.loadPiano();
     this.loadStrings();
@@ -127,7 +134,8 @@ export class Music {
     while (this.nextBarTime < ctx.currentTime + 1.5) {
       this.intensity += Math.max(-INTENSITY_STEP, Math.min(INTENSITY_STEP, this.threat - this.intensity));
       const bar = this.composer.next(this.intensity);
-      const beat = bar.style.beat * (1 - bar.style.rush * this.intensity);
+      const beat = bar.style.beat * (1 - bar.style.rush * this.intensity) * (1 + WAKING_SLOWER * bar.waking);
+      this.level.gain.linearRampToValueAtTime(1 - WAKING_SOFTER * bar.waking, this.nextBarTime);
       this.droneGain.gain.setTargetAtTime(bar.drone ? bar.style.drone : 0, this.nextBarTime, 2);
       this.playBar(bar, this.nextBarTime, this.intensity, beat);
       this.nextBarTime += beat * BEATS_PER_BAR * (1 + bar.stretch);
@@ -202,7 +210,7 @@ export class Music {
     env.gain.setValueAtTime(0, t);
     env.gain.linearRampToValueAtTime(peak, t + 0.01);
     env.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
-    osc.connect(env).connect(this.dry);
+    osc.connect(env).connect(this.musicBus);
     osc.start(t);
     osc.stop(t + 0.35);
   }
@@ -460,7 +468,7 @@ export class Music {
       const env = ctx.createGain();
       env.gain.setValueAtTime(0.5 * strength, t);
       env.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-      click.connect(filter).connect(env).connect(this.dry);
+      click.connect(filter).connect(env).connect(this.musicBus);
       click.start(t);
       return;
     }
@@ -471,7 +479,7 @@ export class Music {
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.35 * strength, t);
     env.gain.exponentialRampToValueAtTime(0.001, t + decay);
-    osc.connect(env).connect(this.dry);
+    osc.connect(env).connect(this.musicBus);
     osc.start(t);
     osc.stop(t + decay + 0.1);
   }

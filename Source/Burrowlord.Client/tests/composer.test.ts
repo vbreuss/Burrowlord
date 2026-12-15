@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BASS_VOICES, ENSEMBLES, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, leadVoices, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BASS_VOICES, ENSEMBLES, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, leadVoices, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, WAKE_BARS, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -143,6 +143,16 @@ describe('Composer', () => {
     });
     expect(starts.filter((b) => b.section === 'interlude').length).toBeGreaterThanOrEqual(4);
     for (const bar of sections) expect(bar.quiet).toBe(bar.section === 'interlude');
+  });
+
+  it('comes back slow and soft after an interlude, easing to normal over a few bars', () => {
+    const calm = bars(2, SECTION_BARS * 30);
+    const back = calm.findIndex((b, k) => k > 0 && calm[k - 1].section === 'interlude' && b.section !== 'interlude');
+    expect(back).toBeGreaterThan(0);
+    expect(calm.slice(back, back + WAKE_BARS + 1).map((b) => b.waking)).toEqual([1, 0.75, 0.5, 0.25, 0]);
+    expect(calm.slice(0, back).every((b) => b.waking === 0)).toBe(true);
+    const broken = bars(2, back + 2, (k) => (k >= back - 2 ? 0.5 : 0));
+    expect(broken.every((b) => b.waking === 0), 'danger comes in at full tempo').toBe(true);
   });
 
   it('never rests during a wave, and danger ends an interlude at once', () => {

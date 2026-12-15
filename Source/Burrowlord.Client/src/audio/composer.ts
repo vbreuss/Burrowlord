@@ -87,6 +87,9 @@ export const PHRASE_RIT = 0.05;
 export const SECTION_RIT = 0.12;
 const CADENCE_RIT = 0.15;
 
+/** Bars over which the music, coming back after a quiet interlude, eases from slow and soft to its usual tempo and level. */
+export const WAKE_BARS = 4;
+
 /** Steps above the root (8 is the ninth, 9 the tenth); every note rings to the end of the bar, as if the sustain pedal were down. */
 const BROKEN: Record<Accompaniment, { beat: number; step: number }[]> = {
   flowing: [0, 4, 7, 8, 9, 8, 7, 4].map((step, beat) => ({ beat, step })),
@@ -190,6 +193,8 @@ export interface Bar {
   stretch: number;
   /** A quiet interlude bar: melody, left hand, bass and pad rest. */
   quiet: boolean;
+  /** How far from its usual tempo and level the music still is after an interlude, from 1 (its first bar back) to 0. */
+  waking: number;
   drums: DrumStyle;
   /** Whether the dark drone sounds under this bar; it comes and goes with the sections. */
   drone: boolean;
@@ -443,6 +448,8 @@ export class Composer {
   private pad: number[] | null = null;
   /** Sections since the last quiet interlude. */
   private sinceInterlude = 0;
+  /** Bars left until the music is fully back after an interlude. */
+  private wake = 0;
   private drums: DrumStyle = 'war';
   private readonly parts: Style[];
   private part = 0;
@@ -480,9 +487,14 @@ export class Composer {
   /** The next bar; `intensity` (0–1) decides how busy the melody gets. */
   next(intensity: number): Bar {
     if (this.cadence) return this.cadenceBar();
-    // Danger ends an interlude at once.
+    // Danger ends an interlude, and the slow return after one, at once.
+    if (intensity >= LAYER_START.drums) this.wake = 0;
     if (this.section === 'interlude' && intensity >= LAYER_START.drums) this.enterSection('theme');
-    if (this.inSection === SECTION_BARS) this.enterSection(this.following(intensity));
+    if (this.inSection === SECTION_BARS) {
+      // Only a calm return wakes slowly; danger breaking an interlude comes in at once.
+      if (this.section === 'interlude') this.wake = WAKE_BARS;
+      this.enterSection(this.following(intensity));
+    }
     const { progression, melody: density } = SECTIONS[this.section];
     const root = progression[this.inSection % progression.length];
     if (this.inPhrase === 0) {
@@ -501,9 +513,10 @@ export class Composer {
     const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
     const next = progression[(this.inSection + 1) % progression.length];
     const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', waking: this.wake / WAKE_BARS, drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
+    this.wake = Math.max(0, this.wake - 1);
     return bar;
   }
 
@@ -512,7 +525,7 @@ export class Composer {
     const root = DOMINANT;
     const chord = voicing(root);
     const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, waking: 0, drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
     this.motif = THEMES.home;
     return bar;
