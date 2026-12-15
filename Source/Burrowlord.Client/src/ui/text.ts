@@ -77,8 +77,6 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   farm: icon('farm'),
   quarry: icon('quarry'),
   archive: icon('archive'),
-  forge: icon('forge'),
-  sanctum: icon('skeleton'),
   portal: icon('portal'),
   bonetower: icon('bonetower'),
   hextower: icon('hextower'),

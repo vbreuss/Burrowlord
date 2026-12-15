@@ -5,9 +5,7 @@ import {
   abyssalHeart,
   abyssalVault,
   abyssBeacon,
-  abyssFoundry,
   archive,
-  boneSanctum,
   brazierPole,
   burrow,
   canopyGrove,
@@ -18,8 +16,6 @@ import {
   emberShrine,
   farm,
   forbiddenLibrary,
-  forge,
-  greatForge,
   greatWarren,
   heart,
   hoardYard,
@@ -164,7 +160,7 @@ export interface UnitPose {
   strikeAge: number;
   /** Seconds before a raised skeleton crumbles; Infinity for everything else. */
   lifeLeft: number;
-  /** Forge research tiers its kind wears, 0 to 2: claws add damage, hides add armour. */
+  /** Claw and hide research tiers its kind wears, 0 to 2: claws add damage, hides add armour. */
   claws: number;
   hide: number;
   /** Carrying spoils or a Core shard home over its head. */
@@ -369,8 +365,6 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   farm: [wildPatch, farm, terracedGrove, canopyGrove],
   quarry: [quarry, quarryYard, cutFace, runeQuarry],
   archive: [archive, tieredArchive, forbiddenLibrary],
-  forge: [forge, greatForge, abyssFoundry],
-  sanctum: [boneSanctum],
   portal: [portal],
   shrine: [emberShrine(2, 'haste'), emberShrine(3, 'haste'), emberShrine(4, 'reach'), emberShrine(4, 'plunder')],
   watch: [watchPost],

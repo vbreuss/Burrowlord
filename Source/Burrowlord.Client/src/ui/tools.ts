@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { BUILDINGS, CONFIG, ERA_TECHS, KEEPER_BUILDINGS } from '../sim/config';
 import type { Game } from '../sim/game';
-import { isBuilding, type Building, type BuildingKind, type Entity, type TechId, type UnitKind } from '../sim/types';
+import { isBuilding, type Building, type BuildingKind, type Entity, type UnitKind } from '../sim/types';
 import type { TwoStep } from './confirm';
 import { icon } from './icons';
 import { CARD_PAGE, GROUP_KEYS, LEVEL_UP_CELLS } from './keys';
@@ -164,11 +164,12 @@ export function commandAt(game: Game, ids: number[], tile: number, target: Entit
 }
 
 /** `advance` is the Ember Core's single slot for researching the next era. */
-export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'tech'; tech: TechId } | { type: 'upgrade' } | { type: 'advance' } | { type: 'branch'; branch: number } | { type: 'mastery' };
+export type BuildingAction = { type: 'unit'; unit: UnitKind } | { type: 'upgrade' } | { type: 'advance' } | { type: 'branch'; branch: number } | { type: 'mastery' };
 
 /**
  * A building's slots in a fixed order, so each keeps its hotkey: the upgrade (or the Core's next era) always comes
- * first, so it sits in the same place on every building, then specialisations, training and research.
+ * first, so it sits in the same place on every building, then specialisations and training. The Archive's research is picked
+ * in its research tree instead.
  */
 export function buildingActions(b: Building): BuildingAction[] {
   if (b.faction !== 'keeper') return [];
@@ -180,36 +181,34 @@ export function buildingActions(b: Building): BuildingAction[] {
     ...(def.branches ?? []).map((_, branch) => ({ type: 'branch' as const, branch })),
     ...(def.masteredBy ? [{ type: 'mastery' as const }] : []),
     ...trains.map((unit) => ({ type: 'unit' as const, unit })),
-    ...(def.researches ?? []).filter((t) => !ERA_TECHS.includes(t)).map((tech) => ({ type: 'tech' as const, tech })),
   ];
 }
 
 const isLevelUp = (a: BuildingAction) => a.type === 'upgrade' || a.type === 'advance' || a.type === 'branch' || a.type === 'mastery';
 
-/** What the building card trains and still has to research, in slot order; finished research drops out so the pages stay full. */
-function pagedActions(game: Game, b: Building): BuildingAction[] {
-  return buildingActions(b).filter((a) => a.type === 'unit' || (a.type === 'tech' && !game.techs.has(a.tech)));
+/** What the building card trains, in slot order. */
+function pagedActions(b: Building): BuildingAction[] {
+  return buildingActions(b).filter((a) => a.type === 'unit');
 }
 
-export function cardPages(game: Game, b: Building): number {
-  return Math.max(1, Math.ceil(pagedActions(game, b).length / CARD_PAGE));
+export function cardPages(b: Building): number {
+  return Math.max(1, Math.ceil(pagedActions(b).length / CARD_PAGE));
 }
 
 /**
  * The building card on the command grid, cell by cell: its level-ups on the top row (the fifth cell is the target mode's key),
  * then one page of training and research on the two rows below; null where a cell is empty.
  */
-export function cardCells(game: Game, b: Building, page: number): (BuildingAction | null)[] {
+export function cardCells(b: Building, page: number): (BuildingAction | null)[] {
   const ups = buildingActions(b).filter(isLevelUp);
-  const p = Math.min(page, cardPages(game, b) - 1);
-  const rest = pagedActions(game, b).slice(p * CARD_PAGE, (p + 1) * CARD_PAGE);
+  const p = Math.min(page, cardPages(b) - 1);
+  const rest = pagedActions(b).slice(p * CARD_PAGE, (p + 1) * CARD_PAGE);
   const pad = (list: BuildingAction[], n: number) => Array.from({ length: n }, (_, i) => list[i] ?? null);
   return [...pad(ups, LEVEL_UP_CELLS), null, ...pad(rest, CARD_PAGE)];
 }
 
 export function runAction(game: Game, b: Building, action: BuildingAction): boolean {
   if (action.type === 'unit') return game.queueUnit(b.id, action.unit);
-  if (action.type === 'tech') return game.queueTech(b.id, action.tech);
   if (action.type === 'branch') return game.queueBranch(b.id, action.branch);
   if (action.type === 'mastery') return game.queueMastery(b.id);
   if (action.type === 'advance') {

@@ -95,8 +95,8 @@ describe('models', () => {
     expect(buildingStage('bonetower', 3, 1, 1)).toBe(3);
     expect(buildingStage('burrow', 2, -1, 1)).toBe(1);
     expect(buildingStage('heart', 1, -1, 3)).toBe(2);
-    expect(buildingStage('archive', 1, -1, 2)).toBe(0);
-    expect(buildingStage('archive', 1, -1, 4)).toBe(2);
+    expect(buildingStage('archive', 1, -1, 4), 'the Archive grows with its upgrades, not the era').toBe(0);
+    expect(buildingStage('archive', 3, -1, 4)).toBe(2);
     expect(buildingStage('spikes', 1, -1, 4)).toBe(0);
   });
 

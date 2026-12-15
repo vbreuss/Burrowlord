@@ -4,7 +4,7 @@ import { BUILDINGS, CONFIG, SPELLS, STATUSES, TECH_EFFECTS as FX, TECHS, UNIT_ST
 import type { Game } from '../src/sim/game';
 import { accepts, applyStatus, hasStatus, ignite } from '../src/sim/status';
 import { Tile, type Building, type BuildingKind, type TechId, type Unit, type UnitKind } from '../src/sim/types';
-import { makeGame, RICH, run } from './helpers';
+import { addArchive, makeGame, RICH, run } from './helpers';
 
 const MAP = [
   '###################',
@@ -61,48 +61,39 @@ function compare<T>(tech: TechId, measure: (g: Game) => T): [T, T] {
   return [measure(game()), measure(game(tech))];
 }
 
-const TREES: [string, BuildingKind, TechId[]][] = [
-  ['crews', 'forge', ['drilledCrews', 'veterans', 'bondedCrews']],
-  ['physical', 'sanctum', ['serratedBolts', 'heavyShells', 'skyBarbs']],
-  ['arcane', 'archive', ['focus', 'unweaving', 'lingeringHex']],
-  ['poison', 'archive', ['venomBolts', 'virulence', 'contagion']],
-  ['fire', 'archive', ['pitch', 'wildfire', 'inferno']],
-  ['lightning', 'archive', ['stormRods', 'conductors', 'overcharge']],
-  ['acid', 'archive', ['corrodedSpikes', 'deepRot']],
-  ['reaping', 'archive', ['soulHarvest', 'graveCall']],
-  ['earthworks', 'archive', ['deeperTar', 'resonance', 'quicksand', 'bedrock']],
+const TREES: [string, TechId[]][] = [
+  ['crews', ['drilledCrews', 'veterans', 'bondedCrews']],
+  ['physical', ['serratedBolts', 'heavyShells', 'skyBarbs']],
+  ['arcane', ['focus', 'unweaving', 'lingeringHex']],
+  ['poison', ['venomBolts', 'virulence', 'contagion']],
+  ['fire', ['pitch', 'wildfire', 'inferno']],
+  ['lightning', ['stormRods', 'conductors', 'overcharge']],
+  ['acid', ['corrodedSpikes', 'deepRot']],
+  ['reaping', ['soulHarvest', 'graveCall']],
+  ['earthworks', ['deeperTar', 'resonance', 'quicksand', 'bedrock']],
 ];
 
 describe('research trees', () => {
-  it.each(TREES)('the %s tree is researched at the %s, each node after the one before', (_, kind, nodes) => {
+  it.each(TREES)('the %s tree is researched at the Archive, each node after the one before', (_, nodes) => {
     nodes.forEach((tech, k) => {
-      expect(BUILDINGS[kind].researches).toContain(tech);
+      expect(BUILDINGS.archive.researches).toContain(tech);
       expect(TECHS[tech].requires).toBe(nodes[k - 1]);
     });
   });
 
   it.each(['crews', 'poison', 'fire', 'lightning', 'acid', 'reaping'])('the last node of the %s tree costs souls', (name) => {
-    const nodes = TREES.find(([n]) => n === name)![2];
+    const nodes = TREES.find(([n]) => n === name)![1];
     expect(TECHS[nodes.at(-1)!].cost.souls).toBeGreaterThan(0);
   });
 
   it('a node waits for the one before it', () => {
     const g = game();
-    const forge = g.addBuilding('forge', 10, 2, true);
-    expect(g.queueTech(forge.id, 'veterans')).toBe(false);
-    expect(g.queueTech(forge.id, 'drilledCrews')).toBe(true);
+    const archive = addArchive(g, 10, 2);
+    expect(g.queueTech(archive.id, 'veterans')).toBe(false);
+    expect(g.queueTech(archive.id, 'drilledCrews')).toBe(true);
     run(g, TECHS.drilledCrews.time + 0.5);
     expect(g.techs.has('drilledCrews')).toBe(true);
-    expect(g.queueTech(forge.id, 'veterans')).toBe(true);
-  });
-
-  it('the Bone Sanctum is built from the Blaze Core on and researches the physical tree', () => {
-    const g = makeGame(MAP, { resources: RICH, heroAI: false });
-    expect(g.placementProblem('sanctum', 10, 2)).not.toBeNull();
-    g.techs.add('era2');
-    expect(g.placementProblem('sanctum', 10, 2)).toBeNull();
-    const sanctum = g.addBuilding('sanctum', 10, 2, true);
-    expect(g.queueTech(sanctum.id, 'serratedBolts')).toBe(true);
+    expect(g.queueTech(archive.id, 'veterans')).toBe(true);
   });
 
   it.each([
@@ -115,6 +106,7 @@ describe('research trees', () => {
     ['soulHarvest', 'eye', 0],
   ] as [TechId, BuildingKind, number][])('%s opens once a built %s deals hits of its line', (tech, kind, branch) => {
     const g = game();
+    addArchive(g, 28, 2);
     expect(g.canResearch(tech)).toBe(false);
     g.addBuilding(kind, 12, 6, false);
     expect(g.canResearch(tech), 'a tower still being built does not count').toBe(false);

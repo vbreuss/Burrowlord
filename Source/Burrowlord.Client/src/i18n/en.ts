@@ -3,6 +3,7 @@ import { DIG_GOAL, type ChapterId, type ObjectiveId } from '../sim/objectives';
 import type { NudgeId, TipsMode } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type Activity, type BuildingKind, type ChampionBuff, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
+import type { ResearchGroup, ResearchLane } from '../ui/research';
 
 export interface BuildingText {
   name: string;
@@ -107,9 +108,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   storage: { name: 'Storage Pit', text: `Diglings drop their loot here: build it near your digging for shorter trips.` },
   farm: { name: 'Fungus Farm', text: `Grows ${perMinute('fungus')} fungus a minute while powered, up to ${CONFIG.farmStock.fungus}; a Digling fetches it once it has grown a full pack. More farms bring in more fungus. Upgrades make it grow faster and hold more; give it priority to have it fetched before any other work.`, upgrades: ['Tended Farm', 'Spore Grove', 'Mycelium Hall'] },
   quarry: { name: 'Stone Quarry', text: `Yields ${perMinute('stone')} stone a minute while powered, up to ${CONFIG.farmStock.stone}, and never runs dry; a Digling fetches it once there is a full pack. More quarries bring in more stone. Upgrades make it yield faster and hold more; give it priority to have it fetched before any other work.`, upgrades: ['Deep Quarry', 'Stepped Quarry', 'Great Quarry'] },
-  archive: { name: 'Dark Archive', text: 'Researches upgrades for your Diglings and farms, the crafts that unlock the Spore Mortar and the Prism Tower, and the arcane, elemental and earthworks research for your towers, traps and Shrines.' },
-  forge: { name: 'Forge', text: 'Forges claws and hides for your creatures, and drills them to man towers.' },
-  sanctum: { name: 'Bone Sanctum', text: 'Researches the craft of the physical towers: bolts that pierce armor, wider shells and barbs for flyers.' },
+  archive: {
+    name: 'Dark Archive',
+    text: 'All your research happens here: for your Diglings and farms, your creatures and crews, and every tower, trap and Shrine. Upgrade it after each awakening of the Core to open deeper research and to research one more thing at a time. You can only have one; wrecked by heroes, it lies in ruins and its research waits until Diglings rebuild it.',
+    upgrades: ['Tiered Archive', 'Forbidden Library'],
+  },
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed, and the waves never stop: hold out as long as you can.' },
   bonetower: {
     name: 'Bone Tower',
@@ -441,7 +444,7 @@ const modifiers: Record<WaveModifier, { name: string; text: string }> = {
 };
 
 const techs: Record<TechId, { name: string; text: string }> = {
-  era2: { name: 'Blaze Awakening', text: 'Your Core grows into the Blaze Core. Unlocks the Archive, the Forge, the Gloom Totem, the Quake Drum, the Geyser Tower, the Shade, the Warlock and tower upgrades' },
+  era2: { name: 'Blaze Awakening', text: 'Your Core grows into the Blaze Core. Unlocks the Archive, the Gloom Totem, the Quake Drum, the Geyser Tower, the Shade, the Warlock and tower upgrades' },
   era3: { name: 'Inferno Awakening', text: 'Your Core grows into the Inferno Core. Unlocks the Magma Cannon, the Horror, more research and more tower specialisations' },
   era4: { name: 'Abyssal Awakening', text: 'Your Core grows into the Abyssal Core. Unlocks the Abyssal Eye and the Fiend' },
   tireless: { name: 'Tireless Diglings', text: 'Diglings work 25% faster' },
@@ -690,6 +693,7 @@ export const en = {
     cannotBuild: 'You cannot build that.',
     requiresEra: (era: string): string => `Requires the ${era}.`,
     requiresResearch: (tech: string): string => `Requires ${tech} research.`,
+    onlyOne: (building: string): string => `You can only have one ${building}.`,
     needsFloor: 'Needs free open floor.',
     near: {
       [Tile.Chasm]: 'Must stand at the edge of a chasm.',
@@ -1033,6 +1037,35 @@ export const en = {
     train: 'Train',
     rallyHint: 'right-click ground or a tower: rally point · this building: clear it',
     research: 'Research',
+    researchTree: {
+      title: 'Research',
+      open: 'Research tree',
+      hint: 'Click a research to pick it, click it again or press Enter to research it. The arrow keys move through the tree.',
+      slots: (busy: number, total: number): string => `Researching ${busy} / ${total}`,
+      start: 'Research',
+      cancel: 'Cancel',
+      running: 'Researching',
+      queued: 'Queued',
+      done: 'Researched',
+      needsArchive: 'Build a Dark Archive first',
+      ruined: 'Your Archive lies in ruins: its research waits until Diglings rebuild it',
+      groups: { economy: 'Economy', creatures: 'Creatures', towers: 'Towers', earthworks: 'Traps & Shrines' } as Record<ResearchGroup, string>,
+      lanes: {
+        diglings: 'Diglings',
+        farms: 'Farms & crafts',
+        claws: 'Claws',
+        hide: 'Hide',
+        crews: 'Crews',
+        physical: 'Physical towers',
+        arcane: 'Magic towers',
+        poison: 'Poison',
+        fire: 'Fire',
+        lightning: 'Lightning',
+        acid: 'Acid',
+        reaping: 'Reaping',
+        earthworks: 'Earthworks',
+      } as Record<ResearchLane, string>,
+    },
     queue: 'Queue',
     clickToCancel: 'Click to cancel',
     move: 'Move',

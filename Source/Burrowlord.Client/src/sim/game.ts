@@ -1,6 +1,6 @@
 import { frighten, raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type Trap, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, ERA_TECHS, leavesRuin, RELICS, SPELLS, SPELL_KINDS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type Trap, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -1161,10 +1161,22 @@ export class Game {
     return ERA_TECHS.find((t) => !this.techs.has(t));
   }
 
+  /** Your Dark Archive, standing, being built or in ruins; there is never more than one. */
+  archive(): Building | undefined {
+    return this.buildings.find((b) => b.kind === 'archive' && b.faction === 'keeper' && !b.dead);
+  }
+
+  /** The level of your standing Archive, which opens research up to era `level + 1`; 0 without one. */
+  archiveLevel(): number {
+    const b = this.archive();
+    return b?.built ? b.level : 0;
+  }
+
   canResearch(tech: TechId): boolean {
     const def = TECHS[tech];
     const queued = this.buildings.some((b) => [...b.queue, b.levelUp].some((q) => q?.type === 'tech' && q.tech === tech));
-    return !this.techs.has(tech) && !queued && this.era() >= def.era && (!def.requires || this.techs.has(def.requires)) && (!def.line || this.hasTowerLine(def.line));
+    const opened = ERA_TECHS.includes(tech) || def.era - 1 <= this.archiveLevel();
+    return !this.techs.has(tech) && !queued && this.era() >= def.era && opened && (!def.requires || this.techs.has(def.requires)) && (!def.line || this.hasTowerLine(def.line));
   }
 
   /** Whether a built tower of yours deals hits of this line. */
@@ -1228,6 +1240,7 @@ export class Game {
     if (def.faction !== 'keeper' || kind === 'heart') return t().problems.cannotBuild;
     if (!moving && def.era > this.era()) return t().problems.requiresEra(t().eras[def.era]);
     if (!moving && def.requires && !this.techs.has(def.requires)) return t().problems.requiresResearch(t().techs[def.requires].name);
+    if (!moving && def.unique && this.buildings.some((b) => b.kind === kind && b.faction === 'keeper' && !b.dead)) return t().problems.onlyOne(t().buildings[kind].name);
     for (let dy = 0; dy < def.size; dy++) {
       for (let dx = 0; dx < def.size; dx++) {
         if (!this.grid.inBounds(x + dx, y + dy)) return t().problems.needsFloor;
@@ -2476,7 +2489,7 @@ export class Game {
       }
       return;
     }
-    if (isBuilding(target) && target.faction === 'keeper' && BUILDINGS[target.kind].attack) return this.ruin(target);
+    if (isBuilding(target) && target.faction === 'keeper' && leavesRuin(target.kind)) return this.ruin(target);
     target.dead = true;
     const base = isBuilding(target) ? (BUILDINGS[target.kind].souls ?? 0) : target.faction === 'hero' ? UNIT_STATS[target.kind].souls + (target.champion ? CONFIG.championBounty : 0) : 0;
     const souls = Math.round(base * soulMul);
@@ -2752,8 +2765,9 @@ export class Game {
       if (BUILDINGS[b.kind].watch) updateWatch(this, b);
       if (this.produce(b) && this.producing(b)) this.grow(b, dt);
       if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
-      const head = b.queue[0];
-      if (head && this.advanceItem(b, head, dt)) b.queue.shift();
+      const running = b.queue.slice(0, BUILDINGS[b.kind].parallel ? b.level : 1);
+      const done = running.filter((item) => this.advanceItem(b, item, dt));
+      for (const item of done) b.queue.splice(b.queue.indexOf(item), 1);
     }
   }
 

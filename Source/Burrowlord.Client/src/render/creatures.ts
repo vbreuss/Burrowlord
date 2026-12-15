@@ -139,7 +139,7 @@ function blow(pose: UnitPose, cooldown: number, follow = 0.3): number {
 const CLAWS = () => cluster('forge-claws', () => [-1, 0, 1].map((o) => at(new THREE.ConeGeometry(0.014, 0.09, 5), [o * 0.025, -0.04, 0.03], [0.9, 0, 0])));
 
 /**
- * The Forge's gear on a fighter: steel hooks (Sharpened Claws) or ember-edged obsidian hooks (Rending Claws) on its hands,
+ * The claw and hide research on a fighter: steel hooks (Sharpened Claws) or ember-edged obsidian hooks (Rending Claws) on its hands,
  * riveted iron (Iron Hide) or black glass with glowing seams (Obsidian Hide) on its plates. Returns the pose step that shows the researched tier.
  */
 function forge(hands: THREE.Object3D[], plates: [THREE.Object3D, number, number][], clawSize = 1): (pose: UnitPose) => void {

@@ -3,7 +3,6 @@ import { BUILDINGS, KEEPER_BUILDINGS } from '../src/sim/config';
 import type { Building, BuildingKind } from '../src/sim/types';
 import {
   CALL_KEY,
-  CARD_PAGE,
   CORE_KEY,
   GRID,
   GRID_COLUMNS,
@@ -94,6 +93,7 @@ describe('what a key does', () => {
     expect(press({ building: true }, 'KeyQ')).toEqual({ type: 'card', cell: 0 });
     expect(press({ building: true }, 'KeyB')).toEqual({ type: 'card', cell: 14 });
     expect(press({ building: true }, TARGET_KEY)).toEqual({ type: 'target' });
+    expect(press({ building: true, tree: true }, TARGET_KEY), 'the Archive has no target mode, so T opens its research tree').toEqual({ type: 'tree' });
     expect(press({ building: true }, MOVE_KEY)).toEqual({ type: 'move' });
     expect(press({}, MOVE_KEY), 'nothing to move').toBeNull();
   });
@@ -111,34 +111,25 @@ describe('what a key does', () => {
 
 describe('the building card on the grid', () => {
   it('puts every building’s level-ups on the top row and leaves the target mode’s cell free', () => {
-    const game = makeGame(HOME, { resources: RICH });
     for (const kind of KEEPER_BUILDINGS.concat('heart')) {
       const b = keeper(kind);
-      const ups = buildingActions(b).filter((a) => a.type !== 'unit' && a.type !== 'tech');
+      const ups = buildingActions(b).filter((a) => a.type !== 'unit');
       expect(ups.length, kind).toBeLessThanOrEqual(LEVEL_UP_CELLS);
-      const cells = cardCells(game, b, 0);
+      const cells = cardCells(b, 0);
       expect(cells).toHaveLength(GRID.length);
       expect(cells.slice(0, LEVEL_UP_CELLS).filter(Boolean), kind).toEqual(ups);
       expect(cells[GRID.indexOf(TARGET_KEY)]).toBeNull();
     }
   });
 
-  it('pages through long research lists, and finished research leaves them', () => {
-    const game = makeGame(HOME, { resources: RICH });
+  it('leaves the Archive’s research to its tree: its card has only its upgrade', () => {
     const archive = keeper('archive');
-    const techs = BUILDINGS.archive.researches!;
-    expect(cardPages(game, archive)).toBe(Math.ceil(techs.length / CARD_PAGE));
-    const second = cardCells(game, archive, 1).slice(GRID_COLUMNS);
-    expect(second[0]).toEqual({ type: 'tech', tech: techs[CARD_PAGE] });
-    for (const tech of techs.slice(0, CARD_PAGE)) game.techs.add(tech);
-    expect(cardCells(game, archive, 0).slice(GRID_COLUMNS)[0], 'the next research moves up').toEqual({ type: 'tech', tech: techs[CARD_PAGE] });
-    const last = cardPages(game, archive) - 1;
-    expect(cardCells(game, archive, 99), 'a page past the end shows the last one').toEqual(cardCells(game, archive, last));
+    expect(cardPages(archive)).toBe(1);
+    expect(cardCells(archive, 0).filter(Boolean)).toEqual([{ type: 'upgrade' }]);
   });
 
   it('trains the Core’s six creatures from the two lower rows', () => {
-    const game = makeGame(HOME, { resources: RICH });
-    const cells = cardCells(game, keeper('heart'), 0).slice(GRID_COLUMNS);
+    const cells = cardCells(keeper('heart'), 0).slice(GRID_COLUMNS);
     expect(cells.filter(Boolean).map((a) => a!.type === 'unit' && a!.unit)).toEqual(BUILDINGS.heart.trains);
   });
 });

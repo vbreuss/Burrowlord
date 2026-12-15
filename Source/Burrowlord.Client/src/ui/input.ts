@@ -6,7 +6,7 @@ import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
 import { TwoStep } from './confirm';
 import { GestureTracker, type Gesture } from './gestures';
-import { CODEX_KEY, GROUP_KEYS, keyCommand } from './keys';
+import { CODEX_KEY, GROUP_KEYS, keyCommand, TARGET_KEY } from './keys';
 import {
   applyTool,
   cardCells,
@@ -57,8 +57,7 @@ function actionProblem(game: Game, b: Building, action: BuildingAction): string 
   if (b.ruined) return t().problems.ruined;
   if (!b.built) return t().problems.underConstruction;
   if (!game.isPowered(b)) return t().problems.unpowered;
-  if ((action.type === 'unit' || action.type === 'tech') && b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;
-  if (action.type === 'tech' && game.techs.has(action.tech)) return t().problems.researched;
+  if (action.type === 'unit' && b.queue.length >= CONFIG.queueLimit) return t().problems.queueFull;
   if (action.type === 'advance' && !game.nextEra()) return t().problems.lastEra;
   return t().problems.locked;
 }
@@ -91,6 +90,10 @@ export class Input {
   codexOpen = false;
   /** Opens the Grimoire at what the pointer rests on; the HUD knows what that is. */
   openCodex: () => void = () => {};
+  /** Whether the Archive's research tree is open; the game runs on behind it. */
+  treeOpen = false;
+  /** Lets the open research tree use a key first; true if it did. The HUD owns the tree. */
+  treeKey: (code: string) => boolean = () => false;
   selectedBuildingId = -1;
   readonly demolishArm = new TwoStep<number>(DEMOLISH_CONFIRM);
   hover: Pick = { tile: -1, unit: null, building: null, point: null };
@@ -192,7 +195,7 @@ export class Input {
   /** Turns the building card to its next page of training and research. */
   nextCardPage(): void {
     const b = this.selectedBuilding;
-    if (b) this.page = { building: b.id, page: (this.cardPage + 1) % cardPages(this.getGame(), b) };
+    if (b) this.page = { building: b.id, page: (this.cardPage + 1) % cardPages(b) };
   }
 
   get selectedBuilding(): Building | null {
@@ -535,6 +538,12 @@ export class Input {
       }
       return;
     }
+    if (this.treeOpen) {
+      e.preventDefault();
+      if (e.code === 'Escape' || e.code === TARGET_KEY) this.treeOpen = false;
+      else this.treeKey(e.code);
+      return;
+    }
     // Letters typed into a search box are not shortcuts.
     if ((e.target as Element | null)?.closest?.('input') && e.code !== 'Escape') return;
     if (e.code === 'Escape') {
@@ -557,7 +566,7 @@ export class Input {
     }
     if (e.altKey || e.metaKey) return;
     const building = this.selectedBuilding;
-    const command = keyCommand({ tray: this.trayOpen, building: !!building, creatures: this.selection.size > 0 }, e.code, { ctrl: e.ctrlKey, shift: e.shiftKey });
+    const command = keyCommand({ tray: this.trayOpen, building: !!building, tree: building?.kind === 'archive', creatures: this.selection.size > 0 }, e.code, { ctrl: e.ctrlKey, shift: e.shiftKey });
     if (!command) return;
     // Ctrl+digit, Tab, Space, Home and F1 all mean something to the browser too.
     e.preventDefault();
@@ -579,7 +588,7 @@ export class Input {
         break;
       }
       case 'card': {
-        const action = cardCells(game, building!, this.cardPage)[command.cell];
+        const action = cardCells(building!, this.cardPage)[command.cell];
         if (action && !runAction(game, building!, action)) game.log(actionProblem(game, building!, action));
         break;
       }
@@ -589,6 +598,9 @@ export class Input {
         break;
       case 'target':
         game.cycleTargetMode(building!.id);
+        break;
+      case 'tree':
+        this.treeOpen = true;
         break;
       case 'move':
         if (building!.kind !== 'heart') this.startMoving(building!);

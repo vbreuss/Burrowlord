@@ -102,7 +102,6 @@ export type BuildingKind =
   | 'quarry'
   | 'mine'
   | 'archive'
-  | 'forge'
   | 'portal'
   | 'bonetower'
   | 'hextower'
@@ -123,8 +122,7 @@ export type BuildingKind =
   | 'pitfall'
   | 'relay'
   | 'shrine'
-  | 'watch'
-  | 'sanctum';
+  | 'watch';
 
 export type TechId =
   | 'era2'
