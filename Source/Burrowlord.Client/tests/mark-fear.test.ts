@@ -64,7 +64,7 @@ describe('Mark', () => {
     ['a crewed tower', (g, u) => g.hit(manned(g), u)],
     ['a creature', (g, u) => g.hit(g.spawnUnit('gnasher', g.grid.idx(21, 8)), u)],
     ['a trap', (g) => (g.addBuilding('spikes', 20, 8, true), g.step(exactStep))],
-    ['a spell', (g, u) => g.castSpell('bolt', u.id)],
+    ['a spell', (g, u) => (g.slotSpell(0, 'bolt'), g.castSpell('bolt', u.id))],
     ['poison', (g, u) => (applyStatus(u, 'poison', CONFIG.poisonDuration), run(g, 1, exactStep))],
     ['fire', (g, u) => (ignite(u), run(g, 1, exactStep))],
   ];

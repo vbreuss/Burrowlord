@@ -156,9 +156,8 @@ describe('nudges', () => {
     expect(nudge('grimoire').when(g)).toBe(true);
     expect(nudge('spellSlot').when(g)).toBe(false);
     g.techs.add('era2');
-    g.techs.add('era3');
     expect(nudge('spellSlot').when(g)).toBe(true);
-    g.slotSpell(2, 'cavein');
+    g.slotSpell(1, 'cavein');
     expect(nudge('spellSlot').when(g)).toBe(false);
     expect(nudge('grimoire').when(g), 'the Unveil and the Reclaim are known from the second era but not slotted').toBe(true);
   });

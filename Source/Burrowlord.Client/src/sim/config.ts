@@ -1042,9 +1042,9 @@ export const CONFIG = {
   /** Souls to empower a spell to level 2, then level 3. */
   spellEmpowerCost: [30, 60],
   /** Spell slots by the Core's era, first era first. */
-  spellSlots: [2, 2, 3, 4],
+  spellSlots: [1, 2, 3, 4],
   /** The spells in the slots when a run starts. */
-  spellStart: ['bolt', 'snare'] as SpellKind[],
+  spellStart: ['snare'] as SpellKind[],
   /** Share of speed a Deluge's slow takes. */
   delugeSlow: 0.3,
   /** Tower XP multiplier while an Ember Surge lasts. */
