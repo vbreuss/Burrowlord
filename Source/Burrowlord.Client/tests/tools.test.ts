@@ -122,7 +122,14 @@ describe('selection and orders', () => {
 });
 
 describe('rightClickAction', () => {
-  const idle = { placing: false, tool: 'dig' as const, selected: 0, building: null };
+  const idle = { dragging: false, placing: false, tool: 'dig' as const, selected: 0, building: null };
+
+  it('aborts a drag in progress before anything else, so a mis-dragged wall order is never applied', () => {
+    const g = game();
+    const d = g.spawnUnit('digling', g.grid.idx(10, 4));
+    g.pickUp(d.id);
+    expect(rightClickAction(g, { ...idle, dragging: true, tool: 'wall', selected: 1, building: g.heart })).toBe('cancelDrag');
+  });
 
   it('drops held units even while a building is selected or creatures are commanded', () => {
     const g = game();

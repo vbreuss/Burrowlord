@@ -462,8 +462,11 @@ export class Input {
       this.setTool('dig');
     } else if (button === 2) {
       const selected = this.selectedBuilding;
-      const state = { placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
+      const state = { dragging: this.dragStart >= 0, placing: !!this.placing, tool: this.tool, selected: this.selection.size, building: selected };
       switch (rightClickAction(game, state)) {
+        case 'cancelDrag':
+          this.dragStart = -1;
+          break;
         case 'cancelPlacing':
           this.placing = null;
           break;
@@ -535,6 +538,10 @@ export class Input {
     // Letters typed into a search box are not shortcuts.
     if ((e.target as Element | null)?.closest?.('input') && e.code !== 'Escape') return;
     if (e.code === 'Escape') {
+      if (this.dragStart >= 0) {
+        this.dragStart = -1;
+        return;
+      }
       const busy = !!this.spell || this.picker >= 0 || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
         this.reset();
