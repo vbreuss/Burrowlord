@@ -89,6 +89,20 @@ describe('moving buildings', () => {
     expect(game.resources.iron, 'iron is rare, so moving never charges it').toBe(RICH.iron);
   });
 
+  it('moves an unfinished site for free and builds it from scratch to full HP at the new spot', () => {
+    const game = makeGame(HOME, { diglings: 1, resources: RICH });
+    const b = game.placeBuilding('burrow', 10, 2)!;
+    run(game, 3);
+    const stone = game.resources.stone;
+    expect(game.moveCost(b), 'a site placed in the wrong spot should not cost extra to correct').toEqual({});
+    expect(game.moveBuilding(b.id, 12, 6)).toBe(true);
+    expect(game.resources.stone).toBe(stone);
+    expect(b.progress).toBe(0);
+    expect(runUntil(game, () => b.built, BUILDINGS.burrow.buildTime + 10)).not.toBeNull();
+    expect(b.x).toBe(12);
+    expect(b.hp, 'a site never built has nothing to keep damaged').toBeGreaterThan(b.maxHp * 0.95);
+  });
+
   it('refuses a move the player cannot afford', () => {
     const game = makeGame(HOME, { resources: { stone: 10 } });
     const burrow = game.addBuilding('burrow', 10, 2, true);
