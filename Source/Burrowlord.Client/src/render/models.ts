@@ -199,6 +199,7 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
     case 'gryphon':
     case 'ram':
     case 'thief':
+    case 'pillager':
     case 'shieldbearer':
     case 'standardbearer':
     case 'battlemage':

@@ -436,6 +436,7 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   if (u.faction === 'hero') widenJam(g, u, dt);
   if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);
   if (u.kind === 'thief' && u.stance === 'aggressive') return raidStores(g, u, dt, cost);
+  if (u.kind === 'pillager' && u.stance === 'aggressive' && pillage(g, u, dt, cost)) return;
   if (stats.heal && !silenced(g, u) && healAllies(g, u, dt, cost)) return;
   if (combat(g, u, dt, cost)) return;
   if (u.faction === 'hero' && u.stance === 'aggressive') {
@@ -494,6 +495,20 @@ function raidStores(g: Game, u: Unit, dt: number, cost: CostFn): void {
   if (g.distanceTo(u, store) <= 2) return g.steal(u);
   const grid = g.grid;
   walkTo(g, u, dt, (i) => g.distanceTo({ x: grid.x(i), y: grid.y(i) }, store) <= 2, cost, 'raid');
+}
+
+/** Pillagers skip the fighting for the nearest producer no tower covers: they grab what it has grown and smash it. With none left, they raid like any hero. */
+function pillage(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
+  const prey = g.buildings.filter((b) => pillagerPrey(g, b)).sort((a, b) => g.distanceTo(u, a) - g.distanceTo(u, b))[0];
+  if (!prey) return false;
+  if (inReach(g, u, prey, UNIT_STATS[u.kind].range)) g.plunder(u, prey);
+  return pursue(g, u, dt, prey, cost, 'raid');
+}
+
+/** A finished farm, quarry, Mine, Burrow or brazier of yours that no standing tower reaches. */
+export function pillagerPrey(g: Game, b: Building): boolean {
+  if (b.faction !== 'keeper' || !b.built || b.dead || !(g.produce(b) || b.kind === 'burrow' || BUILDINGS[b.kind].relay)) return false;
+  return !g.buildings.some((t) => t.faction === 'keeper' && t.built && !t.dead && BUILDINGS[t.kind].attack && g.distanceTo(g.center(t), b) <= g.towerRange(t));
 }
 
 /** `first` ranks shard carriers by how close they are to escaping, then everyone else by how close they are to the Core. */
@@ -1245,9 +1260,10 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return false;
 }
 
-/** A damaged or ruined tower of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
+/** A damaged or ruined tower, or a damaged farm, quarry, Mine or Burrow, of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
 export function mendable(g: Game, b: Building): boolean {
-  if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !BUILDINGS[b.kind].attack || b.hp >= b.maxHp) return false;
+  const repairs = !!BUILDINGS[b.kind].attack || !!g.produce(b) || b.kind === 'burrow';
+  if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !repairs || b.hp >= b.maxHp) return false;
   if (threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange)) return false;
   return g.canRebuild(b);
 }

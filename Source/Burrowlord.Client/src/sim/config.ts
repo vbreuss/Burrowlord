@@ -63,6 +63,7 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
   gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 5, immune: ['ground'], weak: ['lightning'] },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 4.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 8, souls: 3 },
+  pillager: { faction: 'hero', hp: 220, damage: 18, armor: 2, range: melee, speed: 3, cooldown: 1.5, pop: 1, cost: {}, trainTime: 12, souls: 6, breach: 6 },
   ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.3, cooldown: 3.6, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
   shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
   standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 3.8, cooldown: 1.6, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
@@ -1093,6 +1094,11 @@ export const CONFIG = {
   heartfireHpShare: 0.1,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
   thievesFrom: 6,
+  /** Wave from which Pillagers join the raids, one more every `pillagersEvery` waves. */
+  pillagersFrom: 8,
+  pillagersEvery: 6,
+  /** Share of its max HP below which a farm, quarry, Mine or Burrow stops producing until Diglings mend it. */
+  producerDamagedShare: 0.5,
   thiefLoot: { souls: 20, crystal: 25, iron: 40, gold: 60, stone: 60, fungus: 60 } as Record<Resource, number>,
   /** Tiles per second a dropped Core shard drifts back home, and how close a hero must come to snatch it. */
   shardReturnSpeed: 0.6,

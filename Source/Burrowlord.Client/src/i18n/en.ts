@@ -341,6 +341,10 @@ const units: Record<UnitKind, { name: string; text: string }> = {
     name: 'Thief',
     text: 'Fast and fragile. Skips the fighting, steals your rarest stored resource from the nearest store and runs back to the portal. Kill it to get the loot back.',
   },
+  pillager: {
+    name: 'Pillager',
+    text: `Goes for your nearest farm, quarry, Mine, Burrow or brazier that no tower reaches, grabs what it has grown and smashes it. Below ${percent(CONFIG.producerDamagedShare)}% HP a building produces nothing until Diglings mend it. Kill the Pillager to get the loot back.`,
+  },
   shieldbearer: { name: 'Shieldbearer', text: `Armored, and holds a great shield over every hero within ${shieldAura.radius} tiles, itself included: they take ${percent(shieldAura.guard!)}% less from single-target physical hits.` },
   standardbearer: { name: 'Standard-bearer', text: `Fast and fragile. Its banner lends every hero within ${banner.radius} tiles +${percent(banner.speed!)}% speed and +${banner.armor} armor.` },
   battlemage: {
@@ -749,6 +753,7 @@ export const en = {
     shardHome: (core: string): string => `A shard has drifted safely back into your ${core}.`,
     shardEscaped: (hero: string, amount: number, core: string): string => `A ${hero} escaped with a shard of your ${core}! (-${amount})`,
     thiefEscaped: (loot: string[]): string => `A Thief escaped with ${loot.join(' and ')}.`,
+    plundered: (hero: string, building: string, loot: string): string => `${hero} plundered your ${building} of ${loot}! Kill it to get it back.`,
     shardDropped: (hero: string): string => `The ${hero} dropped its Core shard! It drifts home slowly; keep other heroes away from it.`,
     heroBuildingDestroyed: (building: string): string => `The heroes' ${building} has been destroyed!`,
     buildingDestroyed: (building: string): string => `Your ${building} was destroyed!`,

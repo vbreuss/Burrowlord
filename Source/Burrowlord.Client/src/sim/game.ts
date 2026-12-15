@@ -445,6 +445,21 @@ export class Game {
     return best;
   }
 
+  /** A farm, quarry, Mine or Burrow hacked below `CONFIG.producerDamagedShare` of its HP produces nothing until Diglings mend it. */
+  producing(b: Building): boolean {
+    return b.hp >= b.maxHp * CONFIG.producerDamagedShare;
+  }
+
+  /** A Pillager grabs everything the producer has grown; like a thief's loot, it comes back if the Pillager dies. */
+  plunder(u: Unit, b: Building): void {
+    const r = this.produce(b);
+    const take = Math.floor(b.stock ?? 0);
+    if (!r || take <= 0) return;
+    u.cargo[r] += take;
+    b.stock = (b.stock ?? 0) - take;
+    this.log(t().log.plundered(unitName(u), t().buildings[b.kind].name, t().resourceAmount(take, r)), 'critical', this.center(b));
+  }
+
   /** Adds what the producer grew; a Mine draws it out of its nearest vein, which turns to plain rock, not open floor, once it gave all it held. */
   private grow(b: Building, dt: number): void {
     const before = b.stock ?? 0;
@@ -1081,7 +1096,7 @@ export class Game {
 
   /** Gold per second from finished, powered Burrows. */
   goldIncome(): number {
-    return this.buildings.filter((b) => b.kind === 'burrow' && b.built && !b.dead && this.isPowered(b)).reduce((s, b) => s + this.burrowGold(b), 0);
+    return this.buildings.filter((b) => b.kind === 'burrow' && b.built && !b.dead && this.isPowered(b) && this.producing(b)).reduce((s, b) => s + this.burrowGold(b), 0);
   }
 
   /** Gold per second the Burrow earns while powered. */
@@ -2735,7 +2750,7 @@ export class Game {
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       if (BUILDINGS[b.kind].watch) updateWatch(this, b);
-      if (this.produce(b)) this.grow(b, dt);
+      if (this.produce(b) && this.producing(b)) this.grow(b, dt);
       if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
       const head = b.queue[0];
       if (head && this.advanceItem(b, head, dt)) b.queue.shift();
@@ -2820,7 +2835,7 @@ export class Game {
 
   private updateIncome(dt: number): void {
     for (const b of this.buildings) {
-      if ((b.kind !== 'burrow' && b.kind !== 'heart') || b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b)) continue;
+      if ((b.kind !== 'burrow' && b.kind !== 'heart') || b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b) || (b.kind === 'burrow' && !this.producing(b))) continue;
       b.payTimer = (b.payTimer ?? 0) + dt;
       if (b.payTimer < CONFIG.burrowPayInterval) continue;
       b.payTimer -= CONFIG.burrowPayInterval;

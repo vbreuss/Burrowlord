@@ -414,7 +414,7 @@ describe('champion waves', () => {
     const champs = heroes.filter((h) => h.champion);
     expect(champs.map((h) => h.champion).sort()).toEqual([...plan.champions].sort());
     for (const c of champs) expect(c.maxHp).toBe(Math.round(UNIT_STATS[CHAMPIONS[c.champion!].kind].hp * plan.hpMul * CONFIG.championHpMul));
-    for (const group of plan.groups.filter((g) => g.kind !== 'thief')) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length, 'thieves slip off to the stores at once').toBe(group.count);
+    for (const group of plan.groups.filter((g) => g.kind !== 'thief' && g.kind !== 'pillager')) expect(heroes.filter((h) => !h.champion && h.kind === group.kind).length, 'thieves and Pillagers slip off to their prey at once').toBe(group.count);
     const first = Math.min(...heroes.map((h) => h.id));
     const middle = first + Math.floor(plan.groups.reduce((s, x) => s + x.count, 0) / 2);
     expect([...champs].sort((a, b) => a.id - b.id).map((h) => [h.id, h.champion])).toEqual(plan.champions.map((c, k) => [middle + k, c]));

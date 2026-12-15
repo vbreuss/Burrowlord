@@ -326,6 +326,10 @@ export const de: Strings = {
       name: 'Dieb',
       text: 'Schnell und zerbrechlich. Meidet den Kampf, stiehlt deinen seltensten Vorrat aus dem nächsten Lager und rennt zurück zum Portal. Töte ihn, um die Beute zurückzuholen.',
     },
+    pillager: {
+      name: 'Plünderer',
+      text: `Geht auf deine nächste Farm, deinen nächsten Steinbruch, deine nächste Mine, Höhle oder dein nächstes Glutbecken los, das kein Turm erreicht, schnappt sich das Gewachsene und zerschlägt es. Unter ${percent(CONFIG.producerDamagedShare)} % LP bringt ein Gebäude nichts, bis Gräberlinge es flicken. Töte den Plünderer, um die Beute zurückzuholen.`,
+    },
     shieldbearer: { name: 'Schildträger', text: `Gepanzert, und hält einen großen Schild über jeden Helden im Umkreis von ${shieldAura.radius} Feldern, sich selbst eingeschlossen: Sie nehmen ${percent(shieldAura.guard!)} % weniger von physischen Einzeltreffern.` },
     standardbearer: { name: 'Bannerträger', text: `Schnell und zerbrechlich. Sein Banner verleiht jedem Helden im Umkreis von ${banner.radius} Feldern +${percent(banner.speed!)} % Tempo und +${banner.armor} Rüstung.` },
     battlemage: {
@@ -669,6 +673,7 @@ export const de: Strings = {
     shardHome: (core) => `Ein Splitter ist sicher in deinen ${core} zurückgekehrt.`,
     shardEscaped: (hero, amount, core) => `${hero} ist mit einem Splitter deines ${core}s entkommen! (-${amount})`,
     thiefEscaped: (loot) => `Ein Dieb ist mit ${loot.join(' und ')} entkommen.`,
+    plundered: (hero, building, loot) => `${hero} hat ${building} um ${loot} geplündert! Töte ihn, um es zurückzubekommen.`,
     shardDropped: (hero) => `${hero} hat den Kernsplitter fallen lassen! Er treibt langsam heim; halte andere Helden von ihm fern.`,
     heroBuildingDestroyed: (building) => `${building} der Helden wurde zerstört!`,
     buildingDestroyed: (building) => `Dein Gebäude ${building} wurde zerstört!`,
