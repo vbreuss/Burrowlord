@@ -2,7 +2,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TEC
 import { DIG_GOAL } from '../sim/objectives';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
-import type { Strings } from './en';
+import { live, type Strings } from './en';
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
@@ -28,8 +28,6 @@ const watch = BUILDINGS.watch.watch!;
 const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Jede Säure frisst dem Helden dauerhaft 1 Rüstung weg, bis zu ${acidCap}, sodass jeder spätere physische Treffer von Türmen, Besatzungen und Fallen tiefer geht.`;
-const prism = BUILDINGS.prism.attack!;
-const flue = BUILDINGS.flue.attack!;
 const infernoBreath = BUILDINGS.flue.branches![0].attack;
 const rotBreath = BUILDINGS.flue.branches![1].attack;
 const sunLance = BUILDINGS.prism.branches![1].attack;
@@ -40,11 +38,8 @@ const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
-const totem = BUILDINGS.totem.attack!;
-const maw = BUILDINGS.maw.attack!;
 const gorge = BUILDINGS.maw.branches![0].attack;
 const spit = BUILDINGS.maw.branches![1].attack;
-const drum = BUILDINGS.drum.attack!;
 const quake = BUILDINGS.drum.branches![0].attack;
 const boneBurst = BUILDINGS.drum.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
@@ -87,7 +82,7 @@ export const de: Strings = {
     },
     burrow: {
       name: 'Höhle',
-      text: `Bietet ${BUILDINGS.burrow.pop} weiteren Kreaturen Platz und bringt mit Kraft ${Math.round(CONFIG.burrowGold * 60)} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten und mehr Gold einzubringen. Jede Höhle, die du schon hast, verteuert die nächste um ${CONFIG.burrowCostStep} Stein.`,
+      ...live('burrow', (now) => `Bietet ${now.houses} weiteren Kreaturen Platz und bringt mit Kraft ${now.goldPerMinute} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten und mehr Gold einzubringen. Jede Höhle, die du schon hast, verteuert die nächste um ${CONFIG.burrowCostStep} Stein.`),
       upgrades: ['Tiefe Höhle', 'Verzweigte Höhle', 'Höhlenstadt'],
     },
     relay: {
@@ -131,7 +126,7 @@ export const de: Strings = {
     },
     mortar: {
       name: 'Sporenmörser',
-      text: `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${BUILDINGS.mortar.attack!.minRange} Feldern. Neben Schlamm breiten sich seine Sporen ${mudBoost.splash} Feld weiter aus und vergiften mit ${mudBoost.poison} Ladung mehr.`,
+      ...live('mortar', ({ attack }) => `Schleudert Sporengranaten, die über Gruppen platzen, am stärksten an Engpässen (die großen Pfeile auf der roten Straße), wo sich Helden stauen. Trifft keine Flieger und niemanden im Umkreis von ${attack!.minRange} Feldern. Neben Schlamm breiten sich seine Sporen ${mudBoost.splash} Feld weiter aus und vergiften mit ${mudBoost.poison} Ladung mehr.`),
       upgrades: ['Schwerer Mörser'],
       trait: { name: 'Steilwurf', text: `Trifft Helden schon ab ${trait('mortar').minRange} statt ${BUILDINGS.mortar.attack!.minRange} Feldern Entfernung.` },
       awakening: { name: 'Sperrfeuer', text: `Feuert alle ${awakening('mortar').every} s ${awakening('mortar').shells} Granaten auf einmal auf die dichtesten Heldengruppen in Reichweite, jede ein voller Schuss.` },
@@ -148,7 +143,7 @@ export const de: Strings = {
     },
     totem: {
       name: 'Düstertotem',
-      text: `Macht keinen Schaden, versetzt aber alle ${totem.cooldown} s jeden Helden in Reichweite ${totem.fear} s lang in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`,
+      ...live('totem', ({ attack }) => `Macht keinen Schaden, versetzt aber alle ${attack!.cooldown} s jeden Helden im Umkreis von ${attack!.range} Feldern ${attack!.fear} s lang in Furcht, auch Flieger, und wirkt auch gegen unaufhaltsame Wellen. ${fearRule}`),
       upgrades: ['Tiefe Düsternis'],
       trait: { name: 'Wachsende Düsternis', text: `+${trait('totem').range} Radius.` },
       awakening: {
@@ -162,7 +157,7 @@ export const de: Strings = {
     },
     drum: {
       name: 'Bebentrommel',
-      text: `Muss neben Granit stehen: Der Schlag wandert durch den Stein. Sie zielt nicht: Alle ${drum.cooldown} s trifft ihr Puls jeden Helden zu Fuß im Umkreis von ${drum.range} Feldern. Trifft keine Flieger, außer sie sind zu Boden gezwungen.`,
+      ...live('drum', ({ attack }) => `Muss neben Granit stehen: Der Schlag wandert durch den Stein. Sie zielt nicht: Alle ${attack!.cooldown} s trifft ihr Puls jeden Helden zu Fuß im Umkreis von ${attack!.range} Feldern. Trifft keine Flieger, außer sie sind zu Boden gezwungen.`),
       upgrades: ['Kriegstrommel'],
       trait: { name: 'Tiefer Widerhall', text: `+${trait('drum').range} Radius.` },
       awakening: { name: 'Trommelwirbel', text: `Jeder ${awakening('drum').beat!.every}. Puls trifft ${awakening('drum').beat!.mul}× so hart und betäubt ${awakening('drum').beat!.mul}× so lange.` },
@@ -177,7 +172,7 @@ export const de: Strings = {
     },
     geyser: {
       name: 'Geysirturm',
-      text: `Muss auf Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${geyser.slow} s lang auf ${percent(geyser.slowMul!)} % Tempo und macht sie ${geyser.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`,
+      ...live('geyser', ({ attack }) => `Muss auf Wasser stehen. Trifft Gruppen mit kochendem Wasser, bremst sie ${attack!.slow} s lang auf ${percent(attack!.slowMul!)} % Tempo und macht sie ${attack!.wet} s lang nass: Blitze betäuben nasse Helden ${CONFIG.wetStunMul}× so lange und springen von ihnen ${CONFIG.wetExtraJumps}-mal weiter. Trifft keine Flieger.`),
       upgrades: ['Großer Geysir'],
       trait: { name: 'Durchnässen', text: `Getroffene Helden bleiben ${trait('geyser').wet} s länger nass.` },
       awakening: { name: 'Sturzflut', text: `Alle ${awakening('geyser').every} s spült sein Stoß jeden Helden zu Fuß in seinem Spritzbereich ${awakening('geyser').push!.tiles} Felder auf seiner Straße zurück, Belagerungsgerät ${awakening('geyser').push!.siege} Feld.` },
@@ -199,7 +194,7 @@ export const de: Strings = {
     },
     flue: {
       name: 'Wyrmschlot',
-      text: `Muss neben Lava stehen. Dreht sich zu seinem Ziel und speit alle ${flue.cooldown} s Feuer über jeden Helden in einem ${flue.cone}°-Kegel bis ${flue.range} Felder weit und setzt sie in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Von einer Teergrube geteerte Helden brennen ${CONFIG.tarredFireMul}× so heiß, also baue eine auf die Straße davor. Wegen seiner kurzen Reichweite ist er ein Turm für Engpässe, der zurückgeschlagen wird. Trifft keine Flieger.`,
+      ...live('flue', ({ attack }) => `Muss neben Lava stehen. Dreht sich zu seinem Ziel und speit alle ${attack!.cooldown} s Feuer über jeden Helden in einem ${attack!.cone}°-Kegel bis ${attack!.range} Felder weit und setzt sie in Brand: ${CONFIG.burnDamage} Schaden pro Sekunde für ${CONFIG.burnTime} s, durch Rüstung und Magieschutz. Von einer Teergrube geteerte Helden brennen ${CONFIG.tarredFireMul}× so heiß, also baue eine auf die Straße davor. Wegen seiner kurzen Reichweite ist er ein Turm für Engpässe, der zurückgeschlagen wird. Trifft keine Flieger.`),
       upgrades: ['Großer Schlot'],
       trait: { name: 'Pechatem', text: `Geteerte Helden, die er entzündet, behalten ihren Teer, statt ihn wegzubrennen, und bleiben nach seinem letzten Atemstoß ${trait('flue').tar! * CONFIG.tarredTime} s statt ${CONFIG.tarredTime} s geteert, sodass jeder Atemstoß ${CONFIG.tarredFireMul}× so heiß brennt.` },
       awakening: { name: 'Wyrmfeuer', text: `Sein Kegel weitet sich auf ${awakening('flue').cone}°.` },
@@ -213,7 +208,7 @@ export const de: Strings = {
     },
     prism: {
       name: 'Prismenturm',
-      text: `Muss auf Kristallboden stehen, den eine Kristallader hinterlässt, sobald sie abgegraben ist. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${prism.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`,
+      ...live('prism', ({ attack }) => `Muss auf Kristallboden stehen, den eine Kristallader hinterlässt, sobald sie abgegraben ist. Magisches Licht, das zwischen Helden überspringt, Flieger eingeschlossen, und jeden getroffenen Helden ${attack!.blind} s lang blendet: Geblendete Helden verfehlen jeden zweiten Angriff.`),
       upgrades: ['Gebündeltes Prisma'],
       trait: { name: 'Geteilter Strahl', text: `Sein Licht springt auf ${trait('prism').chain} Helden mehr über. Die Sonnenlanze springt nicht über und gewinnt daher nichts.` },
       awakening: { name: 'Sonnenausbruch', text: `Blendet alle ${awakening('prism').every} s jeden Helden in Reichweite ${awakening('prism').blind} s lang, Flieger eingeschlossen.` },
@@ -258,7 +253,7 @@ export const de: Strings = {
     },
     maw: {
       name: 'Sumpfschlund',
-      text: `Muss auf Schlamm stehen, mit offenem Boden daneben für die Gräberlinge, die ihn bauen. Verschlingt einen Helden zu Fuß, der in seine Reichweite kommt, mit Haut und Haar: Der Held verschwindet von der Karte, lässt jeden Kernsplitter fallen, gibt die Beute eines Diebes zurück und verliert pro Sekunde ${percent(maw.digest!)} % seiner maximalen LP, an Rüstung und Magieschutz vorbei. Ein Held, der darin stirbt, ist sein Opfer. Solange er voll ist, verschlingt er niemanden sonst, und nachdem er einen Helden freigibt, wartet er ${maw.cooldown} s auf den nächsten. Kann keine Belagerungsmaschinen, Flieger oder Champions verschlingen. Fällt er, kommen die Helden darin mit ihren verbliebenen LP heraus.`,
+      ...live('maw', ({ attack }) => `Muss auf Schlamm stehen, mit offenem Boden daneben für die Gräberlinge, die ihn bauen. Verschlingt einen Helden zu Fuß, der in seine Reichweite kommt, mit Haut und Haar: Der Held verschwindet von der Karte, lässt jeden Kernsplitter fallen, gibt die Beute eines Diebes zurück und verliert pro Sekunde ${percent(attack!.digest!)} % seiner maximalen LP, an Rüstung und Magieschutz vorbei. Ein Held, der darin stirbt, ist sein Opfer. Solange er voll ist, verschlingt er niemanden sonst, und nachdem er einen Helden freigibt, wartet er ${attack!.cooldown} s auf den nächsten. Kann keine Belagerungsmaschinen, Flieger oder Champions verschlingen. Fällt er, kommen die Helden darin mit ihren verbliebenen LP heraus.`),
       upgrades: ['Tiefer Schlund'],
       trait: { name: 'Scharfe Säfte', text: `Verdaut ${percent(trait('maw').digest!)} % schneller.` },
       awakening: { name: 'Vielfraß', text: `Verschlingt auch Champions, lässt jeden aber nach höchstens ${awakening('maw').champions} s wieder frei.` },
@@ -283,7 +278,7 @@ export const de: Strings = {
     },
     shrine: {
       name: 'Glutschrein',
-      text: `Greift nicht an und braucht keine Besatzung. Türme mit Kraft im Umkreis von ${shrine.range} Feldern feuern ${percent(shrine.haste)} % schneller. Mehrere Schreine addieren sich auf einem Turm nie: Er nimmt nur das Beste, was sie ihm geben. Knochen- und Fluchtürme behalten ihren Verbundbonus.`,
+      ...live('shrine', (now) => `Greift nicht an und braucht keine Besatzung. Türme mit Kraft im Umkreis von ${now.shrine!.range} Feldern feuern ${percent(shrine.haste)} % schneller. Mehrere Schreine addieren sich auf einem Turm nie: Er nimmt nur das Beste, was sie ihm geben. Knochen- und Fluchtürme behalten ihren Verbundbonus.`),
       upgrades: ['Großer Glutschrein'],
       branches: [
         { name: 'Schrein der Weite', mastery: `Türme im Umkreis reichen ${masteredShrine('shrine', 0).reach} Felder weiter.`, text: `Statt des Tempos reichen Türme im Umkreis von ${shrine.range} Feldern ${reach} Felder weiter.` },

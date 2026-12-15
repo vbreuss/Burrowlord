@@ -23,7 +23,7 @@ import { icon } from './icons';
 import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
-import { attackTraits, BUILDING_ICON, counterParts, formatCost, HINT_PRIORITY, immunityMark, MODIFIER_COLORS, resIcon, SPELL_ICON, spellText, TECH_ICON, traitList, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
+import { attackTraits, BUILDING_ICON, buildingName, buildingText, counterParts, formatCost, HINT_PRIORITY, housing, immunityMark, MODIFIER_COLORS, resIcon, SPELL_ICON, spellText, TECH_ICON, traitList, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
 import { CALL_KEY, CODEX_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
 import { buildingActions, cardCells, cardPages, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
@@ -1400,15 +1400,12 @@ export class Hud {
     if (this.cardFor !== b.id || this.cardLevel !== this.cardState(game, b)) this.buildCard(b);
     const def = BUILDINGS[b.kind];
     const tx = t().hud;
-    const names = t().buildings[b.kind];
     const ratio = b.built || b.ruined ? b.hp / b.maxHp : b.progress / def.buildTime;
     const card = this.el.card;
     const part = (name: string) => card.querySelector<HTMLElement>(`[data-c="${name}"]`);
     setAttr(part('hpBar')!, 'class', `groove hp ${b.built || b.ruined ? hpTone(ratio) : 'soul'}`);
     setAttr(part('hp')!, 'style', `width:${Math.round(100 * ratio)}%`);
-    const reachedUpgrade = game.reachedUpgrades(b).at(-1);
-    const branchName = b.branch >= 0 && names.branches ? names.branches[b.branch].name : '';
-    part('name')!.textContent = b.kind === 'heart' ? game.coreName() : branchName ? (b.level >= 4 ? t().masteryName(branchName) : branchName) : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
+    part('name')!.textContent = buildingName(game, b);
     const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
     part('status')!.textContent = b.built ? `${wholeHp(b.hp, b.maxHp).join(' / ')}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
@@ -1481,7 +1478,7 @@ export class Hud {
       const bits: string[] = [];
       const reached = game.reachedUpgrades(b);
       const bonus = reached.at(-1);
-      const houses = (def.pop ?? 0) + reached.reduce((s, u) => s + (u.pop ?? 0), 0);
+      const houses = housing(game, b);
       if (houses) bits.push(chip('houses', `${icon('pop')} ${houses}`));
       if (def.heals && b.kind !== 'heart') bits.push(chip('heals', `${icon('heal')} ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
       if (b.kind === 'heart' || def.relay) {
@@ -1731,7 +1728,7 @@ export class Hud {
       const cut = lines.filter((l) => l.hp <= 0).length;
       const { level, max } = levels(game, b);
       const texts: Record<string, string> = {
-        about: `<b>${b.kind === 'heart' ? game.coreName() : names.name}</b><br>${names.text}`,
+        about: `<b>${buildingName(game, b)}</b><br>${buildingText(game, b)}`,
         level:
           b.kind === 'heart'
             ? `<b>${ch.eraTitle(ROMAN[level], ROMAN[max], t().eras[level])}</b><br>${ch.eraText}`

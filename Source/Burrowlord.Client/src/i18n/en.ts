@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS, type Shrine, type TowerAttack } from '../sim/config';
 import { DIG_GOAL, type ChapterId, type ObjectiveId } from '../sim/objectives';
 import type { NudgeId, TipsMode } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
@@ -7,6 +7,8 @@ import { Tile, type Activity, type BuildingKind, type ChampionBuff, type Champio
 export interface BuildingText {
   name: string;
   text: string;
+  /** `text` with a placed building's current values in place of the base ones. */
+  textAt?: (now: BuildingNow) => string;
   /** One name per upgrade step, in the order of the building's upgrades. */
   upgrades?: string[];
   /** Each specialisation's name and text, and what its mastery changes. */
@@ -15,6 +17,20 @@ export interface BuildingText {
   trait?: { name: string; text: string };
   /** The tower's Ancient awakening. */
   awakening?: { name: string; text: string };
+}
+
+/** What a placed building has now, after its upgrades, specialisation, rank, crew, Shrines and research. */
+export interface BuildingNow {
+  attack?: TowerAttack;
+  shrine?: Shrine;
+  houses: number;
+  goldPerMinute: number;
+}
+
+/** A text that quotes values the building can change, as its base `text` and its `textAt`. */
+export function live(kind: BuildingKind, textAt: (now: BuildingNow) => string): Pick<BuildingText, 'text' | 'textAt'> {
+  const def = BUILDINGS[kind];
+  return { text: textAt({ attack: def.attack, shrine: def.shrine, houses: def.pop ?? 0, goldPerMinute: Math.round(CONFIG.burrowGold * 60) }), textAt };
 }
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
@@ -41,8 +57,6 @@ const watch = BUILDINGS.watch.watch!;
 const fx = TECH_EFFECTS;
 const acidCap = STATUSES.acid.stacking === 'permanent' ? STATUSES.acid.cap : 1;
 const acidRule = `Each Acid eats 1 armor off the hero for good, up to ${acidCap}, so every later physical hit from towers, crews and traps bites deeper.`;
-const prism = BUILDINGS.prism.attack!;
-const flue = BUILDINGS.flue.attack!;
 const infernoBreath = BUILDINGS.flue.branches![0].attack;
 const rotBreath = BUILDINGS.flue.branches![1].attack;
 const sunLance = BUILDINGS.prism.branches![1].attack;
@@ -53,12 +67,9 @@ const mendingLight = CHAMPIONS.elune.mendingLight!;
 const smoke = CHAMPIONS.kestrel.smoke!;
 const curse = BUILDINGS.hextower.branches![0].attack;
 const doomGaze = BUILDINGS.eye.branches![0].attack;
-const totem = BUILDINGS.totem.attack!;
-const maw = BUILDINGS.maw.attack!;
 const gorge = BUILDINGS.maw.branches![0].attack;
 const spit = BUILDINGS.maw.branches![1].attack;
 const dread = BUILDINGS.totem.branches![0].attack;
-const drum = BUILDINGS.drum.attack!;
 const quake = BUILDINGS.drum.branches![0].attack;
 const boneBurst = BUILDINGS.drum.branches![1].attack;
 const shieldAura = UNIT_STATS.shieldbearer.aura!;
@@ -81,7 +92,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    text: `Houses ${BUILDINGS.burrow.pop} more creatures and earns ${Math.round(CONFIG.burrowGold * 60)} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold. Every Burrow you have makes the next cost ${CONFIG.burrowCostStep} more stone.`,
+    ...live('burrow', (now) => `Houses ${now.houses} more creatures and earns ${now.goldPerMinute} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold. Every Burrow you have makes the next cost ${CONFIG.burrowCostStep} more stone.`),
     upgrades: ['Deep Burrow', 'Warren', 'Great Warren'],
   },
   relay: {
@@ -125,7 +136,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   mortar: {
     name: 'Spore Mortar',
-    text: `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${BUILDINGS.mortar.attack!.minRange} tiles of it. Next to mud its spores spread ${mudBoost.splash} tile wider and poison with ${mudBoost.poison} more stack.`,
+    ...live('mortar', ({ attack }) => `Lobs spore shells that burst over groups, strongest at choke points (the large arrows on the red road) where heroes jam. Cannot hit flyers or anyone within ${attack!.minRange} tiles of it. Next to mud its spores spread ${mudBoost.splash} tile wider and poison with ${mudBoost.poison} more stack.`),
     upgrades: ['Heavy Mortar'],
     trait: { name: 'Close Lob', text: `Can hit heroes from ${trait('mortar').minRange} tiles away instead of ${BUILDINGS.mortar.attack!.minRange}.` },
     awakening: { name: 'Barrage', text: `Every ${awakening('mortar').every}s, fires ${awakening('mortar').shells} shells at once at the densest groups of heroes in range, each a full shot.` },
@@ -142,7 +153,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   totem: {
     name: 'Gloom Totem',
-    text: `Deals no damage, but every ${totem.cooldown}s Fears every hero in reach for ${totem.fear}s, flyers too, and works on Unslowable waves. ${fearRule}`,
+    ...live('totem', ({ attack }) => `Deals no damage, but every ${attack!.cooldown}s Fears every hero within ${attack!.range} tiles for ${attack!.fear}s, flyers too, and works on Unslowable waves. ${fearRule}`),
     upgrades: ['Deep Gloom'],
     trait: { name: 'Spreading Gloom', text: `+${trait('totem').range} radius.` },
     awakening: {
@@ -156,7 +167,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   drum: {
     name: 'Quake Drum',
-    text: `Must stand next to granite: the beat carries through the stone. It does not aim: every ${drum.cooldown}s its pulse hits every hero on foot within ${drum.range} tiles. Cannot hit flyers unless they are grounded.`,
+    ...live('drum', ({ attack }) => `Must stand next to granite: the beat carries through the stone. It does not aim: every ${attack!.cooldown}s its pulse hits every hero on foot within ${attack!.range} tiles. Cannot hit flyers unless they are grounded.`),
     upgrades: ['War Drum'],
     trait: { name: 'Deep Resonance', text: `+${trait('drum').range} radius.` },
     awakening: { name: 'Drumroll', text: `Every ${awakening('drum').beat!.every}th pulse hits ${awakening('drum').beat!.mul}× as hard and stuns ${awakening('drum').beat!.mul}× as long.` },
@@ -171,7 +182,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   geyser: {
     name: 'Geyser Tower',
-    text: `Must stand on water. Blasts groups with scalding water, slowing them to ${percent(geyser.slowMul!)}% speed for ${geyser.slow}s and leaving them Wet for ${geyser.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`,
+    ...live('geyser', ({ attack }) => `Must stand on water. Blasts groups with scalding water, slowing them to ${percent(attack!.slowMul!)}% speed for ${attack!.slow}s and leaving them Wet for ${attack!.wet}s: lightning stuns Wet heroes ${CONFIG.wetStunMul}× as long and leaps ${CONFIG.wetExtraJumps} more times from them. Cannot hit flyers.`),
     upgrades: ['Great Geyser'],
     trait: { name: 'Soaking Spray', text: `Heroes it hits stay Wet ${trait('geyser').wet}s longer.` },
     awakening: { name: 'Torrent', text: `Every ${awakening('geyser').every}s, its blast washes every hero on foot in its splash ${awakening('geyser').push!.tiles} tiles back along its road, siege engines ${awakening('geyser').push!.siege}.` },
@@ -193,7 +204,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   flue: {
     name: 'Wyrm Flue',
-    text: `Must stand next to lava. Turns to its target and every ${flue.cooldown}s breathes fire over every hero in a ${flue.cone}° cone up to ${flue.range} tiles out, setting them alight: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Heroes tarred by a Tar Pit burn ${CONFIG.tarredFireMul}× as hot, so build one on the road in front of it. Its short reach makes it a choke-point tower that gets hit back. Cannot hit flyers.`,
+    ...live('flue', ({ attack }) => `Must stand next to lava. Turns to its target and every ${attack!.cooldown}s breathes fire over every hero in a ${attack!.cone}° cone up to ${attack!.range} tiles out, setting them alight: ${CONFIG.burnDamage} damage a second for ${CONFIG.burnTime}s, through armor and ward. Heroes tarred by a Tar Pit burn ${CONFIG.tarredFireMul}× as hot, so build one on the road in front of it. Its short reach makes it a choke-point tower that gets hit back. Cannot hit flyers.`),
     upgrades: ['Great Flue'],
     trait: { name: 'Pitch Breath', text: `Tarred heroes it sets alight keep their tar instead of burning it away, and stay tarred for ${trait('flue').tar! * CONFIG.tarredTime}s after its last breath instead of ${CONFIG.tarredTime}s, so every breath burns ${CONFIG.tarredFireMul}× as hot.` },
     awakening: { name: 'Wyrmfire', text: `Its cone widens to ${awakening('flue').cone}°.` },
@@ -207,7 +218,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   prism: {
     name: 'Prism Tower',
-    text: `Must stand on crystal floor, which a crystal vein leaves behind once it is dug out. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${prism.blind}s: blind heroes miss every second attack.`,
+    ...live('prism', ({ attack }) => `Must stand on crystal floor, which a crystal vein leaves behind once it is dug out. Magic light that chains between heroes, flyers included, and blinds every hero it hits for ${attack!.blind}s: blind heroes miss every second attack.`),
     upgrades: ['Focused Prism'],
     trait: { name: 'Split Beam', text: `Its light jumps to ${trait('prism').chain} more hero. Sun Lance does not chain, so it gains nothing.` },
     awakening: { name: 'Sunburst', text: `Every ${awakening('prism').every}s, blinds every hero in range for ${awakening('prism').blind}s, flyers included.` },
@@ -252,7 +263,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   maw: {
     name: 'Bog Maw',
-    text: `Must stand on mud, with open ground beside it for the Diglings who build it. Swallows a hero on foot that comes within reach whole: the hero leaves the map, drops any Core shard it carries, gives back a thief's loot, and loses ${percent(maw.digest!)}% of its max HP a second, past armor and ward. A hero that dies inside is its kill. While full it swallows nothing else, and after letting a hero out it waits ${maw.cooldown}s for the next. Cannot swallow siege engines, flyers or champions. If it falls, the heroes inside come out with the HP they have left.`,
+    ...live('maw', ({ attack }) => `Must stand on mud, with open ground beside it for the Diglings who build it. Swallows a hero on foot that comes within reach whole: the hero leaves the map, drops any Core shard it carries, gives back a thief's loot, and loses ${percent(attack!.digest!)}% of its max HP a second, past armor and ward. A hero that dies inside is its kill. While full it swallows nothing else, and after letting a hero out it waits ${attack!.cooldown}s for the next. Cannot swallow siege engines, flyers or champions. If it falls, the heroes inside come out with the HP they have left.`),
     upgrades: ['Deep Maw'],
     trait: { name: 'Sharp Juices', text: `Digests ${percent(trait('maw').digest!)}% faster.` },
     awakening: { name: 'Glutton', text: `Swallows champions too, but lets each one go after at most ${awakening('maw').champions}s.` },
@@ -277,7 +288,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   shrine: {
     name: 'Ember Shrine',
-    text: `Does not attack and needs no crew. Powered towers within ${shrine.range} tiles fire ${percent(shrine.haste)}% faster. Several Shrines never add up on one tower: it takes only the best of what they lend. Bone and Hex Towers keep their link bonus.`,
+    ...live('shrine', (now) => `Does not attack and needs no crew. Powered towers within ${now.shrine!.range} tiles fire ${percent(shrine.haste)}% faster. Several Shrines never add up on one tower: it takes only the best of what they lend. Bone and Hex Towers keep their link bonus.`),
     upgrades: ['Greater Shrine'],
     branches: [
       { name: 'Shrine of Reach', mastery: `Towers in range reach ${masteredShrine('shrine', 0).reach} tiles further.`, text: `Instead of the speed, towers within ${shrine.range} tiles reach ${reach} tiles further.` },
