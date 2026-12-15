@@ -1159,8 +1159,9 @@ export class Game {
     return null;
   }
 
-  /** What moving the building costs: a share of its base cost, in basic resources only. */
+  /** What moving the building costs: a share of its base cost, in basic resources only; nothing while it is still a construction site. */
   moveCost(b: Building): Cost {
+    if (!b.built) return {};
     return basicShare([BUILDINGS[b.kind].cost], CONFIG.moveCostShare);
   }
 
@@ -1325,16 +1326,16 @@ export class Game {
         u.thinkTimer = 0;
       }
     }
-    if (b.xp) {
+    if (b.built && b.xp) {
       b.xp /= 2;
       this.refreshMaxHp(b);
     }
+    if (b.built) b.hpTarget = b.hp;
     b.x = x;
     b.y = y;
     b.built = false;
     b.progress = 0;
-    b.hpTarget = b.hp;
-    b.hp = Math.max(1, Math.round(b.hp * 0.1));
+    b.hp = Math.max(1, Math.round((b.hpTarget ?? b.maxHp) * 0.1));
     b.rally = -1;
     b.cooldown = 0;
     b.revealed = false;
