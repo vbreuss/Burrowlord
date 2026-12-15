@@ -27,6 +27,15 @@ const SCARE = [
   '##############',
 ];
 
+/** A corridor too narrow to slip past a hero standing in it. */
+const CORRIDOR = [
+  '##############################',
+  '#Hccccccccccccccccccccccccccc#',
+  '#cccccccccccccccccccccccccccc#',
+  '#cccccccccccccccccccccccccccc#',
+  '##############################',
+];
+
 const game = () => makeGame(MAP, { resources: RICH, heroAI: false });
 
 function wall(g: Game, x: number, y: number): number {
@@ -117,11 +126,34 @@ describe('fleeing Diglings', () => {
     expect(d.activity).toBe('flee');
     const nextToHeart = () => g.grid.neighbors4(g.tileOf(d)).some((n) => g.grid.occupant[n] === g.heart.id);
     expect(runUntil(g, () => nextToHeart() && d.path.length === 0, 20)).not.toBeNull();
-    run(g, 2);
-    expect(d.activity).toBe('flee');
+    expect(runUntil(g, () => d.activity === 'dig', 2), 'the rock lies within the hero\'s reach, so it waits at the Heart instead of walking back into danger').toBeNull();
 
     hero.dead = true;
     expect(runUntil(g, () => g.grid.isOpen(rock), 30)).not.toBeNull();
+  });
+
+  it('run away from a hero that bars the way to the Heart instead of passing it', () => {
+    const g = makeGame(CORRIDOR, { resources: RICH, heroAI: false });
+    const hero = g.spawnUnit('squire', g.grid.idx(22, 4));
+    const d = g.spawnUnit('digling', g.grid.idx(30, 4));
+    const gap = () => Math.hypot(d.x - hero.x, d.y - hero.y);
+    let closest = gap();
+    for (let k = 0; k < 100; k++) {
+      g.step(0.05);
+      closest = Math.min(closest, gap());
+    }
+    expect(closest, 'a fleeing Digling never comes closer to a hero').toBeGreaterThanOrEqual(7.5);
+    expect(gap(), 'it ends out of the hero\'s flee range').toBeGreaterThan(CONFIG.diglingFleeRange);
+    expect(d.x, 'the hero stands between it and the Heart, so it runs the other way').toBeGreaterThan(30);
+  });
+
+  it('are never chased by heroes, only struck when already in reach', () => {
+    const g = makeGame(CORRIDOR, { resources: RICH, heroAI: false });
+    const hero = g.spawnUnit('squire', g.grid.idx(22, 4));
+    hero.stance = 'aggressive';
+    g.spawnUnit('digling', g.grid.idx(25, 4));
+    g.step(0.05);
+    expect(hero.activity, 'a Digling in sight but out of reach is no reason to leave the route').not.toBe('fight');
   });
 });
 
