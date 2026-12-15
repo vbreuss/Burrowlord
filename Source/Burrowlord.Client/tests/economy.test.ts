@@ -41,14 +41,14 @@ describe('stone storage', () => {
 });
 
 describe('burrow gold', () => {
-  it('every finished burrow earns 20 gold a minute', () => {
+  it('every finished burrow earns 30 gold a minute', () => {
     const game = makeGame(BASE, { diglings: 0, resources: { gold: 0 } });
     run(game, 10);
     expect(game.resources.gold).toBe(0);
     game.addBuilding('burrow', 10, 4, true);
     game.addBuilding('burrow', 16, 4, true);
     run(game, 60.1);
-    expect(game.resources.gold, 'two burrows for a minute').toBe(40);
+    expect(game.resources.gold, 'two burrows for a minute').toBe(60);
     expect(game.earned.gold).toBe(game.resources.gold);
   });
 
@@ -61,10 +61,11 @@ describe('burrow gold', () => {
       game.step(0.05);
       amounts.add(game.resources.gold);
     }
-    expect(game.resources.gold, 'one burrow for a minute').toBe(20);
-    expect([...amounts], 'gold only arrives in whole chunks').toEqual([0, chunk, 2 * chunk, 3 * chunk, 4 * chunk]);
+    const payouts = 60 / CONFIG.burrowPayInterval;
+    expect(game.resources.gold, 'one burrow for a minute').toBe(30);
+    expect([...amounts], 'gold only arrives in whole chunks').toEqual(Array.from({ length: payouts + 1 }, (_, k) => k * chunk));
     const paid = game.effects.filter((e) => e.type === 'deliver' && e.resource === 'gold');
-    expect(paid, 'every chunk floats up from the burrow').toEqual(Array(4).fill({ type: 'deliver', ...game.center(burrow), resource: 'gold', amount: chunk }));
+    expect(paid, 'every chunk floats up from the burrow').toEqual(Array(payouts).fill({ type: 'deliver', ...game.center(burrow), resource: 'gold', amount: chunk }));
   });
 
   it('pays more gold at each level of the burrow', () => {
@@ -74,7 +75,7 @@ describe('burrow gold', () => {
       run(game, 60.1);
       return game.resources.gold;
     };
-    expect([1, 2, 3, 4].map(minuteAt)).toEqual([20, 24, 32, 40]);
+    expect([1, 2, 3, 4].map(minuteAt)).toEqual([30, 36, 48, 60]);
   });
 
   it('makes every further burrow cost more stone, counting those still being built but not the destroyed', () => {
