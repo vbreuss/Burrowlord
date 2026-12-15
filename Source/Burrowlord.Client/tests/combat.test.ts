@@ -148,6 +148,16 @@ describe('retreat and healing', () => {
     expect(far.hp).toBe(100);
   });
 
+  it('diglings near the heart slowly heal', () => {
+    const game = makeGame(['####################', '#Hcccccccc#cccccccc#', '#cccccccccc#ccccccc#', '#cccccccccc#ccccccc#', '#cccccccccc#ccccccc#', '####################']);
+    const near = game.spawnUnit('digling', game.grid.idx(8, 4));
+    const far = game.spawnUnit('digling', game.grid.idx(36, 8));
+    near.hp = far.hp = near.maxHp / 2;
+    run(game, 5);
+    expect(near.hp, 'within the heart\'s heal radius').toBeGreaterThan(near.maxHp / 2);
+    expect(far.hp, 'out of reach of any healer').toBe(far.maxHp / 2);
+  });
+
   it('badly hurt fighters with retreat on fall back to heal instead of fighting', () => {
     const game = makeGame(HALL);
     const c = game.spawnUnit('gnasher', game.grid.idx(28, 4));

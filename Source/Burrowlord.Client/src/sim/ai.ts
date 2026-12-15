@@ -950,6 +950,7 @@ function awaitingLode(g: Game, u: Unit): boolean {
 
 export function updateDigling(g: Game, u: Unit, dt: number): void {
   const grid = g.grid;
+  u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   const work = dt * boost(g, u) * g.workMul();
   const danger = threats(g).some((h) => Math.hypot(h.x - u.x, h.y - u.y) <= CONFIG.diglingFleeRange);
   if (danger && u.activity !== 'flee') startFlight(g, u);
