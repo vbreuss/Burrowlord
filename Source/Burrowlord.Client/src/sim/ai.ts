@@ -410,8 +410,9 @@ function drawnByHorror(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   return !!tower && pursue(g, u, dt, tower, cost);
 }
 
-/** Siege engines go for every building in reach; other heroes only for what struck them lately or stands in plain sight beside their way, so they never tunnel to a decoy. */
+/** Siege engines go for every building in reach; other heroes only for what struck them lately or stands in plain sight beside their way, so they never tunnel to a decoy. Nobody chases a Digling. */
 function worthLeavingRouteFor(g: Game, u: Unit, e: Entity): boolean {
+  if (!isBuilding(e) && e.kind === 'digling') return inReach(g, u, e, UNIT_STATS[u.kind].range);
   if (UNIT_STATS[u.kind].siege) return true;
   const struck = u.struckBy?.get(e.id);
   if (struck !== undefined && g.time - struck <= CONFIG.heroGrudgeTime) return true;
@@ -955,6 +956,8 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
   if (danger && u.activity !== 'flee') startFlight(g, u);
   switch (u.activity) {
     case 'flee':
+      u.thinkTimer -= dt;
+      if (danger && u.thinkTimer <= 0) startFlight(g, u);
       if (u.path.length > 0) return moveAlongPath(g, u, dt);
       if (g.isDropOff(g.tileOf(u))) g.deliver(u);
       g.storeRelic(u);
@@ -1063,20 +1066,44 @@ export function updateDigling(g: Game, u: Unit, dt: number): void {
   }
 }
 
-/** Drops everything and runs next to the Heart; with no way there it stays put until the danger passes. */
+/**
+ * Drops everything and runs next to the Heart around the heroes; when they bar the way it runs out of their reach instead, and with nowhere to go it stays put.
+ * Heroes move, so the way is planned again every repath interval.
+ */
 function startFlight(g: Game, u: Unit): void {
   u.activity = 'flee';
   u.target = -1;
+  u.thinkTimer = CONFIG.repathInterval;
   u.path = pathToHeart(g, u);
+  if (u.path.length > 0) return;
+  const heroes = threats(g);
+  const safe = (i: number) => heroes.every((h) => Math.hypot(g.grid.x(i) - h.x, g.grid.y(i) - h.y) > CONFIG.diglingFleeRange);
+  u.path = findPath(g.grid, g.tileOf(u), safe, avoidHeroes(g, u)) ?? [];
+}
+
+/** Walking cost that never lets a Digling come closer than it already is to any hero within its flee range, so it never walks through or toward heroes. */
+function avoidHeroes(g: Game, u: Unit): CostFn {
+  const grid = g.grid;
+  const blocked = new Set<number>();
+  for (const h of threats(g)) {
+    const keep = Math.min(CONFIG.diglingFleeRange, Math.hypot(h.x - u.x, h.y - u.y));
+    for (let y = Math.max(0, Math.floor(h.y - keep)); y <= Math.min(grid.height - 1, Math.ceil(h.y + keep)); y++) {
+      for (let x = Math.max(0, Math.floor(h.x - keep)); x <= Math.min(grid.width - 1, Math.ceil(h.x + keep)); x++) {
+        if (Math.hypot(x - h.x, y - h.y) < keep) blocked.add(grid.idx(x, y));
+      }
+    }
+  }
+  const walk = walkCost(g);
+  return (i) => (blocked.has(i) ? Infinity : walk(i));
 }
 
 function pathToHeart(g: Game, u: Unit): number[] {
   const heart = g.heart.id;
-  return findPath(g.grid, g.tileOf(u), (i) => g.grid.neighbors4(i).some((n) => g.grid.occupant[n] === heart), walkCost(g)) ?? [];
+  return findPath(g.grid, g.tileOf(u), (i) => g.grid.neighbors4(i).some((n) => g.grid.occupant[n] === heart), avoidHeroes(g, u)) ?? [];
 }
 
 function startDelivery(g: Game, u: Unit): boolean {
-  const path = findPath(g.grid, g.tileOf(u), (i) => g.isDropOff(i), walkCost(g));
+  const path = findPath(g.grid, g.tileOf(u), (i) => g.isDropOff(i), avoidHeroes(g, u));
   if (!path) return false;
   u.activity = 'deliver';
   u.path = path;
@@ -1095,7 +1122,7 @@ function nearRelic(g: Game, i: number, drop: RelicDrop): boolean {
 function findDiglingJob(g: Game, u: Unit): boolean {
   const grid = g.grid;
   const start = g.tileOf(u);
-  const cost = walkCost(g);
+  const cost = avoidHeroes(g, u);
   const others = g.units.filter((o) => o !== u && !o.dead && o.kind === 'digling');
   const count = (activity: string, target: number) => others.filter((o) => o.activity === activity && o.target === target).length;
   const tendFarm = (priorityOnly = false): boolean => {
