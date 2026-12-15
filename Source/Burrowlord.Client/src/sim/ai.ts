@@ -52,8 +52,9 @@ function stepCost(g: Game, i: number): number {
   return 1 / g.grid.speedAt(i) + (g.grid.nearLava(i) ? CONFIG.lavaPathPenalty : 0);
 }
 
+/** How the keeper's own units walk, through the keeper's towers too. */
 export function walkCost(g: Game): CostFn {
-  return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : Infinity);
+  return (i) => (g.grid.isWalkable(i, true) ? stepCost(g, i) : Infinity);
 }
 
 /** Heroes tunnel: rock costs roughly the tiles they could have walked in the time it takes to dig it. */
@@ -115,7 +116,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!stats.flying && !grid.isWalkable(next) && next !== g.tileOf(u)) {
+    if (!stats.flying && !grid.isWalkable(next, u.faction === 'keeper') && next !== g.tileOf(u)) {
       u.path = [];
       return;
     }
@@ -1130,7 +1131,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     const farmAt = new Map<number, number>();
     for (const b of g.buildings) {
       if (!b.built || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm || !g.isPowered(b) || count('farm', b.id) > 0 || (priorityOnly && !b.priority)) continue;
-      for (const i of g.tilesAround(b)) farmAt.set(i, b.id);
+      for (const i of g.tilesAround(b, true)) farmAt.set(i, b.id);
     }
     if (farmAt.size === 0) return false;
     const farmPath = findPath(grid, start, (i) => farmAt.has(i), cost);
@@ -1143,7 +1144,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const siteAt = new Map<number, number>();
   for (const b of g.buildings) {
     if (b.built || b.ruined || b.dead || b.faction !== 'keeper' || count('build', b.id) > 0) continue;
-    for (const i of g.tilesAround(b)) siteAt.set(i, b.id);
+    for (const i of g.tilesAround(b, true)) siteAt.set(i, b.id);
   }
   if (siteAt.size > 0) {
     const path = findPath(grid, start, (i) => siteAt.has(i), cost);
@@ -1162,7 +1163,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     if (l.hp >= l.maxHp || count('repair', l.id) > 0) continue;
     for (const id of [l.a, l.b]) {
       const node = g.building(id);
-      if (node && node.kind !== 'heart') for (const i of g.tilesAround(node)) repairAt.set(i, l.id);
+      if (node && node.kind !== 'heart') for (const i of g.tilesAround(node, true)) repairAt.set(i, l.id);
     }
   }
   if (repairAt.size > 0) {
@@ -1173,7 +1174,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const mendAt = new Map<number, number>();
   for (const b of g.buildings) {
     if (!mendable(g, b) || count('mend', b.id) > 0) continue;
-    for (const i of g.tilesAround(b)) mendAt.set(i, b.id);
+    for (const i of g.tilesAround(b, true)) mendAt.set(i, b.id);
   }
   if (mendAt.size > 0) {
     const path = findPath(grid, start, (i) => mendAt.has(i), cost);
@@ -1183,7 +1184,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   const pitAt = new Map<number, number>();
   for (const b of g.buildings) {
     if (!rediggable(g, b) || count('redig', b.id) > 0) continue;
-    for (const i of g.tilesAround(b)) pitAt.set(i, b.id);
+    for (const i of g.tilesAround(b, true)) pitAt.set(i, b.id);
   }
   if (pitAt.size > 0) {
     const path = findPath(grid, start, (i) => pitAt.has(i), cost);

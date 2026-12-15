@@ -264,11 +264,11 @@ export class Game {
     return this.grid.tilesInRect(b.x, b.y, b.x + b.size - 1, b.y + b.size - 1);
   }
 
-  /** Walkable tiles touching the building's footprint. */
-  tilesAround(b: Building): number[] {
+  /** Walkable tiles touching the building's footprint; with `own`, also the keeper's towers beside it, which only the keeper's units can stand on. */
+  tilesAround(b: Building, own = false): number[] {
     const out: number[] = [];
     for (const i of this.grid.tilesInRect(b.x - 1, b.y - 1, b.x + b.size, b.y + b.size)) {
-      if (this.grid.isWalkable(i) && this.grid.neighbors4(i).some((n) => this.grid.occupant[n] === b.id)) out.push(i);
+      if (this.grid.isWalkable(i, own) && this.grid.neighbors4(i).some((n) => this.grid.occupant[n] === b.id)) out.push(i);
     }
     return out;
   }
@@ -361,7 +361,7 @@ export class Game {
 
   isDropOff(tile: number): boolean {
     return (
-      this.grid.isWalkable(tile) &&
+      this.grid.isWalkable(tile, true) &&
       this.grid.neighbors4(tile).some((n) => {
         const b = this.buildingAt(n);
         return !!b && b.built && b.faction === 'keeper' && !!BUILDINGS[b.kind].storage && this.isPowered(b);
@@ -2089,12 +2089,13 @@ export class Game {
     return b;
   }
 
-  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap, farm or quarry. */
+  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap, farm or quarry, or it is the keeper's tower and they are the keeper's. */
   private occupy(b: Building): void {
     const tiles = this.footprint(b);
     const passable = !!BUILDINGS[b.kind].trap || !!BUILDINGS[b.kind].farm || b.kind === 'portal';
-    for (const i of tiles) this.grid.setOccupant(i, b.id, passable);
-    if (!passable) for (const u of this.units) if (tiles.includes(this.tileOf(u))) this.evict(u);
+    const ownPassable = b.faction === 'keeper' && !!BUILDINGS[b.kind].garrison;
+    for (const i of tiles) this.grid.setOccupant(i, b.id, passable, ownPassable);
+    if (!passable) for (const u of this.units) if (tiles.includes(this.tileOf(u)) && !(ownPassable && u.faction === 'keeper')) this.evict(u);
   }
 
   advanceConstruction(b: Building, seconds: number): void {

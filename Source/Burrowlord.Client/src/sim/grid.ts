@@ -11,6 +11,8 @@ export class Grid {
   readonly occupant: Int32Array;
   /** Occupied tiles units can still walk over (traps). */
   readonly passable: Uint8Array;
+  /** Occupied tiles only the keeper's own units can walk over (their towers), so towers never wall them off from each other. */
+  readonly ownPassable: Uint8Array;
   /** Bumped on every change so the renderer and caches know when to rebuild. */
   version = 0;
   /** Tiles within burning reach of lava, rebuilt when the grid changes; pathfinding asks this for every step. */
@@ -26,6 +28,7 @@ export class Grid {
     this.walled = new Uint8Array(width * height);
     this.occupant = new Int32Array(width * height).fill(-1);
     this.passable = new Uint8Array(width * height);
+    this.ownPassable = new Uint8Array(width * height);
     this.lavaNear = new Uint8Array(width * height);
   }
 
@@ -65,9 +68,10 @@ export class Grid {
     this.version++;
   }
 
-  setOccupant(i: number, id: number, passable = false): void {
+  setOccupant(i: number, id: number, passable = false, ownPassable = false): void {
     this.occupant[i] = id;
     this.passable[i] = id >= 0 && passable ? 1 : 0;
+    this.ownPassable[i] = id >= 0 && ownPassable ? 1 : 0;
     this.version++;
   }
 
@@ -82,9 +86,10 @@ export class Grid {
     return this.tiles[i] === Tile.Floor || this.tiles[i] === Tile.CrystalFloor;
   }
 
-  isWalkable(i: number): boolean {
+  /** `own`: for the keeper's own units, which also walk through the keeper's towers. */
+  isWalkable(i: number, own = false): boolean {
     const t = this.tiles[i];
-    return this.isOpen(i) && t !== Tile.Lava && t !== Tile.Chasm && (this.occupant[i] < 0 || this.passable[i] === 1);
+    return this.isOpen(i) && t !== Tile.Lava && t !== Tile.Chasm && (this.occupant[i] < 0 || this.passable[i] === 1 || (own && this.ownPassable[i] === 1));
   }
 
   isDiggable(i: number): boolean {
