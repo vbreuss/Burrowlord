@@ -1406,7 +1406,8 @@ export class Hud {
     setAttr(part('hpBar')!, 'class', `groove hp ${b.built || b.ruined ? hpTone(ratio) : 'soul'}`);
     setAttr(part('hp')!, 'style', `width:${Math.round(100 * ratio)}%`);
     part('name')!.textContent = buildingName(game, b);
-    const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown)) : tx.armed) : '';
+    const rearmSpeed = def.trap && game.onChokePoint(b) ? CONFIG.chokeTrap.rearmSpeed : 1;
+    const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown / rearmSpeed)) : tx.armed) : '';
     part('status')!.textContent = b.built ? `${wholeHp(b.hp, b.maxHp).join(' / ')}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {
@@ -1824,6 +1825,10 @@ export class Hud {
         ...(up.healMul ? [tx.gains.healing(Math.round((up.healMul - 1) * 100))] : []),
         ...(up.harvestMul ? [tx.gains.harvest(Math.round((up.harvestMul - 1) * 100))] : []),
         ...(up.goldMul ? [tx.gains.gold(Math.round((up.goldMul - 1) * 100))] : []),
+        ...(up.trap?.damage ? [tx.gains.damage(Math.round((up.trap.damage / BUILDINGS[b.kind].trap!.damage - 1) * 100))] : []),
+        ...(up.trap?.radius ? [tx.gains.range(up.trap.radius - BUILDINGS[b.kind].trap!.radius)] : []),
+        ...(up.trap?.slow ? [tx.gains.slowTime(up.trap.slow)] : []),
+        ...(up.trap?.pit ? [tx.gains.rootTime(up.trap.pit.root)] : []),
         tx.gains.hp(Math.round((CONFIG.upgradeHpMul - 1) * 100)),
       ];
       return `<b>${tx.upgradeTo(upgradeName(b.kind, up))}</b><br>${gains.join(', ')}. ${tx.keepsWorking}<div class="cost">${formatCost(up.cost, have)} · ${icon('time')} ${up.time}s</div>${lock}`;

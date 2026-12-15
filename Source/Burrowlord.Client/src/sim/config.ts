@@ -215,6 +215,7 @@ export const STATUSES: Record<StatusKind, StatusRule> = {
   /** Stacks count the attacks swung while blind, so every second one misses. */
   blind: { stacking: 'refresh' },
   mark: { stacking: 'refresh' },
+  exposed: { stacking: 'refresh' },
   fear: { stacking: 'strongest', immunity: 2 },
   /** Strength is the armour eaten away for good. */
   acid: { stacking: 'permanent', cap: 5 },
@@ -373,6 +374,21 @@ export interface UpgradeDef {
   goldMul?: number;
   /** Creatures the building can train from this step on. */
   trains?: UnitKind[];
+  /** Trap values this step replaces. */
+  trap?: Partial<Trap>;
+}
+
+/** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tile), optional slow and poison stacks. */
+export interface Trap {
+  damage: number;
+  radius: number;
+  rearm: number;
+  slow?: number;
+  slowMul?: number;
+  ignite?: boolean;
+  tar?: boolean;
+  poison?: number;
+  pit?: Pit;
 }
 
 /** A single-use pit only heroes of at least `minMaxHp` max HP fall into: rooted for `root` seconds and losing `hpShare` of their max HP. A Digling re-digs it in `redig` seconds of work. */
@@ -418,8 +434,7 @@ export interface BuildingDef {
   /** Level 2: always +HP (`CONFIG.upgradeHpMul`), plus the optional extra housing, healing reach and healing speed. */
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
-  /** Hidden, walkable tile that fires at heroes stepping on it: damage within `radius` (0 = only its own tiles), optional slow and poison stacks. */
-  trap?: { damage: number; radius: number; rearm: number; slow?: number; slowMul?: number; ignite?: boolean; tar?: boolean; poison?: number; pit?: Pit };
+  trap?: Trap;
   /** Powers buildings within supply and links to every relay or the Heart within link. */
   relay?: { supply: number; link: number };
   shrine?: Shrine;
@@ -731,11 +746,20 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { stone: 120, gold: 80, crystal: 60 }, time: 40, era: 3, attack: { swallow: 2, digest: 0.22, spit: 5, spitTiles: 8, acid: 3, fear: 3 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, attack: { digest: 0.27 } } },
     ],
   },
-  spikes: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 30, gold: 15 }, buildTime: 6, era: 1, trap: { damage: 120, radius: 0, rearm: 4 } },
-  tar: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 25, fungus: 25 }, buildTime: 5, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true } },
-  vent: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 40, gold: 30 }, buildTime: 8, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true } },
-  spore: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 40, fungus: 40, iron: 20 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 } },
-  pitfall: { faction: 'keeper', size: 2, hp: 600, cost: { stone: 60, iron: 30 }, buildTime: 8, era: 2, trap: { damage: 0, radius: 0, rearm: 0, pit: { minMaxHp: 300, root: 4, hpShare: 0.15, redig: 6 } } },
+  spikes: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, gold: 10 }, buildTime: 3, era: 1, trap: { damage: 120, radius: 0, rearm: 4 }, upgrades: [{ cost: { stone: 20, iron: 15 }, time: 10, era: 2, trap: { damage: 180 } }] },
+  tar: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, fungus: 15 }, buildTime: 3, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true }, upgrades: [{ cost: { fungus: 25, iron: 10 }, time: 10, era: 2, trap: { slow: 5 } }] },
+  vent: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, gold: 15 }, buildTime: 4, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true }, upgrades: [{ cost: { gold: 20, iron: 10 }, time: 10, era: 2, trap: { radius: 4 } }] },
+  spore: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, fungus: 20, iron: 10 }, buildTime: 4, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 }, upgrades: [{ cost: { fungus: 30, iron: 15 }, time: 10, era: 2, trap: { radius: 3.5 } }] },
+  pitfall: {
+    faction: 'keeper',
+    size: 1,
+    hp: 300,
+    cost: { stone: 30, iron: 15 },
+    buildTime: 4,
+    era: 2,
+    trap: { damage: 0, radius: 0, rearm: 0, pit: { minMaxHp: 300, root: 4, hpShare: 0.15, redig: 6 } },
+    upgrades: [{ cost: { stone: 25, iron: 20 }, time: 10, era: 2, trap: { pit: { minMaxHp: 300, root: 6, hpShare: 0.15, redig: 6 } } }],
+  },
   shrine: {
     faction: 'keeper',
     size: 2,
@@ -1119,6 +1143,11 @@ export const CONFIG = {
   weaknessMul: 1.5,
   /** Damage multiplier on a Marked hero, for every source. */
   markDamageMul: 1.25,
+  /** Seconds a hero who set off a trap stays Exposed, taking `exposedDamageMul` damage from towers. */
+  exposedTime: 4,
+  exposedDamageMul: 1.2,
+  /** A trap on a choke point re-arms `rearmSpeed` times as fast and hits `power` times as hard: damage, slow, poison stacks and root. */
+  chokeTrap: { rearmSpeed: 2, power: 1.5 },
   /** Reaping damage grows by the share of HP the target is missing, up to this multiplier. */
   reapMaxMul: 2,
   /** A reaping kill on a hero below this share of its max HP yields `reapSoulMul` times the souls. */

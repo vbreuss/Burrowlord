@@ -44,7 +44,7 @@ const TOWERS = KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].attack && !BUILDINGS[
 const TRAPS = KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].trap);
 const OTHER_BUILDINGS: BuildingKind[] = ['heart', ...KEEPER_BUILDINGS.filter((k) => !TOWERS.includes(k) && !TRAPS.includes(k)), 'portal'];
 const MODIFIERS: WaveModifier[] = ['armored', 'warded', 'unslowable', 'regenerating', 'hasted', 'shielded', 'purified'];
-const GLOSSARY = ['slow', 'root', 'fire', 'tarred', 'stun', 'wet', 'poison', 'grounded', 'blind', 'mark', 'fear', 'acid', 'shaken', 'unveiled', 'hushed'] as const;
+const GLOSSARY = ['slow', 'root', 'fire', 'tarred', 'stun', 'wet', 'poison', 'grounded', 'blind', 'mark', 'exposed', 'fear', 'acid', 'shaken', 'unveiled', 'hushed'] as const;
 type Glossed = (typeof GLOSSARY)[number];
 
 /** Which part of a tower's attack or a trap puts each status on a hero, so a status page can name its sources. */

@@ -1,6 +1,6 @@
 import { frighten, raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, SPELL_KINDS, ERA_TECHS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type Trap, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
@@ -399,6 +399,16 @@ export class Game {
   /** The upgrade steps the building has completed, in order. */
   reachedUpgrades(b: Building): UpgradeDef[] {
     return BUILDINGS[b.kind].upgrades?.slice(0, b.level - 1) ?? [];
+  }
+
+  /** The trap's values with its reached upgrade steps. */
+  trapStats(b: Building): Trap {
+    return Object.assign({}, BUILDINGS[b.kind].trap!, ...this.reachedUpgrades(b).map((u) => u.trap));
+  }
+
+  /** Whether the trap lies on a choke point, where it re-arms faster and hits harder. */
+  onChokePoint(b: Building): boolean {
+    return this.chokePoints().has(this.grid.idx(b.x, b.y));
   }
 
   /** The upgrade step the building can take next, if any; a specialised tower takes no more. */
@@ -2359,6 +2369,7 @@ export class Game {
     if (target.dead) return;
     if (!isBuilding(target) && target.shieldTimer) amount *= target.shieldMul ?? 1;
     if (!isBuilding(target) && hasStatus(target, 'mark')) amount *= CONFIG.markDamageMul;
+    if (!isBuilding(target) && source && hasStatus(target, 'exposed')) amount *= CONFIG.exposedDamageMul;
     if (!isBuilding(target) && target.faction === 'hero') amount *= 1 + this.exposure(target);
     if (!isBuilding(target) && element) amount *= weakness(target, element);
     if (!isBuilding(target) && target.barrier) {
