@@ -535,7 +535,7 @@ const objectives: Record<ObjectiveId, string> = {
   tower: 'Build a Bone Tower beside the red road and man it with your Gnasher',
   burrow: 'Build a Burrow for gold and housing',
   gnasher: 'Train a Gnasher in the Core',
-  spell: `Cast a ${spells.snare} on the red road: key 2`,
+  spell: `Cast a ${spells.snare} on the red road: key 1`,
   wave: 'Survive the first wave',
   economy: 'Build a Fungus Farm and a Quarry for a steady supply',
   brazier: 'Build an Ember Brazier to carry power further from your Core',

@@ -537,7 +537,7 @@ export const de: Strings = {
     tower: 'Baue einen Knochenturm neben der roten Straße und besetze ihn mit deinem Knirscher',
     burrow: 'Baue eine Höhle für Gold und Platz',
     gnasher: 'Bilde einen Knirscher im Kern aus',
-    spell: 'Wirke eine Seelenschlinge auf die rote Straße: Taste 2',
+    spell: 'Wirke eine Seelenschlinge auf die rote Straße: Taste 1',
     wave: 'Überstehe die erste Welle',
     economy: 'Baue eine Pilzfarm und einen Steinbruch für stetigen Nachschub',
     brazier: 'Baue ein Glutbecken, um die Kraft weiter vom Kern wegzutragen',

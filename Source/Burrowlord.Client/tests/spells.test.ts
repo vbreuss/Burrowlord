@@ -32,8 +32,15 @@ describe('mana', () => {
 });
 
 describe('Ember Bolt', () => {
+  /** The Bolt is known but not slotted when a run starts. */
+  function slotted(mana: number = CONFIG.manaMax) {
+    const game = field(mana);
+    game.slotSpell(0, 'bolt');
+    return game;
+  }
+
   it('strikes a hero for heavy damage, costs mana and goes on cooldown', () => {
-    const game = field();
+    const game = slotted();
     const hero = game.spawnUnit('paladin', game.grid.idx(20, 6));
     expect(game.castSpell('bolt', hero.id)).toBe(true);
     expect(hero.maxHp - hero.hp, 'magic damage, so only ward softens it').toBe(game.mitigate(hero, SPELLS.bolt.power![0], true));
@@ -44,10 +51,10 @@ describe('Ember Bolt', () => {
   });
 
   it('refuses keeper creatures and an empty mana pool', () => {
-    const game = field();
+    const game = slotted();
     const gnasher = game.spawnUnit('gnasher', game.grid.idx(12, 6));
     expect(game.castSpell('bolt', gnasher.id)).toBe(false);
-    const poor = field(SPELLS.bolt.mana[0] - 1);
+    const poor = slotted(SPELLS.bolt.mana[0] - 1);
     const hero = poor.spawnUnit('squire', poor.grid.idx(20, 6));
     expect(poor.castSpell('bolt', hero.id)).toBe(false);
     expect(poor.messages.at(-1)!.text).toContain('mana');
@@ -58,7 +65,7 @@ describe('Cave-in', () => {
   /** The Cave-in is known but not slotted when a run starts. */
   function slotted() {
     const game = field();
-    game.slotSpell(1, 'cavein');
+    game.slotSpell(0, 'cavein');
     return game;
   }
 

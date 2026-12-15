@@ -102,6 +102,7 @@ describe('first-session goals', () => {
     const hero = g.spawnUnit('paladin', g.grid.idx(20, 8));
     step(g);
     expect(g.objective).toBe(goal('spell'));
+    g.slotSpell(0, 'bolt');
     expect(g.castSpell('bolt', hero.id)).toBe(true);
     step(g);
     expect(g.objective).toBe(goal('spell') + 1);
