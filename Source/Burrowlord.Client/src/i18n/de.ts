@@ -82,7 +82,7 @@ export const de: Strings = {
     },
     burrow: {
       name: 'Höhle',
-      ...live('burrow', (now) => `Bietet ${now.houses} weiteren Kreaturen Platz und bringt mit Kraft ${now.goldPerMinute} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten und mehr Gold einzubringen. Jede Höhle, die du schon hast, verteuert die nächste um ${CONFIG.burrowCostStep} Stein.`),
+      ...live('burrow', (now) => `Bietet ${now.houses} weiteren Kreaturen Platz und bringt mit Kraft ${now.goldPerMinute} Gold pro Minute ein: dein dauerhaftes Goldeinkommen. Kreaturen und Gräberlinge in der Nähe heilen langsam. Kann vertieft werden, um mehr Platz zu bieten und mehr Gold einzubringen. Jede Höhle, die du schon hast, verteuert die nächste um ${CONFIG.burrowCostStep} Stein.`),
       upgrades: ['Tiefe Höhle', 'Verzweigte Höhle', 'Höhlenstadt'],
     },
     relay: {
@@ -1016,7 +1016,7 @@ export const de: Strings = {
         `Versorgt Gebäude im Umkreis von ${supply} Feldern${link ? ` und verbindet sich mit Glutbecken im Umkreis von ${link}` : ''}. ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.`,
       domainTitle: 'Herrschaftsgebiet',
       domainText: (r, lines, cut) =>
-        `Im Umkreis von ${r} Feldern kannst du bauen, Gebäude erhalten Kraft und Kreaturen heilen langsam.${lines ? ` ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.` : ''}`,
+        `Im Umkreis von ${r} Feldern kannst du bauen, Gebäude erhalten Kraft und Kreaturen und Gräberlinge heilen langsam.${lines ? ` ${lines} Kraftleitungen${cut ? `, <span class="warn">${cut} gekappt</span>; Gräberlinge reparieren sie` : ''}.` : ''}`,
       unpoweredTitle: 'Keine Kraft',
       unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',

@@ -92,7 +92,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   burrow: {
     name: 'Burrow',
-    ...live('burrow', (now) => `Houses ${now.houses} more creatures and earns ${now.goldPerMinute} gold a minute while powered: your lasting gold income. Creatures nearby slowly heal. Can be deepened to house more and earn more gold. Every Burrow you have makes the next cost ${CONFIG.burrowCostStep} more stone.`),
+    ...live('burrow', (now) => `Houses ${now.houses} more creatures and earns ${now.goldPerMinute} gold a minute while powered: your lasting gold income. Creatures and Diglings nearby slowly heal. Can be deepened to house more and earn more gold. Every Burrow you have makes the next cost ${CONFIG.burrowCostStep} more stone.`),
     upgrades: ['Deep Burrow', 'Warren', 'Great Warren'],
   },
   relay: {
@@ -1092,7 +1092,7 @@ export const en = {
         `Powers buildings within ${supply} tiles${link ? ` and links to braziers within ${link}` : ''}. ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.`,
       domainTitle: 'Domain',
       domainText: (r: number, lines: number, cut: number): string =>
-        `Within ${r} tiles you can build, buildings get power and creatures slowly heal.${lines ? ` ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.` : ''}`,
+        `Within ${r} tiles you can build, buildings get power and creatures and Diglings slowly heal.${lines ? ` ${lines} power lines${cut ? `, <span class="warn">${cut} cut</span>; Diglings repair them` : ''}.` : ''}`,
       unpoweredTitle: 'No power',
       unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
