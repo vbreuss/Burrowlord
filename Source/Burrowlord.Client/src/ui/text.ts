@@ -1,8 +1,9 @@
-import { t } from '../i18n';
-import { CONFIG, SPELLS, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { t, upgradeName } from '../i18n';
+import { BUILDINGS, CONFIG, SPELLS, UNIT_STATS, type TowerAttack } from '../sim/config';
+import type { Game } from '../sim/game';
 import { heroTraits, towerCounters, type CounterTarget, type HeroTrait } from '../sim/counters';
 import { crossedIcon, icon, immunityIcons } from './icons';
-import { RESOURCES, type BuildingKind, type Cost, type Resource, type SpellKind, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
+import { RESOURCES, type Building, type BuildingKind, type Cost, type Resource, type SpellKind, type TechId, type UnitKind, type WaveModifier } from '../sim/types';
 
 export const SPELL_ICON: Record<SpellKind, string> = { bolt: icon('firebolt'), cavein: icon('cavein'), snare: icon('snare'), unveil: icon('unveil'), reclaim: icon('reclaim'), deluge: icon('deluge'), surge: icon('surge'), upheaval: icon('upheaval'), heartfire: icon('heartfire') };
 
@@ -24,6 +25,30 @@ function spellNumbers(kind: SpellKind, level: number): string {
   if (kind === 'upheaval') return t().spellText.upheaval(s.power![k], s.radius![k]);
   if (kind === 'heartfire') return t().spellText.heartfire(s.power![k], s.radius![k], s.seconds![k]);
   return t().spellText.snare(s.power![k], s.radius![k]);
+}
+
+/** The name the building goes by now, after its era, upgrades, specialisation and mastery. */
+export function buildingName(game: Game, b: Building): string {
+  const names = t().buildings[b.kind];
+  const branchName = b.branch >= 0 && names.branches ? names.branches[b.branch].name : '';
+  const reachedUpgrade = game.reachedUpgrades(b).at(-1);
+  return b.kind === 'heart' ? game.coreName() : branchName ? (b.level >= 4 ? t().masteryName(branchName) : branchName) : reachedUpgrade ? upgradeName(b.kind, reachedUpgrade) : names.name;
+}
+
+export function housing(game: Game, b: Building): number {
+  return (BUILDINGS[b.kind].pop ?? 0) + game.reachedUpgrades(b).reduce((s, u) => s + (u.pop ?? 0), 0);
+}
+
+export function buildingText(game: Game, b: Building): string {
+  const names = t().buildings[b.kind];
+  if (!names.textAt) return names.text;
+  const attack = game.towerAttack(b);
+  return names.textAt({
+    attack: attack ? { ...attack, range: +game.towerRange(b).toFixed(1), cooldown: +attack.cooldown.toFixed(1) } : undefined,
+    shrine: game.shrineAura(b) ?? undefined,
+    houses: housing(game, b),
+    goldPerMinute: Math.round(game.burrowGold(b) * 60),
+  });
 }
 
 export const UPGRADE_ICON = icon('upgrade');
