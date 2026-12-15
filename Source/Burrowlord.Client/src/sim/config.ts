@@ -410,6 +410,8 @@ export interface BuildingDef {
   storage?: boolean;
   /** A Digling works it for this resource and hauls the harvest home. */
   farm?: Resource;
+  /** Draws iron, or crystal from Era 3 on, out of the veins and lodes within `reach` tiles of its footprint, for Diglings to haul home like a farm's harvest. */
+  mine?: { reach: number };
   /** Fighters standing near this building slowly heal. */
   heals?: boolean;
   trains?: UnitKind[];
@@ -509,6 +511,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { gold: 300, fungus: 250, souls: 30 }, time: 40, era: 3, harvestMul: 1.5 },
       { cost: { gold: 450, fungus: 350, souls: 60 }, time: 50, era: 4, harvestMul: 2 },
     ] },
+  mine: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 100, gold: 60, iron: 20 }, buildTime: 15, era: 2, mine: { reach: 3 },
+    upgrades: [{ cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, harvestMul: 1.5 }] },
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: [
       'tireless', 'bigPacks', 'ladenPacks', 'fungalBloom', 'sporecraft', 'runecraft',
@@ -778,7 +782,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'mine', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;
@@ -951,6 +955,12 @@ export const CONFIG = {
   /** What a powered farm or quarry grows each second into its own stock, and the most that stock holds: more farms, not more Diglings, bring in more. */
   farmGrowth: { fungus: 0.5, stone: 0.4 } as Partial<Record<Resource, number>>,
   farmStock: { fungus: 60, stone: 80 } as Partial<Record<Resource, number>>,
+  /** Ore a powered Mine draws each second from a vein in reach, which it slowly turns back into plain rock instead of digging it open; a lode never runs out but gives less. */
+  mineGrowth: { iron: 6 / 60, crystal: 3 / 60 } as Partial<Record<Resource, number>>,
+  mineLodeGrowth: { iron: 3 / 60, crystal: 1.5 / 60 } as Partial<Record<Resource, number>>,
+  mineStock: 40,
+  /** Ore a Digling hauls out of a Mine's stock per `farmWork` seconds of work. */
+  mineYield: 20,
   /** Fungus the Ember Core grows on its own each second, paid in chunks like Burrow gold, so the opening never stalls before the first farm. */
   coreFungus: 12 / 60,
   /** Gold every finished, powered Burrow earns per second: the steady gold income. */

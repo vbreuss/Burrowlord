@@ -35,6 +35,7 @@ import {
   tieredArchive,
   warren,
   watchPost,
+  mineHead,
   wildPatch,
 } from './buildings';
 import {
@@ -372,6 +373,7 @@ const STAGES: Record<BuildingKind, MakeBuilding[]> = {
   portal: [portal],
   shrine: [emberShrine(2, 'haste'), emberShrine(3, 'haste'), emberShrine(4, 'reach'), emberShrine(4, 'plunder')],
   watch: [watchPost],
+  mine: [mineHead],
 };
 
 /**

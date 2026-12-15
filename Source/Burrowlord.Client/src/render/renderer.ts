@@ -1761,7 +1761,7 @@ export class GameRenderer {
         this.effects.ring(target.x, 1.9, target.y, progress, 0xffb030, this.camera);
         return;
       case 'farm':
-        this.effects.ring(u.x, 1.05, u.y, progress, CARGO_COLORS[BUILDINGS[this.game.building(u.target)?.kind ?? 'farm'].farm ?? 'fungus'], this.camera);
+        this.effects.ring(u.x, 1.05, u.y, progress, CARGO_COLORS[this.game.produce(this.game.building(u.target) ?? this.game.heart) ?? 'fungus'], this.camera);
         return;
     }
   }

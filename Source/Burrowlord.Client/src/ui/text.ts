@@ -100,6 +100,7 @@ export const BUILDING_ICON: Record<BuildingKind, string> = {
   relay: icon('relay'),
   shrine: icon('shrine'),
   watch: icon('watch'),
+  mine: icon('mine'),
 };
 
 export const UNIT_ICON: Record<UnitKind, string> = {

@@ -79,6 +79,7 @@ const ICONS = {
   storage: CRATE,
   farm: line('M3 20.5h18') + fill('M4.5 12a5.5 5 0 0 1 11 0z') + line('M8.5 12v8.5h3V12') + fill('M14 16a3.5 3 0 0 1 7 0z') + line('M17.5 16v4.5'),
   quarry: fill('M3 20.5h8v-5H3zM13 20.5h8v-5h-8zM8 15.5h8v-5H8z'),
+  mine: line('M3 20.5h18M6 20.5 11 7.5M18 20.5 13 7.5M8 15h8') + ring(12, 6, 2.5) + fill('M9 20.5l1.2-3h3.6l1.2 3z'),
   relay:
     fill('M12 2.5c.8 2 3.2 3 3.2 5.5a3.2 3.2 0 0 1-6.4 0c0-1.4.8-2.2 1.4-3 .1 1 .6 1.7 1.3 1.9-.2-1.6-.1-3 .5-4.4z') +
     fill('M4.5 11h15l-2.5 4H7z') +
