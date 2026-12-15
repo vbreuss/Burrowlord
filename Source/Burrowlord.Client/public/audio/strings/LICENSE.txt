@@ -1,0 +1,3 @@
+Versilian Studios Chamber Orchestra 2 Community Edition (VSCO 2 CE) by Versilian Studios (https://github.com/sgossner/VSCO-2-CE).
+Dedicated to the public domain under CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+Changes: a subset of the notes from the cello section (sustain, pizzicato), solo contrabass (sustain, pizzicato), solo violin (arco vibrato, piano) and violin section (tremolo), mixed to mono, trimmed, level-matched and resampled to 22.05 kHz and encoded as 64 kbps MP3.

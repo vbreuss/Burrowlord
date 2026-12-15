@@ -24,7 +24,12 @@ export const PIANO_SAMPLES: Record<string, number> = {
 
 /** The recorded note closest to `midi` (which may be fractional), and how much faster to play it to land on `midi`. */
 export function pianoSample(midi: number): { name: string; rate: number } {
+  return nearestSample(PIANO_SAMPLES, midi);
+}
+
+/** The note in `samples` closest to `midi`, and how much faster to play it to land on `midi`. */
+export function nearestSample(samples: Record<string, number>, midi: number): { name: string; rate: number } {
   let best = '';
-  for (const [name, note] of Object.entries(PIANO_SAMPLES)) if (!best || Math.abs(note - midi) < Math.abs(PIANO_SAMPLES[best] - midi)) best = name;
-  return { name: best, rate: 2 ** ((midi - PIANO_SAMPLES[best]) / 12) };
+  for (const [name, note] of Object.entries(samples)) if (!best || Math.abs(note - midi) < Math.abs(samples[best] - midi)) best = name;
+  return { name: best, rate: 2 ** ((midi - samples[best]) / 12) };
 }

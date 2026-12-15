@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PIANO_SAMPLES, pianoSample } from '../src/audio/piano';
+import { STRING_SAMPLES } from '../src/audio/strings';
 import { AUDIBLE_SCREEN, HALF_VOLUME_DISTANCE, MAX_PAN, placeSound, VoiceLimiter } from '../src/audio/mix';
 import { AUDIO_KEY, DEFAULT_AUDIO, LEGACY_MUTED_KEY, loadAudioSettings, saveAudioSettings } from '../src/audio/settings';
 
@@ -105,5 +106,13 @@ describe('pianoSample', () => {
   it('names exactly the samples that ship with the game', () => {
     const shipped = Object.keys(import.meta.glob('../public/audio/piano/*.mp3')).map((path) => path.split('/').at(-1)!.replace('.mp3', ''));
     expect(shipped.sort()).toEqual(Object.keys(PIANO_SAMPLES).sort());
+  });
+});
+
+describe('STRING_SAMPLES', () => {
+  it('names exactly the samples that ship with the game', () => {
+    const shipped = Object.keys(import.meta.glob('../public/audio/strings/*/*.mp3')).map((path) => path.split('/').slice(-2).join('/').replace('.mp3', ''));
+    const named = Object.entries(STRING_SAMPLES).flatMap(([instrument, notes]) => Object.keys(notes).map((name) => `${instrument}/${name}`));
+    expect(shipped.sort()).toEqual(named.sort());
   });
 });

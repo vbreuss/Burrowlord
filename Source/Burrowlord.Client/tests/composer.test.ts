@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, leadVoices, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
+import { ACCOMPANIMENTS, arpeggio, BASS_PATTERNS, BASS_VOICES, ENSEMBLES, BEATS_PER_BAR, brokenChord, CALM_DRUM, Composer, DRUM_STYLES, drumBeats, LAYER_FADE, LAYER_START, layerGains, leadVoices, LEITMOTIFS, midiToFreq, PHRASE_RIT, SECTION_RIT, MOTIF_BARS, note, SCALE, SECTION_BARS, SECTIONS, swell, INTERLUDE_EVERY, threatIntensity, THEMES, voicing, type Bar, type SectionName } from '../src/audio/composer';
 import { STYLES, type Style } from '../src/audio/style';
 import { createRng } from '../src/sim/rng';
 
@@ -170,7 +170,7 @@ describe('Composer', () => {
         expect(n.beat + n.length, 'rings to the end of the bar, as if pedalled').toBe(BEATS_PER_BAR);
       }
     }
-    expect(new Set(bars(7, 8 * 40).map((b) => b.accompaniment.length)).size, 'every pattern turns up').toBe(ACCOMPANIMENTS.length);
+    expect(new Set(bars(7, 8 * 40, () => 0, STYLES.piano).map((b) => b.accompaniment.length)).size, 'every pattern turns up').toBe(ACCOMPANIMENTS.length);
   });
 
   it("follows a style's own leads", () => {
@@ -204,6 +204,23 @@ describe('Composer', () => {
       expect(bar.style).toBe(all[k - (k % SECTION_BARS)].style);
       expect(bar.style.leads).toContain(bar.lead);
     });
+  });
+
+  it('opens a chamber piece on the piano alone, then lets piano and strings take sections on their own, never twice in a row', () => {
+    const sections = bars(3, SECTION_BARS * 60, () => 0, STYLES.chamber).filter((_, k) => k % SECTION_BARS === 0);
+    expect(sections[0].ensemble).toBe('piano');
+    expect(new Set(sections.map((b) => b.ensemble)), 'every line-up turns up').toEqual(new Set(ENSEMBLES));
+    expect(new Set(sections.map((b) => b.bassVoice)), 'every bass voice turns up').toEqual(new Set(BASS_VOICES));
+    sections.forEach((bar, k) => {
+      if (bar.ensemble === 'piano') expect(bar.lead, 'the piano alone carries its own tune').toBe('piano');
+      if (bar.ensemble === 'strings') expect(bar.lead, 'the strings alone give the tune to the violin').toBe('violin');
+      if (bar.descant) expect(bar.ensemble, 'the violin descant only joins the full ensemble').toBe('full');
+      if (k > 0 && bar.ensemble !== 'full') expect(bar.ensemble).not.toBe(sections[k - 1].ensemble);
+    });
+  });
+
+  it('keeps styles without recorded strings on the full ensemble', () => {
+    for (const bar of bars(3, SECTION_BARS * 10, () => 0, STYLES.mix)) expect(bar.ensemble).toBe('full');
   });
 
   it('keeps melodies in key, on distinct beats inside the bar', () => {

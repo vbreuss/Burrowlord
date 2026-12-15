@@ -4,7 +4,8 @@ import type { ChampionId, GameEffect } from '../sim/types';
 import { arpeggio, BEATS_PER_BAR, Composer, drumBeats, layerGains, midiToFreq, type Bar, type DrumVoice, type Lead } from './composer';
 import type { Hearing } from './mix';
 import { loadAudioSettings, saveAudioSettings, type AudioSettings } from './settings';
-import { PIANO_SAMPLES, pianoSample } from './piano';
+import { nearestSample, PIANO_SAMPLES, pianoSample } from './piano';
+import { STRING_SAMPLES, type StringInstrument } from './strings';
 import { Sfx } from './sfx';
 
 const VOLUME = 0.55;
@@ -17,6 +18,8 @@ const INTENSITY_STEP = 0.2;
 const INHARMONICITY = 0.0004;
 /** Gain of a recorded piano note at full velocity, matched by ear to the rest of the mix. */
 const PIANO_LEVEL = 0.3;
+/** Gain of each recorded string instrument at full velocity. */
+const CHAMBER_LEVELS: Record<StringInstrument, number> = { cello: 0.12, pizzicato: 0.2, violin: 0.12, contrabass: 0.15, contrabassPizzicato: 0.25, tremolo: 0.1 };
 
 /** Procedural ambient soundtrack and sound effects on separate volume buses; everything is synthesized, so there are no audio assets to ship. */
 export class Music {
@@ -33,6 +36,8 @@ export class Music {
   private droneGain!: GainNode;
   /** Recorded piano notes by name, filled in as they finish loading; until then the piano is synthesized. */
   private readonly pianoNotes = new Map<string, AudioBuffer>();
+  /** Recorded string notes by instrument and name; strings that have not loaded yet stay silent. */
+  private readonly stringNotes = new Map<string, AudioBuffer>();
   private nextBarTime = 0;
   /** Seeded per session, so each game gets its own motifs. */
   private readonly composer = new Composer(createRng(Math.floor(Math.random() * 2 ** 32)));
@@ -66,6 +71,7 @@ export class Music {
     this.wet.connect(lowCut).connect(reverb).connect(this.musicBus);
     this.noise = this.whiteNoise(0.05);
     this.loadPiano();
+    this.loadStrings();
     this.startDrone();
     this.nextBarTime = ctx.currentTime + 0.2;
     window.setInterval(() => this.schedule(), 250);
@@ -135,24 +141,42 @@ export class Music {
     if (!bar.quiet) {
       for (const midi of bar.pad) {
         if (bar.style.pad === 'strings') this.strings(midiToFreq(midi), t, barLength);
-        else this.pad(midiToFreq(midi), t, barLength);
+        else if (bar.style.pad === 'synth') this.pad(midiToFreq(midi), t, barLength);
       }
-      for (const n of bar.bass) {
+      const chamber = bar.style.pad === 'chamber';
+      if (chamber && bar.ensemble !== 'piano') {
+        // The pad's lowest voice moves by small steps, so it makes a singing cello line; its highest an octave up is the violin's descant.
+        this.stringNote('cello', bar.pad[0], t, barLength, 0.9, 0.6, 0.8);
+        if (bar.descant) this.stringNote('violin', bar.pad.at(-1)! + 12, t + beatLength, barLength - beatLength, 0.7, 1.2, 0.8);
+        for (const n of bar.bass) {
+          const start = this.humanize(at(n.beat));
+          if (bar.bassVoice === 'contrabass') this.stringNote('contrabass', n.midi, start, n.length * beatLength * 0.95, this.velocity(), 0.15, 0.4);
+          else if (bar.bassVoice === 'contrabassPizzicato') this.stringNote('contrabassPizzicato', n.midi, start, 2, this.velocity(), 0, 0.3);
+          else this.stringNote('pizzicato', n.midi < 36 ? n.midi + 12 : n.midi, start, 2, this.velocity(), 0, 0.3);
+        }
+      }
+      for (const n of chamber ? [] : bar.bass) {
         const length = n.length * beatLength * 0.9;
         this.tone('sine', midiToFreq(n.midi), this.humanize(at(n.beat)), length, 0.09 * this.velocity(), Math.min(0.4, length / 4), Math.min(1.5, length * 0.6));
       }
-      for (const n of bar.accompaniment) this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * this.velocity() * (n.velocity ?? 1));
+      for (const n of bar.accompaniment) {
+        const velocity = this.velocity() * (n.velocity ?? 1);
+        // Without the piano, the cellos pluck its broken chords.
+        if (chamber && bar.ensemble === 'strings') this.stringNote('pizzicato', n.midi, this.humanize(at(n.beat)), Math.min(2, n.length * beatLength), 0.8 * velocity, 0, 0.3);
+        else this.piano(midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.35 * velocity);
+      }
       for (const n of bar.melody) this.lead(bar.lead, midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, this.velocity() * (n.velocity ?? 1));
     }
     const layers = layerGains(intensity);
-    if (layers.heartbeat > 0) {
+    const drums = bar.style.drums;
+    if (layers.heartbeat > 0 && drums > 0) {
       // Lub-dub on the first beat of each half bar, low enough to be felt more than heard.
       for (const beat of [0, 4]) {
-        this.thump(at(beat), 0.12 * layers.heartbeat);
-        this.thump(at(beat + 0.35), 0.07 * layers.heartbeat);
+        this.thump(at(beat), 0.12 * layers.heartbeat * drums);
+        this.thump(at(beat + 0.35), 0.07 * layers.heartbeat * drums);
       }
     }
-    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) this.drum(this.humanize(at(beat)), strength, voice);
+    for (const { beat, strength, voice } of drumBeats(intensity, bar.drums)) if (drums > 0) this.drum(this.humanize(at(beat)), strength * drums, voice);
     if (bar.style.urgency === 'piano') {
       // The piano carries the danger too: low octaves strike each half bar, then a second hand starts running the chord.
       if (layers.drums > 0) {
@@ -164,7 +188,8 @@ export class Music {
     } else if (layers.arpeggio > 0) {
       for (const n of arpeggio(bar.chord)) this.tone('triangle', midiToFreq(n.midi), this.humanize(at(n.beat)), n.length * beatLength, 0.018 * layers.arpeggio * this.velocity(), 0.005, n.length * beatLength, 0.5);
     }
-    if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, barLength, 0.02 * layers.tremolo);
+    if (layers.tremolo > 0 && bar.style.pad === 'chamber') for (const midi of bar.pad) this.stringNote('tremolo', midi + 12, t, barLength, layers.tremolo, 0.4, 0.5);
+    else if (layers.tremolo > 0) this.tremolo(midiToFreq(bar.chord[2] + 24), t, barLength, 0.02 * layers.tremolo);
   }
 
   /** A soft, very low sine knock for the heartbeat. */
@@ -266,6 +291,9 @@ export class Music {
         this.tone('sine', freq, t, length, 0.06 * velocity, 0.005, length * 1.5, 0.9);
         this.tone('sine', freq * 2.76, t, length * 0.5, 0.012 * velocity, 0.005, length * 0.5, 0.9);
         break;
+      case 'violin':
+        this.stringNote('violin', 69 + 12 * Math.log2(freq / 440), t, length + 0.2, velocity, 0.04, 0.25);
+        break;
       case 'flute': {
         const osc = this.tone('sine', freq, t, length, 0.055 * velocity, 0.12, 0.3, 0.7);
         this.tone('triangle', freq * 2, t, length, 0.006 * velocity, 0.15, 0.3, 0.7);
@@ -284,6 +312,41 @@ export class Music {
         // A note that fails to load keeps the synthesized piano, so the music never goes silent.
         .catch(() => {});
     }
+  }
+
+  private loadStrings(): void {
+    for (const [instrument, notes] of Object.entries(STRING_SAMPLES)) {
+      for (const name of Object.keys(notes)) {
+        const key = `${instrument}/${name}`;
+        fetch(`${import.meta.env.BASE_URL}audio/strings/${key}.mp3`)
+          .then((r) => r.arrayBuffer())
+          .then((data) => this.ctx!.decodeAudioData(data))
+          .then((buffer) => this.stringNotes.set(key, buffer))
+          .catch(() => {});
+      }
+    }
+  }
+
+  /** A recorded string note held for `length` seconds, bowed in over `attack` and let go over `release`. */
+  private stringNote(instrument: StringInstrument, midi: number, t: number, length: number, velocity: number, attack: number, release: number): void {
+    const { name, rate } = nearestSample(STRING_SAMPLES[instrument], midi);
+    const buffer = this.stringNotes.get(`${instrument}/${name}`);
+    if (!buffer) return;
+    const ctx = this.ctx!;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = rate;
+    const env = ctx.createGain();
+    const peak = CHAMBER_LEVELS[instrument] * velocity;
+    env.gain.setValueAtTime(attack > 0 ? 0 : peak, t);
+    if (attack > 0) env.gain.linearRampToValueAtTime(peak, t + attack);
+    env.gain.setTargetAtTime(0, t + Math.max(attack, length), release / 3);
+    source.connect(env).connect(this.dry);
+    const send = ctx.createGain();
+    send.gain.value = 0.6;
+    env.connect(send).connect(this.wet);
+    source.start(t);
+    source.stop(t + length + release + 0.5);
   }
 
   /** A recorded grand piano note, pitched from the nearest sample; softer notes are also darker, as on a real piano. Falls back to synthesis until the samples have loaded. */

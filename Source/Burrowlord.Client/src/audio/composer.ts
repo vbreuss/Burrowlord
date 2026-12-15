@@ -61,9 +61,18 @@ export function swell(phraseBeat: number, inSection: number): number {
 }
 
 /** The instrument carrying the melody; the style's main lead is now and then relieved by another so the motif keeps sounding fresh. */
-export type Lead = 'piano' | 'bell' | 'flute';
-export const LEADS: readonly Lead[] = ['piano', 'bell', 'flute'];
+export type Lead = 'piano' | 'bell' | 'flute' | 'violin';
+export const LEADS: readonly Lead[] = ['piano', 'bell', 'flute', 'violin'];
 const OTHER_LEAD = 0.35;
+/** The theme stays intimate; the high strings join once the piece moves away from it. */
+const DESCANT: readonly SectionName[] = ['lift', 'descent', 'pedal', 'hollow'];
+
+/** Who plays a section in a chamber style: the piano alone, the strings alone, or both together. */
+export type Ensemble = 'full' | 'piano' | 'strings';
+export const ENSEMBLES: readonly Ensemble[] = ['full', 'piano', 'strings'];
+/** Which strings carry the bass line in a chamber style: plucked cello, plucked contrabass or bowed contrabass. */
+export type BassVoice = 'pizzicato' | 'contrabassPizzicato' | 'contrabass';
+export const BASS_VOICES: readonly BassVoice[] = ['pizzicato', 'contrabassPizzicato', 'contrabass'];
 
 /** How the bass moves under a bar: one held root, root and fifth, a bouncing octave, or walking up the chord towards the next one. */
 export type BassPattern = 'held' | 'pulse' | 'octave' | 'walk';
@@ -184,6 +193,10 @@ export interface Bar {
   drums: DrumStyle;
   /** Whether the dark drone sounds under this bar; it comes and goes with the sections. */
   drone: boolean;
+  /** Whether a high string line sounds over this bar, in styles that have one. */
+  descant: boolean;
+  ensemble: Ensemble;
+  bassVoice: BassVoice;
   melody: Note[];
 }
 
@@ -309,7 +322,18 @@ export const THEMES = {
   home: motif([0, 2, 3], [3, 3, 1], [4, 4, 4], [8, 0, 2], [10, -1, 2], [12, -3, 4]),
   /** A – D | F | D – C – B♭: falls a fifth and turns darker; over A it becomes C♯ – B♭ – A. */
   dusk: motif([0, 4, 2], [2, 0, 2], [4, 2, 4], [8, 2, 2], [10, 1, 2], [12, 0, 4]),
+  /** A – G – F – D | A – F – D: a slow fall that sinks onto the root, then falls again down the chord. */
+  lament: motif([0, 4, 1], [1, 3, 1], [2, 2, 2], [4, 0, 4], [8, 4, 2], [10, 2, 2], [12, 0, 4]),
+  /** D – F – A – F – E | A – F – E – F – D: rocks in uneven 3 + 3 + 2 like a cradle song. */
+  cradle: motif([0, 0, 1.5], [1.5, 2, 1.5], [3, 4, 1], [4, 2, 2], [6, 1, 2], [8, 4, 1.5], [9.5, 2, 1.5], [11, 1, 1], [12, 2, 2], [14, 0, 2]),
+  /** D – B♭ – A | A – F: opens with a wide leap up a sixth and sinks back like a held breath. */
+  vigil: motif([0, 0, 2], [2, 5, 2], [4, 4, 4], [8, 4, 4], [12, 2, 4]),
 };
+
+/** The themes a section may take up; the warm return theme is kept for after a wave is cleared. */
+const MELODIES = [THEMES.main, THEMES.dusk, THEMES.lament, THEMES.cradle, THEMES.vigil];
+/** How often a section other than the theme brings a theme of its own, for contrast. */
+const CONTRAST_CHANCE = 0.4;
 
 /** Ways to restate a motif so it is recognisably the same idea without repeating verbatim. */
 const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
@@ -319,6 +343,13 @@ const VARIATIONS: ((m: MotifNote[], rng: Rng) => MotifNote[])[] = [
   (m, rng) => m.filter((_, i) => i === 0 || rng() < 0.7),
   // The same question with another theme's answer.
   (m, rng) => [...m.filter((n) => n.beat < BEATS_PER_BAR), ...pick(rng, Object.values(THEMES)).filter((n) => n.beat >= BEATS_PER_BAR)],
+  // Backwards: the same rhythm with the notes in reverse order.
+  (m) => m.map((n, i) => ({ ...n, step: m[m.length - 1 - i].step })),
+  // Sequence: the first bar answered by itself a step lower.
+  (m) => {
+    const first = m.filter((n) => n.beat < BEATS_PER_BAR);
+    return [...first, ...first.map((n) => ({ ...n, beat: n.beat + BEATS_PER_BAR, step: n.step - 1 }))];
+  },
 ];
 
 /** Writes the soundtrack one bar at a time, moving through sections and developing a motif over their chords instead of scattering random notes. */
@@ -416,6 +447,8 @@ export class Composer {
   private readonly parts: Style[];
   private part = 0;
   private style: Style;
+  private ensemble: Ensemble = 'full';
+  private bassVoice: BassVoice = 'pizzicato';
 
   constructor(
     private readonly rng: Rng,
@@ -426,6 +459,8 @@ export class Composer {
     this.style = this.parts[0];
     this.lead = this.style.leads[0];
     this.accompaniment = this.style.accompaniments[0];
+    // A chamber piece opens on the piano alone.
+    if (this.style.pad === 'chamber') this.ensemble = 'piano';
   }
 
   /** The champions alive right now; a newly arrived one is announced with its leitmotif from the next phrase, at most a bar away. */
@@ -466,7 +501,7 @@ export class Composer {
     const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
     const next = progression[(this.inSection + 1) % progression.length];
     const stretch = this.inSection === SECTION_BARS - 1 ? SECTION_RIT : this.inPhrase === MOTIF_BARS - 1 ? PHRASE_RIT : 0;
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, drums: this.drums, melody };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine(this.bassPattern, chord, next), accompaniment: brokenChord(this.accompaniment, root).map((n) => ({ ...n, velocity: swell(this.inPhrase * BEATS_PER_BAR + n.beat, this.inSection - this.inPhrase) })), stretch, quiet: this.section === 'interlude', drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody };
     this.inSection++;
     this.inPhrase = (this.inPhrase + 1) % MOTIF_BARS;
     return bar;
@@ -477,7 +512,7 @@ export class Composer {
     const root = DOMINANT;
     const chord = voicing(root);
     const pad = (this.pad = this.pad ? leadVoices(this.pad, chord) : chord);
-    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
+    const bar = { section: this.section, style: this.style, lead: this.lead, chord, pad, bass: bassLine('held', chord, 0), accompaniment: brokenChord('rolled', root), stretch: CADENCE_RIT, quiet: false, drone: this.drone, descant: DESCANT.includes(this.section) && this.lead !== 'violin' && this.ensemble === 'full', ensemble: this.ensemble, bassVoice: this.bassVoice, drums: this.drums, melody: this.render(place(CADENCE, [root, root]), 0, root, 0) };
     this.enterSection('theme');
     this.motif = THEMES.home;
     return bar;
@@ -521,14 +556,14 @@ export class Composer {
           if (fill.every(offBeat)) return out.push({ ...n, length: fill[0].beat - n.beat }, ...fill);
         }
       }
-      out.push(last && n.length > BREATH ? { ...n, length: n.length - BREATH } : n);
+      out.push(last && n.length >= BREATH + 1 ? { ...n, length: n.length - BREATH } : n);
     });
     return out;
   }
 
   private enterSection(name: SectionName): void {
-    // The theme may come back as the other theme, so long sessions don't circle a single idea.
-    if (name === 'theme' && this.rng() < 0.5) this.motif = this.motif === THEMES.main ? THEMES.dusk : THEMES.main;
+    // The theme may come back as another theme, and other sections may bring their own, so long sessions don't circle a single idea.
+    if ((name === 'theme' && this.rng() < 0.5) || (name !== 'theme' && SECTIONS[name].melody === 'full' && this.rng() < CONTRAST_CHANCE)) this.motif = pick(this.rng, MELODIES.filter((m) => m !== this.motif));
     this.section = name;
     this.sinceInterlude = name === 'interlude' ? 0 : this.sinceInterlude + 1;
     this.inSection = 0;
@@ -537,6 +572,12 @@ export class Composer {
     this.inPhrase = 0;
     const [main, ...others] = this.style.leads;
     this.lead = this.lead === main && others.length > 0 && this.rng() < OTHER_LEAD ? pick(this.rng, others) : main;
+    if (this.style.pad === 'chamber') {
+      // The piano and the strings take sections on their own now and then, but never twice in a row.
+      this.ensemble = pick(this.rng, ENSEMBLES.filter((e) => e === 'full' || e !== this.ensemble));
+      if (this.ensemble !== 'full') this.lead = this.ensemble === 'piano' ? 'piano' : 'violin';
+      this.bassVoice = pick(this.rng, BASS_VOICES);
+    } else this.ensemble = 'full';
     this.bassPattern = name === 'hollow' ? 'held' : pick(this.rng, BASS_PATTERNS);
     this.drone = name === 'hollow' || name === 'pedal' || this.rng() < DRONE_CHANCE;
     this.drums = pick(this.rng, DRUM_STYLES.filter((d) => d !== this.drums));
