@@ -575,6 +575,7 @@ const SPECS = {
   knight: { build: 'plate', metal: 0x6a7484, cloth: CRIMSON, helm: 'greathelm', plume: CRIMSON, weapon: 'longsword', off: 'kite', shield: ROYAL, back: 'cape', cape: ROYAL, bigPauldrons: true, size: 1.08, w: 1.18, attack: 'swing', walk: 1 },
   scout: { build: 'leather', cloth: 0x30a0a0, legs: 0x6a5a40, boots: 0x4a3020, helm: 'feathercap', weapon: 'daggers', off: 'dagger', attack: 'stab', size: 0.9, w: 0.9, walk: 0.45, lean: 0.35 },
   thief: { build: 'leather', cloth: 0x2c2c36, legs: 0x22222a, boots: 0x1a1a20, helm: 'hood', mask: true, weapon: 'daggers', off: 'lantern', lampGlow: 0xcfe4ff, back: 'sack', size: 0.9, w: 0.92, attack: 'stab', walk: 0.9, lean: 0.3 },
+  pillager: { build: 'mail', metal: 0x7a6a5a, cloth: 0x7a2a1a, legs: 0x4a3020, boots: 0x2a1a10, helm: 'kettle', weapon: 'falchion', off: 'buckler', back: 'sack', attack: 'swing', size: 1, w: 1.08 },
   shieldbearer: { build: 'plate', metal: 0x9aa4b4, cloth: ROYAL, helm: 'sallet', weapon: 'mace', off: 'tower', size: 1.08, w: 1.1, attack: 'bash' },
   standardbearer: { build: 'leather', cloth: 0xd8a820, banner: ROYAL, legs: 0x6a5030, helm: 'crest', metal: 0xc8b890, plume: GOLD, weapon: 'banner', attack: 'thrust', size: 0.86, walk: 0.55 },
   battlemage: { build: 'robe', cloth: 0x1f4a90, trim: 0xc8d0dc, metal: 0xc8d0dc, pauldrons: true, helm: 'magehood', lamp: 0x80e0ff, weapon: 'staffRune', attack: 'cast', size: 0.98 },
@@ -768,7 +769,7 @@ function golem(): Hero {
   };
 }
 
-export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem'>;
+export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'pillager' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem'>;
 
 function hero(kind: HeroKind): Hero {
   switch (kind) {
@@ -788,6 +789,8 @@ function hero(kind: HeroKind): Hero {
       return footHero(SPECS.scout, 0.9);
     case 'thief':
       return footHero(SPECS.thief, 0.85);
+    case 'pillager':
+      return footHero(SPECS.pillager, 1);
     case 'shieldbearer':
       return footHero(SPECS.shieldbearer, 1.1);
     case 'standardbearer':

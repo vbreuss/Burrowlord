@@ -72,7 +72,7 @@ export function waveTarget(n: number): number {
 }
 
 /**
- * Deterministic, so the preview always shows exactly what will come. The champions and thieves come first; the wave's theme (a new hero on its debut wave,
+ * Deterministic, so the preview always shows exactly what will come. The champions, thieves and Pillagers come first; the wave's theme (a new hero on its debut wave,
  * afterwards a rotation through everything unlocked but the Squire) takes `CONFIG.waveThemeShare` of the budget, archers a third of what is left of it, though neither more than
  * that share of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its theme, champions or modifiers.
  */
@@ -86,6 +86,8 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   let rest = waveTarget(n) - champions.reduce((s, c) => s + strength(CHAMPIONS[c].kind, CONFIG.championHpMul), 0);
   const thieves = n >= CONFIG.thievesFrom ? 1 + Math.floor((n - CONFIG.thievesFrom) / 5) : 0;
   rest -= thieves * strength('thief');
+  const pillagers = n >= CONFIG.pillagersFrom ? 1 + Math.floor((n - CONFIG.pillagersFrom) / CONFIG.pillagersEvery) : 0;
+  rest -= pillagers * strength('pillager');
   const groups = new Map<UnitKind, number>();
   const add = (kind: UnitKind, count: number) => {
     if (count <= 0) return;
@@ -100,6 +102,7 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   if (n >= 2 && theme.kind !== 'archer') add('archer', Math.min(Math.floor((waveBudget(n) - themed * theme.cost) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
   add('squire', Math.floor(rest / strength('squire')));
   add('thief', thieves);
+  add('pillager', pillagers);
   return { number: n, groups: [...groups].map(([kind, count]) => ({ kind, count })), hpMul: hpMul * DIFFICULTY[difficulty].heroHp, champions, modifiers };
 }
 

@@ -86,6 +86,7 @@ export type UnitKind =
   | 'gryphon'
   | 'ram'
   | 'thief'
+  | 'pillager'
   | 'shieldbearer'
   | 'standardbearer'
   | 'battlemage'
