@@ -54,15 +54,42 @@ describe('crowd', () => {
     expect(placed.max.distanceTo(expected.max)).toBeLessThan(0.15);
   });
 
-  it('casts the shadows from one baked shape per side, not from every part', () => {
+  it('casts the shadows from one baked shape per moving group, not from every part', () => {
     const scene = new THREE.Scene();
     const crowd = new Crowd(FLASH);
     member(scene, crowd, 0);
     crowd.update();
     const casting = drawn(crowd).filter((m) => m.castShadow);
     expect(casting.length).toBeGreaterThan(0);
-    expect(casting.length).toBeLessThanOrEqual(2);
+    expect(casting.length * 2, 'every shadow draw is repeated in each of the torch\'s six shadow passes').toBeLessThan(drawn(crowd).length - casting.length);
     for (const m of casting) expect((m.material as THREE.Material).colorWrite).toBe(false);
+  });
+
+  it('casts the shadow in the pose the unit is drawn in, so a moving unit drags no still copy of itself along', () => {
+    const scene = new THREE.Scene();
+    const crowd = new Crowd(FLASH);
+    const group = new THREE.Group();
+    const body = new THREE.Group();
+    group.add(body);
+    scene.add(group);
+    const model = buildUnitModel('knight', 1);
+    model.animate!(0.3, { activity: 'fight', working: false, idleTime: 0, moving: false, strikeAge: 1, lifeLeft: Infinity, claws: 0, hide: 0, carrying: false });
+    crowd.add('knight', group, body, model.root);
+    crowd.update();
+    const bounds = (meshes: THREE.InstancedMesh[]) => {
+      const box = new THREE.Box3();
+      const m = new THREE.Matrix4();
+      const v = new THREE.Vector3();
+      for (const mesh of meshes) {
+        mesh.getMatrixAt(0, m);
+        const p = mesh.geometry.getAttribute('position');
+        for (let i = 0; i < p.count; i++) box.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(m));
+      }
+      return box;
+    };
+    const parts = bounds(drawn(crowd).filter((m) => !m.castShadow));
+    const shadow = bounds(drawn(crowd).filter((m) => m.castShadow));
+    expect(shadow.max.distanceTo(parts.max) + shadow.min.distanceTo(parts.min)).toBeLessThan(0.1);
   });
 
   it('moves a hit unit onto the flash material until the flash ends', () => {

@@ -1,12 +1,16 @@
 import * as THREE from 'three';
-import type { UnitKind } from '../sim/types';
+import type { Activity, UnitKind } from '../sim/types';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildUnitModel, type UnitModel } from './models';
+import { buildUnitModel, type UnitModel, type UnitPose } from './models';
 
 /** Instances each kind starts with; a kind outgrowing it doubles. */
 const START_CAPACITY = 8;
 /** Room in the culling sphere for a champion's larger body and a strike's lean. */
 const CULL_MARGIN = 1.3;
+/** How far a pose must swing something's shadow-casting parts before a shadow left resting would show as a second figure. */
+const FAR_SHADOW = 0.25;
+/** Below this radius something that swings that far casts no shadow at all: a missing one shows less than one left behind. */
+const SMALL_SHADOW = 0.1;
 
 interface Part {
   geometry: THREE.BufferGeometry;
@@ -25,14 +29,18 @@ interface Part {
 }
 
 /**
- * Every shadow-casting part of a kind baked into one shape, drawn only into shadow maps: the torch's cube shadow draws each
- * instanced mesh up to six times, and a shadow needs only the shape, so one mesh per kind replaces one per part.
- * Parts are grouped by the side they cast from, so the shadow matches the parts' own.
+ * The shadow-casting parts that move together baked into one shape, drawn only into shadow maps: the torch's cube shadow draws each
+ * instanced mesh up to six times, and a shadow needs only the shape, so one mesh per moving group replaces one per part.
+ * Parts are also grouped by the side they cast from, so the shadow matches the parts' own.
  */
 interface Shadow {
   geometry: THREE.BufferGeometry;
   material: THREE.Material;
+  /** Which of the kind's shadow nodes the shape moves with. */
+  node: number;
+  local: THREE.Matrix4;
   mesh: THREE.InstancedMesh;
+  cast: number;
 }
 
 interface Member {
@@ -42,6 +50,8 @@ interface Member {
   flag: THREE.Object3D;
   /** For a kind that animates, the unit's own posed nodes in the order of the kind's nodes; null when every unit shares the template's pose. */
   posed: THREE.Object3D[] | null;
+  /** The unit's own posed shadow nodes, in the order of the kind's; null when drawn in the template's pose. */
+  casting: THREE.Object3D[] | null;
 }
 
 interface Kind {
@@ -53,6 +63,8 @@ interface Kind {
   bounds: THREE.Box3;
   radius: number;
   parts: Part[];
+  /** Where in a model's traversal order each group its shadow moves with sits. */
+  shadowNodes: number[];
   shadows: Shadow[];
   capacity: number;
   members: Member[];
@@ -93,8 +105,11 @@ export class Crowd {
     const k = this.kind(kind);
     const posed: THREE.Object3D[] | null = k.template.animate ? [] : null;
     if (posed) flag.traverse((o) => k.isNode(o, flag) && posed.push(o));
+    const all: THREE.Object3D[] = [];
+    if (posed) flag.traverse((o) => all.push(o));
     // A unit without a model of its own to pose is drawn in the template's pose.
-    k.members.push({ group, body, flag, posed: posed?.length === k.nodes ? posed : null });
+    const own = posed?.length === k.nodes;
+    k.members.push({ group, body, flag, posed: own ? posed : null, casting: own ? k.shadowNodes.map((i) => all[i]) : null });
   }
 
   /** Call after the bodies have moved and before rendering. */
@@ -104,8 +119,9 @@ export class Crowd {
       const shown = k.members.filter((m) => m.group.visible && m.body.visible);
       if (shown.length > k.capacity) this.grow(k, shown.length);
       for (const p of k.parts) p.lit = p.flashing = 0;
+      for (const s of k.shadows) s.cast = 0;
       this.box.makeEmpty();
-      shown.forEach((m, slot) => {
+      shown.forEach((m) => {
         m.body.updateWorldMatrix(true, false);
         if (m.posed) m.flag.updateMatrixWorld(true);
         this.box.expandByPoint(this.at.setFromMatrixPosition(m.body.matrixWorld));
@@ -117,7 +133,11 @@ export class Crowd {
           const local = own ? this.local.multiplyMatrices(own.matrixWorld, p.offset) : p.local;
           (flash ? p.flash : p.mesh).setMatrixAt(at, this.matrix.multiplyMatrices(m.body.matrixWorld, local));
         }
-        for (const s of k.shadows) s.mesh.setMatrixAt(slot, m.body.matrixWorld);
+        for (const s of k.shadows) {
+          const own = m.casting?.[s.node];
+          if (own && !drawn(own, m.flag)) continue;
+          s.mesh.setMatrixAt(s.cast++, this.matrix.multiplyMatrices(m.body.matrixWorld, own ? own.matrixWorld : s.local));
+        }
       });
       this.box.getBoundingSphere(k.cull);
       k.cull.radius += k.radius * CULL_MARGIN;
@@ -125,7 +145,7 @@ export class Crowd {
         this.show(p.mesh, p.lit, k.cull);
         this.show(p.flash, p.flashing, k.cull);
       }
-      for (const s of k.shadows) this.show(s.mesh, shown.length, k.cull);
+      for (const s of k.shadows) this.show(s.mesh, s.cast, k.cull);
     }
   }
 
@@ -162,7 +182,19 @@ export class Crowd {
     const nodes: THREE.Object3D[] = [];
     template.root.traverse((o) => isNode(o, template.root) && nodes.push(o));
     const batches = new Map<number, Map<string, THREE.Mesh[]>>();
-    const casters = new Map<THREE.Side, THREE.Mesh[]>();
+    const order = new Map<THREE.Object3D, number>();
+    template.root.traverse((o) => order.set(o, order.size));
+    // A shadow moves with the nearest thing above its parts that a pose swings far, so everything else shares one shape.
+    const { moved, loose } = template.animate ? movers(kind, template.root) : { moved: new Set<number>(), loose: new Set<number>() };
+    const caster = (o: THREE.Mesh): THREE.Object3D | null => {
+      let g: THREE.Object3D = o;
+      while (g !== template.root && !moved.has(order.get(g)!)) {
+        if (loose.has(order.get(g)!)) return null;
+        g = g.parent!;
+      }
+      return g;
+    };
+    const casters = new Map<string, { side: THREE.Side; node: THREE.Object3D; meshes: THREE.Mesh[] }>();
     template.root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
       const material = o.material as THREE.Material;
@@ -174,7 +206,13 @@ export class Crowd {
       const key = jointed ? look(material) : material.uuid;
       byLook.set(key, [...(byLook.get(key) ?? []), o]);
       // A part a pose only shows now and then (Forge gear, a prop) stays out of the shadow, which keeps the resting shape.
-      if (o.castShadow && drawn(o, template.root)) casters.set(material.side, [...(casters.get(material.side) ?? []), o]);
+      const carrier = o.castShadow && drawn(o, template.root) ? caster(o) : null;
+      if (carrier) {
+        const key = `${material.side}:${order.get(carrier)}`;
+        const batch = casters.get(key) ?? { side: material.side, node: carrier, meshes: [] };
+        batch.meshes.push(o);
+        casters.set(key, batch);
+      }
     });
     const parts: Part[] = [];
     for (const [node, byLook] of batches) {
@@ -189,12 +227,13 @@ export class Crowd {
         parts.push({ geometry, material, node, offset, local, mesh: this.mesh(geometry, material, false, 0), flash: this.mesh(geometry, this.flashMaterial, false, 0), lit: 0, flashing: 0 });
       }
     }
-    const shadows = [...casters].map(([side, meshes]): Shadow => {
-      const geometry = bake(meshes);
+    const shadowNodes = [...new Set([...casters.values()].map((c) => order.get(c.node)!))];
+    const shadows = [...casters.values()].map(({ side, node, meshes }): Shadow => {
+      const geometry = bake(meshes, node.matrixWorld.clone().invert());
       const material = new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false });
-      return { geometry, material, mesh: this.mesh(geometry, material, true, 0) };
+      return { geometry, material, node: shadowNodes.indexOf(order.get(node)!), local: node.matrixWorld.clone(), mesh: this.mesh(geometry, material, true, 0), cast: 0 };
     });
-    const k: Kind = { template, isNode, nodes: nodes.length, bounds, radius: sphere.radius + sphere.center.length(), parts, shadows, capacity: 0, members: [], cull: new THREE.Sphere() };
+    const k: Kind = { template, isNode, nodes: nodes.length, bounds, radius: sphere.radius + sphere.center.length(), parts, shadowNodes, shadows, capacity: 0, members: [], cull: new THREE.Sphere() };
     this.grow(k, START_CAPACITY);
     this.kinds.set(kind, k);
     return k;
@@ -237,6 +276,71 @@ export class Crowd {
     if (capacity > 0) this.group.add(mesh);
     return mesh;
   }
+}
+
+const ACTIVITIES: Activity[] = ['idle', 'dig', 'build', 'farm', 'deliver', 'fight', 'guard', 'retreat', 'recover', 'raid', 'enter', 'repair', 'fill', 'fortify', 'flee', 'mend', 'fetch', 'redig'];
+
+/** Every pose a unit takes, closely enough to catch each thing its animation moves: each activity walking and standing, each phase of a blow, each idle quirk. */
+function samplePoses(): UnitPose[] {
+  const base: UnitPose = { activity: 'idle', working: false, idleTime: 0, moving: false, strikeAge: Infinity, lifeLeft: Infinity, claws: 0, hide: 0, carrying: false };
+  return [
+    ...ACTIVITIES.flatMap((activity) => [false, true].flatMap((moving) => [false, true].map((working) => ({ ...base, activity, moving, working })))),
+    ...[0.1, 0.6, 1, 1.6, 2.4, 3.2].map((strikeAge) => ({ ...base, activity: 'fight' as const, strikeAge })),
+    ...Array.from({ length: 20 }, (_, i) => ({ ...base, idleTime: 1.2 + i * 0.4 })),
+    { ...base, moving: true, carrying: true },
+    { ...base, carrying: true },
+    { ...base, lifeLeft: 0.5 },
+  ];
+}
+
+/**
+ * Where in a model's traversal order the things sit that its poses hide, or whose shadow-casting parts they swing at least
+ * {@link FAR_SHADOW} from where they rest on the nearest such thing above them; found by posing a spare copy against the resting `template`.
+ * `loose` are those too small to be worth a shadow of their own.
+ */
+function movers(kind: UnitKind, template: THREE.Object3D): { moved: Set<number>; loose: Set<number> } {
+  const model = buildUnitModel(kind);
+  const rest: THREE.Object3D[] = [];
+  template.traverse((o) => rest.push(o));
+  const index = new Map(rest.map((o, i) => [o, i]));
+  const corners = rest.map((o) => {
+    const box = new THREE.Box3();
+    o.traverse((m) => m instanceof THREE.Mesh && m.castShadow && drawn(m, template) && box.expandByObject(m));
+    if (box.isEmpty()) return [];
+    box.applyMatrix4(o.matrixWorld.clone().invert());
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((k) => new THREE.Vector3(k & 1 ? box.max.x : box.min.x, k & 2 ? box.max.y : box.min.y, k & 4 ? box.max.z : box.min.z));
+  });
+  const posed: { world: THREE.Matrix4[]; visible: boolean[] }[] = [];
+  for (const pose of samplePoses()) {
+    for (const t of [0.3, 1.1]) {
+      model.animate!(t, pose);
+      model.root.updateMatrixWorld(true);
+      const world: THREE.Matrix4[] = [];
+      const visible: boolean[] = [];
+      model.root.traverse((o) => (world.push(o.matrixWorld.clone()), visible.push(o.visible)));
+      posed.push({ world, visible });
+    }
+  }
+  const moved = new Set<number>();
+  const relative = new THREE.Matrix4();
+  const resting = new THREE.Matrix4();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  // Parents come first in traversal order, so what carries each thing is settled before it is measured.
+  rest.forEach((o, i) => {
+    if (i === 0 || !corners[i].length) return;
+    let carrier = index.get(o.parent!)!;
+    while (carrier > 0 && !moved.has(carrier)) carrier = index.get(rest[carrier].parent!)!;
+    resting.copy(rest[carrier].matrixWorld).invert().multiply(o.matrixWorld);
+    const swings = posed.some(({ world, visible }) => {
+      if (visible[i] !== o.visible) return true;
+      relative.copy(world[carrier]).invert().multiply(world[i]);
+      return corners[i].some((c) => a.copy(c).applyMatrix4(relative).distanceTo(b.copy(c).applyMatrix4(resting)) >= FAR_SHADOW);
+    });
+    if (swings) moved.add(i);
+  });
+  const loose = new Set([...moved].filter((i) => corners[i][0].distanceTo(corners[i][7]) / 2 < SMALL_SHADOW));
+  return { moved: new Set([...moved].filter((i) => !loose.has(i))), loose };
 }
 
 /** Whether `o` shows, with every group above it up to `root`. */
@@ -282,11 +386,12 @@ function flip(g: THREE.BufferGeometry): void {
   }
 }
 
-/** The meshes' shapes in one geometry, positions only, placed where they sit in the model. */
-function bake(meshes: THREE.Mesh[]): THREE.BufferGeometry {
+/** The meshes' shapes in one geometry, positions only, placed where they sit relative to their node. */
+function bake(meshes: THREE.Mesh[], toNode: THREE.Matrix4): THREE.BufferGeometry {
+  const matrix = new THREE.Matrix4();
   const arrays = meshes.map((m) => {
     const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-    return g.applyMatrix4(m.matrixWorld).getAttribute('position').array as Float32Array;
+    return g.applyMatrix4(matrix.multiplyMatrices(toNode, m.matrixWorld)).getAttribute('position').array as Float32Array;
   });
   const positions = new Float32Array(arrays.reduce((n, a) => n + a.length, 0));
   arrays.reduce((offset, a) => (positions.set(a, offset), offset + a.length), 0);
