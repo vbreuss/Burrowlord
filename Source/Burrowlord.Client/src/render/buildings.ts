@@ -283,19 +283,12 @@ function furMaterial(abyssal: boolean, k: number): THREE.MeshStandardMaterial {
   return m;
 }
 
-const TURN_EVERY = 12;
-const TURN_TIME = 4;
-
-/** Where the Core faces at `t`: it rests, then every TURN_EVERY seconds slowly turns to a new random heading, the short way round. */
+/**
+ * Where the Core faces at `t`: always turning, a slow drift under waves of unrelated periods, so it speeds up, slows
+ * down and now and then swings back without ever settling into a pattern.
+ */
 function heading(t: number): number {
-  const at = (n: number) => {
-    const s = Math.sin(n * 91.345) * 43758.5453;
-    return (s - Math.floor(s)) * Math.PI * 2;
-  };
-  const n = Math.floor(t / TURN_EVERY);
-  const f = Math.min(1, Math.max(0, (t - n * TURN_EVERY - (TURN_EVERY - TURN_TIME)) / TURN_TIME));
-  const turn = ((at(n + 1) - at(n) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-  return at(n) + turn * f * f * (3 - 2 * f);
+  return t * 0.04 + 1.2 * Math.sin(t * 0.13) + 0.6 * Math.sin(t * 0.29 + 1) + 0.3 * Math.sin(t * 0.47 + 2);
 }
 
 /** The teeth lining the inner edge of one half of the Core's split, pointing across the gap; the halves are staggered so they interlock. */
