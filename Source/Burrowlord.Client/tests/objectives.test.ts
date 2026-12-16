@@ -22,8 +22,8 @@ const step = (g: ReturnType<typeof dungeon>) => run(g, 0.1);
 const goal = (id: ObjectiveId) => OBJECTIVES.findIndex((o) => o.id === id);
 
 describe('first-session goals', () => {
-  it('teach a fighter before the tower it must man, the spell once the first wave is beaten, then the economy, power, a second tower, calling early and the next era', () => {
-    expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'gnasher', 'tower', 'wave', 'spell', 'economy', 'brazier', 'hextower', 'call', 'era']);
+  it('teach the tower right after the Burrow, the spell once the first wave is beaten, then the economy, calling early, power, a second tower, a crew and the next era', () => {
+    expect(OBJECTIVES.map((o) => o.id)).toEqual(['dig', 'burrow', 'tower', 'wave', 'spell', 'economy', 'call', 'brazier', 'hextower', 'gnasher', 'era']);
   });
 
   it('are shown a chapter at a time, every goal in exactly one chapter and in the order they are taught', () => {
@@ -66,30 +66,27 @@ describe('first-session goals', () => {
     expect(g.messages.some((m) => m.text.startsWith('Goal reached: Dig out'))).toBe(true);
   });
 
-  it('wants a manned Bone Tower beside the red road, not anywhere', () => {
+  it('wants a Bone Tower beside the red road, not anywhere', () => {
     const g = dungeon({ gold: 0 });
     g.objective = goal('tower');
-    const man = (tower: ReturnType<typeof g.addBuilding>) => {
-      const crew = g.spawnUnit('gnasher', g.grid.idx(tower.x, tower.y - 2));
-      g.units.splice(g.units.indexOf(crew), 1);
-      tower.garrison.push(crew);
-    };
-    man(g.addBuilding('bonetower', 6, 14, true));
+    g.addBuilding('bonetower', 6, 14, true);
     step(g);
     expect(g.objective, 'a tower far from the road guards nothing').toBe(goal('tower'));
-    const near = g.addBuilding('bonetower', 20, 6, true);
+    g.addBuilding('bonetower', 20, 6, true);
     step(g);
-    expect(g.objective, 'an empty tower only half defends the road').toBe(goal('tower'));
-    man(near);
-    step(g);
-    expect(g.objective).toBe(goal('tower') + 1);
+    expect(g.objective, 'in the first era an empty tower fights at full strength').toBe(goal('tower') + 1);
     expect(g.resources.gold).toBe(50);
   });
 
-  it('pays each reward only once', () => {
+  it('wants a Gnasher sent into a tower, and pays each reward only once', () => {
     const g = dungeon({ fungus: 0 });
     g.objective = goal('gnasher');
-    g.spawnUnit('gnasher', g.grid.idx(12, 10));
+    const tower = g.addBuilding('bonetower', 20, 6, true);
+    const gnasher = g.spawnUnit('gnasher', g.grid.idx(12, 10));
+    step(g);
+    expect(g.objective, 'trained is not enough: it must man a tower').toBe(goal('gnasher'));
+    g.units.splice(g.units.indexOf(gnasher), 1);
+    tower.garrison.push(gnasher);
     run(g, 3);
     expect(g.earned.fungus, 'fighters eat fungus, so count what was paid rather than what is left').toBe(OBJECTIVES[goal('gnasher')].reward.amount);
     expect(g.objective).toBe(goal('gnasher') + 1);
@@ -115,6 +112,7 @@ describe('first-session goals', () => {
     step(g);
     expect(g.objective).toBe(goal('wave'));
     vi.spyOn(g.waves!, 'cleared').mockReturnValue(1);
+    g.waves!.sent = CONFIG.spellsUnlockWave;
     step(g);
     expect(g.objective).toBe(goal('spell'));
     g.mana = CONFIG.manaMax;
@@ -150,15 +148,21 @@ describe('first-session goals', () => {
     const road = g.raidRoute()[4];
     g.addBuilding('hextower', g.grid.x(road), g.grid.y(road) + 3, true);
     step(g);
-    expect(g.objective).toBe(goal('call'));
+    expect(g.objective).toBe(goal('gnasher'));
   });
 
-  it('ends with calling a wave early and the next era, and the dungeon stands', () => {
+  it('has a wave called early, then ends with a Gnasher in a tower and the next era, and the dungeon stands', () => {
     const g = makeGame(DUNGEON, { objectives: true });
     g.objective = goal('call');
     step(g);
     expect(g.objective).toBe(goal('call'));
     expect(g.waves!.callEarly(g)).toBe(true);
+    step(g);
+    expect(g.objective, 'calling early comes before the Brazier, so the wave that unlocks it can come sooner').toBe(goal('brazier'));
+    g.objective = goal('gnasher');
+    const tower = g.addBuilding('bonetower', 20, 6, true);
+    tower.garrison.push(g.spawnUnit('gnasher', g.grid.idx(12, 10)));
+    g.units.splice(g.units.length - 1, 1);
     step(g);
     expect(g.objective).toBe(goal('era'));
     g.techs.add('era2');

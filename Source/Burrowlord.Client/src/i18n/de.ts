@@ -7,6 +7,7 @@ import { live, oreRate, perMinute, type Strings } from './en';
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
 const percent = (share: number): number => Math.round(share * 100);
+const eras = ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'];
 const tarTrap = BUILDINGS.tar.trap!;
 const geyser = BUILDINGS.geyser.attack!;
 const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
@@ -58,7 +59,7 @@ const trait = (kind: BuildingKind) => BUILDINGS[kind].trait!;
 const awakening = (kind: BuildingKind) => BUILDINGS[kind].awakening!;
 
 export const de: Strings = {
-  eras: ['', 'Glutkern', 'Flammenkern', 'Infernokern', 'Abgrundkern'],
+  eras,
   towerRanks: ['Roh', 'Blutgetauft', 'Vernarbt', 'Gestählt', 'Gefürchtet', 'Uralt'],
   resisted: 'Abgewehrt',
   immune: 'Immun',
@@ -545,7 +546,7 @@ export const de: Strings = {
   nudges: {
     shard: { title: 'Ein Splitter entkommt', text: 'Ein Held hat einen Splitter aus deinem Kern gerissen und rennt zu seinem Portal. Töte ihn unterwegs, dann treibt der Splitter heim; kommt er durch, verliert der Kern LP.' },
     thief: { title: 'Ein Dieb', text: 'Diebe plündern deine Lager und rennen mit der Beute davon. Ein Wachposten schickt deine untätigen Kreaturen jedem Dieb nach, der ihm nahe kommt.' },
-    unmanned: { title: 'Ein leerer Turm', text: `Ein Turm, den keine Kreatur bemannt, trifft nur mit ${percent(CONFIG.unmannedDamageMul)} %. Wähle Kämpfer aus und rechtsklicke den Turm, um sie hineinzuschicken.` },
+    unmanned: { title: 'Ein leerer Turm', text: `Ab dem ${eras[CONFIG.crewNeededFromEra]} trifft ein Turm, den keine Kreatur bemannt, nur mit ${percent(CONFIG.unmannedDamageMul)} %. Wähle Kämpfer aus und rechtsklicke den Turm, um sie hineinzuschicken.` },
     unpowered: { title: 'Keine Kraft', text: 'Dieses Gebäude ist von der Kraft deines Kerns abgeschnitten und tut nichts. Bau ein Glutbecken in Reichweite, um es anzuschließen.' },
     popFull: { title: 'Kein Platz für mehr Kreaturen', text: 'Deine Kreaturen füllen jeden Platz, den du hast. Bau eine Höhle oder vertiefe eine, um mehr auszubilden.' },
     champion: {
@@ -560,9 +561,9 @@ export const de: Strings = {
   },
   objectives: {
     dig: `Grabe ${DIG_GOAL} Erdfelder nahe deinem Kern ab`,
-    tower: 'Baue einen Knochenturm neben der roten Straße und besetze ihn mit deinem Knirscher',
+    tower: 'Baue einen Knochenturm neben der roten Straße',
     burrow: 'Baue eine Höhle für Gold und Platz',
-    gnasher: 'Bilde einen Knirscher im Kern aus',
+    gnasher: 'Bilde einen Knirscher im Kern aus und schick ihn in einen Turm',
     spell: 'Wirke eine Seelenschlinge auf die rote Straße: Taste 1',
     wave: 'Überstehe die erste Welle',
     economy: 'Baue eine Pilzfarm und einen Steinbruch für stetigen Nachschub',
@@ -574,8 +575,8 @@ export const de: Strings = {
   objectiveWhy: {
     dig: 'Jedes abgegrabene Feld ist Platz zum Bauen und Stein in deinen Lagern; Gräberlinge schleppen heim, was sie finden.',
     burrow: 'Eine versorgte Höhle bringt Gold, solange sie steht, und beherbergt die Kreaturen, die du ausbildest.',
-    gnasher: 'Türme kämpfen nur mit einer Kreatur darin mit voller Kraft, und der Knirscher ist dein erster Kämpfer.',
-    tower: `Ein unbesetzter Turm trifft nur mit ${percent(CONFIG.unmannedDamageMul)} %: Bau ihn dort, wo die Helden gehen, und schick dann deinen Knirscher hinein.`,
+    gnasher: `Ab dem ${eras[CONFIG.crewNeededFromEra]} trifft ein Turm, den keine Kreatur besetzt, nur mit ${percent(CONFIG.unmannedDamageMul)} %, und eine Besatzung fügt ihre eigene Stärke hinzu: Wähle den Knirscher aus und rechtsklicke einen Turm.`,
+    tower: 'Helden marschieren die rote Straße entlang: Ein Turm daneben beschießt jeden, der vorbeikommt.',
     wave: 'Die ersten Helden sind unterwegs. Zeig auf die Wellenanzeige oben rechts, um zu sehen, wer kommt.',
     spell: 'Zauber kosten Mana statt Vorräte und reichen überallhin: Halte Helden dort fest, wo deine Türme sie treffen.',
     economy: 'Jede Kreatur frisst Pilze, und die meisten Gebäude kosten Stein: Eine Farm und ein Steinbruch liefern beides, ohne zu graben.',
@@ -619,6 +620,7 @@ export const de: Strings = {
   problems: {
     cannotBuild: 'Das kannst du nicht bauen.',
     requiresEra: (era) => `Erfordert den ${era}.`,
+    unlocksWithWave: (wave) => `Wird frei, sobald Welle ${wave} marschiert.`,
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}.`,
     onlyOne: (building) => `Du kannst nur ein ${building} haben.`,
     needsFloor: 'Braucht freien, offenen Boden.',
@@ -690,6 +692,7 @@ export const de: Strings = {
     buildingDestroyed: (building) => `Dein Gebäude ${building} wurde zerstört!`,
     towerRuined: (building) => `Dein Gebäude ${building} liegt in Trümmern! Mit Kraft setzt es sich selbst instand und erhebt sich bei ${percent(CONFIG.towerReviveShare)} % LP wieder.`,
     repaired: (building) => `${building} repariert.`,
+    unlocked: (what) => `Neu mit dieser Welle: ${what}.`,
     towerRankUp: (building, rank) => `Dein Gebäude ${building} ist aufgestiegen: ${rank}.`,
     championFallen: (champion, souls) => `${champion} ist gefallen! +${souls} Seelen.`,
     heroSlain: (hero) => `Erschlagen: ${hero}.`,
@@ -873,7 +876,7 @@ export const de: Strings = {
         empty: 'Leer',
         base: 'Schaden eines Schusses',
         flyer: (mul) => `Gegen Flieger ×${mul}`,
-        crew: (pct) => `Ohne Kreatur darin: ${pct} %`,
+        crew: (pct) => `Ohne Kreatur darin, ab dem ${eras[CONFIG.crewNeededFromEra]}: ${pct} %`,
         armor: (armor) => `Rüstung ${armor}: so viel weniger, mindestens 1`,
         loose: (pct) => `Lockere Ordnung: ${pct} % weniger von Flächenangriffen`,
         ward: (pct) => `Magieschutz ${pct} %: Magie verliert diesen Anteil`,
@@ -1080,7 +1083,7 @@ export const de: Strings = {
       unpoweredText: (built, core) => `Außer Reichweite des ${core}s und aller Glutbecken.${built ? ' Es tut nichts und zerfällt langsam.' : ''}`,
       seatTitle: 'Freier Platz',
       seatText: (pct) =>
-        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Unbesetzte Türme machen ${pct} % Schaden.`,
+        `Wähle Kreaturen und rechtsklicke diesen Turm, um ihn zu besetzen, oder wähle den Kern und rechtsklicke diesen Turm, um seine Rekruten hierher zu schicken. Ab dem ${eras[CONFIG.crewNeededFromEra]} machen unbesetzte Türme ${pct} % Schaden.`,
       rankTitle: (rank, n, max) => `${rank} · Rang ${n} von ${max}`,
       rankNextEra: 'nächstes Zeitalter',
       rankText: (damage, hp, hpRanks, champion) =>
@@ -1157,6 +1160,8 @@ export const de: Strings = {
     },
 
     requiresEra: (era) => `Erfordert den ${era}`,
+    unlocksWithWave: (wave) => `Wird frei, sobald Welle ${wave} marschiert`,
+    spellsUnlocked: 'Zauber (Taste 1)',
     requiresResearch: (tech) => `Erfordert die Forschung ${tech}`,
     requiresTech: (tech) => `Erfordert ${tech}`,
     requiresLine: {

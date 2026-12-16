@@ -37,6 +37,7 @@ export function live(kind: BuildingKind, textAt: (now: BuildingNow) => string): 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron: 'Iron', fungus: 'Fungus', souls: 'Souls', crystal: 'Crystal' };
 
 const percent = (share: number): number => Math.round(share * 100);
+const eras = ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'];
 /** What a farm or quarry of the base level grows in a minute. */
 export const perMinute = (r: Resource): number => Math.round(CONFIG.farmGrowth[r]! * 60);
 /** What a Mine of the base level draws in a minute at the given rates. */
@@ -563,9 +564,9 @@ const tiles: Record<Tile, string> = {
 
 const objectives: Record<ObjectiveId, string> = {
   dig: `Dig out ${DIG_GOAL} earth tiles near your Core`,
-  tower: 'Build a Bone Tower beside the red road and man it with your Gnasher',
+  tower: 'Build a Bone Tower beside the red road',
   burrow: 'Build a Burrow for gold and housing',
-  gnasher: 'Train a Gnasher in the Core',
+  gnasher: 'Train a Gnasher in the Core and send it into a tower',
   spell: `Cast a ${spells.snare} on the red road: key 1`,
   wave: 'Survive the first wave',
   economy: 'Build a Fungus Farm and a Quarry for a steady supply',
@@ -579,8 +580,8 @@ const objectives: Record<ObjectiveId, string> = {
 const objectiveWhy: Record<ObjectiveId, string> = {
   dig: 'Every tile you dig out is room to build and stone in your stores; Diglings haul home whatever they find.',
   burrow: 'A powered Burrow earns gold for as long as it stands and houses the creatures you train.',
-  gnasher: 'Towers fight at full strength only with a creature inside, and the Gnasher is your first fighter.',
-  tower: `A tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%: build it where the heroes walk, then send your Gnasher in.`,
+  gnasher: `From the ${eras[CONFIG.crewNeededFromEra]} on, a tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%, and a crew adds its own strength: select the Gnasher, then right-click a tower.`,
+  tower: 'Heroes march along the red road: a tower beside it shoots every one that passes.',
   wave: 'The first heroes are on their way. Point at the wave counter at the top right to see who comes.',
   spell: 'Spells cost mana, not resources, and reach anywhere on the map: hold heroes where your towers hit them.',
   economy: 'Every creature eats fungus and most buildings cost stone: a farm and a quarry keep both coming without digging.',
@@ -621,7 +622,7 @@ const statuses: Record<Exclude<StatusKind, ChampionBuff>, { name: string; text: 
 const nudges: Record<NudgeId, { title: string; text: string }> = {
   shard: { title: 'A shard is getting away', text: 'A hero has torn a shard out of your Core and runs for its portal. Kill it on the way and the shard drifts home; let it through and the Core loses HP.' },
   thief: { title: 'A thief', text: 'Thieves raid your stores and run off with the loot. A Watch Post sends your idle creatures after any thief that comes near it.' },
-  unmanned: { title: 'An empty tower', text: `A tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%. Select fighters and right-click the tower to send them in.` },
+  unmanned: { title: 'An empty tower', text: `From the ${eras[CONFIG.crewNeededFromEra]} on, a tower no creature mans hits at only ${percent(CONFIG.unmannedDamageMul)}%. Select fighters and right-click the tower to send them in.` },
   unpowered: { title: 'No power', text: 'This building is cut off from your Core’s power and does nothing. Build an Ember Brazier within reach to link it.' },
   popFull: { title: 'No room for more creatures', text: 'Your creatures fill every place you have. Build a Burrow, or deepen one, to train more.' },
   champion: {
@@ -637,7 +638,7 @@ const nudges: Record<NudgeId, { title: string; text: string }> = {
 
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
 export const en = {
-  eras: ['', 'Ember Core', 'Blaze Core', 'Inferno Core', 'Abyssal Core'],
+  eras,
   towerRanks: ['Raw', 'Blooded', 'Scarred', 'Hardened', 'Dread', 'Ancient'],
   resisted: 'Resisted',
   immune: 'Immune',
@@ -700,6 +701,7 @@ export const en = {
   problems: {
     cannotBuild: 'You cannot build that.',
     requiresEra: (era: string): string => `Requires the ${era}.`,
+    unlocksWithWave: (wave: number): string => `Unlocks once wave ${wave} marches.`,
     requiresResearch: (tech: string): string => `Requires ${tech} research.`,
     onlyOne: (building: string): string => `You can only have one ${building}.`,
     needsFloor: 'Needs free open floor.',
@@ -771,6 +773,7 @@ export const en = {
     buildingDestroyed: (building: string): string => `Your ${building} was destroyed!`,
     towerRuined: (building: string): string => `Your ${building} lies in ruins! While powered it mends itself and rises again at ${percent(CONFIG.towerReviveShare)}% HP.`,
     repaired: (building: string): string => `${building} repaired.`,
+    unlocked: (what: string): string => `New with this wave: ${what}.`,
     towerRankUp: (building: string, rank: string): string => `Your ${building} has risen to ${rank}.`,
     championFallen: (champion: string, souls: number): string => `${champion} has fallen! +${souls} souls.`,
     heroSlain: (hero: string): string => `A ${hero} has been slain.`,
@@ -954,7 +957,7 @@ export const en = {
         empty: 'Empty',
         base: 'Damage of a shot',
         flyer: (mul: number): string => `Against flyers ×${mul}`,
-        crew: (pct: number): string => `Without a creature inside: ${pct}%`,
+        crew: (pct: number): string => `Without a creature inside, from the ${eras[CONFIG.crewNeededFromEra]} on: ${pct}%`,
         armor: (armor: number): string => `Armor ${armor}: that much less, at least 1`,
         ward: (pct: number): string => `Ward ${pct}%: magic loses that share`,
         loose: (pct: number): string => `Loose order: ${pct}% less from area attacks`,
@@ -1161,7 +1164,7 @@ export const en = {
       unpoweredText: (built: boolean, core: string): string => `Out of reach of the ${core} and every Ember Brazier.${built ? ' It does nothing and slowly crumbles.' : ''}`,
       seatTitle: 'Empty seat',
       seatText: (pct: number): string =>
-        `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. Unmanned towers deal ${pct}% damage.`,
+        `Select creatures and right-click this tower to man it, or select the Core and right-click this tower to send its recruits here. From the ${eras[CONFIG.crewNeededFromEra]} on, unmanned towers deal ${pct}% damage.`,
       rankTitle: (rank: string, n: number, max: number): string => `${rank} · rank ${n} of ${max}`,
       rankNextEra: 'next era',
       rankText: (damage: number, hp: number, hpRanks: string[], champion: number): string =>
@@ -1238,6 +1241,8 @@ export const en = {
     },
 
     requiresEra: (era: string): string => `Requires the ${era}`,
+    unlocksWithWave: (wave: number): string => `Unlocks once wave ${wave} marches`,
+    spellsUnlocked: 'spells (key 1)',
     requiresResearch: (tech: string): string => `Requires ${tech} research`,
     requiresTech: (tech: string): string => `Requires ${tech}`,
     requiresLine,

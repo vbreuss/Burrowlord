@@ -450,6 +450,8 @@ export interface BuildingDef {
   branches?: [Branch, Branch];
   /** Research needed before it can be built. */
   requires?: TechId;
+  /** It can be built once this wave has been sent, so a run starts with only a few buildings to learn. */
+  unlockWave?: number;
   /** Research that lets its specialisations be mastered. */
   masteredBy?: TechId;
   /** Must stand next to this terrain. */
@@ -533,7 +535,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { stone: 300, gold: 250, souls: 30 }, time: 40, era: 3, harvestMul: 1.5 },
       { cost: { stone: 400, gold: 400, souls: 60 }, time: 50, era: 4, harvestMul: 2 },
     ] },
-  quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, farm: 'stone',
+  quarry: { faction: 'keeper', size: 4, hp: 400, cost: { stone: 30, gold: 30 }, buildTime: 12, era: 1, unlockWave: 1, farm: 'stone',
     upgrades: [
       { cost: { gold: 200, fungus: 150 }, time: 30, era: 2, harvestMul: 1.25 },
       { cost: { gold: 300, fungus: 250, souls: 30 }, time: 40, era: 3, harvestMul: 1.5 },
@@ -541,7 +543,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     ] },
   mine: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 100, gold: 60, iron: 20 }, buildTime: 15, era: 2, mine: { reach: 3 },
     upgrades: [{ cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, harvestMul: 1.5 }] },
-  relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
+  relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, unlockWave: 2, relay: { supply: 10, link: 18 } },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, parallel: true, unique: true, ruins: true,
     researches: [
       'tireless', 'bigPacks', 'ladenPacks', 'fungalBloom', 'sporecraft', 'runecraft',
@@ -581,6 +583,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 60, gold: 70 },
     buildTime: 15,
     era: 1,
+    unlockWave: 3,
     attack: { damage: 14, range: 9, cooldown: 2.5, magic: true },
     garrison: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
@@ -782,8 +785,8 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     ],
   },
   spikes: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, gold: 10 }, buildTime: 3, era: 1, trap: { damage: 120, radius: 0, rearm: 4 }, upgrades: [{ cost: { stone: 20, iron: 15 }, time: 10, era: 2, trap: { damage: 180 } }] },
-  tar: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, fungus: 15 }, buildTime: 3, era: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true }, upgrades: [{ cost: { fungus: 25, iron: 10 }, time: 10, era: 2, trap: { slow: 5 } }] },
-  vent: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, gold: 15 }, buildTime: 4, era: 1, trap: { damage: 0, radius: 3, rearm: 10, ignite: true }, upgrades: [{ cost: { gold: 20, iron: 10 }, time: 10, era: 2, trap: { radius: 4 } }] },
+  tar: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, fungus: 15 }, buildTime: 3, era: 1, unlockWave: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true }, upgrades: [{ cost: { fungus: 25, iron: 10 }, time: 10, era: 2, trap: { slow: 5 } }] },
+  vent: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, gold: 15 }, buildTime: 4, era: 1, unlockWave: 4, trap: { damage: 0, radius: 3, rearm: 10, ignite: true }, upgrades: [{ cost: { gold: 20, iron: 10 }, time: 10, era: 2, trap: { radius: 4 } }] },
   spore: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, fungus: 20, iron: 10 }, buildTime: 4, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 }, upgrades: [{ cost: { fungus: 30, iron: 15 }, time: 10, era: 2, trap: { radius: 3.5 } }] },
   pitfall: {
     faction: 'keeper',
@@ -810,7 +813,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { gold: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, plunder: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, shrine: { plunder: 8 } } },
     ],
   },
-  watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
+  watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, unlockWave: 4, watch: { reveal: 10, rally: 15 } },
 };
 
 export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'mine', 'storage', 'relay', 'watch', 'shrine', 'archive', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
@@ -1053,8 +1056,11 @@ export const CONFIG = {
   woundedDamageMin: 0.4,
   /** Share of a garrisoned creature's damage per second the tower adds to its main target, scaled to the tower's own firing rate. */
   garrisonDamageShare: 0.3,
-  /** An empty tower only fires at this share of its damage: towers need a crew to be a real threat. */
+  /** From the era `crewNeededFromEra` on, an empty tower only fires at this share of its damage: towers need a crew to be a real threat. Before, a crew is only a bonus, so the opening has one thing less to learn. */
   unmannedDamageMul: 0.6,
+  crewNeededFromEra: 2,
+  /** The spells can be cast once this wave has been sent. */
+  spellsUnlockWave: 1,
   /** What each creature lends the tower it mans at rank 0; creatures of the same kind add up. */
   crewPerks: {
     gnasher: { hp: 0.3, repair: 0.01 },
@@ -1137,9 +1143,9 @@ export const CONFIG = {
   /** Share of its own max HP a hero caught by Heartfire takes on top of the spell's power. */
   heartfireHpShare: 0.1,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
-  thievesFrom: 6,
+  thievesFrom: 8,
   /** Wave from which Pillagers join the raids, one more every `pillagersEvery` waves. */
-  pillagersFrom: 8,
+  pillagersFrom: 12,
   pillagersEvery: 6,
   /** Share of its max HP below which a farm, quarry, Mine or Burrow stops producing until Diglings mend it. */
   producerDamagedShare: 0.5,
@@ -1164,7 +1170,7 @@ export const CONFIG = {
   /** A burrowed hero comes up once it is this close to the Ember Core. */
   burrowSurfaceRange: 14,
   /** Wave from which every wave has a second theme. */
-  secondThemeFrom: 6,
+  secondThemeFrom: 8,
   /**
    * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
    * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
@@ -1187,7 +1193,7 @@ export const CONFIG = {
   shakenSlow: 0.2,
   shakenTime: 5,
   /** Wave from which every wave gets a modifier, one more every `modifierEvery` waves. */
-  modifiersFrom: 6,
+  modifiersFrom: 10,
   modifierEvery: 6,
   armoredArmor: 3,
   wardedWard: 0.3,

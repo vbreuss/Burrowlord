@@ -154,7 +154,7 @@ function buildingBody(game: Game, kind: BuildingKind): string {
   const def = BUILDINGS[kind];
   const names = t().buildings[kind];
   const tx = t().hud;
-  const lock = def.era > 1 ? tx.requiresEra(t().eras[def.era]) : def.requires ? tx.requiresResearch(t().techs[def.requires].name) : '';
+  const lock = def.era > 1 ? tx.requiresEra(t().eras[def.era]) : def.requires ? tx.requiresResearch(t().techs[def.requires].name) : def.unlockWave && !game.waveSent(def.unlockWave) ? tx.unlocksWithWave(def.unlockWave) : '';
   const cost = kind === 'heart' || kind === 'portal' ? '' : `${formatCost(game.buildingCost(kind), game.resources)} · ${icon('time')} ${def.buildTime}s`;
   const attack = def.attack ? para(`${tx.damageRange(def.attack.damage, def.attack.range)} · ${attackTraits(def.attack).join(' · ')}`, 'stats') + para(counterParts(def.attack).join('<br>'), 'traits') : '';
   const power = def.relay ? para(`${icon('power')} ${tx.powerReach(def.relay.supply, def.relay.link)}`, 'stats') : '';

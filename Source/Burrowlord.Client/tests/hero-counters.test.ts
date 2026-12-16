@@ -136,10 +136,10 @@ describe('Berserker', () => {
 });
 
 describe('waves of mixed heroes', () => {
-  it('brings a second theme from wave 6 on, a debut beside the first or its counterpart', () => {
+  it('brings a second theme from wave 8 on, a debut beside the first or its counterpart', () => {
     for (let n = 1; n < CONFIG.secondThemeFrom; n++) expect(waveFor(n).groups.filter((g) => g.kind !== 'squire' && g.kind !== 'archer').length, `wave ${n}`).toBeLessThanOrEqual(1);
-    expect(waveFor(6).groups.slice(0, 2).map((g) => g.kind)).toEqual(['knight', 'spellbreaker']);
     expect(waveFor(9).groups.slice(0, 2).map((g) => g.kind)).toEqual(['gryphon', 'wraith']);
+    expect(waveFor(11).groups.slice(0, 2).map((g) => g.kind)).toEqual(['paladin', 'spellbreaker']);
     for (let n = CONFIG.secondThemeFrom; n <= 25; n++) {
       if (n % CONFIG.championEvery === 0) continue;
       const groups = waveFor(n).groups;
@@ -148,18 +148,19 @@ describe('waves of mixed heroes', () => {
     }
   });
 
-  it('leaves squires well short of half of a wave from wave 6 on', () => {
+  it('leaves squires short of half of a wave once there is a second theme', () => {
     for (let n = CONFIG.secondThemeFrom; n <= 25; n++) {
       const groups = waveFor(n).groups;
       const hp = (kinds: (k: UnitKind) => boolean) => groups.filter((g) => kinds(g.kind)).reduce((s, g) => s + g.count * UNIT_STATS[g.kind].hp, 0);
-      expect(hp((k) => k === 'squire') / hp(() => true), `wave ${n}`).toBeLessThan(0.45);
+      expect(hp((k) => k === 'squire') / hp(() => true), `wave ${n}`).toBeLessThan(0.5);
     }
   });
 
-  it('debuts every new kind before wave 13, on waves that never bring a champion', () => {
-    for (const kind of ['spellbreaker', 'berserker', 'wraith', 'disruptor'] as UnitKind[]) {
+  it('debuts the new kinds spread from wave 9 to 19, on waves that never bring a champion', () => {
+    for (const kind of ['spellbreaker', 'berserker', 'wraith', 'disruptor', 'burrower'] as UnitKind[]) {
       const from = ROSTER.find((r) => r.kind === kind)!.from;
-      expect(from, kind).toBeLessThanOrEqual(12);
+      expect(from, kind).toBeGreaterThanOrEqual(9);
+      expect(from, kind).toBeLessThanOrEqual(19);
       expect(from % CONFIG.championEvery, kind).not.toBe(0);
     }
   });
