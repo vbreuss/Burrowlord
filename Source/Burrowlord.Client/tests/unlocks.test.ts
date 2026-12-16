@@ -20,8 +20,8 @@ const game = () => makeGame(DUNGEON, { resources: RICH });
 describe('a gentler start', () => {
   it('opens a run with only a few buildings and unlocks the rest of the first era wave by wave', () => {
     const open = KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].era === 1 && !BUILDINGS[k].unlockWave);
-    expect(open.sort()).toEqual(['bonetower', 'burrow', 'farm', 'spikes', 'storage']);
-    expect([BUILDINGS.quarry, BUILDINGS.tar, BUILDINGS.relay, BUILDINGS.hextower, BUILDINGS.vent, BUILDINGS.watch].map((d) => d.unlockWave)).toEqual([1, 1, 2, 3, 4, 4]);
+    expect(open.sort()).toEqual(['bonetower', 'burrow', 'farm', 'relay', 'spikes', 'storage']);
+    expect([BUILDINGS.quarry, BUILDINGS.tar, BUILDINGS.hextower, BUILDINGS.vent, BUILDINGS.watch].map((d) => d.unlockWave)).toEqual([1, 1, 3, 4, 4]);
   });
 
   it('lets a building be placed only once its wave has marched', () => {

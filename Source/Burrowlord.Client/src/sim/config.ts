@@ -543,7 +543,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     ] },
   mine: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 100, gold: 60, iron: 20 }, buildTime: 15, era: 2, mine: { reach: 3 },
     upgrades: [{ cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, harvestMul: 1.5 }] },
-  relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, unlockWave: 2, relay: { supply: 10, link: 18 } },
+  relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
   archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, parallel: true, unique: true, ruins: true,
     researches: [
       'tireless', 'bigPacks', 'ladenPacks', 'fungalBloom', 'sporecraft', 'runecraft',
@@ -970,7 +970,7 @@ export const THIEF_PRIORITY: Resource[] = ['souls', 'crystal', 'iron', 'gold', '
 export const RESOURCE_ERA: Record<Resource, number> = { gold: 1, stone: 1, fungus: 1, iron: 2, crystal: 3, souls: 4 };
 
 export const CONFIG = {
-  startResources: { gold: 200, stone: 200, iron: 0, fungus: 200, souls: 0, crystal: 0 } as Record<Resource, number>,
+  startResources: { gold: 200, stone: 400, iron: 0, fungus: 200, souls: 0, crystal: 0 } as Record<Resource, number>,
   startDiglings: 5,
   /** Seconds the Core takes to grow back each lost Digling. */
   diglingRefill: 10,
