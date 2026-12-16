@@ -77,8 +77,8 @@ const TILE_COLORS: Record<Tile, number> = {
   [Tile.Lava]: 0xfff0e0,
   [Tile.Water]: 0x2a5a8a,
   [Tile.Mud]: 0x3e3020,
-  // The faint violet glow far down a chasm.
-  [Tile.Chasm]: 0x2a1048,
+  // The violet of the mist far down a chasm; its texture keeps most of the depths black.
+  [Tile.Chasm]: 0x7a40d0,
   [Tile.CrystalFloor]: 0x6a3a68,
   // Lodes wear their vein's texture, tinted so they read as a different, deeper seam.
   [Tile.IronLode]: 0x8fa8ff,
@@ -269,8 +269,8 @@ const SCONCE_GEOMETRY = mergeGeometries([
   new THREE.CylinderGeometry(0.055, 0.035, 0.07, 8).translate(0, 0, 0.15),
 ]);
 const FLAME_GEOMETRY = new THREE.ConeGeometry(0.045, 0.14, 7).translate(0, 0.1, 0.15);
-/** Lava crawls and water drifts, in texture repeats per second. */
-const LAVA_FLOW = [0.018, 0.011] as const;
+/** Lava crawls and water drifts, in texture repeats (three tiles) per second. */
+const LAVA_FLOW = [0.03, 0.018] as const;
 const WATER_FLOW = [0.01, -0.006] as const;
 const LAVA_EMBER_HEX = 0xffa040;
 const LAVA_EMBER: BurstOptions = { count: 1, speed: 0.15, up: 1.1, size: 0.045, life: 1.8, gravity: 0 };
@@ -322,6 +322,46 @@ function tileColor(hex: number): THREE.Color {
   if (!c) linearColors.set(hex, (c = new THREE.Color(hex)));
   return c;
 }
+
+/**
+ * Maps a lava or water surface by world position, one texture repeat to three tiles, so a lake shows one surface rather than a square repeated on every tile;
+ * and sways the lookup by up to `ripple` repeats, `speed` setting its pace, so the shapes on it slowly bend and churn.
+ * With `waves`, wave crests drift across it too.
+ */
+function flowSurface<M extends THREE.MeshBasicMaterial | THREE.MeshStandardMaterial>(material: M, time: { value: number }, ripple: number, speed: number, waves = false): M {
+  const [a, b, s] = [ripple * 0.7, ripple * 0.3, speed].map((v) => v.toFixed(3));
+  material.customProgramCacheKey = () => `flow ${a} ${b} ${s} ${waves}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.time = time;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFlowWorld;').replace(
+      '#include <uv_vertex>',
+      `#include <uv_vertex>
+      vFlowWorld = (modelMatrix * instanceMatrix * vec4(position, 1.0)).xz;
+      vMapUv = (mapTransform * vec3(vFlowWorld / 1.5, 1.0)).xy;`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float time;\nvarying vec2 vFlowWorld;').replace(
+      '#include <map_fragment>',
+      `float flowT = time * ${s};
+      vec2 flowUv = vMapUv + ${a} * vec2(sin(vMapUv.y * 7.0 + flowT * 0.5), sin(vMapUv.x * 6.0 - flowT * 0.38))
+        + ${b} * vec2(sin((vMapUv.x + vMapUv.y) * 17.0 - flowT * 0.68), sin((vMapUv.x - vMapUv.y) * 15.0 + flowT * 0.62));
+      diffuseColor *= texture2D(map, flowUv);`,
+    );
+    if (waves) shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${WAVES_GLSL}`);
+  };
+  return material;
+}
+
+/**
+ * Wave crests as soft, dim bands of light rolling across the water, bent and swelling so they never march in rows;
+ * a faint deep-blue glow keeps the water from going black away from torches.
+ */
+const WAVES_GLSL = `vec2 wp = vFlowWorld;
+float bend = 0.6 * sin(dot(wp, vec2(-0.29, 0.96)) * 3.1 + time * 0.31) + 0.3 * sin(dot(wp, vec2(0.6, 0.8)) * 5.3 - time * 0.43);
+float crest = pow(0.5 + 0.5 * sin(dot(wp, vec2(0.96, 0.29)) * 7.0 - time * 1.1 + bend), 5.0)
+  * (0.6 + 0.4 * sin(dot(wp, vec2(-0.29, 0.96)) * 1.9 - time * 0.27 + bend));
+float ripple = pow(0.5 + 0.5 * sin(dot(wp, vec2(0.82, 0.57)) * 12.0 - time * 1.5 - bend), 8.0)
+  * (0.5 + 0.5 * sin(dot(wp, vec2(-0.57, 0.82)) * 3.1 + time * 0.36 - bend));
+totalEmissiveRadiance += vec3(0.004, 0.014, 0.028) + vec3(0.03, 0.075, 0.12) * (crest + 0.3 * ripple);`;
 
 /** How far a floor tile sits below the ground: chasms, water and lava are sunk. */
 function floorLevel(t: Tile): number {
@@ -377,6 +417,7 @@ export class GameRenderer {
   private readonly target = new THREE.Vector3();
   private zoom = 1;
   private elapsed = 0;
+  private readonly flowTime = { value: 0 };
   /** Called when a Digling's pick lands on rock, so the tick is heard in time with the swing. */
   onDigStrike: ((x: number, y: number) => void) | null = null;
   private game!: Game;
@@ -749,6 +790,7 @@ export class GameRenderer {
     (this.abyss.material as THREE.MeshBasicMaterial).color.setScalar(0.8 + Math.sin(this.elapsed * 0.9) * 0.3);
     this.updateAlert(dt);
     this.textures.lava.offset.set(this.elapsed * LAVA_FLOW[0], this.elapsed * LAVA_FLOW[1]);
+    this.flowTime.value = this.elapsed;
     this.textures.water.offset.set(this.elapsed * WATER_FLOW[0], this.elapsed * WATER_FLOW[1]);
     (this.borders.material as THREE.MeshBasicMaterial).opacity = 0.45 + Math.sin(this.elapsed * 1.6) * 0.15;
     this.updateSconces(dt);
@@ -835,15 +877,19 @@ export class GameRenderer {
     this.floors = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.floor, bumpMap: t.floor, bumpScale: 1.5, roughness: 0.85 }), n);
     this.claimed = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.flagstone, bumpMap: t.flagstone, bumpScale: 1.5, roughness: 0.8 }), n);
     this.era = 0;
-    this.lava = new THREE.InstancedMesh(floorGeometry, new THREE.MeshBasicMaterial({ map: t.lava }), n);
-    this.water = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.water, transparent: true, opacity: 0.85, metalness: 0.3, roughness: 0.15 }), n);
+    this.lava = new THREE.InstancedMesh(floorGeometry, flowSurface(new THREE.MeshBasicMaterial({ map: t.lava }), this.flowTime, 0.08, 1.2), n);
+    this.water = new THREE.InstancedMesh(
+      floorGeometry,
+      flowSurface(new THREE.MeshStandardMaterial({ map: t.water, transparent: true, opacity: 0.85, metalness: 0.3, roughness: 0.15 }), this.flowTime, 0.05, 2.4, true),
+      n,
+    );
     this.crystalFloors = new THREE.InstancedMesh(
       floorGeometry,
       new THREE.MeshStandardMaterial({ map: t.crystalFloor, emissive: 0xff5ac8, emissiveMap: t.crystalFloorGlow, roughness: 0.6 }),
       n,
     );
     this.mud = new THREE.InstancedMesh(floorGeometry, new THREE.MeshStandardMaterial({ map: t.mud, bumpMap: t.mud, bumpScale: 1, metalness: 0.1, roughness: 0.3 }), n);
-    this.abyss = new THREE.InstancedMesh(floorGeometry, new THREE.MeshBasicMaterial(), n);
+    this.abyss = new THREE.InstancedMesh(floorGeometry, flowSurface(new THREE.MeshBasicMaterial({ map: t.abyss }), this.flowTime, 0.1, 0.5), n);
     const white = new THREE.Color(0xffffff);
     for (const mesh of this.tileMeshes()) {
       for (let i = 0; i < n; i++) mesh.setColorAt(i, white);
@@ -999,11 +1045,11 @@ export class GameRenderer {
         }
       } else {
         const yours = this.game.isBuildable(i);
-        const flowing = t === Tile.Lava || t === Tile.Water;
-        // Lava and water stay unturned, so their tileable textures run on unbroken from tile to tile.
+        const flowing = t === Tile.Lava || t === Tile.Water || t === Tile.Chasm;
+        // Lava, water and the depths stay unturned and evenly tinted, so their surfaces run on unbroken from tile to tile.
         m.makeRotationY(flowing ? 0 : Math.floor(jitter * 4) * (Math.PI / 2)).setPosition(x, floorLevel(t), y);
         // Crystal floor keeps its glow inside your domain, so you can see where a Prism Tower fits.
-        c.copy(tileColor(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t])).multiplyScalar(0.9 + jitter * 0.2);
+        c.copy(tileColor(road.has(i) && t === Tile.Floor ? ROAD_HEX : yours && t !== Tile.CrystalFloor ? TERRITORY_HEX : TILE_COLORS[t])).multiplyScalar(flowing ? 1 : 0.9 + jitter * 0.2);
         if (t === Tile.Lava) {
           if (!(lava(x - 1, y) && lava(x + 1, y) && lava(x, y - 1) && lava(x, y + 1))) this.lavaShore.push(i);
         } else {

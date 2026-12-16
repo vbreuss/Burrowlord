@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { fbm } from './buildings';
 
 const SIZE = 256;
 
@@ -23,6 +24,7 @@ export interface Textures {
   /** Tileable, so the scrolling surface runs on unbroken across neighbouring tiles. */
   lava: THREE.Texture;
   water: THREE.Texture;
+  abyss: THREE.Texture;
   /** Your floor in each era of the Core, Ember to Abyssal, and the glow of its grout where it has one. */
   eraFloors: readonly THREE.Texture[];
   eraFloorGlows: readonly (THREE.Texture | null)[];
@@ -310,30 +312,83 @@ function paintFlagstone(ctx: CanvasRenderingContext2D): void {
   cracks(ctx, 3, 'rgba(30,30,30,0.5)');
 }
 
-/** Dark crust plates drifting on hot channels with bright yellow veins. */
-function paintLava(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = '#ff6a14';
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = '#ffc040';
-  for (let k = 0; k < 90; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 2 + Math.random() * 7);
-  ctx.fillStyle = '#c03808';
-  for (let k = 0; k < 40; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 10 + Math.random() * 16);
-  ctx.fillStyle = '#3a1006';
-  for (let k = 0; k < 26; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 8 + Math.random() * 14);
-  ctx.fillStyle = '#1e0804';
-  for (let k = 0; k < 20; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 4 + Math.random() * 8);
+/** Cooling crust from dark to white-hot, by heat 0..1. */
+const LAVA_RAMP = [[0, 26, 6, 4], [0.3, 92, 20, 6], [0.55, 200, 56, 10], [0.8, 255, 150, 30], [1, 255, 236, 150]] as const;
+
+/**
+ * Fills the canvas with `count` tileable cells, their straight edges bent by `warp` pixels, coloured by `shade` from a pixel's cell and its distance to the nearest edge.
+ */
+function paintCells(ctx: CanvasRenderingContext2D, count: number, warp: number, shade: (cell: number, edge: number) => readonly number[]): void {
+  const seeds = Array.from({ length: count }, () => ({ x: Math.random() * SIZE, y: Math.random() * SIZE }));
+  const wrap = (d: number) => (d > SIZE / 2 ? d - SIZE : d < -SIZE / 2 ? d + SIZE : d);
+  const phase = Array.from({ length: 4 }, () => Math.random() * Math.PI * 2);
+  // Whole waves per repeat, so the warp still tiles.
+  const wave = (a: number, b: number, k: number) => warp * (Math.sin(((a * 2 + b * 3) * Math.PI * 2) / SIZE + phase[k]) * 0.7 + Math.sin(((a * 5 - b * 4) * Math.PI * 2) / SIZE + phase[k + 2]) * 0.3);
+  const image = ctx.createImageData(SIZE, SIZE);
+  for (let py = 0; py < SIZE; py++) {
+    for (let px = 0; px < SIZE; px++) {
+      const wx = px + wave(px, py, 0);
+      const wy = py + wave(py, px, 1);
+      let near = 0;
+      let next = 0;
+      let d1 = Infinity;
+      let d2 = Infinity;
+      seeds.forEach((p, k) => {
+        const d = wrap(p.x - wx) ** 2 + wrap(p.y - wy) ** 2;
+        if (d < d1) [d2, next, d1, near] = [d1, near, d, k];
+        else if (d < d2) [d2, next] = [d, k];
+      });
+      const a = seeds[near];
+      const b = seeds[next];
+      // Distance to the bisector of the two nearest seeds, the edge between their cells.
+      const rgb = shade(near, (d2 - d1) / (2 * Math.hypot(wrap(a.x - b.x), wrap(a.y - b.y))));
+      const o = (py * SIZE + px) * 4;
+      for (let c = 0; c < 3; c++) image.data[o + c] = rgb[c];
+      image.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
 }
 
-/** Pale ripple rings on white, tinted by the tile colour and scrolled while the game runs. */
+/** Dark crust plates, a few still molten, parted by white-hot cracks. */
+function paintLava(ctx: CanvasRenderingContext2D): void {
+  const heats = Array.from({ length: 16 }, (_, k) => (k % 6 === 0 ? 0.55 + Math.random() * 0.1 : 0.18 + Math.random() * 0.14));
+  paintCells(ctx, heats.length, 5, (plate, edge) => {
+    const crust = heats[plate] + 0.15 * Math.exp(-edge / 10) + (Math.random() - 0.5) * 0.06;
+    const heat = Math.min(1, Math.max(crust, Math.exp(-edge / 3.5)));
+    let s = 1;
+    while (LAVA_RAMP[s][0] < heat) s++;
+    const [h0, ...lo] = LAVA_RAMP[s - 1];
+    const [h1, ...hi] = LAVA_RAMP[s];
+    const f = (heat - h0) / (h1 - h0);
+    return lo.map((v, c) => v + (hi[c] - v) * f);
+  });
+}
+
+/** Faint caustics: a wobbly web of light, grey to be tinted by the tile colour; the swells rolled over it in the shader carry the look. */
 function paintWater(ctx: CanvasRenderingContext2D): void {
-  ctx.fillStyle = '#b8b8b8';
-  ctx.fillRect(0, 0, SIZE, SIZE);
-  ctx.fillStyle = 'rgba(255,255,255,0.16)';
-  for (let k = 0; k < 60; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 4 + Math.random() * 18);
-  ctx.fillStyle = 'rgba(90,90,90,0.16)';
-  for (let k = 0; k < 40; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 6 + Math.random() * 20);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  for (let k = 0; k < 60; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 0.8 + Math.random() * 1.4);
+  paintCells(ctx, 22, 9, (_, edge) => {
+    const v = 185 + 35 * Math.exp(-edge / 2.5) + 15 * Math.exp(-edge / 9) + (Math.random() - 0.5) * 6;
+    return [v, v, v];
+  });
+}
+
+/** The chasm's depths: near-black, with wisps of mist and a few far-off glints, grey to be tinted by the tile colour. */
+function paintAbyss(ctx: CanvasRenderingContext2D): void {
+  const seed = Math.random() * 100;
+  const image = ctx.createImageData(SIZE, SIZE);
+  for (let py = 0; py < SIZE; py++) {
+    for (let px = 0; px < SIZE; px++) {
+      const mist = Math.min(1, Math.max(0, (fbm(px / SIZE, py / SIZE, 4, seed) - 0.4) / 0.4));
+      const v = 6 + 120 * mist ** 2.2 + Math.random() * 5;
+      const o = (py * SIZE + px) * 4;
+      image.data[o] = image.data[o + 1] = image.data[o + 2] = v;
+      image.data[o + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  ctx.fillStyle = '#ffffff';
+  for (let k = 0; k < 14; k++) wrappedArc(ctx, Math.random() * SIZE, Math.random() * SIZE, 0.6 + Math.random() * 0.8);
 }
 
 function paintGranite(ctx: CanvasRenderingContext2D): void {
@@ -574,6 +629,7 @@ export function createTextures(): Textures {
     flagstone,
     lava: painted(paintLava),
     water: painted(paintWater),
+    abyss: painted(paintAbyss),
     eraFloors: [painted(paintRoughSlabs), flagstone, painted((ctx) => paintHexes(ctx, false)), painted((ctx) => paintObsidian(ctx, false))],
     eraFloorGlows: [null, null, painted((ctx) => paintHexes(ctx, true)), painted((ctx) => paintObsidian(ctx, true))],
     granite: painted(paintGranite),

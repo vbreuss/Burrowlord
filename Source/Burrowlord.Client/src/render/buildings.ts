@@ -81,7 +81,7 @@ function noise(x: number, y: number, period: number, seed: number): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
-function fbm(u: number, v: number, octaves: number, seed: number): number {
+export function fbm(u: number, v: number, octaves: number, seed: number): number {
   let sum = 0;
   let amp = 0.5;
   let f = 4;
