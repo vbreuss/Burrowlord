@@ -2,7 +2,7 @@ import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TEC
 import { DIG_GOAL } from '../sim/objectives';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
-import { live, perMinute, type Strings } from './en';
+import { live, oreRate, perMinute, type Strings } from './en';
 
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
@@ -71,10 +71,10 @@ export const de: Strings = {
   resourceText: {
     gold: 'Jede Höhle mit Kraft bringt Gold, solange sie steht; Goldadern (gelb leuchtend) versiegen, also nutze sie für einen schnellen Start.',
     stone: 'Grabe gewöhnliche Erde ab oder lass Gräberlinge in einem Steinbruch arbeiten.',
-    iron: 'Grabe Eisenadern ab (bläulich gesprenkelt).',
+    iron: 'Grabe Eisenadern ab (bläulich gesprenkelt) oder baue eine Erzmine daneben für stetigen Nachschub.',
     fungus: `Wächst in Pilzfarmen, mehr mit jeder Farm, und ein wenig im Kern selbst (${Math.round(CONFIG.coreFungus * 60)} pro Minute). Jede Kreatur frisst ${Math.round(CONFIG.fighterUpkeep * 60)} pro Minute je Bevölkerungsplatz; ohne Pilze schlagen sie nur halb so hart zu.`,
     souls: `Gewonnen von erschlagenen Helden; ein gefallener Champion bringt ${CONFIG.championBounty} mehr.`,
-    crystal: 'Grabe Kristalladern ab (rosa leuchtend).',
+    crystal: 'Grabe Kristalladern ab (rosa leuchtend) oder baue ab dem Infernokern eine Erzmine daneben.',
   },
   buildings: {
     heart: {
@@ -295,6 +295,11 @@ export const de: Strings = {
     watch: {
       name: 'Wachposten',
       text: `Kommt ein Dieb auf ${watch.reveal} Felder heran, jagt ihm jede untätige Kreatur im Umkreis von ${watch.rally} Feldern nach. In dieser Reichweite enthüllt er auch getarnte Helden, die Schattenkönigin eingeschlossen, sodass jeder Turm sie angreifen kann.`,
+    },
+    mine: {
+      name: 'Erzmine',
+      text: `Steht höchstens ${BUILDINGS.mine.mine!.reach} Felder von Eisen entfernt, ab dem Infernokern auch von Kristall. Mit Kraft holt sie ${oreRate(CONFIG.mineGrowth, 'iron')} Eisen oder ${oreRate(CONFIG.mineGrowth, 'crystal')} Kristall pro Minute aus einer Ader, bis zu ${CONFIG.mineStock}, und ein Gräberling holt es ab, sobald sie voll ist. Eine geleerte Ader wird wieder zu gewöhnlichem Fels, statt einen Gang zu öffnen. Ein Flöz versiegt nie, gibt aber nur ${oreRate(CONFIG.mineLodeGrowth, 'iron')} Eisen oder ${oreRate(CONFIG.mineLodeGrowth, 'crystal')} Kristall pro Minute.`,
+      upgrades: ['Tiefe Mine'],
     },
   },
   units: {
@@ -614,6 +619,7 @@ export const de: Strings = {
       [Tile.CrystalFloor]: 'Muss auf freiem Kristallboden stehen: Grabe zuerst eine Kristallader ab.',
     },
     unreachable: 'Braucht offenen Boden daneben, damit Gräberlinge hinkommen.',
+    noOre: (reach, era) => `Muss höchstens ${reach} Felder von Eisen entfernt stehen, ab dem ${era} auch von Kristall.`,
     noPower: (core) => `Braucht Kraft: Baue nahe am ${core} oder an einem Glutbecken.`,
     noResources: 'Nicht genug Rohstoffe.',
     noMoveResources: 'Nicht genug Grundrohstoffe, um es zu versetzen.',
@@ -980,6 +986,7 @@ export const de: Strings = {
     traitLocked: (rank) => `Freigeschaltet ab ${rank}`,
     linesCut: (n) => `${n} ${n > 1 ? 'Leitungen' : 'Leitung'} gekappt`,
     noPower: 'Keine Kraft',
+    exhausted: 'Kein Erz mehr in Reichweite',
     crumbling: ' · zerfällt',
     target: (mode) => `Ziel: ${mode}`,
     priority: (on) => `Vorrang: ${on ? 'an' : 'aus'}`,

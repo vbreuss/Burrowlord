@@ -38,6 +38,8 @@ const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stone', iron
 const percent = (share: number): number => Math.round(share * 100);
 /** What a farm or quarry of the base level grows in a minute. */
 export const perMinute = (r: Resource): number => Math.round(CONFIG.farmGrowth[r]! * 60);
+/** What a Mine of the base level draws in a minute at the given rates. */
+export const oreRate = (rates: Partial<Record<Resource, number>>, r: Resource): number => +(rates[r]! * 60).toFixed(1);
 const linkBonus = percent(CONFIG.towerLinkBonus);
 const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
@@ -307,6 +309,11 @@ const buildings: Record<BuildingKind, BuildingText> = {
   watch: {
     name: 'Watch Post',
     text: `When a thief comes within ${watch.reveal} tiles, every idle creature within ${watch.rally} tiles goes after it. Within that reach it also reveals stealthy heroes, the Shadow Queen too, so every tower can target them.`,
+  },
+  mine: {
+    name: 'Ore Mine',
+    text: `Stands within ${BUILDINGS.mine.mine!.reach} tiles of iron, or of crystal from the Inferno Core on. While powered it draws ${oreRate(CONFIG.mineGrowth, 'iron')} iron or ${oreRate(CONFIG.mineGrowth, 'crystal')} crystal a minute out of a vein, up to ${CONFIG.mineStock}, and a Digling fetches it once it is full. An emptied vein turns back into plain rock instead of opening a tunnel. A lode never runs out but gives only ${oreRate(CONFIG.mineLodeGrowth, 'iron')} iron or ${oreRate(CONFIG.mineLodeGrowth, 'crystal')} crystal a minute.`,
+    upgrades: ['Deep Mine'],
   },
 };
 
@@ -626,10 +633,10 @@ export const en = {
   resourceText: {
     gold: 'Every powered Burrow earns gold for as long as it stands; gold seams (glowing yellow) run out, so use them to get going early.',
     stone: 'Dig plain earth, or let Diglings work a Stone Quarry.',
-    iron: 'Dig iron veins (bluish speckled).',
+    iron: 'Dig iron veins (bluish speckled), or build an Ore Mine beside them for a steady trickle.',
     fungus: `Grown in Fungus Farms, more with every farm, and a little by the Core itself (${Math.round(CONFIG.coreFungus * 60)} a minute). Every creature eats ${Math.round(CONFIG.fighterUpkeep * 60)} per minute for each population slot; without fungus they hit only half as hard.`,
     souls: `Harvested from slain heroes; a fallen champion brings ${CONFIG.championBounty} more.`,
-    crystal: 'Dig crystal veins (glowing pink).',
+    crystal: 'Dig crystal veins (glowing pink), or build an Ore Mine beside them from the Inferno Core on.',
   } satisfies Record<Resource, string>,
   buildings,
   units,
@@ -692,6 +699,7 @@ export const en = {
       [Tile.CrystalFloor]: 'Must stand on free crystal floor: dig out a crystal vein first.',
     } as Partial<Record<Tile, string>>,
     unreachable: 'Needs open ground beside it, so Diglings can reach it.',
+    noOre: (reach: number, era: string): string => `Must stand within ${reach} tiles of iron, or of crystal from the ${era} on.`,
     noPower: (core: string): string => `Needs power: build near the ${core} or an Ember Brazier.`,
     noResources: 'Not enough resources.',
     noMoveResources: 'Not enough basic resources to move it.',
@@ -1058,6 +1066,7 @@ export const en = {
     traitLocked: (rank: string): string => `Unlocks at ${rank}`,
     linesCut: (n: number): string => `${n} line${n > 1 ? 's' : ''} cut`,
     noPower: 'No power',
+    exhausted: 'No ore left in reach',
     crumbling: ' · crumbling',
     target: (mode: string): string => `Target: ${mode}`,
     priority: (on: boolean): string => `Priority: ${on ? 'on' : 'off'}`,

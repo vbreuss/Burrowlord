@@ -1423,6 +1423,47 @@ export function watchPost(root: THREE.Group): BuildingModel {
   };
 }
 
+// ---- Mine: a headframe whose wheel turns while it draws ore, over a cart that fills up ----
+
+export function mineHead(root: THREE.Group): BuildingModel {
+  base(root, 1, 0x2a1a14);
+  const wood = mat(WOOD);
+  for (const x of [-0.32, 0.32]) {
+    rod(root, [x, 0.06, -0.3], [x * 0.3, 1.5, 0], 0.035, wood);
+    rod(root, [x, 0.06, 0.3], [x * 0.3, 1.5, 0], 0.035, wood);
+  }
+  box(root, 0, 0, 1.45, 0.3, 0.06, 0.12, wood);
+  const wheel = add(root, new THREE.Group());
+  wheel.position.set(0, 1.62, 0);
+  ring(wheel, 0, 0, 0, 0.2, metal(0x6a6a72), 0.025).rotation.x = 0;
+  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) rod(wheel, [Math.cos(a) * -0.2, Math.sin(a) * -0.2, 0], [Math.cos(a) * 0.2, Math.sin(a) * 0.2, 0], 0.012, wood);
+  rod(root, [0, 1.42, 0], [0.18, 0.4, 0.18], 0.006, mat(0x3a2a1a));
+  box(root, 0.18, 0.18, 0.08, 0.32, 0.16, 0.24, mat(0x3a2412));
+  const load = (color: THREE.Material) => {
+    const heap = add(root, new THREE.Group());
+    heap.position.set(0.18, 0.24, 0.18);
+    for (const [x, z] of [[-0.07, -0.04], [0.06, 0.03], [0, 0.05], [0.08, -0.05]]) gem(heap, x, 0, z, 0.05, color, 1);
+    return heap;
+  };
+  const iron = load(metal(0x8a9aaa));
+  const crystal = load(glow(0xff70c8, 1.5));
+  const show = scaffold(root, 0.44, 1.7);
+  const hurt = wounds(root, [[0, 1.2, 0.2], [-0.3, 0.5, 0.3]]);
+  return {
+    root,
+    height: 1.9,
+    update(t, b) {
+      const full = Math.min(1, (b.stock ?? 0) / CONFIG.mineStock);
+      iron.visible = b.ore === 'iron' && full > 0.05;
+      crystal.visible = b.ore === 'crystal' && full > 0.05;
+      for (const heap of [iron, crystal]) heap.scale.setScalar(0.4 + 0.6 * full);
+      if (b.built && full < 1) wheel.rotation.z = -t * 1.5;
+      show(b);
+      hurt(t, b);
+    },
+  };
+}
+
 // ---- Rubble ----
 
 /** Deterministic 0..1 noise per index, so every ruin of a size looks the same and shares its parts. */

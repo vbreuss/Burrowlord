@@ -99,6 +99,7 @@ export type BuildingKind =
   | 'storage'
   | 'farm'
   | 'quarry'
+  | 'mine'
   | 'archive'
   | 'forge'
   | 'portal'
@@ -321,8 +322,12 @@ export interface Building {
   sprung?: boolean;
   /** A farm or quarry whose grown stock Diglings fetch ahead of every other job. */
   priority?: boolean;
-  /** What a farm or quarry has grown and no Digling has fetched yet. */
+  /** What a farm, quarry or Mine has grown and no Digling has fetched yet. */
   stock?: number;
+  /** The ore a Mine draws, chosen where it stands: iron if any is in reach, else crystal. */
+  ore?: Resource;
+  /** Ore a Mine has drawn out of the vein tile it is emptying; the tile turns to rock once it gave all it held. */
+  drawn?: number;
   /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */

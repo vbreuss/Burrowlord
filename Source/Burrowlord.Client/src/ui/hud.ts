@@ -1377,7 +1377,7 @@ export class Hud {
       ${def.awakening && own(b) ? '<div class="chips" data-c="awakening"></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
-      ${own(b) && def.farm ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
+      ${own(b) && this.game.produce(b) ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
       ${own(b) && def.attack?.swallow ? `${label(`${tx.belly} <span data-c="bellyRoom"></span>`)}<div class="chips" data-c="belly"></div>` : ''}
       ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
       ${units.length ? `${label(tx.train, `${techs.length ? '' : pager}<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
@@ -1481,7 +1481,9 @@ export class Hud {
       const bonus = reached.at(-1);
       const houses = housing(game, b);
       if (houses) bits.push(chip('houses', `${icon('pop')} ${houses}`));
-      if (def.farm && b.built) bits.push(chip('stock', `${resIcon(def.farm)} ${Math.floor(b.stock ?? 0)} / ${game.farmCap(b)}`));
+      const made = game.produce(b);
+      if (made && b.built) bits.push(chip('stock', `${resIcon(made)} ${Math.floor(b.stock ?? 0)} / ${game.farmCap(b)}`));
+      if (def.mine && b.built && game.farmGrowth(b) === 0) bits.push(`<span class="chip warn">${tx.exhausted}</span>`);
       if (def.heals && b.kind !== 'heart') bits.push(chip('heals', `${icon('heal')} ${game.healRadius(b)}${bonus?.healMul ? ` · +${Math.round((bonus.healMul - 1) * 100)}%` : ''}`));
       if (b.kind === 'heart' || def.relay) {
         const cut = game.links.filter((l) => (l.a === b.id || l.b === b.id) && l.hp <= 0).length;
@@ -1740,7 +1742,7 @@ export class Hud {
         links: `<b>${ch.linksTitle(names.name)}</b><br>${ch.linksText(names.name, Math.round(CONFIG.towerLinkBonus * 100))}`,
         houses: `<b>${ch.housingTitle}</b><br>${ch.housingText}`,
         heals: `<b>${ch.healingTitle}</b><br>${ch.healingText(game.healRadius(b))}`,
-        stock: def.farm ? `<b>${ch.stockTitle}</b><br>${ch.stockText(Math.round(game.farmGrowth(b) * 60), game.farmCap(b), t().resources[def.farm].toLowerCase())}` : '',
+        stock: game.produce(b) ? `<b>${ch.stockTitle}</b><br>${ch.stockText(+(game.farmGrowth(b) * 60).toFixed(1), game.farmCap(b), t().resources[game.produce(b)!].toLowerCase())}` : '',
         power: `<b>${ch.powerTitle}</b><br>${ch.powerText(game.supplyRadius(b), def.relay?.link, lines.length, cut)}`,
         domain: `<b>${ch.domainTitle}</b><br>${ch.domainText(game.supplyRadius(b), lines.length, cut)}`,
         unpowered: `<b>${ch.unpoweredTitle}</b><br>${ch.unpoweredText(b.built, game.coreName())}`,

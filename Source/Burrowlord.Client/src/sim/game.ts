@@ -391,16 +391,72 @@ export class Game {
     return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
   }
 
-  /** What the farm or quarry grows into its stock each second while powered. */
-  farmGrowth(b: Building): number {
-    const r = BUILDINGS[b.kind].farm!;
-    const bloom = r === 'fungus' && this.techs.has('fungalBloom') ? 1.5 : 1;
-    return CONFIG.farmGrowth[r]! * (this.levelBonus(b)?.harvestMul ?? 1) * bloom;
+  /** What the farm, quarry or Mine yields; undefined for any other building, and for a Mine with no ore in reach. */
+  produce(b: Building): Resource | undefined {
+    return BUILDINGS[b.kind].farm ?? (BUILDINGS[b.kind].mine ? b.ore : undefined);
   }
 
-  /** The most the farm or quarry holds before it stops growing. */
+  /** What the farm, quarry or Mine grows into its stock each second while powered; nothing for a Mine that ran out of ore. */
+  farmGrowth(b: Building): number {
+    const r = this.produce(b);
+    if (!r) return 0;
+    const mul = this.levelBonus(b)?.harvestMul ?? 1;
+    if (BUILDINGS[b.kind].mine) {
+      if (this.mineVein(b) !== undefined) return CONFIG.mineGrowth[r]! * mul;
+      const lode = r === 'iron' ? Tile.IronLode : Tile.CrystalLode;
+      return this.mineTiles(b.x, b.y, b.size).some((i) => this.grid.tiles[i] === lode) ? CONFIG.mineLodeGrowth[r]! * mul : 0;
+    }
+    const bloom = r === 'fungus' && this.techs.has('fungalBloom') ? 1.5 : 1;
+    return CONFIG.farmGrowth[r]! * mul * bloom;
+  }
+
+  /** The most the farm, quarry or Mine holds before it stops growing. */
   farmCap(b: Building): number {
-    return CONFIG.farmStock[BUILDINGS[b.kind].farm!]! * (this.levelBonus(b)?.harvestMul ?? 1);
+    const mul = this.levelBonus(b)?.harvestMul ?? 1;
+    return (BUILDINGS[b.kind].mine ? CONFIG.mineStock : CONFIG.farmStock[this.produce(b)!]!) * mul;
+  }
+
+  /** The tiles within a Mine's reach of a footprint at x/y. */
+  private mineTiles(x: number, y: number, size: number): number[] {
+    const r = BUILDINGS.mine.mine!.reach;
+    return this.grid.tilesInRect(x - r, y - r, x + size - 1 + r, y + size - 1 + r);
+  }
+
+  /** The ore a Mine at x/y would draw: iron if any is in reach, else crystal once the Core reached Era 3, else none. */
+  mineOre(x: number, y: number, size: number): Resource | undefined {
+    const tiles = this.mineTiles(x, y, size).map((i) => this.grid.tiles[i]);
+    if (tiles.some((tile) => tile === Tile.Iron || tile === Tile.IronLode)) return 'iron';
+    if (this.era() >= 3 && tiles.some((tile) => tile === Tile.Crystal || tile === Tile.CrystalLode)) return 'crystal';
+    return undefined;
+  }
+
+  /** The vein tile of its ore nearest the Mine, which it empties first. */
+  private mineVein(b: Building): number | undefined {
+    const vein = b.ore === 'iron' ? Tile.Iron : Tile.Crystal;
+    const c = this.center(b);
+    let best: number | undefined;
+    let nearest = Infinity;
+    for (const i of this.mineTiles(b.x, b.y, b.size)) {
+      const d = Math.hypot(this.grid.x(i) - c.x, this.grid.y(i) - c.y);
+      if (this.grid.tiles[i] !== vein || d >= nearest) continue;
+      best = i;
+      nearest = d;
+    }
+    return best;
+  }
+
+  /** Adds what the producer grew; a Mine draws it out of its nearest vein, which turns to plain rock, not open floor, once it gave all it held. */
+  private grow(b: Building, dt: number): void {
+    const before = b.stock ?? 0;
+    const vein = BUILDINGS[b.kind].mine ? this.mineVein(b) : undefined;
+    b.stock = Math.min(this.farmCap(b), before + this.farmGrowth(b) * dt);
+    if (vein === undefined) return;
+    b.drawn = (b.drawn ?? 0) + b.stock - before;
+    const holds = b.ore === 'iron' ? CONFIG.digYield.iron : CONFIG.digYield.crystal;
+    // The epsilon keeps float noise from leaving a fully drawn tile standing.
+    if (b.drawn < holds - 1e-9) return;
+    b.drawn -= holds;
+    this.grid.setTile(vein, Tile.Rock);
   }
 
   /** The upgrade steps the building has completed, in order. */
@@ -1020,7 +1076,7 @@ export class Game {
   }
 
   farmYield(r: Resource): number {
-    return r === 'stone' ? CONFIG.quarryYield : CONFIG.farmYield;
+    return r === 'stone' ? CONFIG.quarryYield : r === 'fungus' ? CONFIG.farmYield : CONFIG.mineYield;
   }
 
   /** Gold per second from finished, powered Burrows. */
@@ -1168,6 +1224,7 @@ export class Game {
       }
     }
     if (def.near !== undefined && !this.borders(x, y, def.size, def.near)) return t().problems.near[def.near]!;
+    if (def.mine && !this.mineOre(x, y, def.size)) return t().problems.noOre(def.mine.reach, t().eras[3]);
     if (def.on !== undefined && !this.reachableAt(x, y, def.size)) return t().problems.unreachable;
     const c = { x: x + (def.size - 1) / 2, y: y + (def.size - 1) / 2 };
     if (def.relay ? !this.canLinkAt(c, moving) : !this.suppliedAt(c, moving)) return t().problems.noPower(this.coreName());
@@ -1350,6 +1407,12 @@ export class Game {
     if (b.built) b.hpTarget = b.hp;
     b.x = x;
     b.y = y;
+    if (BUILDINGS[b.kind].mine) {
+      const ore = this.mineOre(x, y, b.size);
+      if (ore !== b.ore) b.stock = 0;
+      b.ore = ore;
+      b.drawn = 0;
+    }
     b.built = false;
     b.progress = 0;
     b.hp = Math.max(1, Math.round((b.hpTarget ?? b.maxHp) * 0.1));
@@ -1377,7 +1440,7 @@ export class Game {
 
   togglePriority(buildingId: number): boolean {
     const b = this.building(buildingId);
-    if (!b || b.dead || b.faction !== 'keeper' || !BUILDINGS[b.kind].farm) return false;
+    if (!b || b.dead || b.faction !== 'keeper' || !this.produce(b)) return false;
     b.priority = !b.priority;
     return true;
   }
@@ -2100,16 +2163,17 @@ export class Game {
       garrison: [],
       dead: false,
     };
+    if (def.mine) b.ore = this.mineOre(x, y, def.size);
     this.buildings.push(b);
     this.occupy(b);
     if (this.heart) this.refreshPower();
     return b;
   }
 
-  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap, farm or quarry, or it is the keeper's tower and they are the keeper's. */
+  /** Claims the building's footprint; units in the way step aside unless it is a walkable trap, farm, quarry or Mine, or it is the keeper's tower and they are the keeper's. */
   private occupy(b: Building): void {
     const tiles = this.footprint(b);
-    const passable = !!BUILDINGS[b.kind].trap || !!BUILDINGS[b.kind].farm || b.kind === 'portal';
+    const passable = !!BUILDINGS[b.kind].trap || !!BUILDINGS[b.kind].farm || !!BUILDINGS[b.kind].mine || b.kind === 'portal';
     const ownPassable = b.faction === 'keeper' && !!BUILDINGS[b.kind].garrison;
     for (const i of tiles) this.grid.setOccupant(i, b.id, passable, ownPassable);
     if (!passable) for (const u of this.units) if (tiles.includes(this.tileOf(u)) && !(ownPassable && u.faction === 'keeper')) this.evict(u);
@@ -2671,7 +2735,7 @@ export class Game {
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       if (BUILDINGS[b.kind].watch) updateWatch(this, b);
-      if (BUILDINGS[b.kind].farm) b.stock = Math.min(this.farmCap(b), (b.stock ?? 0) + this.farmGrowth(b) * dt);
+      if (this.produce(b)) this.grow(b, dt);
       if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
       const head = b.queue[0];
       if (head && this.advanceItem(b, head, dt)) b.queue.shift();
