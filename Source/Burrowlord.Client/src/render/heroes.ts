@@ -581,6 +581,10 @@ const SPECS = {
   battlemage: { build: 'robe', cloth: 0x1f4a90, trim: 0xc8d0dc, metal: 0xc8d0dc, pauldrons: true, helm: 'magehood', lamp: 0x80e0ff, weapon: 'staffRune', attack: 'cast', size: 0.98 },
   salamander: { build: 'mail', metal: 0x9a4424, cloth: 0x1a6a3a, helm: 'salamander', weapon: 'falchion', off: 'hex', size: 1.05, w: 1.06, attack: 'swing', legs: 0x5a2a18 },
   plaguedoctor: { build: 'robe', cloth: 0x22222a, trim: 0x5a5a64, helm: 'beak', eye: 0xc0ff80, weapon: 'cane', off: 'lantern', lampGlow: 0xc8ffb0, attack: 'bash' },
+  wraith: { build: 'robe', cloth: 0x8a9cb4, trim: 0xd0e4ff, legs: 0x6a7a90, helm: 'hood', mask: true, off: 'lantern', lampGlow: 0x9fe8ff, attack: 'cast', size: 1.02, h: 1.08, walk: 0.9, lean: 0.15 },
+  spellbreaker: { build: 'plate', metal: 0x3a3a48, cloth: 0x6a20a0, trim: 0xb080ff, helm: 'greathelm', plume: 0x6a20a0, weapon: 'hammer', off: 'hex', shield: 0x6a20a0, size: 1.06, w: 1.12, attack: 'bash' },
+  disruptor: { build: 'mail', metal: 0xb08a40, cloth: 0x2a4a6a, legs: 0x3a3020, helm: 'dwarf', lamp: 0xffd070, back: 'sack', weapon: 'mace', attack: 'bash', size: 0.98, w: 1.12, walk: 0.7 },
+  berserker: { build: 'leather', cloth: 0x8a2a20, legs: 0x4a3020, boots: 0x2a1a10, helm: 'winged', metal: 0x9a9aa0, weapon: 'falchion', off: 'dagger', attack: 'swing', size: 1.1, w: 1.2, lean: 0.25 },
 } satisfies Record<string, Spec>;
 
 /** A gryphon with a seated lancer, built hovering so it reads as flying over walls. */
@@ -769,7 +773,7 @@ function golem(): Hero {
   };
 }
 
-export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'pillager' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem'>;
+export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'pillager' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem' | 'wraith' | 'spellbreaker' | 'disruptor' | 'berserker'>;
 
 function hero(kind: HeroKind): Hero {
   switch (kind) {
@@ -807,6 +811,14 @@ function hero(kind: HeroKind): Hero {
       return ram();
     case 'golem':
       return golem();
+    case 'wraith':
+      return footHero(SPECS.wraith, 1);
+    case 'spellbreaker':
+      return footHero(SPECS.spellbreaker, 1.05);
+    case 'disruptor':
+      return footHero(SPECS.disruptor, 1);
+    case 'berserker':
+      return footHero(SPECS.berserker, 1.05);
   }
 }
 

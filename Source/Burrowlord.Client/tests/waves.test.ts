@@ -487,12 +487,13 @@ describe('champion waves', () => {
 });
 
 describe('wave modifiers', () => {
-  it('begin at wave 12 with one, and add one more every 15 waves', () => {
+  it('begin at wave 6 with one, and add one more every 6 waves', () => {
     for (let n = 1; n < CONFIG.modifiersFrom; n++) expect(waveFor(n).modifiers, `wave ${n}`).toEqual([]);
-    for (let n = CONFIG.modifiersFrom; n <= 26; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
-    expect(waveFor(27).modifiers).toHaveLength(2);
-    expect(waveFor(41).modifiers).toHaveLength(2);
-    expect(waveFor(42).modifiers).toHaveLength(3);
+    for (let n = CONFIG.modifiersFrom; n <= 11; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
+    expect(waveFor(12).modifiers).toHaveLength(2);
+    expect(waveFor(17).modifiers).toHaveLength(2);
+    expect(waveFor(18).modifiers).toHaveLength(3);
+    expect(waveFor(24).modifiers).toHaveLength(4);
   });
 
   it('are the same every time a wave is asked for', () => {
@@ -511,13 +512,13 @@ describe('wave modifiers', () => {
   it('go onto every hero of the wave, its champion too, and are announced when it launches', () => {
     const g = world();
     const w = g.waves!;
-    w.sent = 14;
+    w.sent = 9;
     const plan = w.next;
     expect(plan.champions).toHaveLength(1);
     expect(plan.modifiers).toHaveLength(1);
     w.callEarly(g);
     run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 3));
-    const heroes = g.heroes().filter((h) => h.wave === 15);
+    const heroes = g.heroes().filter((h) => h.wave === 10);
     expect(heroes.some((h) => h.champion)).toBe(true);
     for (const h of heroes) expect(h.modifiers).toEqual(plan.modifiers);
     expect(g.messages.some((m) => m.text.includes(t().modifiers[plan.modifiers[0]].name.toLowerCase()))).toBe(true);

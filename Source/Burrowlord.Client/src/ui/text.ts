@@ -67,6 +67,11 @@ export const TRAIT_ICON: Record<CounterTarget, string> = {
   fast: icon('hasted'),
   thief: icon('thief'),
   tunneller: icon('claws'),
+  ethereal: icon('wraith'),
+  spellproof: icon('spellbreaker'),
+  skirmisher: icon('scout'),
+  jammer: icon('disruptor'),
+  regenerating: icon('regenerating'),
   groups: icon('pop'),
 };
 
@@ -126,10 +131,14 @@ export const UNIT_ICON: Record<UnitKind, string> = {
   salamander: icon('salamander'),
   plaguedoctor: icon('plaguedoctor'),
   golem: icon('golem'),
+  wraith: icon('wraith'),
+  spellbreaker: icon('spellbreaker'),
+  disruptor: icon('disruptor'),
+  berserker: icon('berserker'),
 };
 
 /** Order in which the scout card picks the hero to give a counter hint for. */
-export const HINT_PRIORITY: UnitKind[] = ['golem', 'ram', 'gryphon', 'battlemage', 'plaguedoctor', 'priest', 'shieldbearer', 'standardbearer', 'salamander', 'paladin', 'knight', 'dwarf', 'pillager', 'thief', 'scout', 'archer', 'squire'];
+export const HINT_PRIORITY: UnitKind[] = ['golem', 'ram', 'disruptor', 'gryphon', 'wraith', 'spellbreaker', 'berserker', 'battlemage', 'plaguedoctor', 'priest', 'shieldbearer', 'standardbearer', 'salamander', 'paladin', 'knight', 'dwarf', 'pillager', 'thief', 'scout', 'archer', 'squire'];
 
 export const TECH_ICON: Record<TechId, string> = {
   era2: icon('era2'),

@@ -450,7 +450,8 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   if (u.faction === 'keeper' && u.activity !== 'fight') {
     u.hp = Math.min(u.maxHp, u.hp + u.maxHp * CONFIG.regenRate * g.healPower(u) * dt);
   } else {
-    const rate = (u.modifiers?.includes('regenerating') ? CONFIG.regeneratingRate : 0) + statusStrength(u, 'mending');
+    const own = stats.regen && !hasStatus(u, 'poison') ? stats.regen : 0;
+    const rate = (u.modifiers?.includes('regenerating') ? CONFIG.regeneratingRate : 0) + statusStrength(u, 'mending') + own;
     if (rate > 0 && !u.shard && regenerates(u)) g.heal(u, u.maxHp * rate * dt);
   }
   if (u.sortie !== undefined && chaseOver(g, u)) returnToTower(g, u);
@@ -565,6 +566,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const from = g.center(b);
   const range = g.towerRange(b);
   crewDuties(g, b, dt, range);
+  if (g.jammed(b)) return;
   const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
   const throughRock = !!attack.pierce && !!awakening?.pierceRock;
   const inReach = (u: Unit) => {
@@ -921,7 +923,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
   if (rearming && b.cooldown === 0) b.revealed = false;
   if (b.cooldown > 0 || b.sprung) return;
   const tiles = g.footprint(b);
-  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0) && !(trap.tar && hasStatus(u, 'skyborne')));
+  const heroes = g.units.filter((u) => !u.dead && u.faction !== b.faction && !g.isFlying(u) && u.maxHp >= (trap.pit?.minMaxHp ?? 0) && !(UNIT_STATS[u.kind].ethereal && !trap.slow && !trap.tar && !trap.ignite && !trap.poison) && !(trap.tar && hasStatus(u, 'skyborne')));
   const onTrap = heroes.filter((u) => tiles.includes(g.tileOf(u)));
   if (onTrap.length === 0) return;
   const c = g.center(b);
@@ -937,7 +939,7 @@ export function updateTrap(g: Game, b: Building, dt: number): void {
     if (trap.ignite) ignite(u, g.burnTime());
     if (trap.poison) g.poison(u, Math.round(trap.poison * power));
     if (acid) g.corrode(u, acid);
-    if (damage > 0) g.land(u, damage, Math.max(1, damage - g.armorOf(u)), false);
+    if (damage > 0) g.land(u, damage, g.mitigate(u, damage, false), false);
     if (trap.pit) {
       applyStatus(u, 'root', g.rootTime(trap.pit.root * power), 1, UNIT_STATS[u.kind].siegeCountered);
       g.land(u, u.maxHp * trap.pit.hpShare, u.maxHp * trap.pit.hpShare, false);

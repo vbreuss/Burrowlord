@@ -136,8 +136,8 @@ describe('Boulder Thrower', () => {
 
   it('shows the Sniper as strong against armour and the Boulder Thrower against armour and siege', () => {
     const attack = (kind: 'bonetower' | 'mortar', which: number) => ({ ...BUILDINGS[kind].attack!, ...BUILDINGS[kind].branches![which].attack });
-    expect(towerCounters(attack('bonetower', 0)).strong).toEqual(['armored']);
-    expect(towerCounters(attack('mortar', 1)).strong).toEqual(['armored', 'groups', 'siege']);
+    expect(towerCounters(attack('bonetower', 0)).strong).toEqual(['jammer', 'armored']);
+    expect(towerCounters(attack('mortar', 1)).strong).toEqual(['jammer', 'armored', 'groups', 'siege']);
   });
 });
 
