@@ -65,7 +65,6 @@ describe('acid', () => {
     const g = game();
     const bone = g.addBuilding('bonetower', 28, 12, true);
     const crewed = g.addBuilding('bonetower', 12, 10, true);
-    expect(g.towerLinks(bone), 'too far apart to reinforce each other').toHaveLength(0);
     g.enterTower(g.spawnUnit('gnasher', g.grid.idx(4, 4)), crewed);
     const knight = hero(g, 20);
     const crewShare = (armor: number) => (Math.max(1, UNIT_STATS.gnasher.damage - armor) / UNIT_STATS.gnasher.cooldown) * BUILDINGS.bonetower.attack!.cooldown * CONFIG.garrisonDamageShare;

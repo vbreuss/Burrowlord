@@ -90,18 +90,6 @@ describe('Ember Shrine', () => {
     expect(site.built).toBe(false);
   });
 
-  it('keeps the Bone Tower link bonus on top of its haste', () => {
-    const g = game();
-    shrine(g, 10);
-    run(g, 0.05);
-    const tower = g.addBuilding('bonetower', 14, 6, true);
-    const partner = g.addBuilding('bonetower', 14, 10, true);
-    run(g, 0.05);
-    expect(g.towerLinks(tower)).toEqual([partner]);
-    expect(g.towerDamage(tower)).toBeCloseTo(bone.damage * CONFIG.unmannedDamageMul * (1 + CONFIG.towerLinkBonus));
-    expect(g.shrineBonus(tower).haste).toBe(0.15);
-  });
-
   it('as the Shrine of Reach gives towers +2 range instead of the speed', () => {
     const g = game();
     shrine(g, 10, 6, REACH);

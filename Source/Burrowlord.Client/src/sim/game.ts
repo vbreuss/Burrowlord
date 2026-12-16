@@ -188,7 +188,6 @@ export class Game {
   abandoned = false;
   private nextId = 1;
   private upkeepDebt = 0;
-  private rebuildWarnedAt = -Infinity;
   /** True while the fighters' fungus upkeep cannot be paid; hungry fighters hit softer. */
   hungry = false;
   mana: number = CONFIG.manaStart;
@@ -552,19 +551,6 @@ export class Game {
     return [...this.units, ...this.hand, ...sheltered].filter((u) => !u.dead && u.faction === 'keeper').reduce((s, u) => s + UNIT_STATS[u.kind].pop, 0);
   }
 
-  /** Own towers of the same kind close enough to reinforce this one, capped at the maximum that counts; only linking kinds do this. */
-  towerLinks(b: Building): Building[] {
-    if (b.faction !== 'keeper' || !BUILDINGS[b.kind].links) return [];
-    const c = this.center(b);
-    return this.buildings
-      .filter((o) => o !== b && o.kind === b.kind && o.built && !o.dead && o.faction === 'keeper' && this.isPowered(o))
-      .filter((o) => {
-        const oc = this.center(o);
-        return Math.hypot(oc.x - c.x, oc.y - c.y) <= CONFIG.towerLinkRange;
-      })
-      .slice(0, CONFIG.towerMaxLinks);
-  }
-
   /**
    * The tower's attack as it stands: level 2 hits harder and further; a specialisation, then its mastery, replace only the stats they name, keeping the rest; its rank, its trait, its awakening's wider cone and a socketed relic come on top.
    * Shared between calls: never mutate it. Remembered per tower, because heroes ask for it of every tower every step; techs are only ever
@@ -646,25 +632,35 @@ export class Game {
   /**
    * The crew only lends its strength to the tower's main target; splash, chains and extra volleys carry the tower's own damage.
    * Given a target, armor and ward soak the tower's damage by its own type and each creature's share as that creature's own hits, so manning a tower does not bypass them.
+   * A wounded tower hits softer (`CONFIG.woundedDamageMin`), and a hero held by another tower's control status takes the combo bonus.
    */
   towerDamage(b: Building, primary = true, target?: Entity): number {
     const attack = this.towerAttack(b);
     const magic = this.towerShotMagic(b, primary);
-    const links = 1 + CONFIG.towerLinkBonus * this.towerLinks(b).length;
+    const wounded = CONFIG.woundedDamageMin + (1 - CONFIG.woundedDamageMin) * (b.built && b.maxHp > 0 ? b.hp / b.maxHp : 1);
     const hero = target && !isBuilding(target) ? target : undefined;
     const surging = b.surge ? (this.spellTwist('surge').pierce ?? 0) : 0;
     const ignoredArmor = (b.relic === 'piercer' ? RELICS.piercer.armor : 0) + (this.techs.has('serratedBolts') ? TECH_EFFECTS.serratedBolts.armor : 0) + surging;
     const pierce = hero && !magic ? Math.min(ignoredArmor, this.armorOf(hero)) : 0;
     const unweave = (this.techs.has('unweaving') ? TECH_EFFECTS.unweaving.ward : 0) + (this.towerTrait(b)?.ward ?? 0);
-    const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * links + ignored, !!magic, ward) : raw * links);
+    const soak = (raw: number, magic?: boolean, ignored = 0, ward = 0) => (target ? this.mitigate(target, raw * wounded + ignored, !!magic, ward) : raw * wounded);
     const vsFlyer = target && this.isFlying(target) ? (attack?.flyerMul ?? 1) : 1;
     const inferno = hero && !magic && this.techs.has('inferno') && hasStatus(hero, 'fire') ? TECH_EFFECTS.inferno.damageMul : 1;
     const wet = hero && attack?.wetMul && hasStatus(hero, 'wet') ? attack.wetMul : 1;
-    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno * wet;
+    const combo = hero && this.comboed(hero, b) ? 1 + CONFIG.comboBonus : 1;
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno * wet * combo;
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const share = CONFIG.garrisonDamageShare + (this.techs.has('drilledCrews') ? TECH_EFFECTS.drilledCrews.share : 0);
     const crew = primary ? perSecond * this.towerCooldown(b) * share : 0;
     return base + crew;
+  }
+
+  /** Whether the hero is held by a control status that a tower or trap other than `b` put on it. */
+  comboed(hero: Unit, b: Building): boolean {
+    return CONFIG.comboStatuses.some((kind) => {
+      const s = hero.statuses[kind];
+      return !!s && s.time > 0 && s.source !== undefined && s.source !== b.id;
+    });
   }
 
   /** A Warlock in the crew turns the tower's main shot magic; splash, chains and extra volleys keep the tower's own kind. */
@@ -1265,24 +1261,6 @@ export class Game {
   moveCost(b: Building): Cost {
     if (!b.built) return {};
     return basicShare([BUILDINGS[b.kind].cost], CONFIG.moveCostShare);
-  }
-
-  /** What rebuilding the ruined tower costs: a share of the basic resources invested in it, upgrades and specialisation included. */
-  rebuildCost(b: Building): Cost {
-    const def = BUILDINGS[b.kind];
-    const choice = b.branch >= 0 ? def.branches![b.branch] : undefined;
-    const branch = choice ? [choice.cost, ...(b.level >= 4 && choice.mastery ? [choice.mastery.cost] : [])] : [];
-    return basicShare([def.cost, ...this.reachedUpgrades(b).map((u) => u.cost), ...branch], CONFIG.rebuildCostShare);
-  }
-
-  /** Whether Diglings may start on the tower: a ruin not yet paid for needs its rebuild cost, and warns now and then while it is short. */
-  canRebuild(b: Building): boolean {
-    if (!b.ruined || b.rebuildPaid || this.canAfford(this.rebuildCost(b))) return true;
-    if (this.time - this.rebuildWarnedAt > 20) {
-      this.rebuildWarnedAt = this.time;
-      this.log(t().log.cannotAffordRebuild(t().buildings[b.kind].name), 'info', this.center(b));
-    }
-    return false;
   }
 
   /** Whether any tile touching the footprint's sides or corners is of the given kind. */
@@ -2270,6 +2248,7 @@ export class Game {
     this.effect({ type: 'strike', unit: attacker.id, ranged, x: to.x, y: to.y, tower: isBuilding(attacker) ? attacker.kind : undefined });
     if (!isBuilding(attacker) && misses(attacker)) return;
     const magic = isBuilding(attacker) ? this.towerShotMagic(attacker, primary) : !!UNIT_STATS[attacker.kind].magic;
+    if (!isBuilding(attacker) && isBuilding(target)) this.splashBuildings(attacker, target, raw, magic);
     const soaked = isBuilding(attacker) ? this.towerDamage(attacker, primary, target) * heavy : this.mitigate(target, raw, magic);
     const amount = !magic && !isBuilding(target) && this.singleTarget(attacker) ? soaked * (1 - this.aura(target, 'guard')) : soaked;
     const element = attack ? attackElement(attack) : undefined;
@@ -2278,6 +2257,17 @@ export class Game {
     if (!reaped) return this.land(target, raw, amount, magic, 1, element, tower);
     const mul = this.reapMul(reaped);
     this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower);
+  }
+
+  /** A blow with `buildingSplash` also lands its share on the enemy's other buildings within its radius of the one struck, the Ember Core aside. */
+  private splashBuildings(attacker: Unit, target: Building, raw: number, magic: boolean): void {
+    const splash = UNIT_STATS[attacker.kind].buildingSplash;
+    if (!splash) return;
+    const at = this.center(target);
+    for (const o of this.buildings) {
+      if (o === target || o === this.heart || o.dead || o.ruined || o.faction === attacker.faction || this.distanceTo(at, o) > splash.radius) continue;
+      this.land(o, raw * splash.share, raw * splash.share, magic);
+    }
   }
 
   /** Every unit's attack strikes one foe; a tower's only without splash, chain, extra volleys, a piercing line or a cone. */
@@ -2709,14 +2699,13 @@ export class Game {
     return path ? path[path.length - 1] : from;
   }
 
-  /** A fallen tower stays as rubble anyone can walk over, so it never walls off a route while it cannot be fought. */
+  /** A fallen tower or Archive stays as rubble anyone can walk over, so it never walls off a route while it cannot be fought, until it has mended itself back up (`selfRepair`). */
   private ruin(b: Building): void {
     this.ejectGarrison(b);
     this.releaseBelly(b);
     b.hp = 0;
     b.built = false;
     b.ruined = true;
-    b.rebuildPaid = false;
     b.cooldown = 0;
     b.surge = 0;
     for (const i of this.footprint(b)) this.grid.setOccupant(i, b.id, true);
@@ -2724,14 +2713,15 @@ export class Game {
     this.log(t().log.towerRuined(t().buildings[b.kind].name), 'critical', this.center(b));
   }
 
-  /** Diglings patch up a damaged tower for free; a ruin is charged its rebuild cost on the first work and rises again once it is whole. */
+  /** Diglings patch up a damaged farm, quarry, Mine or Burrow for free. */
   mend(b: Building, amount: number): void {
-    if (b.ruined && !b.rebuildPaid) {
-      if (!this.pay(this.rebuildCost(b))) return;
-      b.rebuildPaid = true;
-    }
     b.hp = Math.min(b.maxHp, b.hp + amount);
-    if (!b.ruined || b.hp < b.maxHp) return;
+  }
+
+  /** A powered tower or Archive slowly mends itself, also as a ruin, which rises again once it is back to `CONFIG.towerReviveShare` of its max HP. */
+  private selfRepair(b: Building, dt: number): void {
+    b.hp = Math.min(b.maxHp, b.hp + b.maxHp * CONFIG.towerRegen * dt);
+    if (!b.ruined || b.hp < b.maxHp * CONFIG.towerReviveShare) return;
     b.ruined = false;
     b.built = true;
     this.occupy(b);
@@ -2753,6 +2743,7 @@ export class Game {
       if (b.dead) continue;
       if (!b.built) {
         if (b.faction === 'hero') this.advanceConstruction(b, dt);
+        else if (b.ruined && this.isPowered(b)) this.selfRepair(b, dt);
         continue;
       }
       if (b.belly?.length) updateBelly(this, b, dt);
@@ -2760,6 +2751,7 @@ export class Game {
         this.damage(b, b.maxHp * CONFIG.unpoweredDecay * dt);
         continue;
       }
+      if (leavesRuin(b.kind) && b.faction === 'keeper') this.selfRepair(b, dt);
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       if (BUILDINGS[b.kind].watch) updateWatch(this, b);

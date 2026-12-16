@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { BUILDINGS, ERA_TECHS, TECHS } from '../src/sim/config';
+import { BUILDINGS, CONFIG, ERA_TECHS, TECHS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { restoreGame, serializeGame } from '../src/sim/save';
 import type { TechId } from '../src/sim/types';
 import { RESEARCH_TREE, researchLevel } from '../src/ui/research';
-import { addArchive, makeGame, RICH, run } from './helpers';
+import { addArchive, makeGame, RICH, run, runUntil } from './helpers';
 
 const MAP = [
   '####################',
@@ -67,7 +67,7 @@ describe('the Dark Archive', () => {
     expect(progress(2)).toEqual(['tireless', 'fungalBloom']);
   });
 
-  it('falls into ruin when wrecked, and its research waits until Diglings rebuild it', () => {
+  it('falls into ruin when wrecked, and its research waits until it has mended itself', () => {
     const g = game('era2');
     const archive = addArchive(g, 10, 2, 1);
     g.queueTech(archive.id, 'tireless');
@@ -79,8 +79,7 @@ describe('the Dark Archive', () => {
     run(g, 10);
     expect(archive.queue[0].remaining, 'paused while in ruins').toBe(left);
     expect(g.canResearch('fungalBloom')).toBe(false);
-    g.mend(archive, archive.maxHp);
-    expect(archive.built).toBe(true);
+    expect(runUntil(g, () => archive.built, CONFIG.towerReviveShare / CONFIG.towerRegen)).not.toBeNull();
     run(g, left + 0.5);
     expect(g.techs.has('tireless')).toBe(true);
   });

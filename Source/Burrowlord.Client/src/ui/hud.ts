@@ -1487,12 +1487,11 @@ export class Hud {
     const chip = (tip: string, text: string) => `<span class="chip" data-tip="c:${tip}">${text}</span>`;
     const towerLine = part('tower');
     if (towerLine) {
-      const links = game.towerLinks(b).length;
       const attack = game.towerAttack(b)!;
       const traits = attackTraits(attack).map((t) => `<span class="chip tag">${t}</span>`);
       setHtml(
         towerLine,
-        [attack.swallow ? '' : chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${+game.towerRange(b).toFixed(1)}`), own(b) && def.links && links ? chip('links', `${icon('link')} ${links} · +${Math.round(links * CONFIG.towerLinkBonus * 100)}%`) : '', ...traits].join(''),
+        [attack.swallow ? '' : chip('damage', `${icon('damage')} ${Math.round(game.towerDamage(b))}`), chip('range', `${icon('range')} ${+game.towerRange(b).toFixed(1)}`), ...traits].join(''),
       );
     }
     const counters = part('counters');
@@ -1529,9 +1528,7 @@ export class Hud {
     const ruinLine = part('ruin');
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
-      const cost = game.rebuildCost(b);
-      const short = game.canAfford(cost) ? '' : `<span class="chip warn">${tx.rebuildShort}</span>`;
-      if (b.ruined) setHtml(ruinLine, b.rebuildPaid ? `<span class="chip">${tx.rebuildPaid}</span>` : `<span class="chip">${tx.rebuildCost(formatCost(cost, game.resources))}</span>${short}`);
+      if (b.ruined) setHtml(ruinLine, `<span class="chip">${tx.revives(Math.round(CONFIG.towerReviveShare * 100))}</span>`);
     }
     const relicLine = part('relic');
     if (relicLine) {
@@ -1807,7 +1804,6 @@ export class Hud {
             : `<b>${ch.levelTitle(level, max)}</b><br>${level >= max ? ch.fullyUpgraded : def.masteredBy && level === 3 ? ch.masterToFinish : def.branches && level === 2 ? ch.specialiseToFinish : ch.upgradeForStrength}`,
         damage: `<b>${ch.damageTitle}</b><br>${ch.damageText}`,
         range: `<b>${ch.rangeTitle}</b><br>${ch.rangeText(+game.towerRange(b).toFixed(1))}`,
-        links: `<b>${ch.linksTitle(names.name)}</b><br>${ch.linksText(names.name, Math.round(CONFIG.towerLinkBonus * 100))}`,
         houses: `<b>${ch.housingTitle}</b><br>${ch.housingText}`,
         heals: `<b>${ch.healingTitle}</b><br>${ch.healingText(game.healRadius(b))}`,
         stock: game.produce(b) ? `<b>${ch.stockTitle}</b><br>${ch.stockText(+(game.farmGrowth(b) * 60).toFixed(1), game.farmCap(b), t().resources[game.produce(b)!].toLowerCase())}` : '',

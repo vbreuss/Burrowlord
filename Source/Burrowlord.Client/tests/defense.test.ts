@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { moveAlongPath } from '../src/sim/ai';
 import { BUILDINGS, CONFIG, RELICS, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
-import { hasStatus } from '../src/sim/status';
+import { applyStatus, clearStatus, hasStatus } from '../src/sim/status';
 import { commandAt, RANGE_COLORS, rangeMarks } from '../src/ui/tools';
 import { makeGame, RICH, run, runUntil } from './helpers';
 
@@ -45,33 +45,39 @@ describe('Bone Tower', () => {
     expect(g.towerDamage(t, false), 'splash, chains and extra volleys carry only the tower damage').toBeCloseTo(base.damage);
   });
 
-  it('gets +20% damage per nearby Bone Tower, counting at most three', () => {
+  it('hits no harder for standing next to towers of its own kind', () => {
     const g = game();
     const a = tower(g, 12, 2);
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned);
     tower(g, 16, 2);
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
-    g.addBuilding('bonetower', 12, 6, false);
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.2);
-    tower(g, 16, 6);
-    tower(g, 20, 2);
-    tower(g, 8, 6);
-    expect(g.towerLinks(a)).toHaveLength(CONFIG.towerMaxLinks);
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned * 1.6);
+    tower(g, 12, 6);
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned);
   });
 
-  it('is only reinforced by towers of its own kind, and only linking kinds reinforce at all', () => {
+  it('hits harder at a hero another tower holds with a control status, but not one it holds itself or a spell holds', () => {
     const g = game();
-    g.techs.add('era2');
-    g.techs.add('sporecraft');
     const a = tower(g, 12, 2);
-    g.addBuilding('hextower', 16, 2, true);
-    expect(g.towerLinks(a), 'a Hex Tower does not reinforce a Bone Tower').toHaveLength(0);
-    const m1 = g.addBuilding('mortar', 12, 6, true);
-    g.addBuilding('mortar', 16, 6, true);
-    expect(BUILDINGS.mortar.links).toBeFalsy();
-    expect(g.towerLinks(m1), 'mortars never link').toHaveLength(0);
-    expect(g.towerDamage(m1)).toBeCloseTo(BUILDINGS.mortar.attack!.damage * CONFIG.unmannedDamageMul);
+    const other = tower(g, 12, 6);
+    const hero = g.spawnUnit('squire', g.grid.idx(20, 2));
+    const plain = g.towerDamage(a, true, hero);
+    applyStatus(hero, 'slow', 5);
+    expect(g.towerDamage(a, true, hero), 'a slow from no tower, as from a spell').toBeCloseTo(plain);
+    g.claim(hero, 'slow', a.id);
+    expect(g.towerDamage(a, true, hero), 'its own slow').toBeCloseTo(plain);
+    g.claim(hero, 'slow', other.id);
+    expect(g.towerDamage(a, true, hero)).toBeCloseTo(plain * (1 + CONFIG.comboBonus));
+    applyStatus(hero, 'poison', 5);
+    g.claim(hero, 'poison', other.id);
+    clearStatus(hero, 'slow');
+    expect(g.towerDamage(a, true, hero), 'poison holds no hero back').toBeCloseTo(plain);
+  });
+
+  it('hits softer the more it is damaged, and mends itself while powered', () => {
+    const g = game();
+    const a = tower(g, 12, 2);
+    a.hp = a.maxHp / 2;
+    expect(g.towerDamage(a)).toBeCloseTo(unmanned * (CONFIG.woundedDamageMin + (1 - CONFIG.woundedDamageMin) / 2));
+    run(g, 10);
+    expect(a.hp).toBeCloseTo(a.maxHp * (0.5 + CONFIG.towerRegen * 10), 0);
   });
 
   it('takes creatures inside, who add their strength and stay counted as population', () => {

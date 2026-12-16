@@ -7,8 +7,6 @@ import { live, oreRate, perMinute, type Strings } from './en';
 const resources: Record<Resource, string> = { gold: 'Gold', stone: 'Stein', iron: 'Eisen', fungus: 'Pilze', souls: 'Seelen', crystal: 'Kristall' };
 
 const percent = (share: number): number => Math.round(share * 100);
-const linkBonus = percent(CONFIG.towerLinkBonus);
-const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
 const geyser = BUILDINGS.geyser.attack!;
 const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
@@ -95,13 +93,13 @@ export const de: Strings = {
     quarry: { name: 'Steinbruch', text: `Liefert mit Kraft ${perMinute('stone')} Stein pro Minute, bis zu ${CONFIG.farmStock.stone}, und erschöpft sich nie; ein Gräberling holt ihn, sobald ein voller Sack bereitliegt. Mehr Steinbrüche bringen mehr Stein. Ausbauten lassen ihn schneller liefern und mehr fassen; mit Vorrang wird er vor jeder anderen Arbeit geleert.`, upgrades: ['Tiefer Steinbruch', 'Gestufter Steinbruch', 'Großer Steinbruch'] },
     archive: {
       name: 'Dunkles Archiv',
-      text: 'Hier geschieht all deine Forschung: für deine Gräberlinge und Farmen, deine Kreaturen und Besatzungen und jeden Turm, jede Falle und jeden Schrein. Baue es nach jedem Erwachen des Kerns aus, um tiefere Forschung freizuschalten und eine Forschung mehr gleichzeitig zu betreiben. Du kannst nur eines haben; zerstören Helden es, liegt es in Trümmern und seine Forschung wartet, bis Gräberlinge es wieder aufbauen.',
+      text: 'Hier geschieht all deine Forschung: für deine Gräberlinge und Farmen, deine Kreaturen und Besatzungen und jeden Turm, jede Falle und jeden Schrein. Baue es nach jedem Erwachen des Kerns aus, um tiefere Forschung freizuschalten und eine Forschung mehr gleichzeitig zu betreiben. Du kannst nur eines haben; zerstören Helden es, liegt es in Trümmern und seine Forschung wartet, bis es sich mit Kraft selbst wieder instand gesetzt hat.',
       upgrades: ['Gestuftes Archiv', 'Verbotene Bibliothek'],
     },
     portal: { name: 'Heldenportal', text: 'Jede Heldenwelle kommt hier durch. Es kann nicht beschädigt werden, und die Wellen hören nie auf: Halte so lange durch, wie du kannst.' },
     bonetower: {
       name: 'Knochenturm',
-      text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen. Jeder andere Knochenturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
+      text: `Beschießt Helden in Reichweite, auch Flieger. Wähle Kreaturen aus und rechtsklicke dann den Turm, um sie hineinzuschicken und ihre Stärke hinzuzufügen.`,
       upgrades: ['Knochenspitze'],
       trait: { name: 'Ruhige Hand', text: `+${trait('bonetower').range} Reichweite.` },
       awakening: {
@@ -118,7 +116,7 @@ export const de: Strings = {
     },
     hextower: {
       name: 'Fluchturm',
-      text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger. Jeder andere Fluchturm im Umkreis von ${CONFIG.towerLinkRange} Feldern gibt +${linkBonus} % Schaden (höchstens +${linkMax} %).`,
+      text: `Wirkt magische Flüche, die Rüstung ignorieren: die Antwort auf Ritter. Trifft keine Flieger.`,
       upgrades: ['Großer Fluch'],
       trait: { name: 'Auftrennen', text: `Seine magischen Treffer ignorieren zusätzlich zu Entwirken ${percent(trait('hextower').ward!)} % mehr Magieschutz.` },
       awakening: { name: 'Bannfessel', text: `Zeichnet alle ${awakening('hextower').every} s den Helden in Reichweite mit den meisten LP für ${awakening('hextower').mark} s. Keine Reinigung nimmt dieses Zeichen, auch nicht die eines Kampfmagiers.` },
@@ -318,12 +316,12 @@ export const de: Strings = {
     squire: { name: 'Knappe', text: 'Einfacher Fußsoldat: die Masse jeder Welle.' },
     archer: { name: 'Bogenschütze', text: 'Beschießt deine Kreaturen und Gebäude aus der Ferne.' },
     priest: { name: 'Sonnenpriester', text: 'Heilt andere Helden.' },
-    dwarf: { name: 'Zwerg', text: 'Gräbt sich sehr schnell durch Erde.' },
+    dwarf: { name: 'Zwerg', text: 'Gräbt sich sehr schnell durch Erde und verlässt seinen Weg, um die Türme einzureißen, die auf ihn schießen.' },
     paladin: { name: 'Paladin', text: 'Heiliger Krieger: steckt die Hälfte allen magischen Schadens weg.' },
     knight: { name: 'Ritter', text: 'Schwer gepanzert: Körperliche Angriffe kratzen ihn kaum. Setze Magie ein.' },
     scout: { name: 'Späher', text: 'Sehr schnell und zerbrechlich: Bremse ihn, sonst schlüpft er durch.' },
     gryphon: { name: 'Greifenreiter', text: 'Folgt der roten Straße, fliegt aber über Fallen und alles, was im Weg steht. Nur Flugabwehrtürme, Fernkämpfer und der Glutblitz treffen ihn.' },
-    ram: { name: 'Rammbock', text: `Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude. Seine ${UNIT_STATS.ram.armor} Rüstung stumpft einfache Pfeile und Klauen ab.` },
+    ram: { name: 'Rammbock', text: `Belagerungsgerät: ignoriert deine Kreaturen und rammt Gebäude, die am dichtesten stehenden Türme zuerst, und jeder Stoß erschüttert die Gebäude ringsum mit. Seine ${UNIT_STATS.ram.armor} Rüstung stumpft einfache Pfeile und Klauen ab.` },
     thief: {
       name: 'Dieb',
       text: 'Schnell und zerbrechlich. Meidet den Kampf, stiehlt deinen seltensten Vorrat aus dem nächsten Lager und rennt zurück zum Portal. Töte ihn, um die Beute zurückzuholen.',
@@ -336,11 +334,11 @@ export const de: Strings = {
     standardbearer: { name: 'Bannerträger', text: `Schnell und zerbrechlich. Sein Banner verleiht jedem Helden im Umkreis von ${banner.radius} Feldern +${percent(banner.speed!)} % Tempo und +${banner.armor} Rüstung.` },
     battlemage: {
       name: 'Kampfmagier',
-      text: `Wirkt Magie, heilt und steckt ${percent(UNIT_STATS.battlemage.ward!)} % der Magie weg. Alle ${mageCleanse.every} s nimmt er jedem Helden im Umkreis von ${mageCleanse.radius} Feldern Verlangsamung, Zeichen, Gift und Feuer. Kann nicht verängstigt werden, trägt aber keine Rüstung.`,
+      text: `Wirkt Magie, heilt und steckt ${percent(UNIT_STATS.battlemage.ward!)} % der Magie weg. Alle ${mageCleanse.every} s nimmt er jedem Helden im Umkreis von ${mageCleanse.radius} Feldern Verlangsamung, Zeichen, Gift und Feuer. Seine Zauber auf ein Gebäude versengen die Gebäude ringsum mit. Kann nicht verängstigt werden, trägt aber keine Rüstung.`,
     },
-    salamander: { name: 'Salamanderritter', text: `Fängt kein Feuer, nimmt aber ${weakness}× Giftschaden.` },
+    salamander: { name: 'Salamanderritter', text: `Fängt kein Feuer, nimmt aber ${weakness}× Giftschaden. Seine Hiebe auf ein Gebäude versengen die Gebäude ringsum mit.` },
     plaguedoctor: { name: 'Pestarzt', text: `Immun gegen Gift und heilt alle ${cure.every} s jeden Helden im Umkreis von ${cure.radius} Feldern davon. Nimmt ${weakness}× Brandschaden.` },
-    golem: { name: 'Eisengolem', text: 'Zwergisches Belagerungsgerät: ignoriert deine Kreaturen, rammt Gebäude und lässt sich nicht betäuben. Füllt einen engen Gang wie der Rammbock.' },
+    golem: { name: 'Eisengolem', text: 'Zwergisches Belagerungsgerät: ignoriert deine Kreaturen, rammt Gebäude, die am dichtesten stehenden Türme zuerst, mit Stößen, die die Gebäude ringsum miterschüttern, und lässt sich nicht betäuben. Füllt einen engen Gang wie der Rammbock.' },
   },
   counterHints: {
     ram: `Der Rammbock ignoriert Kreaturen, rammt Gebäude, und seine ${UNIT_STATS.ram.armor} Rüstung stumpft Pfeile ab. Felsschleudern betäuben ihn mit jedem Treffer ${boulder.siegeStun} s lang und fressen ihm wie Markschützen mit Säure die Rüstung weg. Eine Fallgrube auf seiner Straße verschluckt ihn für ${pit.root} s und ${percent(pit.hpShare)} % seiner max. LP.`,
@@ -643,7 +641,7 @@ export const de: Strings = {
     surgeTarget: 'Die Glutwoge muss auf einen deiner angreifenden Türme gewirkt werden.',
     heartfireTarget: (core) => `Das Herzfeuer muss auf den ${core} gewirkt werden.`,
     underConstruction: 'Es ist noch im Bau.',
-    ruined: 'Es liegt in Trümmern, bis Gräberlinge es reparieren.',
+    ruined: 'Es liegt in Trümmern, bis es sich selbst wieder instand gesetzt hat, und das nur mit Kraft.',
     unpowered: 'Es hat keine Kraft.',
     queueFull: 'Die Warteschlange ist voll.',
     researched: 'Bereits erforscht.',
@@ -680,8 +678,7 @@ export const de: Strings = {
     shardDropped: (hero) => `${hero} hat den Kernsplitter fallen lassen! Er treibt langsam heim; halte andere Helden von ihm fern.`,
     heroBuildingDestroyed: (building) => `${building} der Helden wurde zerstört!`,
     buildingDestroyed: (building) => `Dein Gebäude ${building} wurde zerstört!`,
-    towerRuined: (building) => `Dein Gebäude ${building} liegt in Trümmern! Gräberlinge bauen es für einen Teil seiner Grundrohstoffe wieder auf, sobald kein Held in der Nähe ist.`,
-    cannotAffordRebuild: (building) => `Du kannst dir den Wiederaufbau von ${building} nicht leisten; die Gräberlinge warten, bis du es kannst.`,
+    towerRuined: (building) => `Dein Gebäude ${building} liegt in Trümmern! Mit Kraft setzt es sich selbst instand und erhebt sich bei ${percent(CONFIG.towerReviveShare)} % LP wieder.`,
     repaired: (building) => `${building} repariert.`,
     towerRankUp: (building, rank) => `Dein Gebäude ${building} ist aufgestiegen: ${rank}.`,
     championFallen: (champion, souls) => `${champion} ist gefallen! +${souls} Seelen.`,
@@ -967,7 +964,7 @@ export const de: Strings = {
       queued: 'Eingereiht',
       done: 'Erforscht',
       needsArchive: 'Baue zuerst ein Dunkles Archiv',
-      ruined: 'Dein Archiv liegt in Trümmern: Seine Forschung wartet, bis Gräberlinge es wieder aufbauen',
+      ruined: 'Dein Archiv liegt in Trümmern: Seine Forschung wartet, bis es sich mit Kraft selbst wieder instand gesetzt hat',
       groups: { economy: 'Wirtschaft', creatures: 'Kreaturen', towers: 'Türme', earthworks: 'Fallen & Schreine' },
       lanes: {
         diglings: 'Gräberlinge',
@@ -1010,9 +1007,7 @@ export const de: Strings = {
     sprung: ' · ausgelöst: ein Gräberling muss sie neu ausheben',
     underConstruction: (pct) => `Im Bau · ${pct} %`,
     ruined: (pct) => `Ruine · ${pct} % repariert`,
-    rebuildCost: (cost) => `Wiederaufbau ${cost}`,
-    rebuildPaid: 'Wiederaufbau bezahlt',
-    rebuildShort: 'Gräberlinge warten, bis du zahlen kannst',
+    revives: (pct) => `Erhebt sich mit Kraft bei ${pct} % LP wieder`,
     unmanned: (pct) => `unbesetzt · ${pct} % Schaden`,
     rankProgress: (xp, next, rank) => `${xp} / ${next} EP bis ${rank}`,
     rankEnough: (xp, rank) => `${xp} EP · genug für ${rank}`,
@@ -1052,11 +1047,9 @@ export const de: Strings = {
       masterToFinish: 'Meistere seine Spezialisierung, um es zu vollenden.',
       upgradeForStrength: 'Baue es aus, um es stärker zu machen.',
       damageTitle: 'Schaden',
-      damageText: 'Pro Schuss, mit Ausbauten, Besatzung und Verbund.',
+      damageText: `Pro Schuss, mit Ausbauten und Besatzung. Ein beschädigter Turm trifft schwächer, ohne LP nur noch mit ${percent(CONFIG.woundedDamageMin)} %; Türme mit Kraft setzen sich langsam selbst instand. Jeder Turm macht +${percent(CONFIG.comboBonus)} % Schaden an Helden, die ein anderer Turm oder eine Falle verlangsamt, festgehalten, betäubt, durchnässt, zu Boden geholt, geblendet, gezeichnet oder verängstigt hat.`,
       rangeTitle: 'Reichweite',
       rangeText: (r) => `Beschießt Helden im Umkreis von ${r} Feldern.`,
-      linksTitle: (building) => `Verbund: ${building}`,
-      linksText: (building, pct) => `Jeder andere ${building} in Reichweite gibt +${pct} % Schaden.`,
       priorityTitle: 'Vorrang',
       priorityText: 'Solange er an ist, holen Gräberlinge das hier Gewachsene noch vor Bauen, Reparieren und Graben. Klicken zum Wechseln.',
       stockTitle: 'Vorrat',

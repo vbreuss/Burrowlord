@@ -1,4 +1,4 @@
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, leavesRuin, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, quake, regenerates, statusStrength } from './status';
@@ -397,7 +397,7 @@ function combat(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   if (u.stance === 'guard' && u.anchor >= 0) {
     const anchor = { x: g.grid.x(u.anchor), y: g.grid.y(u.anchor) };
     if (engage(g, u, dt, Infinity, cost, (e) => g.distanceTo(anchor, e) <= CONFIG.guardRadius)) return true;
-  } else if (UNIT_STATS[u.kind].siege && drawnByHorror(g, u, dt, cost)) {
+  } else if (UNIT_STATS[u.kind].siege && (drawnByHorror(g, u, dt, cost) || drawnToCluster(g, u, dt, cost))) {
     return true;
   } else if (u.faction === 'hero' ? engage(g, u, dt, CONFIG.heroAggroRange, cost, (e) => worthLeavingRouteFor(g, u, e)) : engage(g, u, dt, CONFIG.aggroRange, cost)) {
     return true;
@@ -411,12 +411,35 @@ function drawnByHorror(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
   return !!tower && pursue(g, u, dt, tower, cost);
 }
 
-/** Siege engines go for every building in reach; other heroes only for what struck them lately or stands in plain sight beside their way, so they never tunnel to a decoy. Nobody chases a Digling. */
+/** Siege engines in reach of two or more towers standing close together go for the one with the most others around it, nearest first. */
+function drawnToCluster(g: Game, u: Unit, dt: number, cost: CostFn): boolean {
+  const towers = g.hostiles(u.faction).filter((e): e is Building => isBuilding(e) && !!BUILDINGS[e.kind].attack && g.canHit(u, e));
+  let best: Building | null = null;
+  let bestScore = 0;
+  let bestD = Infinity;
+  for (const b of towers) {
+    const d = g.distanceTo(u, b);
+    if (d > CONFIG.heroAggroRange) continue;
+    const at = g.center(b);
+    const score = towers.filter((o) => o !== b && g.distanceTo(at, o) <= CONFIG.siegeClusterRadius).length;
+    if (score > bestScore || (score === bestScore && score > 0 && d < bestD)) {
+      best = b;
+      bestScore = score;
+      bestD = d;
+    }
+  }
+  return !!best && pursue(g, u, dt, best, cost);
+}
+
+/**
+ * Siege engines go for every building in reach; sappers also for the towers that shot them lately; other heroes only for creatures that struck them lately or what stands in plain sight beside their way,
+ * so they never tunnel to a decoy and a tower off the road is not torn down for shooting. Nobody chases a Digling.
+ */
 function worthLeavingRouteFor(g: Game, u: Unit, e: Entity): boolean {
   if (!isBuilding(e) && e.kind === 'digling') return inReach(g, u, e, UNIT_STATS[u.kind].range);
   if (UNIT_STATS[u.kind].siege) return true;
   const struck = u.struckBy?.get(e.id);
-  if (struck !== undefined && g.time - struck <= CONFIG.heroGrudgeTime) return true;
+  if (struck !== undefined && g.time - struck <= CONFIG.heroGrudgeTime && (!isBuilding(e) || UNIT_STATS[u.kind].sapper)) return true;
   return g.distanceTo(u, e) <= CONFIG.heroPathAggroRange && g.canSee(u, e);
 }
 
@@ -602,7 +625,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       }
     }
     if (attack.fear) frighten(g, u, attack.fear);
-    const claims: [unknown, StatusKind][] = [[attack.slow, 'slow'], [attack.ignite, 'fire'], [roots, 'root'], [attack.poison, 'poison'], [attack.ground, 'grounded'], [attack.blind, 'blind'], [attack.mark, 'mark'], [attack.fear, 'fear']];
+    const claims: [unknown, StatusKind][] = [[attack.slow, 'slow'], [attack.ignite, 'fire'], [roots, 'root'], [attack.stun, 'stun'], [attack.wet, 'wet'], [attack.poison, 'poison'], [attack.ground, 'grounded'], [attack.blind, 'blind'], [attack.mark, 'mark'], [attack.fear, 'fear']];
     for (const [applied, kind] of claims) if (applied) g.claim(u, kind, b.id);
     if (attack.acid) g.corrode(u, attack.acid);
     if (attack.siegeStun && UNIT_STATS[u.kind].siege) applyStatus(u, 'stun', attack.siegeStun, 1, UNIT_STATS[u.kind].siegeCountered);
@@ -1260,12 +1283,11 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return false;
 }
 
-/** A damaged or ruined tower or Archive, or a damaged farm, quarry, Mine or Burrow, of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
+/** A damaged farm, quarry, Mine or Burrow of yours with no hero close enough to make the repair work dangerous; towers and the Archive mend themselves. */
 export function mendable(g: Game, b: Building): boolean {
-  const repairs = leavesRuin(b.kind) || !!g.produce(b) || b.kind === 'burrow';
-  if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !repairs || b.hp >= b.maxHp) return false;
-  if (threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange)) return false;
-  return g.canRebuild(b);
+  const repairs = !!g.produce(b) || b.kind === 'burrow';
+  if (b.dead || !b.built || b.faction !== 'keeper' || !repairs || b.hp >= b.maxHp) return false;
+  return !threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange);
 }
 
 /** A sprung pit of yours with no hero close enough to make digging it out dangerous. */

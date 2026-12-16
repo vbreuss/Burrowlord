@@ -311,10 +311,8 @@ export interface Building {
   shots?: number;
   /** HP a moved building is rebuilt to: moving it never repairs it. */
   hpTarget?: number;
-  /** A destroyed tower left standing as rubble: it does nothing until Diglings repair it to full HP. */
+  /** A destroyed tower left standing as rubble: it does nothing until it has mended itself back to `CONFIG.towerReviveShare` of its max HP. */
   ruined?: boolean;
-  /** The ruin's rebuild cost has been paid, so Diglings finish it without charging again. */
-  rebuildPaid?: boolean;
   /** A trap that went off: heroes know where it is and fight it. */
   revealed?: boolean;
   /** A single-use trap that went off: it stays harmless until a Digling digs it out again. */

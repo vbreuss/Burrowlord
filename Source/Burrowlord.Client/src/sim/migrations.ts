@@ -33,4 +33,9 @@ export const MIGRATIONS: ((game: Record<string, any>) => void)[] = [
       game.removeBuilding(b);
     }
   },
+  // 3 → 4: ruined towers and Archives mend themselves instead of Diglings rebuilding them for a fee.
+  (game) => {
+    delete game.rebuildWarnedAt;
+    for (const b of game.buildings) delete b.rebuildPaid;
+  },
 ];

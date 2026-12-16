@@ -64,18 +64,18 @@ describe('Gnasher crew', () => {
     expect(t.hp, 'releasing the crew gives back no free HP').toBeCloseTo(hp / 2);
   });
 
-  it('repairs the tower 1 % of max HP per second, but not while a hero is within 6', () => {
+  it('repairs the tower 1 % of max HP per second on top of its own mending, but not while a hero is within 6', () => {
     const g = game();
     const t = boneTower(g);
     man(g, t, 'gnasher');
     t.hp = t.maxHp / 2;
     run(g, 10);
-    expect(t.hp).toBeCloseTo(t.maxHp * (0.5 + 10 * perks.gnasher!.repair!), 0);
+    expect(t.hp).toBeCloseTo(t.maxHp * (0.5 + 10 * (perks.gnasher!.repair! + CONFIG.towerRegen)), 0);
     const before = t.hp;
     const squire = rooted(g, 'squire', 18, 6);
     expect(g.distanceTo(squire, t)).toBeLessThanOrEqual(CONFIG.crewRepairSafeRange);
     run(g, 3);
-    expect(t.hp, 'a hero close by stops the repairs').toBeCloseTo(before);
+    expect(t.hp, 'a hero close by stops the repairs, leaving only the mending').toBeCloseTo(before + 3 * CONFIG.towerRegen * t.maxHp);
   });
 });
 

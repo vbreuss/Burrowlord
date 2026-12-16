@@ -41,8 +41,6 @@ const percent = (share: number): number => Math.round(share * 100);
 export const perMinute = (r: Resource): number => Math.round(CONFIG.farmGrowth[r]! * 60);
 /** What a Mine of the base level draws in a minute at the given rates. */
 export const oreRate = (rates: Partial<Record<Resource, number>>, r: Resource): number => +(rates[r]! * 60).toFixed(1);
-const linkBonus = percent(CONFIG.towerLinkBonus);
-const linkMax = percent(CONFIG.towerLinkBonus * CONFIG.towerMaxLinks);
 const tarTrap = BUILDINGS.tar.trap!;
 const geyser = BUILDINGS.geyser.attack!;
 const whirlpool = { ...geyser, ...BUILDINGS.geyser.branches![1].attack };
@@ -110,13 +108,13 @@ const buildings: Record<BuildingKind, BuildingText> = {
   quarry: { name: 'Stone Quarry', text: `Yields ${perMinute('stone')} stone a minute while powered, up to ${CONFIG.farmStock.stone}, and never runs dry; a Digling fetches it once there is a full pack. More quarries bring in more stone. Upgrades make it yield faster and hold more; give it priority to have it fetched before any other work.`, upgrades: ['Deep Quarry', 'Stepped Quarry', 'Great Quarry'] },
   archive: {
     name: 'Dark Archive',
-    text: 'All your research happens here: for your Diglings and farms, your creatures and crews, and every tower, trap and Shrine. Upgrade it after each awakening of the Core to open deeper research and to research one more thing at a time. You can only have one; wrecked by heroes, it lies in ruins and its research waits until Diglings rebuild it.',
+    text: 'All your research happens here: for your Diglings and farms, your creatures and crews, and every tower, trap and Shrine. Upgrade it after each awakening of the Core to open deeper research and to research one more thing at a time. You can only have one; wrecked by heroes, it lies in ruins and its research waits until it has mended itself, which it only does while powered.',
     upgrades: ['Tiered Archive', 'Forbidden Library'],
   },
   portal: { name: 'Hero Portal', text: 'Every wave of heroes comes through here. It cannot be harmed, and the waves never stop: hold out as long as you can.' },
   bonetower: {
     name: 'Bone Tower',
-    text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength. Each other Bone Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
+    text: `Shoots heroes in range, flyers too. Select creatures, then right-click the tower to send them inside and add their strength.`,
     upgrades: ['Bone Spire'],
     trait: { name: 'Steady Aim', text: `+${trait('bonetower').range} range.` },
     awakening: {
@@ -133,7 +131,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   hextower: {
     name: 'Hex Tower',
-    text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers. Each other Hex Tower within ${CONFIG.towerLinkRange} tiles adds +${linkBonus}% damage (max +${linkMax}%).`,
+    text: `Casts magic hexes that ignore armor: the answer to Knights. Cannot hit flyers.`,
     upgrades: ['Greater Hex'],
     trait: { name: 'Unravelling', text: `Its magic hits ignore ${percent(trait('hextower').ward!)}% more ward, on top of Unweaving.` },
     awakening: { name: 'Hexbind', text: `Every ${awakening('hextower').every}s, Marks the hero in range with the most HP for ${awakening('hextower').mark}s. No cleanse lifts this Mark, not even a Battle Mage's.` },
@@ -334,12 +332,12 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   squire: { name: 'Squire', text: 'Plain foot soldier: the bulk of every wave.' },
   archer: { name: 'Archer', text: 'Shoots your creatures and buildings from range.' },
   priest: { name: 'Sun Priest', text: 'Heals other heroes.' },
-  dwarf: { name: 'Dwarf', text: 'Tunnels through earth very quickly.' },
+  dwarf: { name: 'Dwarf', text: 'Tunnels through earth very quickly, and leaves its route to tear down the towers that shoot it.' },
   paladin: { name: 'Paladin', text: 'Holy warrior: shrugs off half of all magic damage.' },
   knight: { name: 'Knight', text: 'Heavily armored: physical attacks barely scratch it. Use magic.' },
   scout: { name: 'Scout', text: 'Very fast and fragile: slow it down or it slips past.' },
   gryphon: { name: 'Gryphon Rider', text: 'Follows the red road, but flies over traps and anything in its way. Only anti-air towers, ranged creatures and the Ember Bolt can hit it.' },
-  ram: { name: 'Battering Ram', text: `Siege engine: ignores your creatures and batters buildings. Its ${UNIT_STATS.ram.armor} armor blunts plain arrows and claws.` },
+  ram: { name: 'Battering Ram', text: `Siege engine: ignores your creatures and batters buildings, the most tightly packed towers first, and every blow shakes the buildings around too. Its ${UNIT_STATS.ram.armor} armor blunts plain arrows and claws.` },
   thief: {
     name: 'Thief',
     text: 'Fast and fragile. Skips the fighting, steals your rarest stored resource from the nearest store and runs back to the portal. Kill it to get the loot back.',
@@ -352,11 +350,11 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   standardbearer: { name: 'Standard-bearer', text: `Fast and fragile. Its banner lends every hero within ${banner.radius} tiles +${percent(banner.speed!)}% speed and +${banner.armor} armor.` },
   battlemage: {
     name: 'Battle Mage',
-    text: `Casts magic, heals and shrugs off ${percent(UNIT_STATS.battlemage.ward!)}% of magic. Every ${mageCleanse.every}s it strips slows, Marks, poison and fire off every hero within ${mageCleanse.radius} tiles. Cannot be feared, but wears no armor.`,
+    text: `Casts magic, heals and shrugs off ${percent(UNIT_STATS.battlemage.ward!)}% of magic. Every ${mageCleanse.every}s it strips slows, Marks, poison and fire off every hero within ${mageCleanse.radius} tiles. Its spells on a building scorch the buildings around too. Cannot be feared, but wears no armor.`,
   },
-  salamander: { name: 'Salamander Knight', text: `Cannot catch fire, but takes ${CONFIG.weaknessMul}× poison damage.` },
+  salamander: { name: 'Salamander Knight', text: `Cannot catch fire, but takes ${CONFIG.weaknessMul}× poison damage. Its blows on a building scorch the buildings around too.` },
   plaguedoctor: { name: 'Plague Doctor', text: `Immune to poison, and every ${cure.every}s cures every hero within ${cure.radius} tiles of it. Takes ${CONFIG.weaknessMul}× burn damage.` },
-  golem: { name: 'Iron Golem', text: 'Dwarven siege engine: ignores your creatures, batters buildings and cannot be stunned. Fills a narrow way like the Battering Ram.' },
+  golem: { name: 'Iron Golem', text: 'Dwarven siege engine: ignores your creatures, batters buildings, the most tightly packed towers first, with blows that shake the buildings around too, and cannot be stunned. Fills a narrow way like the Battering Ram.' },
 };
 
 const counterHints: Partial<Record<UnitKind, string>> = {
@@ -724,7 +722,7 @@ export const en = {
     surgeTarget: 'The Ember Surge must be cast on one of your attacking towers.',
     heartfireTarget: (core: string): string => `Heartfire must be cast on the ${core}.`,
     underConstruction: 'It is still under construction.',
-    ruined: 'It lies in ruins until Diglings repair it.',
+    ruined: 'It lies in ruins until it has mended itself, which it only does while powered.',
     unpowered: 'It has no power.',
     queueFull: 'Its queue is full.',
     researched: 'Already researched.',
@@ -761,8 +759,7 @@ export const en = {
     shardDropped: (hero: string): string => `The ${hero} dropped its Core shard! It drifts home slowly; keep other heroes away from it.`,
     heroBuildingDestroyed: (building: string): string => `The heroes' ${building} has been destroyed!`,
     buildingDestroyed: (building: string): string => `Your ${building} was destroyed!`,
-    towerRuined: (building: string): string => `Your ${building} lies in ruins! Diglings rebuild it for part of its basic resources once no hero is near.`,
-    cannotAffordRebuild: (building: string): string => `You cannot afford to rebuild the ${building}; Diglings wait until you can.`,
+    towerRuined: (building: string): string => `Your ${building} lies in ruins! While powered it mends itself and rises again at ${percent(CONFIG.towerReviveShare)}% HP.`,
     repaired: (building: string): string => `${building} repaired.`,
     towerRankUp: (building: string, rank: string): string => `Your ${building} has risen to ${rank}.`,
     championFallen: (champion: string, souls: number): string => `${champion} has fallen! +${souls} souls.`,
@@ -1048,7 +1045,7 @@ export const en = {
       queued: 'Queued',
       done: 'Researched',
       needsArchive: 'Build a Dark Archive first',
-      ruined: 'Your Archive lies in ruins: its research waits until Diglings rebuild it',
+      ruined: 'Your Archive lies in ruins: its research waits until it has mended itself, which it only does while powered',
       groups: { economy: 'Economy', creatures: 'Creatures', towers: 'Towers', earthworks: 'Traps & Shrines' } as Record<ResearchGroup, string>,
       lanes: {
         diglings: 'Diglings',
@@ -1091,9 +1088,7 @@ export const en = {
     sprung: ' · sprung: a Digling must dig it out',
     underConstruction: (pct: number): string => `Building · ${pct}%`,
     ruined: (pct: number): string => `Ruin · ${pct}% repaired`,
-    rebuildCost: (cost: string): string => `Rebuild ${cost}`,
-    rebuildPaid: 'Rebuild paid',
-    rebuildShort: 'Diglings wait until you can pay',
+    revives: (pct: number): string => `Rises again at ${pct}% HP while powered`,
     unmanned: (pct: number): string => `unmanned · ${pct}% damage`,
     rankProgress: (xp: number, next: number, rank: string): string => `${xp} / ${next} XP to ${rank}`,
     rankEnough: (xp: number, rank: string): string => `${xp} XP · enough for ${rank}`,
@@ -1133,11 +1128,9 @@ export const en = {
       masterToFinish: 'Master its specialisation to finish it.',
       upgradeForStrength: 'Upgrade it to make it stronger.',
       damageTitle: 'Damage',
-      damageText: 'Per shot, with upgrades, crew and links included.',
+      damageText: `Per shot, with upgrades and crew included. A damaged tower hits softer, down to ${percent(CONFIG.woundedDamageMin)}% with no HP left; powered towers mend themselves slowly. Every tower deals +${percent(CONFIG.comboBonus)}% to heroes that another tower or trap has slowed, rooted, stunned, soaked, grounded, blinded, Marked or frightened.`,
       rangeTitle: 'Range',
       rangeText: (r: number): string => `Shoots heroes within ${r} tiles.`,
-      linksTitle: (building: string): string => `Linked ${building}s`,
-      linksText: (building: string, pct: number): string => `Every other ${building} in reach adds +${pct}% damage.`,
       priorityTitle: 'Priority',
       priorityText: 'While on, Diglings fetch what grew here ahead of building, repairs and digging. Click to switch.',
       stockTitle: 'Stock',
