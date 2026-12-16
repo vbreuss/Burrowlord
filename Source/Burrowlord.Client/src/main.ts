@@ -199,7 +199,7 @@ function frame(now: number): void {
   const started = performance.now();
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
-  const running = !paused && !input.menuOpen && !input.introOpen && !input.codexOpen;
+  const running = !paused && !input.menuOpen && !input.introOpen && !input.codexOpen && !input.treeOpen;
   trackWaveStart();
   if (running) {
     const run = fixedSteps(acc, dt, speed);
