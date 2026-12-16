@@ -58,12 +58,12 @@ describe('Mastery research', () => {
   });
 
   it.each([
-    ['boneMastery', 'skyBarbs', 'sanctum'],
-    ['arcaneMastery', 'lingeringHex', 'archive'],
-    ['earthMastery', 'bedrock', 'archive'],
-  ] as [TechId, TechId, BuildingKind][])('%s follows %s at the %s', (tech, before, kind) => {
+    ['boneMastery', 'skyBarbs'],
+    ['arcaneMastery', 'lingeringHex'],
+    ['earthMastery', 'bedrock'],
+  ] as [TechId, TechId][])('%s follows %s at the Archive', (tech, before) => {
     expect(TECHS[tech].requires).toBe(before);
-    expect(BUILDINGS[kind].researches).toContain(tech);
+    expect(BUILDINGS.archive.researches).toContain(tech);
   });
 
   it.each(Object.entries(MASTERY_TECH).flatMap(([tech, kinds]) => kinds.map((kind) => [kind, tech] as [BuildingKind, TechId])))(

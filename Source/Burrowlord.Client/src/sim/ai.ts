@@ -1,4 +1,4 @@
-import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
+import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, leavesRuin, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
 import type { Game } from './game';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, quake, regenerates, statusStrength } from './status';
@@ -1260,9 +1260,9 @@ function findDiglingJob(g: Game, u: Unit): boolean {
   return false;
 }
 
-/** A damaged or ruined tower, or a damaged farm, quarry, Mine or Burrow, of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
+/** A damaged or ruined tower or Archive, or a damaged farm, quarry, Mine or Burrow, of yours with no hero close enough to make the repair work dangerous; a ruin also needs its rebuild cost. */
 export function mendable(g: Game, b: Building): boolean {
-  const repairs = !!BUILDINGS[b.kind].attack || !!g.produce(b) || b.kind === 'burrow';
+  const repairs = leavesRuin(b.kind) || !!g.produce(b) || b.kind === 'burrow';
   if (b.dead || !(b.built || b.ruined) || b.faction !== 'keeper' || !repairs || b.hp >= b.maxHp) return false;
   if (threats(g).some((h) => g.distanceTo(h, b) <= CONFIG.towerRepairSafeRange)) return false;
   return g.canRebuild(b);

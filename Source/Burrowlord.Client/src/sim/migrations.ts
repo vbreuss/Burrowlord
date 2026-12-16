@@ -1,5 +1,5 @@
-import { BUILDINGS } from './config';
-import type { BuildingKind } from './types';
+import { BUILDINGS, TECHS } from './config';
+import type { BuildingKind, TechId } from './types';
 
 /**
  * Upgrades for saves made by older builds, oldest first: `MIGRATIONS[i]` turns a game saved at version `i + 1` into one of
@@ -21,6 +21,16 @@ export const MIGRATIONS: ((game: Record<string, any>) => void)[] = [
           if (grid.occupant[i] === b.id && !grid.passable[i]) grid.ownPassable[i] = 1;
         }
       }
+    }
+  },
+  // 2 → 3: the Forge and the Bone Sanctum are gone and the Archive researches what they did, so each one is taken down and
+  // refunded with whatever research it had queued. Their costs are written out here because the buildings no longer exist.
+  (game) => {
+    const costs: Record<string, Record<string, number>> = { forge: { stone: 120, iron: 50 }, sanctum: { stone: 120, gold: 60, iron: 40 } };
+    for (const b of game.buildings.filter((b: { kind: string }) => costs[b.kind])) {
+      game.refund(costs[b.kind]);
+      for (const q of b.queue) if (q.type === 'tech') game.refund(TECHS[q.tech as TechId].cost);
+      game.removeBuilding(b);
     }
   },
 ];

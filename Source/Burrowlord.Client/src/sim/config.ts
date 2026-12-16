@@ -417,6 +417,12 @@ export interface BuildingDef {
   heals?: boolean;
   trains?: UnitKind[];
   researches?: TechId[];
+  /** Works on as many queued items at once as its level, instead of one. */
+  parallel?: boolean;
+  /** Only one may stand at a time, ruins included. */
+  unique?: boolean;
+  /** Falls into ruin like a tower instead of being destroyed, so its queue waits until Diglings rebuild it. */
+  ruins?: boolean;
   attack?: TowerAttack;
   branches?: [Branch, Branch];
   /** Research needed before it can be built. */
@@ -515,14 +521,19 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   mine: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 100, gold: 60, iron: 20 }, buildTime: 15, era: 2, mine: { reach: 3 },
     upgrades: [{ cost: { stone: 150, gold: 80, crystal: 30 }, time: 30, era: 3, harvestMul: 1.5 }] },
   relay: { faction: 'keeper', size: 2, hp: 300, cost: { stone: 40, gold: 20 }, buildTime: 10, era: 1, relay: { supply: 10, link: 18 } },
-  archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, researches: [
+  archive: { faction: 'keeper', size: 4, hp: 500, cost: { stone: 100, gold: 100, iron: 30 }, buildTime: 20, era: 2, parallel: true, unique: true, ruins: true,
+    researches: [
       'tireless', 'bigPacks', 'ladenPacks', 'fungalBloom', 'sporecraft', 'runecraft',
+      'claws1', 'claws2', 'hide1', 'hide2', 'battleLore', 'drilledCrews', 'veterans', 'bondedCrews',
+      'serratedBolts', 'heavyShells', 'skyBarbs', 'boneMastery',
       'focus', 'unweaving', 'lingeringHex', 'arcaneMastery',
       'venomBolts', 'virulence', 'contagion', 'pitch', 'wildfire', 'inferno', 'stormRods', 'conductors', 'overcharge', 'corrodedSpikes', 'deepRot', 'soulHarvest', 'graveCall',
       'deeperTar', 'resonance', 'quicksand', 'bedrock', 'earthMastery',
+    ],
+    upgrades: [
+      { cost: { gold: 300, crystal: 60 }, time: 40, era: 3 },
+      { cost: { gold: 500, souls: 60 }, time: 60, era: 4 },
     ] },
-  forge: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, iron: 50 }, buildTime: 20, era: 2, researches: ['claws1', 'hide1', 'claws2', 'hide2', 'drilledCrews', 'veterans', 'bondedCrews', 'battleLore'] },
-  sanctum: { faction: 'keeper', size: 4, hp: 600, cost: { stone: 120, gold: 60, iron: 40 }, buildTime: 20, era: 2, researches: ['serratedBolts', 'heavyShells', 'skyBarbs', 'boneMastery'] },
   portal: { faction: 'hero', size: 6, hp: 1, cost: {}, buildTime: 0, era: 1 },
   bonetower: {
     faction: 'keeper',
@@ -783,11 +794,12 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, watch: { reveal: 10, rally: 15 } },
 };
 
-export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'mine', 'storage', 'relay', 'watch', 'shrine', 'archive', 'forge', 'sanctum', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
+export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'mine', 'storage', 'relay', 'watch', 'shrine', 'archive', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
 
 export interface TechDef {
   cost: Cost;
   time: number;
+  /** Research other than the eras also needs an Archive of level `era - 1`, whose upgrades wait for the same eras. */
   era: number;
   requires?: TechId;
   /** Researchable only while a built tower of yours deals hits of this line. */
@@ -893,6 +905,11 @@ export function attackElement(a: TowerAttack): Element | undefined {
   if (a.poison) return 'poison';
   if (a.stun) return 'lightning';
   return undefined;
+}
+
+/** Whether the keeper's building falls into ruin when wrecked instead of being destroyed. */
+export function leavesRuin(kind: BuildingKind): boolean {
+  return !!BUILDINGS[kind].attack || !!BUILDINGS[kind].ruins;
 }
 
 /** Whether the attack deals hits of this line of research. */

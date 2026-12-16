@@ -3,7 +3,7 @@ import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, leavesRuin, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, warningText, waveWarnings } from '../sim/counters';
 import { chapterOf, CHAPTERS, OBJECTIVES, type ObjectiveId } from '../sim/objectives';
@@ -17,6 +17,7 @@ import type { SaveInfo } from '../save-slot';
 import { TwoStep } from './confirm';
 import type { Input, SideTab } from './input';
 import { Codex, CODEX_CHAPTERS, entryForPick, entryForTip, STEP_ENTRY } from './codex';
+import { researchLock, ResearchTree } from './research';
 import { gemCentre, gemsMarkup, hubMarkup, sweepPath } from './hub';
 import { bannerState, bannerSvg } from './banner';
 import { icon } from './icons';
@@ -123,7 +124,7 @@ const TIP_GAP = 8;
 const SIDE_COLUMN = '[data-knob="side"], [data-tab]';
 
 function actionKey(a: BuildingAction): string {
-  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'tech' ? `t:${a.tech}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : a.type === 'mastery' ? 'ms:' : 'up:';
+  return a.type === 'unit' ? `u:${a.unit}` : a.type === 'branch' ? `br:${a.branch}` : a.type === 'advance' ? 'adv:' : a.type === 'mastery' ? 'ms:' : 'up:';
 }
 
 /** Matches the ring colour the tower model shows for each specialisation. */
@@ -234,6 +235,7 @@ export class Hud {
   /** The goal whose buttons "Show me" is ringing, if any. */
   private beaconFor: number | null = null;
   private readonly codex: Codex;
+  private readonly tree: ResearchTree;
   /** The Grimoire page about what the pointer rests on, which F1 opens. */
   private hoverEntry: string | null = null;
   /** Point & ask: the next click anywhere looks up what it lands on instead of acting on it. */
@@ -445,6 +447,9 @@ export class Hud {
     );
     this.codex = new Codex({ game: getGame, tipsSeen: () => this.tipsSeen, close: () => (this.input.codexOpen = false) });
     root.appendChild(this.codex.el);
+    this.tree = new ResearchTree({ game: getGame, close: () => (this.input.treeOpen = false) });
+    root.appendChild(this.tree.el);
+    this.input.treeKey = (code) => this.tree.key(code);
     root.querySelectorAll<HTMLElement>('[data-el]').forEach((e) => (this.el[e.dataset.el!] = e));
     // The help texts were written before the keyboard layout was known.
     relabelKeys(root);
@@ -1210,6 +1215,7 @@ export class Hud {
     this.el.asking.style.display = this.asking ? '' : 'none';
     this.root.classList.toggle('asking', this.asking);
     this.codex.meet(game);
+    this.updateTree(game);
     this.el.pause.classList.toggle('on', paused);
     setText(this.el.pause, paused ? '▶' : '❚❚');
     for (const b of this.speedButtons) b.classList.toggle('on', Number(b.dataset.speed) === speed);
@@ -1395,11 +1401,10 @@ export class Hud {
     const tx = t().hud;
     const actions = buildingActions(b);
     // Only the cells on the command grid's current page are drawn, each with the key of its cell.
-    const cells = cardCells(this.game, b, this.input.cardPage).map((c) => (c ? actionKey(c) : ''));
+    const cells = cardCells(b, this.input.cardPage).map((c) => (c ? actionKey(c) : ''));
     const keyOf = (a: BuildingAction) => GRID[cells.indexOf(actionKey(a))];
     const onPage = (a: BuildingAction) => cells.includes(actionKey(a));
     const units = actions.filter((a) => a.type === 'unit' && onPage(a));
-    const techs = actions.filter((a) => a.type === 'tech' && onPage(a));
     const upgrades = actions.filter((a) => a.type === 'upgrade' || a.type === 'advance' || a.type === 'mastery');
     const era = this.game.nextEra();
     const branches = actions.filter((a) => a.type === 'branch');
@@ -1413,7 +1418,7 @@ export class Hud {
       const label = a.type === 'branch' ? BRANCH_ICON[a.branch] : icon('upgrade');
       return `<button class="round tiny" data-slot="${k}" data-key="${keyOf(a)}" data-tip="${tip}">${label}</button>`;
     };
-    const pages = cardPages(this.game, b);
+    const pages = cardPages(b);
     const pager = pages > 1 ? `<button class="chip on" data-page="1" title="${tx.nextPage}">${Math.min(this.input.cardPage, pages - 1) + 1} / ${pages} ${kbd(PAGE_KEY)}</button>` : '';
     const queue = `<span class="sep" data-c="queueSep"></span><span class="queue" data-c="queue"></span>`;
     const label = (text: string, right = '') => `<div class="q"><span>${text}</span>${right}</div>`;
@@ -1429,13 +1434,14 @@ export class Hud {
       ${def.attack && own(b) ? '<div class="rank"><span class="banner" data-c="banner" data-tip="c:rank"></span><span class="nm" data-c="rank" data-tip="c:rank"></span><span data-c="rankXp"></span><span class="dim" data-c="rankNote"></span></div>' : ''}
       ${def.trait && own(b) ? '<div class="chips" data-c="trait"></div>' : ''}
       ${def.awakening && own(b) ? '<div class="chips" data-c="awakening"></div>' : ''}
-      ${def.attack && own(b) ? '<div class="chips" data-c="ruin"></div><div class="chips" data-c="relic"></div>' : ''}
+      ${leavesRuin(b.kind) && own(b) ? '<div class="chips" data-c="ruin"></div>' : ''}
+      ${def.attack && own(b) ? '<div class="chips" data-c="relic"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && this.game.produce(b) ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
       ${own(b) && def.attack?.swallow ? `${label(`${tx.belly} <span data-c="bellyRoom"></span>`)}<div class="chips" data-c="belly"></div>` : ''}
       ${own(b) && def.garrison ? `${label(`${tx.garrison} <span data-c="room"></span>`, '<span class="unmanned" data-c="unmanned" data-tip="c:garrison"></span>')}<div class="row seats" data-c="garrison"></div><div class="chips" data-c="perks"></div>` : ''}
-      ${units.length ? `${label(tx.train, `${techs.length ? '' : pager}<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
-      ${techs.length ? `${label(tx.research, `${pager}${units.length ? '' : '<span data-c="queueCount"></span>'}`)}<div class="row slots">${techs.map(slot).join('')}${units.length ? '' : queue}</div>` : ''}
+      ${units.length ? `${label(tx.train, `${pager}<span data-c="queueCount"></span>`)}${trainsFighters(b) ? `<div class="hint">${tx.rallyHint}</div>` : ''}<div class="row slots">${units.map(slot).join('')}${queue}</div>` : ''}
+      ${own(b) && b.kind === 'archive' ? `${label(tx.research, '<span data-c="queueCount"></span>')}<div class="row slots"><button class="btn" data-tree="1">${icon('archive')} ${tx.researchTree.open} ${kbd(TARGET_KEY)}</button>${queue}</div>` : ''}
       ${b.faction === 'keeper' && b.kind !== 'heart' ? `<div class="ft"><button class="btn" data-move="1" data-tip="move:">${tx.move}</button><button class="btn danger" data-c="demolish" data-demolish="1" data-tip="demolish:">${tx.demolish}</button></div>` : ''}`;
     this.cardFor = b.id;
     this.cardLevel = this.cardState(this.game, b);
@@ -1445,6 +1451,16 @@ export class Hud {
   /** What the card's slots depend on: its level, the next era, finished research (which leaves the pages) and the page shown. */
   private cardState(game: Game, b: Building): string {
     return `${b.level}/${game.nextEra()}/${game.techs.size}/${this.input.cardPage}`;
+  }
+
+  private updateTree(game: Game): void {
+    if (this.input.treeOpen && (game.status !== 'playing' || !game.archive())) this.input.treeOpen = false;
+    const open = this.input.treeOpen;
+    if (open && this.tree.el.style.display === 'none') {
+      this.tree.el.style.display = '';
+      this.tree.shown();
+    } else if (!open) this.tree.el.style.display = 'none';
+    if (open) this.tree.update();
   }
 
   private updateCard(game: Game): void {
@@ -1581,10 +1597,6 @@ export class Hud {
       if (a.type === 'unit') {
         button.disabled = !b.built || !game.isPowered(b) || full || !game.trainable(b).includes(a.unit) || !game.canTrain(a.unit) || !game.canAfford(game.unitCost(a.unit));
         setHtml(button.nextElementSibling as HTMLElement, formatCost(game.unitCost(a.unit), game.resources));
-      } else if (a.type === 'tech') {
-        button.parentElement!.style.display = game.techs.has(a.tech) ? 'none' : '';
-        button.disabled = !b.built || !game.isPowered(b) || full || !game.canResearch(a.tech) || !game.canAfford(TECHS[a.tech].cost);
-        setHtml(button.nextElementSibling as HTMLElement, formatCost(TECHS[a.tech].cost, game.resources));
       } else {
         if (a.type === 'advance') {
           const era = game.nextEra();
@@ -1621,6 +1633,8 @@ export class Hud {
 
     const queue = part('queue');
     if (queue) {
+      // A parallel building works on its first items at once, and never queues the same thing twice, so its runs are single items.
+      const running = def.parallel ? b.level : 1;
       const runs: { q: QueueItem; id: string; last: number; n: number }[] = [];
       b.queue.forEach((q, k) => {
         const id = q.type + (q.type === 'unit' ? q.unit : q.type === 'tech' ? q.tech : '');
@@ -1635,13 +1649,12 @@ export class Hud {
         this.queueKey = key;
         // Cancelling the last of a run takes back what was queued last, leaving the one in progress running.
         queue.innerHTML = runs
-          .map((r, k) => `<button class="round small${k ? '' : ' on'}" data-cancel="${r.last}" title="${tx.clickToCancel}">${iconOf(r.q)}${k ? '' : SWEEP}${r.n > 1 ? `<span class="badge">${r.n}</span>` : ''}</button>`)
+          .map((r, k) => `<button class="round small${k < running ? ' on' : ''}" data-cancel="${r.last}" title="${tx.clickToCancel}">${iconOf(r.q)}${k < running ? SWEEP : ''}${r.n > 1 ? `<span class="badge">${r.n}</span>` : ''}</button>`)
           .join('');
       }
       queue.style.display = part('queueSep')!.style.display = b.queue.length ? '' : 'none';
       setText(part('queueCount')!, b.queue.length ? `${tx.queue} · ${b.queue.length}` : '');
-      const first = queue.firstElementChild;
-      if (first) sweep(first, b.queue[0]);
+      [...queue.children].slice(0, running).forEach((well, k) => sweep(well, b.queue[k]));
     }
 
     const demolish = part('demolish');
@@ -1669,8 +1682,9 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket, page } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket, page, tree } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
+    else if (tree) this.input.treeOpen = true;
     else if (page) this.input.nextCardPage();
     else if (target) this.game.cycleTargetMode(b.id);
     else if (priority) this.game.togglePriority(b.id);
@@ -1902,14 +1916,8 @@ export class Hud {
     }
     if (kind === 't') {
       const tech = TECHS[id as TechId];
-      const lock =
-        tech.era > game.era()
-          ? warn(tx.requiresEra(t().eras[tech.era]))
-          : tech.requires && !game.techs.has(tech.requires)
-            ? warn(tx.requiresTech(t().techs[tech.requires].name))
-            : tech.line && !game.hasTowerLine(tech.line)
-              ? warn(tx.requiresLine[tech.line])
-              : '';
+      const why = game.techs.has(id as TechId) ? null : researchLock(game, id as TechId);
+      const lock = why ? warn(why) : '';
       return `<b>${t().techs[id as TechId].name}</b><br>${t().techs[id as TechId].text}<div class="cost">${formatCost(tech.cost, have)} · ${icon('time')} ${tech.time}s</div>${lock}`;
     }
     return null;

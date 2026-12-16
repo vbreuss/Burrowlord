@@ -28,18 +28,18 @@ describe('eras', () => {
     expect(game.queueTech(game.heart.id, 'era2')).toBe(false);
   });
 
-  it('upgrades need their era, their prerequisite and the right building', () => {
-    const game = makeGame(['############', '#HccAcOcccc#', '#cccccccccc#', '#cccccccccc#', '############'], { resources: RICH });
+  it('upgrades need their era, their prerequisite and an Archive of their level, which only the Archive researches', () => {
+    const game = makeGame(['############', '#HccAcccccc#', '#cccccccccc#', '#cccccccccc#', '############'], { resources: RICH });
     const archive = game.buildings.find((b) => b.kind === 'archive')!;
-    const forge = game.buildings.find((b) => b.kind === 'forge')!;
     expect(game.queueTech(archive.id, 'tireless')).toBe(false);
     research(game, 'era2');
-    expect(game.queueTech(forge.id, 'tireless')).toBe(false);
+    expect(game.queueTech(game.heart.id, 'tireless'), 'the Core only advances eras').toBe(false);
     expect(game.queueTech(archive.id, 'tireless')).toBe(true);
     research(game, 'era3');
-    expect(game.queueTech(forge.id, 'claws2')).toBe(false);
     research(game, 'claws1');
-    expect(game.queueTech(forge.id, 'claws2')).toBe(true);
+    expect(game.queueTech(archive.id, 'claws2'), 'a level I Archive only opens Blaze Core research').toBe(false);
+    archive.level = 2;
+    expect(game.queueTech(archive.id, 'claws2')).toBe(true);
   });
 
   it('the fiend needs the Abyssal Core', () => {

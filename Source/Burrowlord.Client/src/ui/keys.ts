@@ -19,7 +19,7 @@ export const CALL_KEY = 'KeyC';
 /** Creature orders: Attack, Stand guard, Flee when hurt. */
 export const STANCE_KEYS = { aggressive: 'KeyA', guard: 'KeyS' } as const;
 export const RETREAT_KEY = 'KeyF';
-/** Building card: the top row holds its level-ups, T its target mode; the two lower rows train and research, a page at a time. */
+/** Building card: the top row holds its level-ups, T its target mode (on the Archive, its research tree); the two lower rows train, a page at a time. */
 export const LEVEL_UP_CELLS = 4;
 export const TARGET_KEY = 'KeyT';
 export const MOVE_KEY = 'KeyM';
@@ -38,6 +38,8 @@ export const CARD_PAGE = GRID.length - GRID_COLUMNS;
 export interface KeyContext {
   tray: boolean;
   building: boolean;
+  /** The selected building is the Archive, whose T opens the research tree. */
+  tree?: boolean;
   creatures: boolean;
 }
 
@@ -48,7 +50,7 @@ export type KeyCommand =
   | { type: 'trayItem'; cell: number }
   | { type: 'card'; cell: number }
   | { type: 'stance'; stance: 'aggressive' | 'guard' }
-  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'codex' | 'demolish' };
+  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'tree' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'codex' | 'demolish' };
 
 /** What a key press means here, or null if nothing; Esc, Enter and the camera keys are handled before. */
 export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean; shift: boolean }): KeyCommand | null {
@@ -64,7 +66,7 @@ export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean;
   if (global[code]) return { type: global[code] } as KeyCommand;
   if (ctx.tray) return GRID.includes(code) ? { type: 'trayItem', cell: GRID.indexOf(code) } : null;
   if (ctx.building) {
-    if (code === TARGET_KEY) return { type: 'target' };
+    if (code === TARGET_KEY) return { type: ctx.tree ? 'tree' : 'target' };
     if (code === MOVE_KEY) return { type: 'move' };
     return GRID.includes(code) ? { type: 'card', cell: GRID.indexOf(code) } : null;
   }

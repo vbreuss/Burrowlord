@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeGame, RICH } from './helpers';
+import { addArchive, makeGame, RICH } from './helpers';
 import { updateTower } from '../src/sim/ai';
 import { towerCounters } from '../src/sim/counters';
 import { BUILDINGS, CONFIG } from '../src/sim/config';
@@ -119,6 +119,7 @@ describe('Quake Drum', () => {
     expect(paladin.statuses.stun!.time).toBeCloseTo(0.8);
     expect(wet.statuses.stun!.time, 'Wet only lengthens lightning').toBeCloseTo(0.8);
     expect(g.hasTowerLine('lightning')).toBe(false);
+    addArchive(g, 20, 2);
     expect(g.canResearch('stormRods')).toBe(false);
 
     const hex = g.addBuilding('hextower', 4, 14, true);

@@ -238,7 +238,6 @@ const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number
   relay: [0xffa040, 4.5, 0.45],
   magma: [0xff6a20, 4, 0.4],
   flue: [0xff6a20, 3, 0.3],
-  forge: [0xff8a30, 5, 0.3],
   portal: [0x4a90ff, 7, 0.5],
 };
 const LAVA_POOL = [0xff5a10, 2.6, 0.16] as const;

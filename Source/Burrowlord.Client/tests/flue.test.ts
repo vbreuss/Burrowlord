@@ -4,7 +4,7 @@ import { BUILDINGS, CONFIG } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import { applyStatus, hasStatus, statusStrength } from '../src/sim/status';
 import type { Building, TechId, Unit, UnitKind } from '../src/sim/types';
-import { makeGame, RICH } from './helpers';
+import { addArchive, makeGame, RICH } from './helpers';
 
 const MAP = [
   '####################',
@@ -151,6 +151,7 @@ describe('Wyrm Flue', () => {
 
   it('opens the fire research line from Era 2, and Rot Breath the poison line instead', () => {
     const g = game(['era2']);
+    addArchive(g, 30, 2, 1);
     expect(g.canResearch('pitch')).toBe(false);
     const b = flue(g);
     expect(g.canResearch('pitch')).toBe(true);

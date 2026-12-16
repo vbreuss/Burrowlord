@@ -2980,7 +2980,8 @@ button {
 }
 
 #intro .how .btn[disabled],
-#menu .btn[disabled] {
+#menu .btn[disabled],
+#research .btn[disabled] {
   opacity: 0.4;
 }
 
@@ -3652,5 +3653,244 @@ button {
 }
 
 #codex .v-even {
+  color: var(--text-dim);
+}
+
+/* ---- Research tree: the Archive's research by row and Archive level; the game runs on behind it ---- */
+
+#research {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #0007;
+}
+
+#research .panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 96%);
+  max-height: 92%;
+  font-size: 13px;
+  color: var(--text);
+}
+
+#research header {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid #ffffff12;
+}
+
+#research h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 22px;
+  font-weight: normal;
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--bone-icon);
+  text-shadow: 0 0 18px var(--soul-halo);
+}
+
+#research .slots {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-dim);
+}
+
+#research .slots i {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--bone-rim);
+  font-style: normal;
+  font-size: 13px;
+}
+
+#research .slots i.on {
+  border-color: var(--mana);
+  box-shadow: 0 0 8px var(--mana-glow);
+  color: #fff;
+}
+
+#research .slots i.shut {
+  opacity: 0.4;
+}
+
+#research .body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 250px;
+  gap: 14px;
+  min-height: 0;
+  padding: 8px 16px;
+  overflow: auto;
+}
+
+#research .treewrap {
+  position: relative;
+}
+
+#research svg.links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#research svg.links path {
+  fill: none;
+  stroke: var(--bone-rim);
+  stroke-width: 2;
+}
+
+#research svg.links path.lit {
+  stroke: var(--soul);
+  opacity: 0.6;
+}
+
+#research .tree {
+  position: relative;
+  display: grid;
+  grid-template-columns: 120px repeat(3, minmax(0, 1fr));
+}
+
+#research .tree > div {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border-bottom: 1px solid #ffffff0c;
+}
+
+#research .lv {
+  flex-direction: column;
+  gap: 0 !important;
+  justify-content: center;
+  text-align: center;
+}
+
+#research .lv b {
+  font-weight: normal;
+  font-variant: small-caps;
+  letter-spacing: 1px;
+  color: var(--bone-icon);
+}
+
+#research .lv small {
+  font-size: 11px;
+  color: var(--text-dim);
+}
+
+#research .lv.shut b,
+#research .lv.shut small {
+  color: var(--ember);
+}
+
+#research .grp {
+  grid-column: 1 / -1;
+  min-height: 0 !important;
+  padding: 8px 8px 2px !important;
+  font-size: 11px;
+  font-variant: small-caps;
+  letter-spacing: 2px;
+  color: var(--amber);
+}
+
+#research .lane {
+  font-variant: small-caps;
+  letter-spacing: 0.5px;
+  color: var(--bone-icon);
+}
+
+#research .cell.shut {
+  background: repeating-linear-gradient(135deg, transparent 0 8px, #ff5a3c0a 8px 16px);
+}
+
+#research .node.done {
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--soul), 0 0 0 3px var(--bone-rim), 0 0 0 4px #000, 0 0 10px var(--soul-halo);
+}
+
+#research .node.running,
+#research .node.queued {
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--mana), 0 0 0 3px var(--bone-rim), 0 0 0 4px #000, 0 0 12px var(--mana-glow);
+}
+
+#research .node.ready {
+  box-shadow: inset 0 2px 5px #000, 0 0 0 1.6px var(--amber), 0 0 0 3px var(--bone-rim), 0 0 0 4px #000, 0 0 12px var(--amber-halo);
+}
+
+#research .node.poor {
+  opacity: 0.7;
+}
+
+#research .node.locked {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+
+#research .node.mastery {
+  border-radius: 8px;
+}
+
+#research .node.sel {
+  outline: 2px solid var(--bone-icon);
+  outline-offset: 4px;
+}
+
+#research .detail {
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding: 10px 12px;
+  border: 1px solid #ffffff14;
+  border-radius: 5px;
+  background: #0006;
+}
+
+#research .detail h3 {
+  margin: 0 0 4px;
+  font-weight: normal;
+  font-variant: small-caps;
+  font-size: 17px;
+  color: var(--bone-icon);
+}
+
+#research .detail p {
+  margin: 4px 0;
+}
+
+#research .detail ul {
+  margin: 6px 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}
+
+#research .detail li.ok {
+  color: var(--soul);
+}
+
+#research .detail li.no,
+#research .detail .warn {
+  color: #ff9a8a;
+}
+
+#research .detail .act {
+  margin-top: 8px;
+}
+
+#research .hint {
+  margin: 0;
+  padding: 6px 16px 10px;
+  font-size: 12px;
   color: var(--text-dim);
 }
