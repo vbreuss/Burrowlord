@@ -21,7 +21,7 @@ describe('game effects', () => {
 
   it('reports fungus harvests', () => {
     const g = makeGame(HOME, { diglings: 1, resources: RICH });
-    g.addBuilding('farm', 10, 2, true);
+    g.addBuilding('farm', 10, 2, true).stock = 60;
     expect(runUntil(g, () => g.effects.some((e) => e.type === 'harvest'), 30)).not.toBeNull();
   });
 

@@ -368,7 +368,7 @@ export interface UpgradeDef {
   pop?: number;
   healRadius?: number;
   healMul?: number;
-  /** How many times faster a Digling harvests the farm. */
+  /** How many times faster the farm grows its stock, and how many times more it holds. */
   harvestMul?: number;
   /** How many times the base `CONFIG.burrowGold` a powered Burrow earns. */
   goldMul?: number;
@@ -944,9 +944,15 @@ export const CONFIG = {
   fighterUpkeep: 0.4,
   /** Share of their damage starving fighters still deal. */
   hungryDamageMul: 0.5,
+  /** Seconds of Digling work that bring in one `farmYield` (or `quarryYield`) of what the farm has grown. */
   farmWork: 6,
   farmYield: 15,
   quarryYield: 20,
+  /** What a powered farm or quarry grows each second into its own stock, and the most that stock holds: more farms, not more Diglings, bring in more. */
+  farmGrowth: { fungus: 0.5, stone: 0.4 } as Partial<Record<Resource, number>>,
+  farmStock: { fungus: 60, stone: 80 } as Partial<Record<Resource, number>>,
+  /** Fungus the Ember Core grows on its own each second, paid in chunks like Burrow gold, so the opening never stalls before the first farm. */
+  coreFungus: 12 / 60,
   /** Gold every finished, powered Burrow earns per second: the steady gold income. */
   burrowGold: 30 / 60,
   /** Seconds between a Burrow's payouts: one visible chunk instead of a silent trickle. A whole number of gold at every Burrow level, so rounding never skews the rate. */

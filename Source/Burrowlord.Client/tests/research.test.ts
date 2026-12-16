@@ -62,13 +62,16 @@ describe('upgrade effects', () => {
     expect(timeToDig(true)).toBeLessThan(timeToDig(false) * 0.85);
   });
 
-  it('economy upgrades raise carrying and farm yield', () => {
+  it('economy upgrades raise carrying and how fast farms grow fungus, but not quarries', () => {
     const game = makeGame(HOME);
-    const before = [game.carryCap('stone'), game.farmYield('fungus')];
+    const farm = game.addBuilding('farm', 8, 2, true);
+    const quarry = game.addBuilding('quarry', 12, 2, true);
+    const before = [game.carryCap('stone'), game.farmGrowth(farm), game.farmGrowth(quarry)];
     research(game, 'bigPacks');
     research(game, 'fungalBloom');
     expect(game.carryCap('stone')).toBe(before[0] * 1.5);
-    expect(game.farmYield('fungus')).toBe(before[1] * 1.5);
+    expect(game.farmGrowth(farm)).toBe(before[1] * 1.5);
+    expect(game.farmGrowth(quarry), 'Fungal Bloom only touches fungus').toBe(before[2]);
   });
 
   it('laden packs double what diglings carry', () => {

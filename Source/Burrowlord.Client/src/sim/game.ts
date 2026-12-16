@@ -391,9 +391,16 @@ export class Game {
     return CONFIG.regenRadius + (this.levelBonus(b)?.healRadius ?? 0);
   }
 
-  /** Seconds a Digling works the farm for one harvest. */
-  farmWork(b: Building): number {
-    return CONFIG.farmWork / (this.levelBonus(b)?.harvestMul ?? 1);
+  /** What the farm or quarry grows into its stock each second while powered. */
+  farmGrowth(b: Building): number {
+    const r = BUILDINGS[b.kind].farm!;
+    const bloom = r === 'fungus' && this.techs.has('fungalBloom') ? 1.5 : 1;
+    return CONFIG.farmGrowth[r]! * (this.levelBonus(b)?.harvestMul ?? 1) * bloom;
+  }
+
+  /** The most the farm or quarry holds before it stops growing. */
+  farmCap(b: Building): number {
+    return CONFIG.farmStock[BUILDINGS[b.kind].farm!]! * (this.levelBonus(b)?.harvestMul ?? 1);
   }
 
   /** The upgrade steps the building has completed, in order. */
@@ -1013,7 +1020,7 @@ export class Game {
   }
 
   farmYield(r: Resource): number {
-    return r === 'stone' ? CONFIG.quarryYield : CONFIG.farmYield * (this.techs.has('fungalBloom') ? 1.5 : 1);
+    return r === 'stone' ? CONFIG.quarryYield : CONFIG.farmYield;
   }
 
   /** Gold per second from finished, powered Burrows. */
@@ -2664,6 +2671,7 @@ export class Game {
       if (BUILDINGS[b.kind].attack) updateTower(this, b, dt);
       if (BUILDINGS[b.kind].trap) updateTrap(this, b, dt);
       if (BUILDINGS[b.kind].watch) updateWatch(this, b);
+      if (BUILDINGS[b.kind].farm) b.stock = Math.min(this.farmCap(b), (b.stock ?? 0) + this.farmGrowth(b) * dt);
       if (b.levelUp && this.advanceItem(b, b.levelUp, dt)) b.levelUp = null;
       const head = b.queue[0];
       if (head && this.advanceItem(b, head, dt)) b.queue.shift();
@@ -2748,13 +2756,14 @@ export class Game {
 
   private updateIncome(dt: number): void {
     for (const b of this.buildings) {
-      if (b.kind !== 'burrow' || !b.built || b.dead || !this.isPowered(b)) continue;
+      if ((b.kind !== 'burrow' && b.kind !== 'heart') || b.faction !== 'keeper' || !b.built || b.dead || !this.isPowered(b)) continue;
       b.payTimer = (b.payTimer ?? 0) + dt;
       if (b.payTimer < CONFIG.burrowPayInterval) continue;
       b.payTimer -= CONFIG.burrowPayInterval;
-      const chunk = Math.round(this.burrowGold(b) * CONFIG.burrowPayInterval);
-      this.earn('gold', chunk);
-      this.effect({ type: 'deliver', ...this.center(b), resource: 'gold', amount: chunk });
+      const resource = b.kind === 'heart' ? 'fungus' : 'gold';
+      const chunk = Math.round((b.kind === 'heart' ? CONFIG.coreFungus : this.burrowGold(b)) * CONFIG.burrowPayInterval);
+      this.earn(resource, chunk);
+      this.effect({ type: 'deliver', ...this.center(b), resource, amount: chunk });
     }
   }
 

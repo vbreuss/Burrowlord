@@ -319,8 +319,10 @@ export interface Building {
   revealed?: boolean;
   /** A single-use trap that went off: it stays harmless until a Digling digs it out again. */
   sprung?: boolean;
-  /** A farm or quarry that always keeps a Digling at work, ahead of every other job. */
+  /** A farm or quarry whose grown stock Diglings fetch ahead of every other job. */
   priority?: boolean;
+  /** What a farm or quarry has grown and no Digling has fetched yet. */
+  stock?: number;
   /** The relic socketed into this tower for good; it comes back to the inventory only if the tower is demolished. */
   relic?: RelicKind;
   /** Seconds until a rooting tower can root again. */
@@ -338,7 +340,7 @@ export interface Building {
   charge?: number;
   /** Searing Beam: the main target it holds its beam on, and since when. */
   focus?: { target: number; since: number };
-  /** Seconds a Burrow has been powered since its last gold payout. */
+  /** Seconds a Burrow, or the Core growing fungus, has been powered since its last payout. */
   payTimer?: number;
   /** Experience the tower earned fighting from its spot, apart from its crew's; it raises the tower's rank (`Game.towerRank`). */
   xp?: number;
