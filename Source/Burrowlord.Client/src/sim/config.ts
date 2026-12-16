@@ -1157,7 +1157,8 @@ export const CONFIG = {
   shardCarrierSpeedMul: 0.7,
   /** How close any hero, archers included, must come to the Ember Core to tear a shard out of it. */
   breachReach: melee,
-  waveFirst: 300,
+  /** Seconds before the first wave; a run now opens with few buildings, so less time is needed to set up. */
+  waveFirst: 150,
   /** Seconds of calm between a cleared wave and the next. */
   waveBreak: 60,
   /** The next wave comes at the latest this many seconds after the previous one, so a straggler cannot stall the game. */
@@ -1235,6 +1236,13 @@ export const CONFIG = {
   raiseDeadPriestRange: 7,
   /** Gold for each live hero of the latest wave when you call the next one early. */
   callEarlyGoldPerHero: 3,
+  /** Gold for every second of the wait skipped when you call a wave before the first one or during a break. */
+  callEarlyGoldPerSecond: 0.25,
+  /** Gold a perfect wave (no Core shard got away) pays for every wave of the perfect streak it extends, up to `perfectStreakMax`. */
+  perfectWaveGold: 15,
+  perfectStreakMax: 5,
+  /** Share the call-early gold grows by for every wave of the perfect streak, up to `perfectStreakMax`. */
+  streakCallShare: 0.2,
   heroDamageGrowth: 1 / 120,
   /** Heroes walking faster than this count as fast in the trait icons. */
   fastSpeed: 3.5,

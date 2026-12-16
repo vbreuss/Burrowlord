@@ -358,18 +358,20 @@ describe('calling a wave early', () => {
     expect(g.resources.gold).toBe(gold + alive * CONFIG.callEarlyGoldPerHero);
   });
 
-  it('pays nothing during the break between waves but still sends the next one at once', () => {
+  it('pays for the seconds of the break it skips, and still sends the next one at once', () => {
     const g = world();
     const w = g.waves!;
     launchFirst(g);
     for (const h of g.heroes()) h.dead = true;
     g.step(0.05);
     expect(w.nextAt, 'the break has begun').toBeCloseTo(g.time + CONFIG.waveBreak, 0);
+    w.streak = 0;
     const gold = g.resources.gold;
-    expect(w.callBonus(g)).toBe(0);
+    const bonus = Math.floor((w.nextAt - g.time) * CONFIG.callEarlyGoldPerSecond);
+    expect(w.callBonus(g)).toBe(bonus);
     expect(w.callEarly(g)).toBe(true);
     expect(w.sent).toBe(2);
-    expect(g.resources.gold).toBe(gold);
+    expect(g.resources.gold).toBe(gold + bonus);
   });
 });
 

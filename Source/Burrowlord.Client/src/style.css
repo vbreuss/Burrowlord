@@ -975,6 +975,10 @@ button {
   }
 }
 
+.seg.glow {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
 .round .sweep {
   position: absolute;
   inset: 0;

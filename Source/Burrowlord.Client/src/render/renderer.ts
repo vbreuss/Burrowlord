@@ -10,7 +10,7 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
-import { BUILDINGS, CHAMPIONS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type RelicDrop } from '../sim/types';
 import { bannerState } from '../ui/banner';
@@ -229,6 +229,9 @@ const MUD_HEX = 0x5a4428;
 const BELCH_HEX = 0x6a7a40;
 const ACID_HEX = 0x9aff40;
 const BUFF_TEXT = '#ffd060';
+const COMBO_COLOR = 0xffc23a;
+const COMBO_TEXT = '#ffc23a';
+const RELIC_GLOW = 0xd8a0ff;
 const CHAMPION_BUFFS = ['bulwark', 'mending', 'swift', 'stormward', 'hallowed', 'skyborne', 'shroud'] as const satisfies readonly ChampionBuff[];
 /** Fake light on the floor under buildings that carry fire or glow: colour, width in tiles, strength. */
 const LIGHT_POOLS: Partial<Record<BuildingKind, readonly [number, number, number]>> = {
@@ -428,6 +431,8 @@ export class GameRenderer {
   private readonly unitViews = new Map<number, UnitView>();
   private readonly shardMeshes = new Map<number, THREE.Mesh>();
   private readonly relicMeshes = new Map<number, THREE.Mesh>();
+  /** Heroes whose first combo hit has been called out, so a held hero does not spam the text. */
+  private readonly comboShown = new Set<number>();
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
   private readonly powerMeshes: THREE.Mesh[] = [];
@@ -535,6 +540,7 @@ export class GameRenderer {
     this.board.add(this.world);
     for (const view of this.unitViews.values()) this.unitGroup.remove(view.group);
     this.unitViews.clear();
+    this.comboShown.clear();
     for (const mesh of [...this.shardMeshes.values(), ...this.relicMeshes.values()]) this.unitGroup.remove(mesh);
     this.shardMeshes.clear();
     this.relicMeshes.clear();
@@ -751,6 +757,8 @@ export class GameRenderer {
     this.updateUnits(dt, selection, hover);
     this.updateGems(this.game.shards, this.shardMeshes, SHARD_LOOK);
     this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_LOOK);
+    // A dropped relic is a reward waiting to be fetched: a column of sparks keeps it findable across the map.
+    for (const r of this.game.relicDrops) if (Math.random() < dt * 8) this.effects.burst(r.x, 0.3, r.y, RELIC_GLOW, { count: 2, speed: 0.15, up: 4, size: 0.08, life: 1.1, gravity: 0, glow: true });
     this.updateBuildings(dt);
     this.projectiles.update(this.game.shots, this.game.time, this.towerHeight);
     this.effects.update(dt, this.camera);
@@ -1210,9 +1218,13 @@ export class GameRenderer {
         const view = this.unitViews.get(e.target) ?? this.buildingViews.get(e.target);
         if (view) this.flash(view.model.root);
         if (this.hitBursts++ >= HIT_BURSTS_PER_FRAME) return;
-        const color = DAMAGE_COLORS[e.damage];
-        this.effects.burst(e.x, 0.5, e.y, color, { count: 6, speed: 1.8, up: 1.2, size: 0.05, life: 0.25, gravity: 4, glow: true });
+        const color = e.combo ? COMBO_COLOR : DAMAGE_COLORS[e.damage];
+        this.effects.burst(e.x, 0.5, e.y, color, { count: e.combo ? 10 : 6, speed: 1.8, up: 1.2, size: 0.05, life: 0.25, gravity: 4, glow: true });
         this.effects.floatText(`${Math.round(e.amount)}`, `#${color.toString(16)}`, e.x, 1.1, e.y);
+        if (e.combo && !this.comboShown.has(e.target)) {
+          this.comboShown.add(e.target);
+          this.effects.floatText(t().combo, COMBO_TEXT, e.x, 1.7, e.y);
+        }
         if (e.resisted) this.effects.floatText(t().resisted, RESISTED_TEXT, e.x, 1.5, e.y);
         return;
       }
@@ -1263,8 +1275,23 @@ export class GameRenderer {
       case 'waveCleared': {
         const core = this.game.center(this.game.heart);
         this.vfx.waveCleared(core.x, core.y);
+        if (e.perfect) {
+          this.effects.floatText(t().perfect(e.perfect.streak), BUFF_TEXT, core.x, 3, core.y);
+          this.effects.burst(core.x, 1.5, core.y, BUFF_COLOR, { count: 40 + 10 * Math.min(e.perfect.streak, CONFIG.perfectStreakMax), speed: 2.5, up: 5, size: 0.12, life: 1.2, gravity: 3, glow: true });
+        }
         return;
       }
+      case 'relicDropped':
+        this.flare.position.set(e.x * TILE_SIZE, 1.6, e.y * TILE_SIZE);
+        this.flare.intensity = 30;
+        this.effects.burst(e.x, 0.3, e.y, RELIC_GLOW, { count: 50, speed: 0.6, up: 7, size: 0.12, life: 1.4, gravity: 0.5, glow: true });
+        this.effects.floatText(t().relicFloat, '#d8a0ff', e.x, 2.4, e.y);
+        return;
+      case 'jamBroken':
+        this.effects.ripple(e.x, e.y, e.radius, 0xffd070, 0.8);
+        this.effects.burst(e.x, 0.8, e.y, 0xffd070, { count: 40, speed: 2.5, up: 2, size: 0.08, life: 0.7, gravity: 3, glow: true });
+        this.effects.floatText(t().towersFreed, '#ffd070', e.x, 2, e.y);
+        return;
       case 'waveStart': {
         const portal = this.game.portal;
         if (!portal) return;
@@ -1696,6 +1723,7 @@ export class GameRenderer {
       if (seen.has(id)) continue;
       this.retire(id, view.group, view.body, this.unitGroup);
       this.unitViews.delete(id);
+      this.comboShown.delete(id);
     }
     this.effects.endRings();
     this.shakeWalls(shaking);

@@ -653,7 +653,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const victims = new Set<Unit>();
   const splashOrChain = (u: Unit, mul = 1) => {
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.land(u, g.towerDamage(b, false) * mul, g.towerDamage(b, false, u) * mul, !!attack.magic, 1, attackElement(attack), b);
+    g.land(u, g.towerDamage(b, false) * mul, g.towerDamage(b, false, u) * mul, !!attack.magic, 1, attackElement(attack), b, g.comboed(u, b));
     victims.add(u);
     afflict(u);
   };
@@ -781,7 +781,7 @@ function pulse(g: Game, b: Building, targets: Unit[], afflict: (u: Unit) => void
     const primary = k === 0;
     const power = mul * (primary ? heavy : 1);
     (u.struckBy ??= new Map()).set(b.id, g.time);
-    g.land(u, g.towerDamage(b, primary) * power, g.towerDamage(b, primary, u) * power, g.towerShotMagic(b, primary), 1, attackElement(attack), b);
+    g.land(u, g.towerDamage(b, primary) * power, g.towerDamage(b, primary, u) * power, g.towerShotMagic(b, primary), 1, attackElement(attack), b, g.comboed(u, b));
     afflict(u);
     if (!attack.quake) return;
     quake(u, attack.quake * mul);

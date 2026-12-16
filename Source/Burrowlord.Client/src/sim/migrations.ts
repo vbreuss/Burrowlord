@@ -44,4 +44,10 @@ export const MIGRATIONS: ((game: Record<string, any>) => void)[] = [
     if (game.objective >= 3 && game.objective <= 6) game.objective--;
     else if (game.objective >= 7 && game.objective <= 9) game.objective = 6;
   },
+  // 5 → 6: waves keep a perfect streak and the waves a Core shard got away from.
+  (game) => {
+    if (!game.waves) return;
+    game.waves.streak = 0;
+    game.waves.flawed = [];
+  },
 ];
