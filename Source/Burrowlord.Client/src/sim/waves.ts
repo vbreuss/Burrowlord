@@ -186,6 +186,10 @@ export class WaveDirector {
   private spawnTimer = 0;
   /** How many cleared waves have been announced as effects. */
   private reported = 0;
+  /** Cleared waves in a row from which no Core shard got away. */
+  streak = 0;
+  /** Waves still marching from which a Core shard got away. */
+  private flawed: number[] = [];
 
   /** Missing from saves made before there were difficulties; `waveFor` then plays medium. */
   constructor(readonly difficulty: Difficulty = 'medium') {}
@@ -196,9 +200,25 @@ export class WaveDirector {
 
   /** Waves sent none of whose heroes are still alive, swallowed ones included, or waiting to come through the portal. */
   cleared(g: Game): number {
+    return this.sent - this.openWaves(g).size;
+  }
+
+  private openWaves(g: Game): Set<number> {
     const open = new Set(this.queue.map((q) => q.wave));
     for (const h of [...g.heroes(), ...g.swallowed()]) if (h.wave !== undefined) open.add(h.wave);
-    return this.sent - open.size;
+    return open;
+  }
+
+  /** Reports wave `n` cleared; if no Core shard got away from it, it extends the perfect streak and pays for it. */
+  private announce(g: Game, n: number): void {
+    const perfect = !this.flawed.includes(n);
+    this.flawed = this.flawed.filter((w) => w !== n);
+    this.streak = perfect ? this.streak + 1 : 0;
+    if (!perfect) return g.effect({ type: 'waveCleared', number: n });
+    const gold = CONFIG.perfectWaveGold * Math.min(this.streak, CONFIG.perfectStreakMax);
+    g.earn('gold', gold);
+    g.log(t().log.perfectWave(n, this.streak, gold));
+    g.effect({ type: 'waveCleared', number: n, perfect: { streak: this.streak, gold } });
   }
 
   /** True in the break after every wave sent so far has been cleared. */
@@ -206,9 +226,21 @@ export class WaveDirector {
     return this.sent > 0 && this.cleared(g) === this.sent;
   }
 
-  /** Gold for sending the next wave right now: only heroes of the latest wave already on the map count, so calls cannot stack. */
+  /**
+   * Gold for sending the next wave right now: the heroes of the latest wave already on the map, so calls cannot stack, and before the first wave
+   * or in a break the seconds of wait skipped; a perfect streak raises it.
+   */
   callBonus(g: Game): number {
-    return g.heroes().filter((h) => h.wave === this.sent).length * CONFIG.callEarlyGoldPerHero;
+    const heroes = g.heroes().filter((h) => h.wave === this.sent).length * CONFIG.callEarlyGoldPerHero;
+    // The break shortens `nextAt` only on the next update, so cap the wait at a full break or a wave cleared mid-step pays for the longest wait.
+    const wait = this.sent === 0 ? this.nextAt - g.time : this.resting(g) ? Math.min(this.nextAt, g.time + CONFIG.waveBreak) - g.time : 0;
+    const waiting = Math.max(0, wait) * CONFIG.callEarlyGoldPerSecond;
+    return Math.floor((heroes + waiting) * (1 + CONFIG.streakCallShare * Math.min(this.streak, CONFIG.perfectStreakMax)));
+  }
+
+  /** A Core shard got away from wave `n`, so it cannot be perfect. */
+  flaw(n: number): void {
+    this.flawed.push(n);
   }
 
   /** Sends the next wave now, on top of whatever still marches. */
@@ -223,8 +255,9 @@ export class WaveDirector {
   }
 
   update(g: Game, dt: number): void {
-    const cleared = this.cleared(g);
-    while (this.reported < cleared) g.effect({ type: 'waveCleared', number: ++this.reported });
+    const open = this.openWaves(g);
+    // In order, so a wave cleared while an earlier one still marches is announced after it, and its perfect streak counts in order.
+    while (this.reported < this.sent && !open.has(this.reported + 1)) this.announce(g, ++this.reported);
     if (this.resting(g)) {
       this.clearedAt ??= g.time;
       this.nextAt = Math.min(this.nextAt, g.time + CONFIG.waveBreak);

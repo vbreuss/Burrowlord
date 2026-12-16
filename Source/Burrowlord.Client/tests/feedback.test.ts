@@ -185,7 +185,7 @@ describe('combat feedback effects', () => {
     expect(of(g, 'waveCleared')).toEqual([]);
     for (const h of g.heroes()) g.damage(h, h.hp);
     run(g, 0.1);
-    expect(of(g, 'waveCleared')).toEqual([{ type: 'waveCleared', number: 1 }]);
+    expect(of(g, 'waveCleared')).toEqual([{ type: 'waveCleared', number: 1, perfect: { streak: 1, gold: CONFIG.perfectWaveGold } }]);
     expect(of(g, 'waveStart')).toHaveLength(1);
   });
 

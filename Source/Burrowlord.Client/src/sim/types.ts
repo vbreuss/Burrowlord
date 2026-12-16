@@ -368,12 +368,14 @@ export type GameEffect =
   | { type: 'harvest'; x: number; y: number }
   | { type: 'pickup' | 'drop' | 'breach'; x: number; y: number }
   | { type: 'surfaced'; unit: number; x: number; y: number }
+  | { type: 'relicDropped'; kind: RelicKind; x: number; y: number }
+  | { type: 'jamBroken'; x: number; y: number; radius: number }
   /** A unit, or a tower of kind `tower`, attacked whatever stands at x/y; `unit` is the attacker's id. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number; tower?: BuildingKind }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }
   | { type: 'ability'; ability: ChampionAbility; x: number; y: number }
   /** An attack landed on the unit or building `target`, for `amount` after armor and ward; `resisted` when those took more than half of it. */
-  | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean }
+  | { type: 'hit'; target: number; x: number; y: number; faction: Faction; amount: number; magic: boolean; damage: DamageKind; resisted: boolean; combo?: boolean }
   /** A cone tower at x/y breathed `element` (none for plain fire-less hits) over `cone` degrees around `aim` (`Math.atan2(dx, dy)`), `range` tiles out. */
   | { type: 'breath'; tower: BuildingKind; x: number; y: number; aim: number; cone: number; range: number; element?: Element }
   /** An Ancient tower of kind `tower` let its awakening loose at x/y. */
@@ -385,7 +387,7 @@ export type GameEffect =
   /** The unit or building `id` was destroyed; `souls` is what the keeper earned for it. */
   | { type: 'death'; id: number; x: number; y: number; kind: UnitKind | BuildingKind; faction: Faction; souls: number }
   | { type: 'waveStart'; number: number; champions: ChampionId[] }
-  | { type: 'waveCleared'; number: number }
+  | { type: 'waveCleared'; number: number; perfect?: { streak: number; gold: number } }
   /** The champion fell where x/y says, taking its wave buff with it. */
   | { type: 'buffBroken'; champion: ChampionId; x: number; y: number }
   | { type: 'built' | 'upgraded'; building: number; x: number; y: number }

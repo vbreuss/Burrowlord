@@ -129,6 +129,19 @@ export class Sfx {
         this.horn(v, 220, t + 0.05);
         return;
       }
+      case 'waveCleared': {
+        if (!e.perfect) return;
+        const v = this.voice('perfect', 1.2);
+        if (!v) return;
+        [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => this.sweep(v, 'triangle', f, f, t + k * 0.09, 0.5, 0.12, 4000));
+        return;
+      }
+      case 'relicDropped': {
+        const v = this.voice('relic', 1.4, e.x, e.y);
+        if (!v) return;
+        [880, 1174.66, 1567.98].forEach((f, k) => this.sweep(v, 'sine', f, f * 1.01, t + k * 0.12, 0.9, 0.1, 6000));
+        return;
+      }
       case 'buffBroken': {
         const v = this.voice('buffBroken', 1.2, e.x, e.y);
         if (!v) return;

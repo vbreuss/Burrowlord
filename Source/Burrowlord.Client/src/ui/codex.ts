@@ -213,7 +213,7 @@ function ruleEntry(rule: (typeof RULES)[number]): Pick<CodexEntry, 'name' | 'bod
     case 'walls':
       return { name: tx.walls, body: () => para(tx.wallText) };
     case 'call':
-      return { name: tx.callTitle, body: () => para(tx.callText(CONFIG.callEarlyGoldPerHero)) };
+      return { name: tx.callTitle, body: () => para(tx.callText(CONFIG.callEarlyGoldPerHero, CONFIG.callEarlyGoldPerSecond)) };
     case 'idle':
       return { name: tx.idleTitle, body: () => para(tx.idleText) };
     case 'relics':

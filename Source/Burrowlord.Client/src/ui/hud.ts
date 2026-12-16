@@ -364,6 +364,7 @@ export class Hud {
         <span class="round tiny idle" data-tip="r:idle" data-el="idle">${icon('idle')}<span class="badge" data-el="idleCount"></span></span>
         <span class="alert" data-tip="r:power" data-el="power"></span>
         <span class="seg" data-tip="r:relics" data-el="relicsPill">${icon('relic')}<b data-el="relics"></b></span>
+        <span class="seg" data-tip="r:streak" data-el="streakPill">${icon('champion')}<b data-el="streak"></b></span>
         <div id="cost" class="stone" data-el="cost"></div>
       </div>
       <div id="status" class="stone" data-el="status">
@@ -1170,6 +1171,11 @@ export class Hud {
     setText(this.el.idleCount, String(this.idle.length));
     this.el.relicsPill.style.display = game.relics.length ? '' : 'none';
     setText(this.el.relics, String(game.relics.length));
+    // Only while some tower can take it, so the glow always means there is something to do right now.
+    this.el.relicsPill.classList.toggle('glow', game.relics.some((r) => game.buildings.some((b) => b.faction === 'keeper' && b.built && !b.relic && game.relicFits(b, r))));
+    const streak = game.waves?.streak ?? 0;
+    this.el.streakPill.style.display = streak > 0 ? '' : 'none';
+    setText(this.el.streak, `×${streak}`);
 
     const era = game.era();
     const w = game.waves;
@@ -1757,7 +1763,7 @@ export class Hud {
     if (kind === 'hand') return tx.handHint;
     if (kind === 'mod') return `<b>${t().modifiers[id as WaveModifier].name}</b><br>${t().modifiers[id as WaveModifier].text}`;
     if (kind === 'r') {
-      if (id === 'call') return `<b>${tx.callTitle}</b> ${kbd(CALL_KEY)}<br>${tx.callText(CONFIG.callEarlyGoldPerHero)}`;
+      if (id === 'call') return `<b>${tx.callTitle}</b> ${kbd(CALL_KEY)}<br>${tx.callText(CONFIG.callEarlyGoldPerHero, CONFIG.callEarlyGoldPerSecond)}`;
       if (id === 'score') return `<b>${tx.scoreTitle}</b><br>${tx.scoreText(game.coreName())}`;
       if (id === 'core') {
         const loose = game.shardsAtLarge();
@@ -1766,6 +1772,7 @@ export class Hud {
       }
       if (id === 'idle') return `<b>${tx.idleTitle}</b> ${kbd(IDLE_KEY)}<br>${tx.idleText}`;
       if (id === 'relics') return `<b>${tx.relicsTitle}</b><br>${tx.relicsText}`;
+      if (id === 'streak') return `<b>${tx.streakTitle}</b><br>${tx.streakText(CONFIG.perfectWaveGold, CONFIG.perfectStreakMax, Math.round(CONFIG.streakCallShare * 100))}`;
       if (id === 'pop') return `<b>${tx.popTitle}</b><br>${tx.popText}`;
       if (id === 'power') return `<b>${tx.powerTitle}</b><br>${tx.powerText(game.coreName())}`;
       const r = id as Resource;

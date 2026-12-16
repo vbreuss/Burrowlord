@@ -894,7 +894,7 @@ export class Game {
   storeRelic(u: Unit): boolean {
     if (!u.relic || !this.grid.neighbors4(this.tileOf(u)).some((n) => this.grid.occupant[n] === this.heart.id)) return false;
     this.relics.push(u.relic);
-    this.log(t().log.relicFetched(t().relics[u.relic].name, this.coreName()));
+    this.log(t().log.relicFetched(t().relics[u.relic].name, this.coreName()), 'critical', this.center(this.heart));
     u.relic = undefined;
     return true;
   }
@@ -2290,9 +2290,10 @@ export class Game {
     const element = attack ? attackElement(attack) : undefined;
     const reaped = attack?.reap && !isBuilding(target) ? target : null;
     const tower = isBuilding(attacker) ? attacker : undefined;
-    if (!reaped) return this.land(target, raw, amount, magic, 1, element, tower);
+    const combo = !!tower && !isBuilding(target) && this.comboed(target, tower);
+    if (!reaped) return this.land(target, raw, amount, magic, 1, element, tower, combo);
     const mul = this.reapMul(reaped);
-    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower);
+    this.land(target, raw * mul, amount * mul, magic, reaped.hp < reaped.maxHp * CONFIG.reapSoulBelow ? CONFIG.reapSoulMul : 1, element, tower, combo);
   }
 
   /** A blow with `buildingSplash` also lands its share on the enemy's other buildings within its radius of the one struck, the Ember Core aside. */
@@ -2318,9 +2319,10 @@ export class Game {
   }
 
   /** Deals `amount`, what got through armor or ward of `raw`, and reports the hit; a kill yields `soulMul` times the souls. Reaper's Gaze then finishes off a hero left too low, souls as for a reaping kill. */
-  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element, source?: Building): void {
+  /** `combo` marks a tower hit that took the combo bonus, so the player sees it land. */
+  land(target: Entity, raw: number, amount: number, magic: boolean, soulMul = 1, element?: Element, source?: Building, combo = false): void {
     const { x, y } = this.center(target);
-    this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2 });
+    this.effect({ type: 'hit', target: target.id, x, y, faction: target.faction, amount, magic, damage: magic ? 'magic' : 'physical', resisted: amount < raw / 2, combo: combo && amount > 0 });
     this.damage(target, amount, soulMul, element, source);
     const execute = source && this.towerAwakening(source)?.execute;
     if (execute && !isBuilding(target) && target.faction === 'hero' && !target.dead && !target.champion && target.hp < target.maxHp * execute) {
@@ -2434,6 +2436,7 @@ export class Game {
       this.log(t().log.shardEscaped(unitName(u), u.shard, this.coreName()), 'critical', { x: u.x, y: u.y });
       this.effect({ type: 'shardEscaped', amount: u.shard });
       this.stats.escapes.push({ wave: u.wave ?? 0, kind: u.kind, amount: u.shard });
+      if (u.wave !== undefined) this.waves?.flaw(u.wave);
       this.damage(this.heart, u.shard);
     }
     const loot = RESOURCES.filter((r) => u.cargo[r] > 0).map((r) => t().resourceAmount(u.cargo[r], r));
@@ -2538,6 +2541,7 @@ export class Game {
       this.earn('gold', souls * this.plunderAt(target));
       if (target.champion) this.log(t().log.championFallen(unitName(target), CONFIG.championBounty), 'info', { x: target.x, y: target.y });
       else this.log(t().log.heroSlain(unitName(target)), 'routine', { x: target.x, y: target.y });
+      if (UNIT_STATS[target.kind].jam) this.effect({ type: 'jamBroken', x: target.x, y: target.y, radius: UNIT_STATS[target.kind].jam! });
       if (target.champion) {
         for (const id of target.damagedBy ?? []) {
           const b = this.building(id);
@@ -2548,7 +2552,8 @@ export class Game {
         this.effect({ type: 'buffBroken', champion: target.champion, x: target.x, y: target.y });
         const kind = RELIC_KINDS[Math.floor(this.rng() * RELIC_KINDS.length)];
         this.dropRelic(target, kind);
-        this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'info', { x: target.x, y: target.y });
+        this.effect({ type: 'relicDropped', kind, x: target.x, y: target.y });
+        this.log(t().log.relicDropped(unitName(target), t().relics[kind].name), 'critical', { x: target.x, y: target.y });
       }
       if (hasStatus(target, 'mark')) this.raiseDead(target);
       if (hasStatus(target, 'poison') && this.techs.has('contagion')) this.passPoison(target);
