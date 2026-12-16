@@ -60,12 +60,12 @@ const GOAL_CLICKS: Partial<Record<ObjectiveId, (g: Game) => string[]>> = {
   burrow: () => [crest(0), trayCard('burrow')],
   gnasher: (g) => (hasGnasher(g) ? [] : ['#card [data-tip="u:gnasher"]']),
   tower: () => [crest(1), trayCard('bonetower')],
-  wave: () => ['#status .raid'],
+  wave: () => ['#status .ring'],
   spell: () => ['[data-spell="0"]'],
   economy: (g) => [crest(0), trayCard(g.buildings.some((b) => b.kind === 'farm' && !b.dead) ? 'quarry' : 'farm')],
   brazier: () => [crest(0), trayCard('relay')],
   hextower: () => [crest(1), trayCard('hextower')],
-  call: () => ['#status .raid', '[data-el="callNow"]'],
+  call: () => ['#status .ring', '[data-el="callNow"]'],
   era: () => ['#card [data-tip^="t:era"]'],
 };
 /** Goals whose buttons are on the Core's card, which "Show me" opens; the Gnasher goal only until there is a Gnasher to send into a tower. */
@@ -372,7 +372,7 @@ export class Hud {
         ${SPEEDS.map((s) => `<button class="ctl" data-speed="${s}" data-tip="ctl:speed">${s}×</button>`).join('')}
         <span class="bar-sep"></span>
         <span class="level" data-el="level"></span><span class="score" data-tip="r:score" data-el="scoreBox">${icon('score')}<b data-el="score"></b></span>
-        <span class="raid"><span class="ring" data-el="ring">${icon('wave')}</span><span data-el="raid"></span></span>
+        <span class="raid"><span data-el="raid"></span><span class="ring" data-el="ring">${icon('wave')}<b data-el="waveNo"></b><i class="hand" data-el="waveHand"></i></span></span>
       </div>
       <div id="scout" class="stone" data-el="scout">
         <div class="hd"><span data-el="scoutWave"></span><span data-el="scoutTime"></span></div>
@@ -1187,13 +1187,16 @@ export class Hud {
         .map((h) => `<span class="champ-hp">${icon('champion')}<span class="groove thin ember"><i style="width:${Math.ceil((100 * h.hp) / h.maxHp)}%"></i></span></span>`)
         .join('');
       const now = raiders > 0 ? `${champions}<span class="warn">${tx.raidersLeft(raiders)}</span> · ` : '';
-      setHtml(this.el.raid, `${now}<b>${w.next.number}</b>${w.next.modifiers.map(modifierChip).join('')}`);
+      setHtml(this.el.raid, `${now}${w.next.modifiers.map(modifierChip).join('')}`);
+      setText(this.el.waveNo, String(w.next.number));
       const breakAt = w.sent === 0 ? 0 : w.clearedAt;
       const march = w.sent === 0 ? 0 : fill((w.clearedAt ?? game.time) - w.launchedAt, CONFIG.waveMaxInterval);
       const breakFrom = w.clearedAt === undefined ? march : Math.max(march, 1 - CONFIG.waveBreak / CONFIG.waveMaxInterval);
       const done = breakAt === undefined ? march : breakFrom + (1 - breakFrom) * fill(game.time - breakAt, w.nextAt - breakAt);
       const [m, b, elapsed] = [march, breakFrom, done].map((x) => Math.round(100 * x));
-      this.el.ring.style.background = `conic-gradient(#ff5a44 0 ${m}%, #555 0 ${b}%, ${w.sent === 0 ? '#5aa8ff' : 'var(--soul)'} 0 ${elapsed}%, #ffffff18 0)`;
+      this.el.ring.style.background = `repeating-conic-gradient(#0c0806 0 1.2deg, #0000 0 30deg), conic-gradient(#ff5a44 0 ${m}%, #555 0 ${b}%, ${w.sent === 0 ? '#5aa8ff' : 'var(--soul)'} 0 ${elapsed}%, #ffffff18 0)`;
+      this.el.waveHand.style.transform = `rotate(${180 + 3.6 * elapsed}deg)`;
+      this.el.ring.classList.toggle('soon', (w.sent === 0 || w.resting(game)) && w.nextAt - game.time <= 5);
       this.updateScout(game, elapsed);
     }
 
