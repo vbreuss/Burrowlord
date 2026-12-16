@@ -283,13 +283,28 @@ function furMaterial(abyssal: boolean, k: number): THREE.MeshStandardMaterial {
   return m;
 }
 
+const TURN_EVERY = 12;
+const TURN_TIME = 4;
+
+/** Where the Core faces at `t`: it rests, then every TURN_EVERY seconds slowly turns to a new random heading, the short way round. */
+function heading(t: number): number {
+  const at = (n: number) => {
+    const s = Math.sin(n * 91.345) * 43758.5453;
+    return (s - Math.floor(s)) * Math.PI * 2;
+  };
+  const n = Math.floor(t / TURN_EVERY);
+  const f = Math.min(1, Math.max(0, (t - n * TURN_EVERY - (TURN_EVERY - TURN_TIME)) / TURN_TIME));
+  const turn = ((at(n + 1) - at(n) + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return at(n) + turn * f * f * (3 - 2 * f);
+}
+
 /** The teeth lining the inner edge of one half of the Core's split, pointing across the gap; the halves are staggered so they interlock. */
-function teeth(radius: number, side: number): THREE.BufferGeometry {
-  return merged(`teeth:${radius}:${side}`, () =>
+function teeth(radius: number, side: number, grow = 1): THREE.BufferGeometry {
+  return merged(`teeth:${radius}:${side}:${grow}`, () =>
     Array.from({ length: 5 }, (_, k) => {
       const a = (k - 2 + side * 0.25) * 0.42;
       const len = radius * (0.36 - Math.abs(k - 2) * 0.04);
-      return new THREE.ConeGeometry(radius * 0.1, len, 6)
+      return new THREE.ConeGeometry(radius * 0.1 * grow, len * grow, 6)
         .rotateZ(side * Math.PI * 0.5)
         .translate(-side * len * 0.4, radius * 0.95 * Math.cos(a), radius * 0.95 * Math.sin(a));
     }),
@@ -310,12 +325,14 @@ function emberCore(root: THREE.Group, era: number, y: number, radius: number, ri
   ball(orb, 0, 0, 0, radius * 0.88, throat);
   ball(orb, 0, radius * 0.8, 0, radius * 0.18, glow(abyssal ? 0xffd0f0 : 0xfff0d0, 4)).castShadow = false;
   const toothMaterial = mat(0xeedcaa, { emissive: 0x7a4a10, emissiveIntensity: 0.5, roughness: 0.4 });
+  const toothOutline = basic({ color: 0x140303, side: THREE.BackSide });
   const jaws = [-1, 1].map((side) => {
     const hinge = add(orb, new THREE.Group());
     hinge.position.y = -radius;
     const half = add(hinge, part(geo(THREE.SphereGeometry, radius, 16, 24, side > 0 ? Math.PI / 2 : Math.PI * 1.5, Math.PI), orbMaterial(abyssal, false), 0, radius, 0));
     add(hinge, part(geo(THREE.CircleGeometry, radius * 0.99, 24), throat, 0, radius, 0)).rotation.y = -side * Math.PI / 2;
     add(hinge, shadowless(part(teeth(radius, side), toothMaterial, 0, radius, 0)));
+    add(hinge, shadowless(part(teeth(radius, side, 1.3), toothOutline, 0, radius, 0)));
     for (let k = 0; k < FUR_SHELLS; k++) add(hinge, shadowless(part(geo(THREE.SphereGeometry, radius * (1.01 + k * 0.022), 16, 24, side > 0 ? Math.PI / 2 : Math.PI * 1.5, Math.PI), furMaterial(abyssal, k), 0, radius, 0)));
     return { side, hinge, half };
   });
@@ -351,6 +368,7 @@ function emberCore(root: THREE.Group, era: number, y: number, radius: number, ri
       j.hinge.rotation.z = -j.side * (0.12 + lub * (critical ? 0.14 : 0.08));
     });
     orb.scale.setScalar(1 + lub * (critical ? 0.1 : 0.06));
+    orb.rotation.y = heading(t);
     material.emissiveIntensity = (1.6 + lub * 1.6) * stutter;
     light.intensity = 6 + lub * 2.5 * stutter;
     rings.forEach((r, k) => r.rotation.set(Math.PI / 2 + t * spin[k][0], t * spin[k][1], t * spin[k][2]));
