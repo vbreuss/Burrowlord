@@ -1272,6 +1272,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
 
   if (tendFarm()) return true;
 
+  const deferred = deferredFills(g);
   const found: { activity?: 'dig' | 'fill' | 'fortify'; target?: number } = {};
   const path = findPath(
     grid,
@@ -1284,7 +1285,7 @@ function findDiglingJob(g: Game, u: Unit): boolean {
           return true;
         }
         const wall = grid.walled[n] ? g.wallJob(n) : null;
-        if (wall && count(wall, n) === 0) {
+        if (wall && count(wall, n) === 0 && !deferred.has(n)) {
           found.activity = wall;
           found.target = n;
           return true;
@@ -1299,6 +1300,49 @@ function findDiglingJob(g: Game, u: Unit): boolean {
     return assign(u, found.activity, found.target, path, times[found.activity]);
   }
   return false;
+}
+
+/**
+ * Fill orders to hold back so walls go up from the far end of a dead end outwards: those with another fill order beside them,
+ * diagonals included, that lies deeper from the Heart, and those whose refilling would cut another fill order off from the Heart.
+ * The order farthest from the Heart is never held back, so one is always left.
+ */
+function deferredFills(g: Game): Set<number> {
+  const grid = g.grid;
+  const deferred = new Set<number>();
+  const fills: number[] = [];
+  for (let i = 0; i < grid.size; i++) if (grid.walled[i] && grid.isGround(i)) fills.push(i);
+  if (fills.length < 2) return deferred;
+  const heart = g.tilesAround(g.heart, true);
+  const seen = new Int32Array(grid.size);
+  const depth = new Int32Array(grid.size).fill(-1);
+  let stamp = 0;
+  const reach = (blocked?: number): number[] => {
+    stamp++;
+    if (blocked !== undefined) seen[blocked] = stamp;
+    const queue = heart.filter((i) => seen[i] !== stamp);
+    for (const i of queue) {
+      seen[i] = stamp;
+      if (blocked === undefined) depth[i] = 0;
+    }
+    for (let k = 0; k < queue.length; k++) {
+      for (const n of grid.neighbors4(queue[k])) {
+        if (seen[n] !== stamp && grid.isWalkable(n, true)) {
+          seen[n] = stamp;
+          if (blocked === undefined) depth[n] = depth[queue[k]] + 1;
+          queue.push(n);
+        }
+      }
+    }
+    return fills.filter((f) => f !== blocked && seen[f] === stamp);
+  };
+  const reachable = reach();
+  for (const fill of reachable) {
+    const around = grid.tilesInRect(grid.x(fill) - 1, grid.y(fill) - 1, grid.x(fill) + 1, grid.y(fill) + 1);
+    const deeper = around.some((n) => grid.walled[n] && grid.isGround(n) && depth[n] > depth[fill]);
+    if (deeper || reach(fill).length < reachable.length - 1) deferred.add(fill);
+  }
+  return deferred;
 }
 
 /** A damaged farm, quarry, Mine or Burrow of yours with no hero close enough to make the repair work dangerous; towers and the Archive mend themselves. */
