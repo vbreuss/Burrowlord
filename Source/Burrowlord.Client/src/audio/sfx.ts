@@ -136,6 +136,13 @@ export class Sfx {
         [523.25, 659.25, 783.99, 1046.5].forEach((f, k) => this.sweep(v, 'triangle', f, f, t + k * 0.09, 0.5, 0.12, 4000));
         return;
       }
+      case 'command': {
+        const v = this.voice('command', 0.8, e.x, e.y);
+        if (!v) return;
+        this.sweep(v, 'triangle', 330, 660, t, 0.35, 0.12, 3000);
+        this.burst(v, t, 0.15, 0.2, 'bandpass', 1500);
+        return;
+      }
       case 'relicDropped': {
         const v = this.voice('relic', 1.4, e.x, e.y);
         if (!v) return;

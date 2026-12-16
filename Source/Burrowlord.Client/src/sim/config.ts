@@ -1,4 +1,4 @@
-import { Tile, type Difficulty, type SpellKind, type BuildingKind, type ChampionBuff, type ChampionId, type Cost, type Element, type Faction, type Immunity, type RelicKind, type Resource, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from './types';
+import { Tile, type Difficulty, type SpellKind, type BuildingKind, type CommandId, type ChampionBuff, type ChampionId, type Cost, type Element, type Faction, type Immunity, type RelicKind, type Resource, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from './types';
 
 export interface UnitStats {
   faction: Faction;
@@ -198,6 +198,45 @@ export const DIFFICULTY: Record<Difficulty, { heroHp: number; heroDamage: number
   easy: { heroHp: 0.6, heroDamage: 0.75, resources: 1.5, goldSeam: 12, coreHp: 150 },
   medium: { heroHp: 1, heroDamage: 1, resources: 1, goldSeam: 9, coreHp: 100 },
   hard: { heroHp: 1.4, heroDamage: 1.25, resources: 0.75, goldSeam: 6, coreHp: 85 },
+};
+
+/**
+ * Tower commands, from the era `fromEra` on: a tower gathers `charge` seconds while heroes are in its reach, then its command is ready. Left on auto, the tower
+ * uses it once `autoHeroes` heroes or a champion stand in reach; by hand the player picks the moment, and the spot for an aimed one (`aim` is its radius).
+ * They only ever add to a tower, so a player who never touches them loses nothing.
+ */
+export const COMMAND = {
+  charge: 30,
+  fromEra: 2,
+  autoHeroes: 3,
+  volley: { seconds: 5, haste: 1 },
+  bind: { root: 3 },
+  barrage: { aim: 3, shells: 3 },
+  terror: { fear: 3 },
+  tremor: { reach: 2 },
+  flood: { aim: 4, wet: 6, slow: 4, slowMul: 0.5 },
+  eruption: { aim: 3, seconds: 6 },
+  breath: { seconds: 3, haste: 2 },
+  flash: { blind: 4 },
+  overcharge: { shots: 3, mul: 2 },
+  doom: { mark: 8 },
+  spew: { tiles: 12 },
+};
+
+/** Which command each tower has. */
+export const TOWER_COMMANDS: Partial<Record<BuildingKind, CommandId>> = {
+  bonetower: 'volley',
+  hextower: 'bind',
+  mortar: 'barrage',
+  totem: 'terror',
+  drum: 'tremor',
+  geyser: 'flood',
+  magma: 'eruption',
+  flue: 'breath',
+  prism: 'flash',
+  spear: 'overcharge',
+  eye: 'doom',
+  maw: 'spew',
 };
 
 /** What each relic a fallen champion drops does for the tower it is socketed in. */

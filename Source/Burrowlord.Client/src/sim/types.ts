@@ -33,6 +33,8 @@ export type Resource = (typeof RESOURCES)[number];
 export type Cost = Partial<Record<Resource, number>>;
 
 export type SpellKind = 'bolt' | 'cavein' | 'snare' | 'unveil' | 'reclaim' | 'deluge' | 'surge' | 'upheaval' | 'heartfire';
+/** A tower's command: one per kind of tower, used by hand or left to the tower. */
+export type CommandId = 'volley' | 'bind' | 'barrage' | 'terror' | 'tremor' | 'flood' | 'eruption' | 'breath' | 'flash' | 'overcharge' | 'doom' | 'spew';
 
 export const RELIC_KINDS = ['ember', 'hawkeye', 'quicksilver', 'frost', 'piercer', 'skyhook'] as const;
 export type RelicKind = (typeof RELIC_KINDS)[number];
@@ -355,6 +357,14 @@ export interface Building {
   xp?: number;
   /** Seconds an Ember Surge has left on the tower: it fires faster and earns more XP meanwhile. */
   surge?: number;
+  /** Seconds of command charge gathered while heroes were in reach; the command is ready at `COMMAND.charge`. */
+  commandCharge?: number;
+  /** The player uses this tower's command by hand instead of leaving it to the tower. */
+  commandManual?: boolean;
+  /** Seconds a Volley or Long Breath command has left: the tower fires faster meanwhile. */
+  quickened?: number;
+  /** Main shots an Overcharge command still makes heavier. */
+  overcharge?: number;
   dead: boolean;
 }
 
@@ -370,6 +380,7 @@ export type GameEffect =
   | { type: 'surfaced'; unit: number; x: number; y: number }
   | { type: 'relicDropped'; kind: RelicKind; x: number; y: number }
   | { type: 'jamBroken'; x: number; y: number; radius: number }
+  | { type: 'command'; command: CommandId; building: number; x: number; y: number; at: { x: number; y: number }; radius: number }
   /** A unit, or a tower of kind `tower`, attacked whatever stands at x/y; `unit` is the attacker's id. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number; tower?: BuildingKind }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }

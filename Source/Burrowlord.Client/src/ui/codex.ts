@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { BUILDINGS, CHAMPIONS, CONFIG, KEEPER_BUILDINGS, RESOURCE_ERA, SPELL_KINDS, SPELLS, UNIT_STATS, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, CONFIG, KEEPER_BUILDINGS, RESOURCE_ERA, SPELL_KINDS, SPELLS, TOWER_COMMANDS, UNIT_STATS, type TowerAttack } from '../sim/config';
 import { heroTraits, towerCounters, type CounterTarget } from '../sim/counters';
 import type { Game } from '../sim/game';
 import type { ObjectiveId } from '../sim/objectives';
@@ -161,8 +161,9 @@ function buildingBody(game: Game, kind: BuildingKind): string {
   const branches = (names.branches ?? []).map((b) => `<p><b>${b.name}</b> · ${b.text}${b.mastery ? `<br><span class="dim">${t().masteryName(b.name)}: ${b.mastery}</span>` : ''}</p>`).join('');
   const extras = [names.trait, names.awakening].filter((x) => !!x).map((x) => `<p><b>${x!.name}</b> · ${x!.text}</p>`).join('');
   const upgrades = names.upgrades?.length ? para(names.upgrades.join(' → '), 'dim') : '';
+  const command = TOWER_COMMANDS[kind] ? para(`<b>${t().commands[TOWER_COMMANDS[kind]!].name}</b> · ${t().commands[TOWER_COMMANDS[kind]!].text}`) : '';
   const text = kind === 'heart' ? tx.coreText : names.text;
-  return para(text) + attack + power + (cost ? para(cost, 'stats') : '') + (lock ? para(lock, 'dim') : '') + upgrades + section(t().hud.codex.grows, branches + extras);
+  return para(text) + attack + power + (cost ? para(cost, 'stats') : '') + (lock ? para(lock, 'dim') : '') + upgrades + section(t().hud.codex.grows, branches + extras + command);
 }
 
 function creatureBody(game: Game, kind: UnitKind): string {

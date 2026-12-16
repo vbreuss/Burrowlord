@@ -3,7 +3,8 @@ import type { AudioSettings } from '../audio/settings';
 import type { GameRenderer } from '../render/renderer';
 import { SPEEDS } from '../loop';
 import { isCrowded } from '../sim/ai';
-import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, leavesRuin, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
+import { commandAim, commandOf, commandReady } from '../sim/commands';
+import { BUILDINGS, CHAMPIONS, COMMAND, CONFIG, ERA_TECHS, leavesRuin, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, warningText, waveWarnings } from '../sim/counters';
 import { chapterOf, CHAPTERS, hasGnasher, OBJECTIVES, type ObjectiveId } from '../sim/objectives';
@@ -25,7 +26,7 @@ import { GestureTracker } from './gestures';
 import { fill, hpTone, wholeHp } from './health';
 import { Minimap } from './minimap';
 import { attackTraits, BUILDING_ICON, buildingName, buildingText, counterParts, formatCost, HINT_PRIORITY, housing, immunityMark, MODIFIER_COLORS, resIcon, SPELL_ICON, spellText, TECH_ICON, traitList, TRAIT_ICON, UNIT_ICON, UPGRADE_ICON, WALL_ICON } from './text';
-import { CALL_KEY, CODEX_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
+import { CALL_KEY, CODEX_KEY, COMMAND_KEY, GRID, IDLE_KEY, kbd, keyLabel, MENU_KEYS, relabelKeys, MOVE_KEY, PAGE_KEY, RETREAT_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from './keys';
 import { buildingActions, cardCells, cardPages, confirmDemolish, MENU_CONFIRM, runAction, selectionKinds, trainsFighters, TRAY_SECTIONS, type BuildingAction } from './tools';
 
 const ROMAN = ['', 'I', 'II', 'III', 'IV'];
@@ -1448,6 +1449,7 @@ export class Hud {
       ${def.awakening && own(b) ? '<div class="chips" data-c="awakening"></div>' : ''}
       ${leavesRuin(b.kind) && own(b) ? '<div class="chips" data-c="ruin"></div>' : ''}
       ${def.attack && own(b) ? '<div class="chips" data-c="relic"></div>' : ''}
+      ${commandOf(b) && own(b) ? '<div class="chips" data-c="command"></div>' : ''}
       ${own(b) ? '<div class="chips" data-c="power"></div>' : ''}
       ${own(b) && this.game.produce(b) ? '<div class="chips"><button class="chip on" data-c="priority" data-priority="1" data-tip="c:priority"></button></div>' : ''}
       ${own(b) && def.attack?.swallow ? `${label(`${tx.belly} <span data-c="bellyRoom"></span>`)}<div class="chips" data-c="belly"></div>` : ''}
@@ -1541,6 +1543,20 @@ export class Hud {
     if (ruinLine) {
       ruinLine.style.display = b.ruined ? '' : 'none';
       if (b.ruined) setHtml(ruinLine, `<span class="chip">${tx.revives(Math.round(CONFIG.towerReviveShare * 100))}</span>`);
+    }
+    const commandLine = part('command');
+    if (commandLine) {
+      const id = commandOf(b)!;
+      const shown = game.era() >= COMMAND.fromEra && b.built;
+      commandLine.style.display = shown ? '' : 'none';
+      if (shown) {
+        const name = t().commands[id].name;
+        const pct = Math.floor((100 * (b.commandCharge ?? 0)) / COMMAND.charge);
+        const use = commandReady(game, b)
+          ? `<button class="btn primary${this.input.commanding === b.id ? ' on' : ''}" data-command="use" data-tip="c:command">${name} ${kbd(COMMAND_KEY)}</button>`
+          : `<span class="chip dim" data-tip="c:command">${name} · ${pct}%</span>`;
+        setHtml(commandLine, `${use}<button class="btn" data-command="auto" data-tip="c:commandAuto">${b.commandManual ? tx.commandManual : tx.commandAuto}</button>`);
+      }
     }
     const relicLine = part('relic');
     if (relicLine) {
@@ -1691,8 +1707,10 @@ export class Hud {
     const button = (e.target as HTMLElement).closest('button');
     const b = this.input.selectedBuilding;
     if (!button || !b) return;
-    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket, page, tree } = button.dataset;
+    const { slot, cancel, cancelLevel, demolish, release, move, close, target, priority, socket, page, tree, command } = button.dataset;
     if (close) this.input.selectedBuildingId = -1;
+    else if (command === 'use') this.input.useCommand(b);
+    else if (command === 'auto') this.game.toggleCommandAuto(b.id);
     else if (tree) this.input.treeOpen = true;
     else if (page) this.input.nextCardPage();
     else if (target) this.game.cycleTargetMode(b.id);
@@ -1831,6 +1849,8 @@ export class Hud {
         crew: `<b>${ch.crewTitle}</b><br>${ch.crewText(Math.round(CONFIG.mixedCrewMul * 100), CONFIG.crewRankXp)}`,
         target: `<b>${tx.target(tx.targetModes[b.target].name)}</b> ${kbd(TARGET_KEY)}<br>${tx.targetModes[b.target].text}<br><span class="dim">${tx.targetHint}</span>`,
         relic: b.relic ? `<b>${t().relics[b.relic].name}</b><br>${t().relics[b.relic].text}<br><span class="dim">${tx.relicKept}</span>` : '',
+        command: commandOf(b) ? `<b>${t().commands[commandOf(b)!].name}</b> ${kbd(COMMAND_KEY)}<br>${t().commands[commandOf(b)!].text}${commandAim(commandOf(b)!) ? `<br>${tx.commandAim}` : ''}<br><span class="dim">${tx.commandCharge(COMMAND.charge)}</span>` : '',
+        commandAuto: `<b>${b.commandManual ? tx.commandManual : tx.commandAuto}</b><br>${tx.commandAutoText(COMMAND.autoHeroes)}`,
       };
       return texts[id] ?? null;
     }
