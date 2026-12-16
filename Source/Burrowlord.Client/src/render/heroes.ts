@@ -584,6 +584,7 @@ const SPECS = {
   wraith: { build: 'robe', cloth: 0x8a9cb4, trim: 0xd0e4ff, legs: 0x6a7a90, helm: 'hood', mask: true, off: 'lantern', lampGlow: 0x9fe8ff, attack: 'cast', size: 1.02, h: 1.08, walk: 0.9, lean: 0.15 },
   spellbreaker: { build: 'plate', metal: 0x3a3a48, cloth: 0x6a20a0, trim: 0xb080ff, helm: 'greathelm', plume: 0x6a20a0, weapon: 'hammer', off: 'hex', shield: 0x6a20a0, size: 1.06, w: 1.12, attack: 'bash' },
   disruptor: { build: 'mail', metal: 0xb08a40, cloth: 0x2a4a6a, legs: 0x3a3020, helm: 'dwarf', lamp: 0xffd070, back: 'sack', weapon: 'mace', attack: 'bash', size: 0.98, w: 1.12, walk: 0.7 },
+  burrower: { build: 'leather', cloth: 0x6a5030, legs: 0x4a3a28, boots: 0x2a1a10, helm: 'dwarf', lamp: 0xffe0a0, weapon: 'mattock', back: 'sack', attack: 'swing', size: 0.95, w: 1.15, h: 0.9, walk: 0.6, lean: 0.3 },
   berserker: { build: 'leather', cloth: 0x8a2a20, legs: 0x4a3020, boots: 0x2a1a10, helm: 'winged', metal: 0x9a9aa0, weapon: 'falchion', off: 'dagger', attack: 'swing', size: 1.1, w: 1.2, lean: 0.25 },
 } satisfies Record<string, Spec>;
 
@@ -773,7 +774,7 @@ function golem(): Hero {
   };
 }
 
-export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'pillager' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem' | 'wraith' | 'spellbreaker' | 'disruptor' | 'berserker'>;
+export type HeroKind = Extract<UnitKind, 'squire' | 'archer' | 'priest' | 'dwarf' | 'paladin' | 'knight' | 'scout' | 'gryphon' | 'ram' | 'thief' | 'pillager' | 'shieldbearer' | 'standardbearer' | 'battlemage' | 'salamander' | 'plaguedoctor' | 'golem' | 'wraith' | 'spellbreaker' | 'disruptor' | 'berserker' | 'burrower'>;
 
 function hero(kind: HeroKind): Hero {
   switch (kind) {
@@ -819,6 +820,8 @@ function hero(kind: HeroKind): Hero {
       return footHero(SPECS.disruptor, 1);
     case 'berserker':
       return footHero(SPECS.berserker, 1.05);
+    case 'burrower':
+      return footHero(SPECS.burrower, 1);
   }
 }
 

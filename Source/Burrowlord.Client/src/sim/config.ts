@@ -53,6 +53,8 @@ export interface UnitStats {
   jam?: number;
   /** Share of max HP it heals a second while neither burning nor poisoned. */
   regen?: number;
+  /** Comes up out of the portal underground and stays there until `CONFIG.burrowSurfaceRange` from the Ember Core or a seismic tower shakes it out. */
+  burrows?: boolean;
   /** Every `every` seconds, unless silenced, takes these statuses off every hero within `radius`, itself included. */
   cleanse?: { every: number; radius: number; statuses: StatusKind[] };
 }
@@ -94,6 +96,7 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   wraith: { faction: 'hero', hp: 150, damage: 14, armor: 0, range: melee, speed: 2.6, cooldown: 1.6, pop: 1, cost: {}, trainTime: 15, souls: 6, magic: true, breach: 6, ethereal: true, immune: ['root'] },
   spellbreaker: { faction: 'hero', hp: 260, damage: 18, armor: 3, range: melee, speed: 2.1, cooldown: 1.7, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, spellproof: true },
   disruptor: { faction: 'hero', hp: 200, damage: 10, armor: 2, range: melee, speed: 2.3, cooldown: 1.8, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 6, jam: 4 },
+  burrower: { faction: 'hero', hp: 240, damage: 16, armor: 2, range: melee, speed: 2.4, cooldown: 1.5, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 8, burrows: true },
   berserker: { faction: 'hero', hp: 300, damage: 22, armor: 1, range: melee, speed: 2.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, regen: 0.03 },
 };
 
@@ -317,6 +320,8 @@ export interface TowerAttack {
   mark?: number;
   /** Seconds the hit heroes stay Feared, walking back along their road. */
   fear?: number;
+  /** Its pulses run through the ground: they reach burrowed heroes and shake them to the surface. */
+  seismic?: boolean;
   /** Ignores range and sight: fires at the hero with the most HP left anywhere on the map. */
   global?: boolean;
   /** Hits harder the more HP the target is missing, and reaps extra souls from the nearly dead it kills. */
@@ -632,7 +637,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     buildTime: 18,
     era: 2,
     near: Tile.Granite,
-    attack: { damage: 24, range: 4, cooldown: 3.5, aura: true },
+    attack: { damage: 24, range: 4, cooldown: 3.5, aura: true, seismic: true },
     garrison: true,
     upgrades: [{ cost: { stone: 120, iron: 60 }, time: 25, era: 2 }],
     masteredBy: 'earthMastery',
@@ -1156,6 +1161,8 @@ export const CONFIG = {
   waveBudgetGrowth: 2.5,
   /** Share of a wave's budget its theme may take, so no theme floods a wave; the second theme may take as much again. */
   waveThemeShare: 1 / 3,
+  /** A burrowed hero comes up once it is this close to the Ember Core. */
+  burrowSurfaceRange: 14,
   /** Wave from which every wave has a second theme. */
   secondThemeFrom: 6,
   /**

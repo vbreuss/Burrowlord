@@ -206,6 +206,7 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
     case 'spellbreaker':
     case 'disruptor':
     case 'berserker':
+    case 'burrower':
       return buildHeroModel(kind, seed);
   }
 }

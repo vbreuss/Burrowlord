@@ -67,6 +67,11 @@ export function raidCost(g: Game): CostFn {
   return heroCostFor(g, 'squire');
 }
 
+/** Underground, rock and your buildings are no obstacle: only bedrock, water, chasms and the Ember Core itself are. */
+function burrowCost(g: Game): CostFn {
+  return (i) => (g.grid.isWalkable(i) ? stepCost(g, i) : g.grid.isDiggable(i) || (g.grid.occupant[i] >= 0 && g.grid.occupant[i] !== g.heart.id) ? 1 : Infinity);
+}
+
 function heroCostFor(g: Game, kind: UnitKind): CostFn {
   const stats = UNIT_STATS[kind];
   const digPenalty = CONFIG.heroDigWork * (stats.digMul ?? 1) * stats.speed;
@@ -94,9 +99,10 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
   let step = stats.speed * boost(g, u) * (stats.flying ? 1 : grid.speedAt(g.tileOf(u))) * dt;
   const fullStep = step;
   let sidestepped = false;
+  const under = !!u.burrowed;
   while (step > 0 && u.path.length > 0) {
     const next = u.path[0];
-    if (grid.isDiggable(next) && u.faction === 'hero' && !stats.flying) {
+    if (!under && grid.isDiggable(next) && u.faction === 'hero' && !stats.flying) {
       if (u.target !== next) {
         u.target = next;
         u.digProgress = 0;
@@ -108,7 +114,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    const blocker = u.faction === 'hero' && !stats.flying ? g.building(grid.occupant[next]) : undefined;
+    const blocker = u.faction === 'hero' && !stats.flying && !under ? g.building(grid.occupant[next]) : undefined;
     if (blocker && !grid.isWalkable(next) && g.canHit(u, blocker)) {
       if (u.cooldown <= 0) {
         g.hit(u, blocker);
@@ -116,7 +122,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
       }
       return;
     }
-    if (!stats.flying && !grid.isWalkable(next, u.faction === 'keeper') && next !== g.tileOf(u)) {
+    if (!stats.flying && !under && !grid.isWalkable(next, u.faction === 'keeper') && next !== g.tileOf(u)) {
       u.path = [];
       return;
     }
@@ -146,7 +152,7 @@ export function moveAlongPath(g: Game, u: Unit, dt: number): void {
 
 /** Heroes on foot take up room on the floor; flyers, creatures and Diglings pass through everyone. */
 function crowds(u: Unit): boolean {
-  return u.faction === 'hero' && !UNIT_STATS[u.kind].flying;
+  return u.faction === 'hero' && !UNIT_STATS[u.kind].flying && !u.burrowed;
 }
 
 /**
@@ -456,6 +462,11 @@ export function updateFighter(g: Game, u: Unit, dt: number): void {
   }
   if (u.sortie !== undefined && chaseOver(g, u)) returnToTower(g, u);
   if (u.activity === 'enter') return enterTower(g, u, dt);
+  if (u.burrowed) {
+    // It only comes up on open ground, never inside rock or a building.
+    if (g.distanceTo(u, g.heart) > CONFIG.burrowSurfaceRange || !g.grid.isWalkable(g.tileOf(u))) return void pursue(g, u, dt, g.heart, burrowCost(g), 'raid', CONFIG.breachReach);
+    g.surface(u);
+  }
   if (u.faction === 'hero' && hasStatus(u, 'fear')) return cower(g, u, dt, cost);
   if (u.faction === 'hero') widenJam(g, u, dt);
   if (u.faction === 'hero' && u.escaping) return runHome(g, u, dt, cost);
@@ -627,6 +638,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
       }
     }
     if (attack.fear) frighten(g, u, attack.fear);
+    if (attack.seismic) g.surface(u);
     const claims: [unknown, StatusKind][] = [[attack.slow, 'slow'], [attack.ignite, 'fire'], [roots, 'root'], [attack.stun, 'stun'], [attack.wet, 'wet'], [attack.poison, 'poison'], [attack.ground, 'grounded'], [attack.blind, 'blind'], [attack.mark, 'mark'], [attack.fear, 'fear']];
     for (const [applied, kind] of claims) if (applied) g.claim(u, kind, b.id);
     if (attack.acid) g.corrode(u, attack.acid);

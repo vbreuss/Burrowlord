@@ -173,7 +173,7 @@ const buildings: Record<BuildingKind, BuildingText> = {
   },
   drum: {
     name: 'Quake Drum',
-    ...live('drum', ({ attack }) => `Must stand next to granite: the beat carries through the stone. It does not aim: every ${attack!.cooldown}s its pulse hits every hero on foot within ${attack!.range} tiles. Cannot hit flyers unless they are grounded.`),
+    ...live('drum', ({ attack }) => `Must stand next to granite: the beat carries through the stone. It does not aim: every ${attack!.cooldown}s its pulse hits every hero on foot within ${attack!.range} tiles, Burrowers underground too, and shakes them up to the surface. Cannot hit flyers unless they are grounded.`),
     upgrades: ['War Drum'],
     trait: { name: 'Deep Resonance', text: `+${trait('drum').range} radius.` },
     awakening: { name: 'Drumroll', text: `Every ${awakening('drum').beat!.every}th pulse hits ${awakening('drum').beat!.mul}× as hard and stuns ${awakening('drum').beat!.mul}× as long.` },
@@ -358,6 +358,7 @@ const units: Record<UnitKind, { name: string; text: string }> = {
   wraith: { name: 'Wraith', text: 'A restless spirit: arrows, claws, boulders and every other physical hit pass right through it, and it drifts over Pitfalls. Only magic, fire and poison hurt it. Its touch is magic, and nothing can root it.' },
   spellbreaker: { name: 'Spellbreaker', text: 'Wears runes that swallow magic: hexes, lightning and magic bolts do nothing to it. Fire and poison still burn and eat at it.' },
   disruptor: { name: 'Disruptor', text: `Carries a humming rune-engine: none of your towers within ${UNIT_STATS.disruptor.jam} tiles of it can fire while it lives.` },
+  burrower: { name: 'Burrower', text: `Tunnels up from the portal underground, where only the Quake Drum's pulse, traps and spells reach it, and comes up ${CONFIG.burrowSurfaceRange} tiles from the Ember Core.` },
   berserker: { name: 'Berserker', text: `Heals ${percent(UNIT_STATS.berserker.regen!)}% of its max HP every second unless it is burning or poisoned.` },
 };
 
@@ -381,6 +382,7 @@ const counterHints: Partial<Record<UnitKind, string>> = {
   wraith: 'Physical hits pass through the Wraith. Hex Towers, Prism Towers and Warlocks hurt it with magic; Magma Cannons, Wyrm Flues and Fire Vents burn it, and Plague Mortars and Spore Pods poison it.',
   spellbreaker: 'The Spellbreaker shrugs off all magic. Bone Towers, Spore Mortars, Ember Spears, Quake Drums and Gnashers bring it down, and fire and poison still work. A Warlock in a tower’s crew turns its shot magic, so keep Warlocks out of the towers meant for it.',
   disruptor: `Towers within ${UNIT_STATS.disruptor.jam} tiles of the Disruptor fall silent. Kill it from further away: Spore Mortars, Ember Spears, Marrow Snipers and the Abyssal Eye outrange it. Spread your towers along the road so it cannot silence them all at once.`,
+  burrower: `The Burrower passes your choke points underground and comes up ${CONFIG.burrowSurfaceRange} tiles from the Ember Core. Keep towers near the Core, or shake it up early with a Quake Drum by the road; Spike Traps catch it too.`,
   berserker: 'The Berserker heals fast unless it is burning or poisoned. Magma Cannons, Wyrm Flues and Fire Vents set it alight; Plague Mortars and Spore Pods poison it.',
 };
 
@@ -1216,6 +1218,7 @@ export const en = {
       skirmisher: 'Loose order',
       jammer: 'Silences towers',
       regenerating: 'Regenerates',
+      burrowing: 'Burrows',
       groups: 'Groups',
     },
     immunities: { poison: 'poison', stun: 'stun', root: 'root', fire: 'fire', ground: 'ground effects while flying', fear: 'fear' } as Partial<Record<Immunity, string>>,
@@ -1314,6 +1317,7 @@ export const en = {
     championTag: 'champion',
     heroTag: 'hero',
     raiding: 'raiding',
+    underground: 'underground',
     guarding: 'guarding',
     crowded: 'crowded',
     carrying: (cargo: string): string => `carrying ${cargo}`,

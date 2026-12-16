@@ -656,6 +656,13 @@ export class Game {
     return (base + crew) * spread;
   }
 
+  /** Brings a burrowed hero up into the open. */
+  surface(u: Unit): void {
+    if (!u.burrowed) return;
+    u.burrowed = false;
+    this.effect({ type: 'surfaced', unit: u.id, x: u.x, y: u.y });
+  }
+
   /** Whether a Disruptor stands close enough to keep the tower from firing. */
   jammed(b: Building): boolean {
     return this.units.some((h) => !h.dead && h.faction === 'hero' && !!UNIT_STATS[h.kind].jam && this.distanceTo(h, b) <= UNIT_STATS[h.kind].jam!);
@@ -2156,6 +2163,7 @@ export class Game {
       retreat: false,
       attackTarget: -1,
       dead: false,
+      ...(s.burrows ? { burrowed: true } : {}),
     });
     this.units.push(u);
     this.unitsVersion++;
@@ -2467,6 +2475,7 @@ export class Game {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
     if (isBuilding(target) && target.ruined) return false;
     if (!isBuilding(target) && (this.isSheltered(target) || target.smokeTimer)) return false;
+    if (!isBuilding(target) && target.burrowed && !(isBuilding(attacker) && this.towerAttack(attacker)?.seismic)) return false;
     if (!isBuilding(target) && this.isStealthed(target) && !revealed(this, target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
     if (!isBuilding(target) && attacker.faction === 'keeper' && !this.canHurt(attacker, target)) return false;

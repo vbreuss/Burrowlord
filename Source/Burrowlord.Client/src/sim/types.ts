@@ -96,7 +96,8 @@ export type UnitKind =
   | 'wraith'
   | 'spellbreaker'
   | 'disruptor'
-  | 'berserker';
+  | 'berserker'
+  | 'burrower';
 
 export type BuildingKind =
   | 'heart'
@@ -247,6 +248,8 @@ export interface Unit {
   shieldMul?: number;
   /** Seconds left of a champion's Smoke: untargetable and faster. */
   smokeTimer?: number;
+  /** A Burrower still underground: only seismic towers, traps and spells reach it, and it neither fights nor crowds. */
+  burrowed?: boolean;
   /** What sets this hero's wave apart from a plain one. */
   modifiers?: WaveModifier[];
   /** Damage a Shielded hero still absorbs before it loses HP. */
@@ -364,6 +367,7 @@ export type GameEffect =
   | { type: 'deliver'; x: number; y: number; resource: Resource; amount: number }
   | { type: 'harvest'; x: number; y: number }
   | { type: 'pickup' | 'drop' | 'breach'; x: number; y: number }
+  | { type: 'surfaced'; unit: number; x: number; y: number }
   /** A unit, or a tower of kind `tower`, attacked whatever stands at x/y; `unit` is the attacker's id. */
   | { type: 'strike'; unit: number; ranged: boolean; x: number; y: number; tower?: BuildingKind }
   | { type: 'spell'; spell: SpellKind; x: number; y: number }
