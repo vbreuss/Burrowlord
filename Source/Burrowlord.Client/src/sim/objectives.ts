@@ -1,5 +1,5 @@
 import type { Game } from './game';
-import type { Building, Resource } from './types';
+import type { Building, BuildingKind, Resource } from './types';
 
 export type ObjectiveId = 'dig' | 'tower' | 'burrow' | 'gnasher' | 'spell' | 'wave' | 'economy' | 'brazier' | 'hextower' | 'call' | 'era';
 
@@ -9,12 +9,16 @@ export interface Objective {
   done(g: Game): boolean;
   /** Where the camera should look to work on this goal, if anywhere in particular. */
   focus(g: Game): { x: number; y: number } | null;
+  /** The building the goal asks for, which may still wait for its wave. */
+  needs?: BuildingKind;
 }
 
 export const DIG_GOAL = 50;
 /** How close to the heroes' road a Bone Tower must stand to count as guarding it. */
 const ROAD_REACH = 6;
 
+/** A Gnasher of the keeper's out on the map or in hand, not yet in a tower. */
+export const hasGnasher = (g: Game) => [...g.units, ...g.hand].some((u) => u.kind === 'gnasher' && !u.dead);
 const finished = (g: Game, kind: string) => g.buildings.filter((b) => b.kind === kind && b.built && !b.dead);
 const besideRoad = (g: Game, b: Building) => g.raidRoute().some((i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b) <= ROAD_REACH);
 
@@ -27,9 +31,10 @@ function roadSpot(g: Game): { x: number; y: number } | null {
 }
 
 /**
- * The first-session goals, taught in order; each pays a small reward. Only fighters man towers, so the Gnasher comes
- * before the tower; the spell comes once the first wave is beaten, when the road may be empty. Then the economy, power reaching further,
- * a second kind of tower, calling a wave early and the next era.
+ * The first-session goals, taught in order; each pays a small reward. In the first era a tower needs no crew, so the first tower comes
+ * straight after the Burrow; the spell comes once the first wave is beaten, when the road may be empty. Then the economy, calling a wave early,
+ * which also brings the buildings later waves unlock sooner, power reaching further, a second kind of tower, and a Gnasher in a tower just before
+ * the next era makes crews matter.
  */
 export const OBJECTIVES: Objective[] = [
   {
@@ -45,16 +50,10 @@ export const OBJECTIVES: Objective[] = [
     focus: (g) => g.center(g.heart),
   },
   {
-    id: 'gnasher',
-    reward: { resource: 'fungus', amount: 40 },
-    done: (g) => [...g.units, ...g.hand, ...g.buildings.flatMap((b) => b.garrison)].some((u) => u.kind === 'gnasher' && !u.dead),
-    focus: (g) => g.center(g.heart),
-  },
-  {
     id: 'tower',
     reward: { resource: 'gold', amount: 50 },
     done: (g) => {
-      return finished(g, 'bonetower').some((b) => b.garrison.length > 0 && besideRoad(g, b));
+      return finished(g, 'bonetower').some((b) => besideRoad(g, b));
     },
     focus: roadSpot,
   },
@@ -73,26 +72,38 @@ export const OBJECTIVES: Objective[] = [
   {
     id: 'economy',
     reward: { resource: 'gold', amount: 60 },
+    needs: 'quarry',
     done: (g) => finished(g, 'farm').length > 0 && finished(g, 'quarry').length > 0,
     focus: (g) => g.center(g.heart),
-  },
-  {
-    id: 'brazier',
-    reward: { resource: 'stone', amount: 60 },
-    done: (g) => finished(g, 'relay').length > 0,
-    focus: (g) => g.center(g.heart),
-  },
-  {
-    id: 'hextower',
-    reward: { resource: 'gold', amount: 80 },
-    done: (g) => finished(g, 'hextower').some((b) => besideRoad(g, b)),
-    focus: roadSpot,
   },
   {
     id: 'call',
     reward: { resource: 'fungus', amount: 60 },
     done: (g) => (g.waves?.called ?? 0) > 0,
     focus: roadSpot,
+  },
+  {
+    id: 'brazier',
+    reward: { resource: 'stone', amount: 60 },
+    needs: 'relay',
+    done: (g) => finished(g, 'relay').length > 0,
+    focus: (g) => g.center(g.heart),
+  },
+  {
+    id: 'hextower',
+    reward: { resource: 'gold', amount: 80 },
+    needs: 'hextower',
+    done: (g) => finished(g, 'hextower').some((b) => besideRoad(g, b)),
+    focus: roadSpot,
+  },
+  {
+    id: 'gnasher',
+    reward: { resource: 'fungus', amount: 40 },
+    done: (g) => g.buildings.some((b) => b.faction === 'keeper' && b.garrison.some((u) => u.kind === 'gnasher')),
+    focus: (g) => {
+      const tower = g.buildings.find((b) => b.faction === 'keeper' && b.built && !b.dead && b.garrison.length < g.crewSlots(b));
+      return hasGnasher(g) && tower ? g.center(tower) : g.center(g.heart);
+    },
   },
   {
     id: 'era',
@@ -107,9 +118,9 @@ export type ChapterId = 'dig' | 'road' | 'spread' | 'rise';
 /** The goals as the player sees them: one chapter at a time, its steps in the order of `OBJECTIVES`. */
 export const CHAPTERS: { id: ChapterId; steps: ObjectiveId[] }[] = [
   { id: 'dig', steps: ['dig', 'burrow'] },
-  { id: 'road', steps: ['gnasher', 'tower', 'wave', 'spell'] },
-  { id: 'spread', steps: ['economy', 'brazier'] },
-  { id: 'rise', steps: ['hextower', 'call', 'era'] },
+  { id: 'road', steps: ['tower', 'wave', 'spell'] },
+  { id: 'spread', steps: ['economy', 'call', 'brazier'] },
+  { id: 'rise', steps: ['hextower', 'gnasher', 'era'] },
 ];
 
 /** The chapter the goal at `objective` (an index into `OBJECTIVES`) belongs to. */

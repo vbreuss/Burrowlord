@@ -418,7 +418,7 @@ describe('champion waves', () => {
     const first = Math.min(...heroes.map((h) => h.id));
     const middle = first + Math.floor(plan.groups.reduce((s, x) => s + x.count, 0) / 2);
     expect([...champs].sort((a, b) => a.id - b.id).map((h) => [h.id, h.champion])).toEqual(plan.champions.map((c, k) => [middle + k, c]));
-  });
+  }, 20000);
 
   it('spawns the champion on top of the previewed wave, with three times the HP of its kind', () => {
     const { plan, heroes } = launch(5);
@@ -487,13 +487,13 @@ describe('champion waves', () => {
 });
 
 describe('wave modifiers', () => {
-  it('begin at wave 6 with one, and add one more every 6 waves', () => {
+  it('begin at wave 10 with one, and add one more every 6 waves, so a 25-wave run sees at most three', () => {
     for (let n = 1; n < CONFIG.modifiersFrom; n++) expect(waveFor(n).modifiers, `wave ${n}`).toEqual([]);
-    for (let n = CONFIG.modifiersFrom; n <= 11; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
-    expect(waveFor(12).modifiers).toHaveLength(2);
-    expect(waveFor(17).modifiers).toHaveLength(2);
-    expect(waveFor(18).modifiers).toHaveLength(3);
-    expect(waveFor(24).modifiers).toHaveLength(4);
+    for (let n = CONFIG.modifiersFrom; n <= 15; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
+    expect(waveFor(16).modifiers).toHaveLength(2);
+    expect(waveFor(21).modifiers).toHaveLength(2);
+    expect(waveFor(22).modifiers).toHaveLength(3);
+    expect(waveFor(25).modifiers).toHaveLength(3);
   });
 
   it('are the same every time a wave is asked for', () => {

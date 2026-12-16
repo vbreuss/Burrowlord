@@ -38,4 +38,10 @@ export const MIGRATIONS: ((game: Record<string, any>) => void)[] = [
     delete game.rebuildWarnedAt;
     for (const b of game.buildings) delete b.rebuildPaid;
   },
+  // 4 → 5: the Gnasher goal moved from third to second to last and calling a wave early before the Brazier. A goal between them moves back one;
+  // one from the Brazier to the call goes back to the call, and the goals already met after it are passed again at once.
+  (game) => {
+    if (game.objective >= 3 && game.objective <= 6) game.objective--;
+    else if (game.objective >= 7 && game.objective <= 9) game.objective = 6;
+  },
 ];

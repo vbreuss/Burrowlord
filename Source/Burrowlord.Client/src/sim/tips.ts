@@ -50,7 +50,7 @@ function introduction(kind: BuildingKind): Tip {
     id: `building:${kind}`,
     building: kind,
     when: (g) =>
-      g.era() >= def.era && (!def.requires || g.techs.has(def.requires)) && (def.era > 1 || (g.waves?.cleared(g) ?? 0) >= 1) && !g.buildings.some((b) => b.kind === kind) && (terrain === undefined || terrainSpot(g, kind, terrain) !== null),
+      g.era() >= def.era && (!def.requires || g.techs.has(def.requires)) && (def.era > 1 || (g.waves?.cleared(g) ?? 0) >= 1) && g.waveSent(def.unlockWave ?? 0) && !g.buildings.some((b) => b.kind === kind) && (terrain === undefined || terrainSpot(g, kind, terrain) !== null),
     focus: (g) => (terrain === undefined ? null : terrainSpot(g, kind, terrain)),
   };
 }
@@ -63,7 +63,7 @@ const NUDGES: Record<NudgeId, Pick<Tip, 'when' | 'focus'>> = {
   shard: { when: (g) => g.heroes().some((h) => h.shard), focus: (g) => at(g.heroes().find((h) => h.shard)) },
   thief: { when: (g) => g.heroes().some((h) => h.kind === 'thief'), focus: (g) => at(g.heroes().find((h) => h.kind === 'thief')) },
   unmanned: {
-    when: (g) => marching(g) && g.buildings.some((b) => unmanned(g, b)),
+    when: (g) => marching(g) && g.unmannedMul() < 1 && g.buildings.some((b) => unmanned(g, b)),
     focus: (g) => {
       const b = g.buildings.find((x) => unmanned(g, x));
       return b ? g.center(b) : null;

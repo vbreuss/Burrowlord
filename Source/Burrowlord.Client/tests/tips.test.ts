@@ -23,11 +23,14 @@ describe('tower introductions', () => {
     expect(defences).not.toContain('burrow');
   });
 
-  it('hold back the first era’s defences until the first wave is beaten, while the goals teach the Bone Tower', () => {
+  it('hold back the first era’s defences until the first wave is beaten and their own wave has marched, while the goals teach the Bone Tower', () => {
     const g = world(10);
     expect(tip('hextower').when(g)).toBe(false);
     beatFirstWave(g);
     expect(g.waves!.cleared(g)).toBe(1);
+    expect(tip('spikes').when(g)).toBe(true);
+    expect(tip('hextower').when(g), 'the Hex Tower waits for its wave').toBe(false);
+    g.waves!.sent = BUILDINGS.hextower.unlockWave!;
     expect(tip('hextower').when(g)).toBe(true);
     expect(tip('geyser').when(g), 'the Geyser is of the second era').toBe(false);
   });
@@ -113,6 +116,8 @@ describe('nudges', () => {
     const tower = g.addBuilding('bonetower', 10, 8, true);
     expect(nudge('unmanned').when(g), 'nobody to shoot at').toBe(false);
     g.spawnUnit('squire', g.grid.idx(30, 6)).stance = 'aggressive';
+    expect(nudge('unmanned').when(g), 'in the first era an empty tower fights at full strength').toBe(false);
+    g.techs.add('era2');
     expect(nudge('unmanned').when(g)).toBe(true);
     expect(nudge('unmanned').focus(g)).toEqual(g.center(tower));
     const crew = g.spawnUnit('gnasher', g.grid.idx(8, 6));

@@ -6,7 +6,7 @@ import { isCrowded } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, leavesRuin, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, warningText, waveWarnings } from '../sim/counters';
-import { chapterOf, CHAPTERS, OBJECTIVES, type ObjectiveId } from '../sim/objectives';
+import { chapterOf, CHAPTERS, hasGnasher, OBJECTIVES, type ObjectiveId } from '../sim/objectives';
 import { nextTip, type NudgeId, type Tip, type TipsMode } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
@@ -58,7 +58,7 @@ const trayCard = (kind: BuildingKind) => `#tray [data-tip="b:${kind}"]`;
 /** The HUD buttons to click, in order, to work on a goal; "Show me" rings the furthest one on screen, so the ring moves on as menus open. */
 const GOAL_CLICKS: Partial<Record<ObjectiveId, (g: Game) => string[]>> = {
   burrow: () => [crest(0), trayCard('burrow')],
-  gnasher: () => ['#card [data-tip="u:gnasher"]'],
+  gnasher: (g) => (hasGnasher(g) ? [] : ['#card [data-tip="u:gnasher"]']),
   tower: () => [crest(1), trayCard('bonetower')],
   wave: () => ['#status .raid'],
   spell: () => ['[data-spell="0"]'],
@@ -68,8 +68,8 @@ const GOAL_CLICKS: Partial<Record<ObjectiveId, (g: Game) => string[]>> = {
   call: () => ['#status .raid', '[data-el="callNow"]'],
   era: () => ['#card [data-tip^="t:era"]'],
 };
-/** Goals whose buttons are on the Core's card, which "Show me" opens. */
-const CORE_GOALS = new Set<ObjectiveId>(['gnasher', 'era']);
+/** Goals whose buttons are on the Core's card, which "Show me" opens; the Gnasher goal only until there is a Gnasher to send into a tower. */
+const coreGoal = (id: ObjectiveId, g: Game) => id === 'era' || (id === 'gnasher' && !hasGnasher(g));
 
 function formatTime(s: number): string {
   const t = Math.max(0, Math.ceil(s));
@@ -145,6 +145,7 @@ function buildLock(game: Game, kind: BuildingKind): string | null {
   const def = BUILDINGS[kind];
   if (def.era > game.era()) return t().hud.requiresEra(t().eras[def.era]);
   if (def.requires && !game.techs.has(def.requires)) return t().hud.requiresResearch(t().techs[def.requires].name);
+  if (def.unlockWave && !game.waveSent(def.unlockWave)) return t().hud.unlocksWithWave(def.unlockWave);
   return null;
 }
 
@@ -656,7 +657,7 @@ export class Hud {
       if (action === 'show') {
         const spot = goal.focus(game);
         if (spot) this.renderer.focus(spot.x, spot.y);
-        if (CORE_GOALS.has(goal.id)) {
+        if (coreGoal(goal.id, game)) {
           this.input.selection.clear();
           this.input.selectedBuildingId = game.heart.id;
         }
@@ -876,7 +877,7 @@ export class Hud {
       const o = OBJECTIVES[k];
       const now = k === game.objective;
       const more = now
-        ? `<p class="why">${t().objectiveWhy[id]}</p><div class="row">${o.focus(game) || GOAL_CLICKS[id] ? `<button class="btn" data-goal="show">${tx.showMe}</button>` : ''}<button class="btn" data-goal="more">${tx.readMore}</button></div>`
+        ? `<p class="why">${t().objectiveWhy[id]}</p>${o.needs && BUILDINGS[o.needs].unlockWave && !game.waveSent(BUILDINGS[o.needs].unlockWave!) ? `<p class="why">${icon('lock')} ${t().hud.unlocksWithWave(BUILDINGS[o.needs].unlockWave!)}</p>` : ''}<div class="row">${o.focus(game) || GOAL_CLICKS[id] ? `<button class="btn" data-goal="show">${tx.showMe}</button>` : ''}<button class="btn" data-goal="more">${tx.readMore}</button></div>`
         : '';
       return `<li class="${k < game.objective ? 'done' : now ? 'now' : ''}"><span class="box"></span><div><span class="txt">${t().objectives[id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span>${more}</div></li>`;
     });
@@ -1037,7 +1038,9 @@ export class Hud {
       setAttr(b.querySelector('.cd')!, 'd', sweepPath(x, y, share, slots.length));
       setText(b.querySelector('.cdt')!, wave ? t().hud.waveShort(wave) : left > 0 ? String(Math.ceil(left)) : '');
       b.querySelectorAll('.pip').forEach((pip, p) => pip.classList.toggle('on', p < game.spellLevel[kind]));
-      b.classList.toggle('off', game.mana < game.spellStat(kind, 'mana') || left > 0 || wave > 0);
+      const sealed = !game.waveSent(CONFIG.spellsUnlockWave);
+      if (sealed) setText(b.querySelector('.cdt')!, t().hud.waveShort(CONFIG.spellsUnlockWave));
+      b.classList.toggle('off', sealed || game.mana < game.spellStat(kind, 'mana') || left > 0 || wave > 0);
     });
     const slot = this.input.picker;
     const panel = this.el.grimoire;
@@ -1234,7 +1237,7 @@ export class Hud {
     for (const [kind, card] of this.trayCards) {
       const def = BUILDINGS[kind];
       const locked = !!buildLock(game, kind);
-      const why = def.era > era ? t().eras[def.era] : def.requires ? t().techs[def.requires].name : '';
+      const why = def.era > era ? t().eras[def.era] : def.requires && !game.techs.has(def.requires) ? t().techs[def.requires].name : def.unlockWave ? t().hud.waveShort(def.unlockWave) : '';
       setHtml(card.querySelector<HTMLElement>('.ct')!, locked ? `<span class="why">${icon('lock')} ${why}</span>` : formatCost(game.buildingCost(kind), game.resources));
       card.classList.toggle('locked', locked);
       card.classList.toggle('poor', !locked && !game.canAfford(game.buildingCost(kind)));
@@ -1572,12 +1575,12 @@ export class Hud {
     if (garrison) {
       const unmanned = b.garrison.length === 0;
       setText(part('room')!, `· ${b.garrison.length} / ${game.crewSlots(b)}`);
-      setText(part('unmanned')!, unmanned ? tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100)) : '');
+      setText(part('unmanned')!, unmanned && game.unmannedMul() < 1 ? tx.unmanned(Math.round(CONFIG.unmannedDamageMul * 100)) : '');
       const seats = b.garrison.map((u) => {
         const rank = game.crewRank(u);
         return `<span class="round small" title="${tx.crewRank(unitName(u), rank)}">${UNIT_ICON[u.kind]}<svg class="arc" viewBox="0 0 42 42"><circle cx="21" cy="21" r="19.5" pathLength="100" transform="rotate(-90 21 21)"/></svg>${rank ? `<kbd>${ROMAN[rank]}</kbd>` : ''}</span>`;
       });
-      for (let k = b.garrison.length; k < game.crewSlots(b); k++) seats.push(`<span class="round small seat${unmanned ? ' warn' : ''}" data-tip="c:garrison"></span>`);
+      for (let k = b.garrison.length; k < game.crewSlots(b); k++) seats.push(`<span class="round small seat${unmanned && game.unmannedMul() < 1 ? ' warn' : ''}" data-tip="c:garrison"></span>`);
       setHtml(garrison, `${seats.join('')}${b.garrison.length ? `<button class="btn danger" data-release="1">${tx.release}</button>` : ''}`);
       garrison.querySelectorAll('.arc').forEach((arc, k) => {
         const u = b.garrison[k];

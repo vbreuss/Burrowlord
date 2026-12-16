@@ -648,7 +648,7 @@ export class Game {
     const inferno = hero && !magic && this.techs.has('inferno') && hasStatus(hero, 'fire') ? TECH_EFFECTS.inferno.damageMul : 1;
     const wet = hero && attack?.wetMul && hasStatus(hero, 'wet') ? attack.wetMul : 1;
     const combo = hero && this.comboed(hero, b) ? 1 + CONFIG.comboBonus : 1;
-    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : CONFIG.unmannedDamageMul), magic, pierce, unweave) * inferno * wet * combo;
+    const base = soak((attack?.damage ?? 0) * vsFlyer * (b.garrison.length > 0 ? 1 : this.unmannedMul()), magic, pierce, unweave) * inferno * wet * combo;
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const share = CONFIG.garrisonDamageShare + (this.techs.has('drilledCrews') ? TECH_EFFECTS.drilledCrews.share : 0);
     const crew = primary ? perSecond * this.towerCooldown(b) * share : 0;
@@ -661,6 +661,16 @@ export class Game {
     if (!u.burrowed) return;
     u.burrowed = false;
     this.effect({ type: 'surfaced', unit: u.id, x: u.x, y: u.y });
+  }
+
+  /** What an empty tower fires at: full strength until crews are needed (`CONFIG.crewNeededFromEra`). */
+  unmannedMul(): number {
+    return this.era() >= CONFIG.crewNeededFromEra ? CONFIG.unmannedDamageMul : 1;
+  }
+
+  /** Whether wave `n` has been sent, unlocking what waits for it. A game without waves has everything. */
+  waveSent(n: number): boolean {
+    return !this.waves || this.waves.sent >= n;
   }
 
   /** Whether a Disruptor stands close enough to keep the tower from firing. */
@@ -1258,6 +1268,7 @@ export class Game {
     const def = BUILDINGS[kind];
     if (def.faction !== 'keeper' || kind === 'heart') return t().problems.cannotBuild;
     if (!moving && def.era > this.era()) return t().problems.requiresEra(t().eras[def.era]);
+    if (!moving && def.unlockWave && !this.waveSent(def.unlockWave)) return t().problems.unlocksWithWave(def.unlockWave);
     if (!moving && def.requires && !this.techs.has(def.requires)) return t().problems.requiresResearch(t().techs[def.requires].name);
     if (!moving && def.unique && this.buildings.some((b) => b.kind === kind && b.faction === 'keeper' && !b.dead)) return t().problems.onlyOne(t().buildings[kind].name);
     for (let dy = 0; dy < def.size; dy++) {
@@ -1718,6 +1729,7 @@ export class Game {
   /** Why a spell cannot be cast at this target (a hero's id for the Ember Bolt, a building's id for the Ember Surge, the Core's for Heartfire, a tile otherwise), or null. A Soul Snare may land where no hero is yet. */
   spellProblem(kind: SpellKind, target: number): string | null {
     const name = t().spells[kind];
+    if (!this.waveSent(CONFIG.spellsUnlockWave)) return t().problems.unlocksWithWave(CONFIG.spellsUnlockWave);
     if (!this.loadout().includes(kind)) return t().problems.spellNotSlotted(name);
     if (this.spellCooldown[kind] > 0) return t().problems.spellNotReady(name, Math.ceil(this.spellCooldown[kind]));
     if (this.spellReadyAt(kind)) return t().problems.spellNotReadyUntil(name, this.spellReadyAt(kind));

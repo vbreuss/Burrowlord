@@ -80,8 +80,8 @@ describe('Burrower', () => {
     expect(g.canHit(gnasher, burrower)).toBe(false);
   });
 
-  it('debuts on wave 11 beside the Paladin, and the codex shows the Quake Drum as its answer', () => {
-    expect(waveFor(11).groups.slice(0, 2).map((x) => x.kind)).toEqual(['paladin', 'burrower']);
+  it('debuts on wave 16 beside the Salamander Knight, and the codex shows the Quake Drum as its answer', () => {
+    expect(waveFor(16).groups.slice(0, 2).map((x) => x.kind)).toEqual(['salamander', 'burrower']);
     expect(heroTraits('burrower')).toContain('burrowing');
     expect(towerCounters(BUILDINGS.drum.attack!).strong).toContain('burrowing');
     expect(towerCounters(BUILDINGS.bonetower.attack!).strong).not.toContain('burrowing');

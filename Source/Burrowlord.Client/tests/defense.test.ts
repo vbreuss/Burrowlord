@@ -29,12 +29,15 @@ describe('Bone Tower', () => {
     const hero = g.spawnUnit('squire', g.grid.idx(20, 4));
     run(g, 2);
     expect(hero.hp).toBeLessThan(hero.maxHp);
-    expect(g.towerDamage(t)).toBe(unmanned);
+    expect(g.towerDamage(t), 'in the first era an empty tower fights at full strength').toBe(base.damage);
   });
 
-  it('is weak while empty and fights at full strength, plus its crew, once manned', () => {
+  it('is weak while empty from the second era on, and fights at full strength, plus its crew, once manned', () => {
     const g = game();
     const t = tower(g, 12, 4);
+    expect(g.towerDamage(t), 'the first era needs no crew').toBeCloseTo(base.damage);
+    g.techs.add('era2');
+    expect(g.era()).toBe(CONFIG.crewNeededFromEra);
     expect(g.towerDamage(t), 'an empty tower fires, but well below its strength').toBeCloseTo(unmanned);
     expect(unmanned).toBeLessThan(base.damage);
     const gnasher = g.spawnUnit('gnasher', g.grid.idx(18, 4));
@@ -50,7 +53,7 @@ describe('Bone Tower', () => {
     const a = tower(g, 12, 2);
     tower(g, 16, 2);
     tower(g, 12, 6);
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned);
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage);
   });
 
   it('hits harder at a hero another tower holds with a control status, but not one it holds itself or a spell holds', () => {
@@ -75,7 +78,7 @@ describe('Bone Tower', () => {
     const g = game();
     const a = tower(g, 12, 2);
     a.hp = a.maxHp / 2;
-    expect(g.towerDamage(a)).toBeCloseTo(unmanned * (CONFIG.woundedDamageMin + (1 - CONFIG.woundedDamageMin) / 2));
+    expect(g.towerDamage(a)).toBeCloseTo(base.damage * (CONFIG.woundedDamageMin + (1 - CONFIG.woundedDamageMin) / 2));
     run(g, 10);
     expect(a.hp).toBeCloseTo(a.maxHp * (0.5 + CONFIG.towerRegen * 10), 0);
   });

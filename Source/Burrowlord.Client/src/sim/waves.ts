@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { CHAMPION_ORDER, CHAMPIONS, CONFIG, DIFFICULTY, UNIT_STATS, WAVE_MODIFIERS } from './config';
+import { BUILDINGS, CHAMPION_ORDER, CHAMPIONS, CONFIG, DIFFICULTY, KEEPER_BUILDINGS, UNIT_STATS, WAVE_MODIFIERS } from './config';
 import { warningText, waveWarnings } from './counters';
 import type { Game } from './game';
 import type { ChampionId, Difficulty, UnitKind, WaveModifier } from './types';
@@ -53,21 +53,21 @@ export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'scout', cost: 1.5, from: 3 },
   { kind: 'priest', cost: 2, from: 4 },
   { kind: 'knight', cost: 3, from: 6 },
-  { kind: 'spellbreaker', cost: 3, from: 6 },
   { kind: 'dwarf', cost: 2, from: 7 },
   { kind: 'shieldbearer', cost: 3, from: 8 },
-  { kind: 'berserker', cost: 3, from: 8 },
   { kind: 'gryphon', cost: 4, from: 9 },
   { kind: 'wraith', cost: 2, from: 9 },
   { kind: 'paladin', cost: 4, from: 11 },
-  { kind: 'burrower', cost: 3, from: 11 },
+  { kind: 'spellbreaker', cost: 3, from: 11 },
   { kind: 'ram', cost: 6, from: 12 },
-  { kind: 'disruptor', cost: 3, from: 12 },
   { kind: 'standardbearer', cost: 3, from: 13 },
+  { kind: 'berserker', cost: 3, from: 13 },
   { kind: 'battlemage', cost: 3, from: 14 },
   { kind: 'salamander', cost: 3, from: 16 },
+  { kind: 'burrower', cost: 3, from: 16 },
   { kind: 'plaguedoctor', cost: 2, from: 17 },
   { kind: 'golem', cost: 6, from: 18 },
+  { kind: 'disruptor', cost: 3, from: 19 },
 ];
 
 /** Heroes that ask for the opposite defence: a wave with one as its theme brings the other as its second theme, so no one kind of tower answers it. */
@@ -256,6 +256,8 @@ export class WaveDirector {
     const portal = start === undefined ? undefined : { x: g.grid.x(start), y: g.grid.y(start) };
     g.log(names.length ? t().log.championWave(wave.number, names) : t().log.waveMarching(wave.number), names.length ? 'critical' : 'info', portal);
     if (modifiers.length) g.log(t().log.modifiedWave(modifiers.map((m) => t().modifiers[m].name.toLowerCase()).join(', ')));
+    const unlocked = [...KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].unlockWave === wave.number).map((k) => t().buildings[k].name), ...(CONFIG.spellsUnlockWave === wave.number ? [t().hud.spellsUnlocked] : [])];
+    if (unlocked.length) g.log(t().log.unlocked(unlocked.join(', ')), 'critical');
     const next = this.next;
     for (const w of waveWarnings(g, next)) g.log(t().log.nextWaveWarning(next.number, warningText(g, next, w)), 'critical');
   }
