@@ -67,7 +67,8 @@ const DUST_RANGE = 15;
 
 const TILE_COLORS: Record<Tile, number> = {
   [Tile.Bedrock]: 0x34303f,
-  [Tile.Rock]: 0x7a5d46,
+  // Cool slate against the warm floors, so undug rock never reads as tunnel.
+  [Tile.Rock]: 0x5f6f78,
   [Tile.Gold]: 0xffffff,
   [Tile.Iron]: 0xffffff,
   [Tile.Floor]: 0x3a3430,
@@ -219,7 +220,7 @@ const PORTAL_CHARGE = 20;
 /** Big waves land many hits a frame; beyond this many, hits only flash, so sparks cannot drain the particle pool. */
 const HIT_BURSTS_PER_FRAME = 8;
 
-const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x7a5a40, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8, [Tile.IronLode]: 0x9ab8e0, [Tile.CrystalLode]: 0xff5ac8 };
+const CHIP_COLORS: Partial<Record<Tile, number>> = { [Tile.Rock]: 0x5f6f78, [Tile.Gold]: 0xffcc33, [Tile.Iron]: 0x9ab8e0, [Tile.Fortified]: 0x8a3a52, [Tile.Granite]: 0x6a6e80, [Tile.Crystal]: 0xff5ac8, [Tile.IronLode]: 0x9ab8e0, [Tile.CrystalLode]: 0xff5ac8 };
 /** Floor you can build on: inside the power grid's reach. */
 const TERRITORY_HEX = 0x5e544a;
 const ROAD_HEX = 0x6e4a2a;

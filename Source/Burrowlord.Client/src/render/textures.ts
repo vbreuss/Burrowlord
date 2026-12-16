@@ -2,6 +2,14 @@ import * as THREE from 'three';
 import { fbm } from './buildings';
 
 const SIZE = 256;
+/**
+ * Your floor's stones in Römischer Verband, as x, y, width and height on a 4 by 4 grid filling one tile:
+ * mixed sizes read as paving rather than a finer grid, and the outer joint is the tile's own edge.
+ */
+const ROMAN_BOND = [[0, 0, 2, 2], [2, 0, 2, 1], [2, 1, 1, 1], [3, 1, 1, 2], [0, 2, 1, 2], [1, 2, 2, 2], [3, 3, 1, 1]] as const;
+const ROMAN_UNITS = 4;
+/** Pixels of joint around each stone. */
+const ROMAN_JOINT = 4;
 
 export interface Textures {
   rock: THREE.Texture;
@@ -37,7 +45,6 @@ export interface Textures {
   /** The stone skirt at the foot of a dressed wall face. */
   stoneBlocks: THREE.Texture;
   /** Glyphs and glows, white on black for additive blending. */
-  cross: THREE.Texture;
   brick: THREE.Texture;
   rune: THREE.Texture;
   /** A crack running up a face. */
@@ -288,25 +295,27 @@ function paintDirt(ctx: CanvasRenderingContext2D): void {
   ctx.strokeRect(0, 0, SIZE, SIZE);
 }
 
-/** Four slabs of uneven size per tile, each with a lit and a shaded edge. */
+/** Calls `draw` with each stone of the Roman bond in pixels, inside its joint. */
+function eachStone(draw: (x: number, y: number, w: number, h: number) => void): void {
+  const unit = SIZE / ROMAN_UNITS;
+  for (const [x, y, w, h] of ROMAN_BOND) draw(x * unit + ROMAN_JOINT, y * unit + ROMAN_JOINT, w * unit - 2 * ROMAN_JOINT, h * unit - 2 * ROMAN_JOINT);
+}
+
+/** Roman bond flagstones, each with a lit and a shaded edge. */
 function paintFlagstone(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#2a2a2a';
   ctx.fillRect(0, 0, SIZE, SIZE);
-  const split = SIZE * (0.4 + Math.random() * 0.2);
-  const splitTop = SIZE * (0.35 + Math.random() * 0.3);
-  const splitBottom = SIZE * (0.35 + Math.random() * 0.3);
-  const slabs = [[0, 0, splitTop, split], [splitTop, 0, SIZE - splitTop, split], [0, split, splitBottom, SIZE - split], [splitBottom, split, SIZE - splitBottom, SIZE - split]];
-  for (const [x, y, w, h] of slabs) {
+  eachStone((x, y, w, h) => {
     const v = 185 + Math.floor(Math.random() * 45);
     ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(x + 4, y + 4, w - 8, h - 8);
+    ctx.fillRect(x, y, w, h);
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
-    ctx.fillRect(x + 4, y + 4, w - 8, 3);
-    ctx.fillRect(x + 4, y + 4, 3, h - 8);
+    ctx.fillRect(x, y, w, 4);
+    ctx.fillRect(x, y, 4, h);
     ctx.fillStyle = 'rgba(0,0,0,0.3)';
-    ctx.fillRect(x + 4, y + h - 7, w - 8, 3);
-    ctx.fillRect(x + w - 7, y + 4, 3, h - 8);
-  }
+    ctx.fillRect(x, y + h - 4, w, 4);
+    ctx.fillRect(x + w - 4, y, 4, h);
+  });
   blotches(ctx, 160, 2, 12, ['#ffffff', '#8a8a8a'], 0.1);
   blotches(ctx, 500, 0.5, 1.6, ['#ffffff', '#555555'], 0.3);
   cracks(ctx, 3, 'rgba(30,30,30,0.5)');
@@ -412,25 +421,21 @@ function paintGranite(ctx: CanvasRenderingContext2D): void {
   }
 }
 
-/** Ember era: rough, uneven slabs laid by hand. */
+/** Ember era: rough, uneven slabs laid by hand in Roman bond. */
 function paintRoughSlabs(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = '#262626';
   ctx.fillRect(0, 0, SIZE, SIZE);
-  const cell = SIZE / 2;
-  for (let k = 0; k < 4; k++) {
-    const x = (k % 2) * cell + 4 + Math.random() * 6;
-    const y = Math.floor(k / 2) * cell + 4 + Math.random() * 6;
-    const s = cell - 14;
+  eachStone((x, y, w, h) => {
     const v = 160 + Math.floor(Math.random() * 70);
     ctx.fillStyle = `rgb(${v},${v},${v})`;
     ctx.beginPath();
-    ctx.moveTo(x + Math.random() * 8, y);
-    ctx.lineTo(x + s, y + Math.random() * 8);
-    ctx.lineTo(x + s - Math.random() * 6, y + s);
-    ctx.lineTo(x, y + s - Math.random() * 6);
+    ctx.moveTo(x + Math.random() * 6, y);
+    ctx.lineTo(x + w, y + Math.random() * 6);
+    ctx.lineTo(x + w - Math.random() * 6, y + h);
+    ctx.lineTo(x, y + h - Math.random() * 6);
     ctx.closePath();
     ctx.fill();
-  }
+  });
   blotches(ctx, 500, 0.5, 2, ['#ffffff', '#3a3a3a'], 0.3);
   cracks(ctx, 3, 'rgba(30,30,30,0.5)');
 }
@@ -456,23 +461,18 @@ function paintHexes(ctx: CanvasRenderingContext2D, glow: boolean): void {
   if (!glow) blotches(ctx, 400, 0.5, 2, ['#ffffff', '#3a3a3a'], 0.25);
 }
 
-/** Abyssal era: four polished black slabs around a violet inlay ring; the glow map holds the inlay. */
+/** Abyssal era: polished black slabs in Roman bond; the glow map lights their joints as a violet inlay. */
 function paintObsidian(ctx: CanvasRenderingContext2D, glow: boolean): void {
-  ctx.fillStyle = '#101010';
+  ctx.fillStyle = glow ? '#ffffff' : '#101010';
   ctx.fillRect(0, 0, SIZE, SIZE);
-  const half = SIZE / 2;
-  for (const [x, y] of glow ? [] : [[0, 0], [half, 0], [0, half], [half, half]]) {
+  eachStone((x, y, w, h) => {
     const v = 70 + Math.floor(Math.random() * 30);
-    ctx.fillStyle = `rgb(${v},${v},${v})`;
-    ctx.fillRect(x + 3, y + 3, half - 6, half - 6);
+    ctx.fillStyle = glow ? '#000000' : `rgb(${v},${v},${v})`;
+    ctx.fillRect(x, y, w, h);
+    if (glow) return;
     ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(x + 8, y + 8, half - 30, 4);
-  }
-  ctx.strokeStyle = glow ? '#ffffff' : '#606060';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(half, half, SIZE * 0.17, 0, Math.PI * 2);
-  ctx.stroke();
+    ctx.fillRect(x + 6, y + 6, w * 0.7, 3);
+  });
 }
 
 /** Glossy mud with darker puddles and a few pale bits of bone. */
@@ -637,12 +637,6 @@ export function createTextures(): Textures {
     crystalFloor: painted((ctx) => paintCrystalFloor(ctx, false)),
     crystalFloorGlow: painted((ctx) => paintCrystalFloor(ctx, true)),
     stoneBlocks: painted(paintStoneBlocks),
-    cross: painted((ctx) => paintGlyph(ctx, 12, (c) => {
-      c.moveTo(30, 30);
-      c.lineTo(98, 98);
-      c.moveTo(98, 30);
-      c.lineTo(30, 98);
-    })),
     brick: painted((ctx) => paintGlyph(ctx, 8, (c) => {
       c.rect(22, 30, 84, 68);
       for (const [x0, y0, x1, y1] of [[22, 64, 106, 64], [64, 30, 64, 64], [44, 64, 44, 98], [84, 64, 84, 98]]) {
