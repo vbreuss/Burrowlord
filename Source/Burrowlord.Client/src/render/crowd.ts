@@ -1,10 +1,17 @@
 import * as THREE from 'three';
 import type { Activity, UnitKind } from '../sim/types';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { UNIT_STATS } from '../sim/config';
 import { buildUnitModel, type UnitModel, type UnitPose } from './models';
 
 /** Instances each kind starts with; a kind outgrowing it doubles. */
 const START_CAPACITY = 8;
+/**
+ * A soft cool light falling on your creatures from the camera's side, as if each carried its own, so they stand out against the dark rock and floor.
+ * It scales with the surface's own colour and turns away with the surface, so the creatures look lit rather than glowing.
+ */
+const FILL = new THREE.Color(0xc8dcff).multiplyScalar(0.6);
+const FILL_GLSL = `totalEmissiveRadiance += diffuseColor.rgb * vec3(${FILL.r.toFixed(4)}, ${FILL.g.toFixed(4)}, ${FILL.b.toFixed(4)}) * (0.25 + 0.75 * saturate(dot(normal, normalize(vec3(-0.35, 0.5, 0.8)))));`;
 /** Room in the culling sphere for a champion's larger body and a strike's lean. */
 const CULL_MARGIN = 1.3;
 /** How far a pose must swing something's shadow-casting parts before a shadow left resting would show as a second figure. */
@@ -88,6 +95,8 @@ export class Crowd {
   private readonly local = new THREE.Matrix4();
   /** Vertex-coloured copies of materials, by look. */
   private readonly tinted = new Map<string, THREE.Material>();
+  /** Fill-lit copies of materials, by the original's uuid. */
+  private readonly filled = new Map<string, THREE.Material>();
 
   constructor(private readonly flashMaterial: THREE.Material) {}
 
@@ -215,13 +224,15 @@ export class Crowd {
       }
     });
     const parts: Part[] = [];
+    const keeper = UNIT_STATS[kind].faction === 'keeper';
     for (const [node, byLook] of batches) {
       const toNode = nodes[node].matrixWorld.clone().invert();
       for (const [key, meshes] of byLook) {
         const [first] = meshes;
         const single = meshes.length === 1;
         const geometry = single ? first.geometry : merge(meshes, toNode);
-        const material = single ? (first.material as THREE.Material) : this.tint(key, first.material as THREE.Material);
+        const own = single ? (first.material as THREE.Material) : this.tint(key, first.material as THREE.Material);
+        const material = keeper ? this.fill(own) : own;
         const offset = single ? toNode.clone().multiply(first.matrixWorld) : new THREE.Matrix4();
         const local = nodes[node].matrixWorld.clone().multiply(offset);
         parts.push({ geometry, material, node, offset, local, mesh: this.mesh(geometry, material, false, 0), flash: this.mesh(geometry, this.flashMaterial, false, 0), lit: 0, flashing: 0 });
@@ -262,6 +273,21 @@ export class Crowd {
       (m as THREE.MeshStandardMaterial).color.set(0xffffff);
       m.vertexColors = true;
       this.tinted.set(key, m);
+    }
+    return m;
+  }
+
+  /** Glowing materials keep their own: some are animated through the original, which a copy would not follow, and they stand out already. */
+  private fill(material: THREE.Material): THREE.Material {
+    if (!(material instanceof THREE.MeshStandardMaterial) || material.emissive.getHex() !== 0) return material;
+    let m = this.filled.get(material.uuid);
+    if (!m) {
+      m = material.clone();
+      m.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${FILL_GLSL}`);
+      };
+      m.customProgramCacheKey = () => 'fill';
+      this.filled.set(material.uuid, m);
     }
     return m;
   }

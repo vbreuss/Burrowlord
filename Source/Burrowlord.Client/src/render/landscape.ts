@@ -127,7 +127,6 @@ export class Landscape {
   private readonly waterLips: Batch;
   private readonly chasmWalls: Batch;
   private readonly markEdges: Batch;
-  private readonly markGlyphs: Batch;
   private readonly orderEdges: Batch;
   private readonly orderGlyphs: Batch;
   private readonly orderGhosts: Batch;
@@ -202,7 +201,6 @@ export class Landscape {
     ]);
     const line = (color: number) => new THREE.MeshBasicMaterial({ color, transparent: true, depthWrite: false });
     this.markEdges = batch(edges, line(o.markHex));
-    this.markGlyphs = batch(glyphs, new THREE.MeshBasicMaterial({ map: t.cross, color: o.markHex, ...additive }));
     this.orderEdges = batch(edges, line(o.orderHex));
     this.orderGlyphs = batch(glyphs, new THREE.MeshBasicMaterial({ map: t.brick, color: o.orderHex, ...additive }));
     this.orderGhosts = batch(new THREE.BoxGeometry(1.06, 1, 1.06), new THREE.MeshBasicMaterial({ color: o.orderHex, transparent: true, opacity: 0.2, depthWrite: false }));
@@ -242,7 +240,6 @@ export class Landscape {
       if (g.marked[i]) {
         m.makeScale(1, h + 0.06, 1).setPosition(x, (h + 0.06) / 2, y);
         this.markEdges.add(m);
-        this.markGlyphs.add(m);
       }
       if (t === Tile.Bedrock) continue;
       const ore = ORE_BITS[t];
@@ -354,7 +351,7 @@ export class Landscape {
 
   update(elapsed: number): void {
     const breath = 0.5 + 0.5 * Math.sin(elapsed * 4.4);
-    for (const [b, base, swing] of [[this.markEdges, 0.45, 0.4], [this.markGlyphs, 0.5, 0.4], [this.orderEdges, 0.35, 0.3], [this.orderGlyphs, 0.4, 0.3]] as const) {
+    for (const [b, base, swing] of [[this.markEdges, 0.45, 0.4],[this.orderEdges, 0.35, 0.3], [this.orderGlyphs, 0.4, 0.3]] as const) {
       (b.mesh.material as THREE.MeshBasicMaterial).opacity = base + swing * breath;
     }
     (this.orderGhosts.mesh.material as THREE.MeshBasicMaterial).opacity = 0.14 + Math.sin(elapsed * 3) * 0.06;
