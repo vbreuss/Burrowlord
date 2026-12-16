@@ -5,6 +5,7 @@ import type { Game } from '../src/sim/game';
 import { applyStatus, ignite } from '../src/sim/status';
 import type { UnitKind } from '../src/sim/types';
 import { ROSTER, waveFor } from '../src/sim/waves';
+import { shotSteps } from '../src/ui/codex';
 import { makeGame, RICH, run } from './helpers';
 
 const MAP = [
@@ -45,9 +46,13 @@ describe('Wraith', () => {
   it('is not hurt by a Spike Trap', () => {
     const g = game();
     const wraith = hero(g, 'wraith', 14, 4);
-    g.addBuilding('spikes', 14, 4, true);
+    const squire = hero(g, 'squire', 16, 4);
+    const spikes = g.addBuilding('spikes', 14, 4, true);
+    g.addBuilding('spikes', 16, 4, true);
     run(g, 0.5);
+    expect(squire.hp, 'the trap works').toBeLessThan(squire.maxHp);
     expect(wraith.hp).toBe(wraith.maxHp);
+    expect(spikes.revealed, 'it does not go off for nothing, so the heroes behind still meet it armed').toBeFalsy();
   });
 });
 
@@ -156,5 +161,14 @@ describe('waves of mixed heroes', () => {
       expect(from, kind).toBeLessThanOrEqual(12);
       expect(from % CONFIG.championEvery, kind).not.toBe(0);
     }
+  });
+});
+
+describe('codex damage steps', () => {
+  it('counts no shots for a tower whose hits pass through the hero', () => {
+    const steps = shotSteps('magma', 'wraith');
+    expect(steps.at(-2)!.manned).toBe('—');
+    expect(steps.at(-1)!.manned).toBe('—');
+    expect(shotSteps('magma', 'squire').at(-2)!.manned).not.toBe('—');
   });
 });

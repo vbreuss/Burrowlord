@@ -45,7 +45,7 @@ function waveModifiers(n: number): WaveModifier[] {
 
 /**
  * What each hero costs from a wave's budget, and the wave it first marches in: never a champion wave, so a new hero and a champion do not arrive together.
- * At most two heroes share a debut, and then they ask for opposite defences: the first listed is the wave's theme, the second its second theme.
+ * At most two heroes share a debut: the first listed is the wave's theme, the second its second theme.
  */
 export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'squire', cost: 1, from: 1 },
