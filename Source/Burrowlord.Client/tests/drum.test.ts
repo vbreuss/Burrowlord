@@ -67,7 +67,7 @@ describe('Quake Drum', () => {
     expect(g.towerAttack(b)).toMatchObject({ damage: 24, range: 4, cooldown: 3.5, aura: true });
     expect(g.towerAttack(b)!.magic).toBeUndefined();
     expect(g.hasTargetMode(b), 'a pulse picks no target').toBe(false);
-    expect(towerCounters(g.towerAttack(b)!)).toEqual({ strong: ['groups'], weak: [], cantHit: ['flying'] });
+    expect(towerCounters(g.towerAttack(b)!)).toEqual({ strong: ['groups'], weak: ['skirmisher'], cantHit: ['flying', 'ethereal'] });
     b.level = 3;
     b.branch = 0;
     expect(towerCounters(g.towerAttack(b)!).strong, 'the quake undoes tunnelling').toEqual(['groups', 'tunneller']);

@@ -92,7 +92,11 @@ export type UnitKind =
   | 'battlemage'
   | 'salamander'
   | 'plaguedoctor'
-  | 'golem';
+  | 'golem'
+  | 'wraith'
+  | 'spellbreaker'
+  | 'disruptor'
+  | 'berserker';
 
 export type BuildingKind =
   | 'heart'

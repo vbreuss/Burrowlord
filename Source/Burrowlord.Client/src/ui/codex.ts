@@ -105,13 +105,16 @@ export function shotSteps(tower: BuildingKind, hero: UnitKind): { label: string;
   const flyer = s.flying ? (a.flyerMul ?? 1) : 1;
   const raw = [1, CONFIG.unmannedDamageMul].map((crew) => a.damage * flyer * crew);
   const hit = raw.map((r) => (a.magic ? r * (1 - (s.ward ?? 0)) : Math.max(1, r - s.armor)));
-  const shots = hit.map((h) => Math.ceil(s.hp / h));
+  const loose = s.skirmish && (a.splash || a.chain || a.pierce || a.cone || a.aura) ? 1 - s.skirmish : 1;
+  const landed = hit.map((h) => h * loose);
+  const shots = landed.map((h) => Math.ceil(s.hp / h));
   const row = (label: string, [manned, empty]: string[]) => ({ label, manned, empty });
   return [
     row(tx.base, [round(a.damage), round(a.damage)]),
     ...(flyer !== 1 ? [row(tx.flyer(flyer), raw.map((r, k) => round(r / [1, CONFIG.unmannedDamageMul][k])))] : []),
     row(tx.crew(Math.round(CONFIG.unmannedDamageMul * 100)), raw.map(round)),
     row(a.magic ? tx.ward(Math.round((s.ward ?? 0) * 100)) : tx.armor(s.armor), hit.map(round)),
+    ...(loose !== 1 ? [row(tx.loose(Math.round(s.skirmish! * 100)), landed.map(round))] : []),
     row(tx.shots(s.hp), shots.map(String)),
     row(tx.seconds(a.cooldown), shots.map((n) => round(n * a.cooldown))),
   ];

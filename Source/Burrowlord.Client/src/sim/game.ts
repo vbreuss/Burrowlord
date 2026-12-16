@@ -652,7 +652,23 @@ export class Game {
     const perSecond = b.garrison.reduce((s, u) => s + soak(this.damageOf(u), UNIT_STATS[u.kind].magic) / UNIT_STATS[u.kind].cooldown, 0);
     const share = CONFIG.garrisonDamageShare + (this.techs.has('drilledCrews') ? TECH_EFFECTS.drilledCrews.share : 0);
     const crew = primary ? perSecond * this.towerCooldown(b) * share : 0;
-    return base + crew;
+    const spread = hero && attack && (attack.splash || attack.chain || attack.pierce || attack.cone || attack.aura) ? 1 - (UNIT_STATS[hero.kind].skirmish ?? 0) : 1;
+    return (base + crew) * spread;
+  }
+
+  /** Whether a Disruptor stands close enough to keep the tower from firing. */
+  jammed(b: Building): boolean {
+    return this.units.some((h) => !h.dead && h.faction === 'hero' && !!UNIT_STATS[h.kind].jam && this.distanceTo(h, b) <= UNIT_STATS[h.kind].jam!);
+  }
+
+  /** Whether the attacker's damage can hurt the hero at all: physical hits pass through the ethereal and magic does nothing to the spellproof, unless fire or poison comes with it. */
+  private canHurt(attacker: Unit | Building, target: Unit): boolean {
+    const stats = UNIT_STATS[target.kind];
+    if (!stats.ethereal && !stats.spellproof) return true;
+    const attack = isBuilding(attacker) ? this.towerAttack(attacker) : null;
+    if (attack && (attack.damage <= 0 || attack.ignite || attack.poison || attack.swallow)) return true;
+    const magic = isBuilding(attacker) ? this.towerShotMagic(attacker) : !!UNIT_STATS[attacker.kind].magic;
+    return magic ? !stats.spellproof : !stats.ethereal;
   }
 
   /** Whether the hero is held by a control status that a tower or trap other than `b` put on it. */
@@ -2296,6 +2312,7 @@ export class Game {
   /** `wardIgnored` is the share of ward the hit goes through. */
   mitigate(target: Entity, raw: number, magic: boolean, wardIgnored = 0): number {
     if (isBuilding(target)) return raw;
+    if (magic ? UNIT_STATS[target.kind].spellproof : UNIT_STATS[target.kind].ethereal) return 0;
     return magic ? raw * (1 - Math.max(0, this.wardOf(target) - wardIgnored)) : Math.max(1, raw - this.armorOf(target));
   }
 
@@ -2442,13 +2459,17 @@ export class Game {
     return !this.buildings.some((b) => b.faction === 'keeper' && b.built && !b.dead && !b.ruined && !!BUILDINGS[b.kind].attack && this.distanceTo(u, b) <= reach);
   }
 
-  /** Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it. */
+  /**
+   * Flyers can only be hit by ranged creatures and anti-air towers; siege engines only go for buildings; heroes never strike the Ember Core, they breach it.
+   * Keeper towers and creatures leave the ethereal and the spellproof alone when their hits could not hurt them.
+   */
   canHit(attacker: Unit | Building, target: Entity): boolean {
     if ((target === this.heart && attacker.faction === 'hero') || target === this.portal) return false;
     if (isBuilding(target) && target.ruined) return false;
     if (!isBuilding(target) && (this.isSheltered(target) || target.smokeTimer)) return false;
     if (!isBuilding(target) && this.isStealthed(target) && !revealed(this, target)) return false;
     if (!isBuilding(attacker) && UNIT_STATS[attacker.kind].siege && !isBuilding(target)) return false;
+    if (!isBuilding(target) && attacker.faction === 'keeper' && !this.canHurt(attacker, target)) return false;
     if (!this.isFlying(target)) return true;
     return isBuilding(attacker) ? !!this.towerAttack(attacker)?.air : UNIT_STATS[attacker.kind].range > 4;
   }

@@ -202,6 +202,10 @@ export function buildUnitModel(kind: UnitKind, seed = 0): UnitModel {
     case 'salamander':
     case 'plaguedoctor':
     case 'golem':
+    case 'wraith':
+    case 'spellbreaker':
+    case 'disruptor':
+    case 'berserker':
       return buildHeroModel(kind, seed);
   }
 }

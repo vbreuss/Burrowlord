@@ -133,6 +133,10 @@ const ICONS = {
   battlemage: line('M5 21.5 14 9.5') + ring(16.5, 6.5, 3.5) + dot(16.5, 6.5, 1.3),
   salamander: line('M4 18c3 3 9 3 12-1s1-9-3-9-5 4-2 6') + fill('M14 5.5a3 2.5 0 1 1 6 0 3 2.5 0 0 1-6 0z'),
   plaguedoctor: fill('M4.5 9.5a6 6 0 0 1 11.5-2l5.5 10.5-7-3.5a6 6 0 0 1-10-5z') + ring(8.5, 9.5, 1.6) + ring(12.5, 9, 1.6),
+  wraith: fill('M6 21.5V10a6 6 0 0 1 12 0v11.5l-2-2-2 2-2-2-2 2-2-2z') + dot(9.5, 10, 1.2) + dot(14.5, 10, 1.2),
+  spellbreaker: fill('M5 3.5h14v10c0 4-3 6.5-7 7.5-4-1-7-3.5-7-7.5z') + line('M8.5 8.5l7 7M15.5 8.5l-7 7'),
+  disruptor: ring(12, 12, 3) + line('M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4M5.3 5.3l2.8 2.8M15.9 15.9l2.8 2.8M18.7 5.3l-2.8 2.8M8.1 15.9l-2.8 2.8'),
+  berserker: fill('M4 20 12.5 4.5 15 7l-6 13z') + line('M20 20 11.5 4.5M15 4.5h5v5'),
   golem: fill('M7 3.5h10v6H7zM4.5 10.5h15v7h-15zM7 17.5h3.5v3H7zM13.5 17.5H17v3h-3.5z') + dot(10, 6.5, 1) + dot(14, 6.5, 1),
 
   // wave modifiers

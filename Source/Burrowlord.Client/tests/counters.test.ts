@@ -11,15 +11,19 @@ import { makeGame, RICH } from './helpers';
 describe('hero traits', () => {
   it.each<[UnitKind, string[]]>([
     ['squire', ['armored']],
-    ['archer', []],
+    ['archer', ['skirmisher']],
     ['priest', ['healer']],
     ['dwarf', ['armored', 'tunneller']],
     ['paladin', ['armored', 'warded']],
     ['knight', ['armored']],
-    ['scout', ['fast']],
+    ['scout', ['fast', 'skirmisher']],
     ['gryphon', ['armored', 'flying']],
     ['ram', ['armored', 'siege']],
     ['thief', ['fast', 'thief']],
+    ['wraith', ['ethereal']],
+    ['spellbreaker', ['armored', 'spellproof']],
+    ['disruptor', ['armored', 'jammer']],
+    ['berserker', ['armored', 'regenerating']],
   ])('reads %s from its stats', (kind, traits) => {
     expect(heroTraits(kind)).toEqual(traits);
   });
@@ -29,7 +33,7 @@ describe('hero traits', () => {
     const before = { ...archer };
     Object.assign(archer, { armor: 2, ward: 0.2, speed: CONFIG.fastSpeed + 1, digMul: 0.5 });
     try {
-      expect(heroTraits('archer')).toEqual(['armored', 'warded', 'fast', 'tunneller']);
+      expect(heroTraits('archer')).toEqual(['armored', 'warded', 'fast', 'tunneller', 'skirmisher']);
     } finally {
       Object.assign(archer, before);
       delete archer.ward;
@@ -40,20 +44,22 @@ describe('hero traits', () => {
 
 describe('tower counters', () => {
   it('derives strengths, weaknesses and blind spots from the attack', () => {
-    expect(towerCounters(BUILDINGS.hextower.attack!)).toEqual({ strong: ['armored'], weak: ['warded'], cantHit: ['flying'] });
-    expect(towerCounters(BUILDINGS.bonetower.attack!)).toEqual({ strong: [], weak: [], cantHit: [] });
-    expect(towerCounters(BUILDINGS.mortar.attack!).strong).toEqual(['groups']);
+    expect(towerCounters(BUILDINGS.hextower.attack!)).toEqual({ strong: ['armored'], weak: ['warded'], cantHit: ['flying', 'spellproof'] });
+    expect(towerCounters(BUILDINGS.bonetower.attack!)).toEqual({ strong: [], weak: [], cantHit: ['ethereal'] });
+    expect(towerCounters(BUILDINGS.mortar.attack!), 'it outranges a Disruptor, and loose order blunts its shells').toEqual({ strong: ['jammer', 'groups'], weak: ['skirmisher'], cantHit: ['flying', 'ethereal'] });
+    expect(towerCounters(BUILDINGS.magma.attack!).strong, 'fire stops regeneration, and its burn gets through to the ethereal').toEqual(['regenerating', 'jammer', 'groups']);
+    expect(towerCounters(BUILDINGS.magma.attack!).cantHit).toEqual(['flying']);
     expect(towerCounters({ ...BUILDINGS.totem.attack!, silence: true }).strong, 'fear turns a whole column and costs fast heroes the most ground').toEqual(['groups', 'fast', 'healer']);
     expect(towerCounters({ ...BUILDINGS.hextower.attack!, ...BUILDINGS.hextower.branches![0].attack }).strong, 'the Curse Spire marks instead of slowing').toEqual(['armored']);
-    expect(towerCounters({ ...BUILDINGS.prism.attack!, chain: 0 }).strong, 'a branch that drops the chain no longer counters groups').toEqual(['armored']);
+    expect(towerCounters({ ...BUILDINGS.prism.attack!, chain: 0 }).strong, 'a branch that drops the chain no longer counters groups').toEqual(['jammer', 'armored']);
   });
 
   it('follows the tower as it stands, relic included', () => {
     const g = makeGame(['#####', '#Hcc#', '#ccc#', '#####'], { resources: RICH, heroAI: false });
     const hex = g.addBuilding('hextower', 4, 2, true);
-    expect(towerCounters(g.towerAttack(hex)!).cantHit).toEqual(['flying']);
+    expect(towerCounters(g.towerAttack(hex)!).cantHit).toEqual(['flying', 'spellproof']);
     hex.relic = 'skyhook';
-    expect(towerCounters(g.towerAttack(hex)!).cantHit).toEqual([]);
+    expect(towerCounters(g.towerAttack(hex)!).cantHit).toEqual(['spellproof']);
   });
 });
 
@@ -177,6 +183,22 @@ describe('wave warnings', () => {
     expect(waveWarnings(g, wave(['squire'])), 'the Gloom Totem only frightens').toEqual(['unhurt']);
     g.addBuilding('bonetower', 20, 8, true);
     expect(waveWarnings(g, wave(['squire']))).toEqual([]);
+  });
+
+  it('knows that physical hits pass through a Wraith and magic does nothing to a Spellbreaker', () => {
+    const g = world();
+    g.addBuilding('bonetower', 20, 8, true);
+    expect(unhurtKinds(g, wave(['squire', 'wraith', 'spellbreaker']))).toEqual(['wraith']);
+    g.addBuilding('hextower', 24, 8, true);
+    expect(unhurtKinds(g, wave(['squire', 'wraith', 'spellbreaker']))).toEqual([]);
+  });
+
+  it('counts a creature only against heroes its hits get through to', () => {
+    const g = world();
+    g.spawnUnit('gnasher', g.grid.idx(4, 4));
+    expect(unhurtKinds(g, wave(['squire', 'wraith', 'spellbreaker']))).toEqual(['wraith']);
+    g.spawnUnit('warlock', g.grid.idx(4, 4));
+    expect(unhurtKinds(g, wave(['squire', 'wraith', 'spellbreaker']))).toEqual([]);
   });
 
   it('counts fighting creatures, but not diglings, as able to hurt heroes', () => {

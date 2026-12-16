@@ -238,11 +238,11 @@ describe('new hero roster', () => {
     const from = (kind: UnitKind) => ROSTER.find((r) => r.kind === kind)?.from;
     expect((['squire', 'archer', 'scout', 'priest', 'knight', 'dwarf', 'gryphon', 'paladin', 'ram'] as UnitKind[]).map(from)).toEqual([1, 2, 3, 4, 6, 7, 9, 11, 12]);
     const debuts = NEW_HEROES.map(from);
-    expect(new Set(ROSTER.map((r) => r.from)).size, 'no two heroes share a debut').toBe(ROSTER.length);
+    for (const r of ROSTER) expect(ROSTER.filter((o) => o.from === r.from).length, `at most two heroes debut on wave ${r.from}`).toBeLessThanOrEqual(2);
     for (const [k, kind] of NEW_HEROES.entries()) {
       expect(debuts[k], kind).toBeGreaterThanOrEqual(8);
       expect(debuts[k], kind).toBeLessThanOrEqual(20);
-      expect(waveFor(debuts[k]!).groups[0].kind, `${kind} is the theme of its debut`).toBe(kind);
+      expect(waveFor(debuts[k]!).groups.slice(0, 2).map((g) => g.kind), `${kind} is a theme of its debut`).toContain(kind);
       for (let n = 1; n < debuts[k]!; n++) expect(waveFor(n).groups.some((g) => g.kind === kind), `${kind} before wave ${n}`).toBe(false);
     }
   });

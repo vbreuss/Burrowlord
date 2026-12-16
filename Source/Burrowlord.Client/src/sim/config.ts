@@ -43,6 +43,16 @@ export interface UnitStats {
    * `guard` is the share taken off single-target physical hits, `speed` the share of speed added, `armor` extra armour.
    */
   aura?: { radius: number; guard?: number; speed?: number; armor?: number };
+  /** Physical hits pass through it and it drifts over Pitfalls: only magic, fire and poison hurt it. */
+  ethereal?: boolean;
+  /** Magic hits do nothing to it. */
+  spellproof?: boolean;
+  /** Share it takes off area hits: splash, chains, piercing lines, cones and pulses. */
+  skirmish?: number;
+  /** Keeper towers within this many tiles of it cannot fire. */
+  jam?: number;
+  /** Share of max HP it heals a second while neither burning nor poisoned. */
+  regen?: number;
   /** Every `every` seconds, unless silenced, takes these statuses off every hero within `radius`, itself included. */
   cleanse?: { every: number; radius: number; statuses: StatusKind[] };
 }
@@ -59,12 +69,12 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   /** Risen by Raise Dead; its HP and damage are set from the hero it rose from. */
   skeleton: { faction: 'keeper', hp: 1, damage: 1, armor: 0, range: melee, speed: 2.5, cooldown: 1.4, pop: 0, cost: {}, trainTime: 0, souls: 0 },
   squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 2.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
-  archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 2.5, cooldown: 2, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
+  archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 2.5, cooldown: 2, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5, skirmish: 0.5 },
   priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
   dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, sapper: true, immune: ['fire'], weak: ['poison'] },
   paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
   knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.8, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
-  scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
+  scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3, skirmish: 0.5 },
   gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 5, immune: ['ground'], weak: ['lightning'] },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 4.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 8, souls: 3 },
   pillager: { faction: 'hero', hp: 220, damage: 18, armor: 2, range: melee, speed: 3, cooldown: 1.5, pop: 1, cost: {}, trainTime: 12, souls: 6, breach: 6 },
@@ -81,6 +91,10 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
     immune: ['poison'], weak: ['fire'], cleanse: { every: 5, radius: 3, statuses: ['poison'] },
   },
   golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.1, cooldown: 3.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, buildingSplash: { radius: 3, share: 0.5 }, immune: ['stun'] },
+  wraith: { faction: 'hero', hp: 150, damage: 14, armor: 0, range: melee, speed: 2.6, cooldown: 1.6, pop: 1, cost: {}, trainTime: 15, souls: 6, magic: true, breach: 6, ethereal: true, immune: ['root'] },
+  spellbreaker: { faction: 'hero', hp: 260, damage: 18, armor: 3, range: melee, speed: 2.1, cooldown: 1.7, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, spellproof: true },
+  disruptor: { faction: 'hero', hp: 200, damage: 10, armor: 2, range: melee, speed: 2.3, cooldown: 1.8, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 6, jam: 4 },
+  berserker: { faction: 'hero', hp: 300, damage: 22, armor: 1, range: melee, speed: 2.6, cooldown: 1.5, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, regen: 0.03 },
 };
 
 export interface ChampionDef {
@@ -1140,8 +1154,10 @@ export const CONFIG = {
   /** Sizes each wave's theme: half of this budget, in `ROSTER` costs. */
   waveBudget: 4,
   waveBudgetGrowth: 2.5,
-  /** Share of a wave's budget its theme may take, so no theme floods a wave. */
+  /** Share of a wave's budget its theme may take, so no theme floods a wave; the second theme may take as much again. */
   waveThemeShare: 1 / 3,
+  /** Wave from which every wave has a second theme. */
+  secondThemeFrom: 6,
   /**
    * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
    * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
@@ -1164,8 +1180,8 @@ export const CONFIG = {
   shakenSlow: 0.2,
   shakenTime: 5,
   /** Wave from which every wave gets a modifier, one more every `modifierEvery` waves. */
-  modifiersFrom: 12,
-  modifierEvery: 15,
+  modifiersFrom: 6,
+  modifierEvery: 6,
   armoredArmor: 3,
   wardedWard: 0.3,
   /** Share of max HP a regenerating hero heals per second. */

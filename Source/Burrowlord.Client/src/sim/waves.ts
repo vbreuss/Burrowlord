@@ -43,24 +43,54 @@ function waveModifiers(n: number): WaveModifier[] {
   return Array.from({ length: count }, (_, k) => pool.splice(hash(n * WAVE_MODIFIERS.length + k) % pool.length, 1)[0]);
 }
 
-/** What each hero costs from a wave's budget, and the wave it first marches in: never a champion wave, so a new hero and a champion do not arrive together. */
+/**
+ * What each hero costs from a wave's budget, and the wave it first marches in: never a champion wave, so a new hero and a champion do not arrive together.
+ * At most two heroes share a debut, and then they ask for opposite defences: the first listed is the wave's theme, the second its second theme.
+ */
 export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'squire', cost: 1, from: 1 },
   { kind: 'archer', cost: 1.5, from: 2 },
   { kind: 'scout', cost: 1.5, from: 3 },
   { kind: 'priest', cost: 2, from: 4 },
   { kind: 'knight', cost: 3, from: 6 },
+  { kind: 'spellbreaker', cost: 3, from: 6 },
   { kind: 'dwarf', cost: 2, from: 7 },
   { kind: 'shieldbearer', cost: 3, from: 8 },
+  { kind: 'berserker', cost: 3, from: 8 },
   { kind: 'gryphon', cost: 4, from: 9 },
+  { kind: 'wraith', cost: 2, from: 9 },
   { kind: 'paladin', cost: 4, from: 11 },
   { kind: 'ram', cost: 6, from: 12 },
+  { kind: 'disruptor', cost: 3, from: 12 },
   { kind: 'standardbearer', cost: 3, from: 13 },
   { kind: 'battlemage', cost: 3, from: 14 },
   { kind: 'salamander', cost: 3, from: 16 },
   { kind: 'plaguedoctor', cost: 2, from: 17 },
   { kind: 'golem', cost: 6, from: 18 },
 ];
+
+/** Heroes that ask for the opposite defence: a wave with one as its theme brings the other as its second theme, so no one kind of tower answers it. */
+const COUNTERPARTS: Partial<Record<UnitKind, UnitKind>> = {
+  knight: 'paladin',
+  paladin: 'knight',
+  wraith: 'spellbreaker',
+  spellbreaker: 'wraith',
+  shieldbearer: 'scout',
+  scout: 'shieldbearer',
+  salamander: 'plaguedoctor',
+  plaguedoctor: 'salamander',
+};
+
+/** The wave's second theme: a hero making its debut alongside the first, else the first's counterpart once unlocked, else the hero half a rotation further on. */
+function secondTheme(n: number, theme: UnitKind, themes: (typeof ROSTER)[number][]): (typeof ROSTER)[number] | undefined {
+  if (n < CONFIG.secondThemeFrom || themes.length < 2) return undefined;
+  const debut = ROSTER.find((r) => r.from === n && r.kind !== theme);
+  if (debut) return debut;
+  const counterpart = themes.find((r) => r.kind === COUNTERPARTS[theme]);
+  if (counterpart) return counterpart;
+  const half = themes[(n + Math.floor(themes.length / 2)) % themes.length];
+  return half.kind === theme ? themes[(n + Math.floor(themes.length / 2) + 1) % themes.length] : half;
+}
 
 export function waveBudget(n: number): number {
   return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
@@ -73,8 +103,10 @@ export function waveTarget(n: number): number {
 
 /**
  * Deterministic, so the preview always shows exactly what will come. The champions, thieves and Pillagers come first; the wave's theme (a new hero on its debut wave,
- * afterwards a rotation through everything unlocked but the Squire) takes `CONFIG.waveThemeShare` of the budget, archers a third of what is left of it, though neither more than
- * that share of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its theme, champions or modifiers.
+ * afterwards a rotation through everything unlocked but the Squire) takes `CONFIG.waveThemeShare` of the budget and at most half of the strength left, a third once there is a second one: from
+ * `CONFIG.secondThemeFrom` a second theme (see `secondTheme`) takes as much again, at most half of the strength then left, so it stays out of a wave its champions already fill
+ * unless it makes its debut there. Archers take a third of what is left of the budget,
+ * though no more than a third of the strength left; squires make up the rest. So every wave is just short of `waveTarget` strong, whatever its themes, champions or modifiers.
  */
 export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const hpMul = hpMulFor(n);
@@ -97,9 +129,13 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   const unlocked = ROSTER.filter((r) => r.from <= n);
   const themes = unlocked.length > 1 ? unlocked.slice(1) : unlocked;
   const theme = unlocked.find((r) => r.from === n && n > 1) ?? themes[n % themes.length];
-  const themed = Math.max(1, Math.min(Math.floor(waveBudget(n) * CONFIG.waveThemeShare / theme.cost), Math.floor(rest / 2 / strength(theme.kind))));
+  const themed = Math.max(1, Math.min(Math.floor(waveBudget(n) * CONFIG.waveThemeShare / theme.cost), Math.floor(rest / (n >= CONFIG.secondThemeFrom ? 3 : 2) / strength(theme.kind))));
   add(theme.kind, themed);
-  if (n >= 2 && theme.kind !== 'archer') add('archer', Math.min(Math.floor((waveBudget(n) - themed * theme.cost) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
+  const second = secondTheme(n, theme.kind, themes);
+  const seconded = second ? Math.max(second.from === n ? 1 : 0, Math.min(Math.floor(waveBudget(n) * CONFIG.waveThemeShare / second.cost), Math.floor(rest / 2 / strength(second.kind)))) : 0;
+  if (second) add(second.kind, seconded);
+  const spent = themed * theme.cost + seconded * (second?.cost ?? 0);
+  if (n >= 2 && theme.kind !== 'archer' && second?.kind !== 'archer') add('archer', Math.min(Math.floor((waveBudget(n) - spent) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
   add('squire', Math.floor(rest / strength('squire')));
   add('thief', thieves);
   add('pillager', pillagers);

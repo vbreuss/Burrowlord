@@ -1478,7 +1478,7 @@ export class Hud {
     part('name')!.textContent = buildingName(game, b);
     const rearmSpeed = def.trap && game.onChokePoint(b) ? CONFIG.chokeTrap.rearmSpeed : 1;
     const trapState = def.trap && b.built ? (b.sprung ? tx.sprung : b.cooldown > 0 ? tx.rearming(Math.ceil(b.cooldown / rearmSpeed)) : tx.armed) : '';
-    part('status')!.textContent = b.built ? `${wholeHp(b.hp, b.maxHp).join(' / ')}${trapState}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
+    part('status')!.textContent = b.built ? `${wholeHp(b.hp, b.maxHp).join(' / ')}${trapState}${def.attack && game.jammed(b) ? ` · ${tx.jammed}` : ''}` : b.ruined ? tx.ruined(Math.floor(100 * ratio)) : tx.underConstruction(Math.floor(100 * ratio));
     const pips = part('pips');
     if (pips) {
       const { level, max } = levels(game, b);
