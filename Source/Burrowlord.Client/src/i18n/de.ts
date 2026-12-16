@@ -158,7 +158,7 @@ export const de: Strings = {
     },
     drum: {
       name: 'Bebentrommel',
-      ...live('drum', ({ attack }) => `Muss neben Granit stehen: Der Schlag wandert durch den Stein. Sie zielt nicht: Alle ${attack!.cooldown} s trifft ihr Puls jeden Helden zu Fuß im Umkreis von ${attack!.range} Feldern. Trifft keine Flieger, außer sie sind zu Boden gezwungen.`),
+      ...live('drum', ({ attack }) => `Muss neben Granit stehen: Der Schlag wandert durch den Stein. Sie zielt nicht: Alle ${attack!.cooldown} s trifft ihr Puls jeden Helden zu Fuß im Umkreis von ${attack!.range} Feldern, auch Wühler unter der Erde, und rüttelt sie an die Oberfläche. Trifft keine Flieger, außer sie sind zu Boden gezwungen.`),
       upgrades: ['Kriegstrommel'],
       trait: { name: 'Tiefer Widerhall', text: `+${trait('drum').range} Radius.` },
       awakening: { name: 'Trommelwirbel', text: `Jeder ${awakening('drum').beat!.every}. Puls trifft ${awakening('drum').beat!.mul}× so hart und betäubt ${awakening('drum').beat!.mul}× so lange.` },
@@ -342,6 +342,7 @@ export const de: Strings = {
     wraith: { name: 'Geist', text: 'Ein ruheloser Geist: Pfeile, Klauen, Felsbrocken und jeder andere physische Treffer gehen durch ihn hindurch, und er schwebt über Fallgruben. Nur Magie, Feuer und Gift verletzen ihn. Seine Berührung ist magisch, und nichts kann ihn festhalten.' },
     spellbreaker: { name: 'Bannbrecher', text: 'Trägt Runen, die Magie verschlucken: Flüche, Blitze und magische Geschosse richten nichts an. Feuer und Gift brennen und zehren trotzdem an ihm.' },
     disruptor: { name: 'Störer', text: `Trägt eine summende Runenmaschine: Keiner deiner Türme im Umkreis von ${UNIT_STATS.disruptor.jam} Feldern kann feuern, solange er lebt.` },
+    burrower: { name: 'Wühler', text: `Gräbt sich vom Portal aus unter der Erde voran, wo ihn nur der Puls der Bebentrommel, Fallen und Zauber erreichen, und kommt ${CONFIG.burrowSurfaceRange} Felder vor dem Glutkern hervor.` },
     berserker: { name: 'Berserker', text: `Heilt jede Sekunde ${percent(UNIT_STATS.berserker.regen!)} % seiner max. LP, außer er brennt oder ist vergiftet.` },
   },
   counterHints: {
@@ -364,6 +365,7 @@ export const de: Strings = {
     wraith: 'Physische Treffer gehen durch den Geist hindurch. Fluchtürme, Prismentürme und Hexer verletzen ihn mit Magie; Magmakanonen, Wyrmschlote und Feuerschlote verbrennen ihn, Seuchenmörser und Sporenkapseln vergiften ihn.',
     spellbreaker: 'Der Bannbrecher steckt jede Magie weg. Knochentürme, Sporenmörser, Glutspeere, Bebentrommeln und Knirscher bringen ihn zu Fall, und Feuer und Gift wirken weiter. Ein Hexer in der Besatzung macht den Schuss eines Turms magisch, also halte Hexer aus den Türmen fern, die ihn treffen sollen.',
     disruptor: `Türme im Umkreis von ${UNIT_STATS.disruptor.jam} Feldern um den Störer verstummen. Töte ihn aus größerer Entfernung: Sporenmörser, Glutspeere, Markschützen und das Abgrundauge reichen weiter. Verteile deine Türme entlang der Straße, damit er nicht alle auf einmal zum Schweigen bringt.`,
+    burrower: `Der Wühler unterquert deine Engstellen und kommt ${CONFIG.burrowSurfaceRange} Felder vor dem Glutkern hervor. Halte Türme nahe am Kern oder rüttle ihn früh mit einer Bebentrommel an der Straße hoch; Stachelfallen erwischen ihn auch.`,
     berserker: 'Der Berserker heilt schnell, außer er brennt oder ist vergiftet. Magmakanonen, Wyrmschlote und Feuerschlote setzen ihn in Brand; Seuchenmörser und Sporenkapseln vergiften ihn.',
   },
   champions: {
@@ -1135,6 +1137,7 @@ export const de: Strings = {
       skirmisher: 'Lockere Ordnung',
       jammer: 'Bringt Türme zum Schweigen',
       regenerating: 'Regeneriert',
+      burrowing: 'Gräbt sich ein',
       groups: 'Gruppen',
     },
     immunities: { poison: 'Gift', stun: 'Betäubung', root: 'Wurzeln', fire: 'Feuer', ground: 'Bodeneffekte im Flug', fear: 'Furcht' },
@@ -1238,6 +1241,7 @@ export const de: Strings = {
     championTag: 'Champion',
     heroTag: 'Held',
     raiding: 'greift an',
+    underground: 'unter der Erde',
     guarding: 'bewacht',
     crowded: 'im Gedränge',
     carrying: (cargo) => `trägt ${cargo}`,

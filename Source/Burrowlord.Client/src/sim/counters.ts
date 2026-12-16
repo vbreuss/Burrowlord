@@ -5,7 +5,7 @@ import { t } from '../i18n';
 import type { Building, Immunity, UnitKind } from './types';
 import type { Wave } from './waves';
 
-export const HERO_TRAITS = ['armored', 'warded', 'flying', 'healer', 'siege', 'fast', 'thief', 'tunneller', 'ethereal', 'spellproof', 'skirmisher', 'jammer', 'regenerating'] as const;
+export const HERO_TRAITS = ['armored', 'warded', 'flying', 'healer', 'siege', 'fast', 'thief', 'tunneller', 'ethereal', 'spellproof', 'skirmisher', 'jammer', 'regenerating', 'burrowing'] as const;
 export type HeroTrait = (typeof HERO_TRAITS)[number];
 
 /** What a tower can be good or bad against: a hero trait, or heroes bunched together. */
@@ -36,6 +36,7 @@ export function heroTraits(kind: UnitKind): HeroTrait[] {
     skirmisher: !!s.skirmish,
     jammer: !!s.jam,
     regenerating: !!s.regen,
+    burrowing: !!s.burrows,
   };
   return HERO_TRAITS.filter((t) => has[t]);
 }
@@ -46,7 +47,7 @@ const JAM_OUTRANGED = 12;
 export function towerCounters(a: TowerAttack): TowerCounters {
   const elemental = !!a.ignite || !!a.poison || !!a.swallow || a.damage <= 0;
   return {
-    strong: [(a.ignite || a.poison) && 'regenerating', a.range >= JAM_OUTRANGED && 'jammer', (a.magic || a.acid || a.swallow) && 'armored', (a.splash || a.chain || a.multi || a.pierce || a.cone || a.fear || a.aura) && 'groups', (a.slow || a.fear) && 'fast', (a.silence || a.poison) && 'healer', a.siegeStun && 'siege', a.swallow && 'thief', a.quake && 'tunneller'].filter(
+    strong: [a.seismic && 'burrowing', (a.ignite || a.poison) && 'regenerating', a.range >= JAM_OUTRANGED && 'jammer', (a.magic || a.acid || a.swallow) && 'armored', (a.splash || a.chain || a.multi || a.pierce || a.cone || a.fear || a.aura) && 'groups', (a.slow || a.fear) && 'fast', (a.silence || a.poison) && 'healer', a.siegeStun && 'siege', a.swallow && 'thief', a.quake && 'tunneller'].filter(
       (c): c is CounterTarget => !!c,
     ),
     weak: [...(a.magic ? ['warded' as const] : []), ...(a.damage > 0 && (a.splash || a.chain || a.pierce || a.cone || a.aura) ? ['skirmisher' as const] : [])],
@@ -86,10 +87,13 @@ export function unhurtKinds(g: Game, wave: Wave): UnitKind[] {
   const near = (b: Building, reach: number) => road.some((p) => g.distanceTo(p, b) <= reach);
   const shielded = wave.champions.flatMap((c) => CHAMPIONS[c].buff.immune ?? []);
   const lands = (k: UnitKind, magic: boolean) => !(magic ? UNIT_STATS[k].spellproof : UNIT_STATS[k].ethereal);
+  // A Burrower comes up only near the Core: before that, towers other than seismic ones cannot reach it.
+  const surfaced = road.filter((p) => g.distanceTo(p, g.heart) <= CONFIG.burrowSurfaceRange);
   const hurts = (b: Building, k: UnitKind) => {
     const immune = (s: Immunity) => [...(UNIT_STATS[k].immune ?? []), ...shielded].includes(s);
     const attack = g.towerAttack(b);
-    if (attack && near(b, g.towerRange(b))) return (attack.damage > 0 && lands(k, g.towerShotMagic(b))) || (!!attack.ignite && !immune('fire')) || (!!attack.poison && !immune('poison')) || (!!attack.swallow && !UNIT_STATS[k].siege);
+    const reachable = UNIT_STATS[k].burrows && !attack?.seismic ? surfaced : road;
+    if (attack && reachable.some((p) => g.distanceTo(p, b) <= g.towerRange(b))) return (attack.damage > 0 && lands(k, g.towerShotMagic(b))) || (!!attack.ignite && !immune('fire')) || (!!attack.poison && !immune('poison')) || (!!attack.swallow && !UNIT_STATS[k].siege);
     const trap = BUILDINGS[b.kind].trap;
     if (trap && near(b, Math.max(1, trap.radius) + b.size / 2)) return (trap.damage > 0 && lands(k, false)) || (!!trap.pit && !UNIT_STATS[k].ethereal) || (!!trap.ignite && !immune('fire')) || (!!trap.poison && !immune('poison'));
     return false;

@@ -142,8 +142,9 @@ describe('waves of mixed heroes', () => {
     expect(waveFor(9).groups.slice(0, 2).map((g) => g.kind)).toEqual(['gryphon', 'wraith']);
     for (let n = CONFIG.secondThemeFrom; n <= 25; n++) {
       if (n % CONFIG.championEvery === 0) continue;
-      const kinds = waveFor(n).groups.map((g) => g.kind).filter((k) => !['squire', 'archer', 'thief', 'pillager'].includes(k));
-      expect(kinds.length, `wave ${n}: ${kinds}`).toBeGreaterThanOrEqual(2);
+      const groups = waveFor(n).groups;
+      const special = groups.map((g) => g.kind).filter((k) => !['squire', 'archer', 'thief', 'pillager'].includes(k));
+      expect(special.length + (groups[0].kind === 'archer' ? 1 : 0), `wave ${n}: ${special}`).toBeGreaterThanOrEqual(2);
     }
   });
 

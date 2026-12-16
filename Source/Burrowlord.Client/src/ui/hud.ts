@@ -1975,7 +1975,7 @@ export class Hud {
       const hp = tx.hpShort(...wholeHp(unit.hp, unit.maxHp));
       const champ = unit.champion && t().champions[unit.champion];
       if (unit.faction === 'hero')
-        return `<b>${name}</b> · ${champ ? `${tx.championTag} · ${[champ.trait, champ.buff, champ.ability].filter(Boolean).join(' ')} · ` : `${tx.heroTag} · `}${hp} · ${unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
+        return `<b>${name}</b> · ${champ ? `${tx.championTag} · ${[champ.trait, champ.buff, champ.ability].filter(Boolean).join(' ')} · ` : `${tx.heroTag} · `}${hp} · ${unit.burrowed ? tx.underground : unit.stance === 'aggressive' ? tx.raiding : tx.guarding}${isCrowded(game, unit) ? ` · ${tx.crowded}` : ''}${heroTraits(unit.kind).length ? ` · ${traitList(unit.kind)}` : ''}`;
       const activity = t().activities[unit.activity];
       if (unit.kind === 'digling') {
         const cargo = RESOURCES.filter((r) => unit.cargo[r] > 0).map((r) => `${resIcon(r)}${Math.floor(unit.cargo[r])}`);

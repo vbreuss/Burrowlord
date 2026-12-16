@@ -1198,6 +1198,9 @@ export class GameRenderer {
       case 'breach':
         this.effects.burst(e.x, 0.6, e.y, 0xff6a20, { count: 28, speed: 2.4, up: 2.5, size: 0.12, life: 0.9, gravity: 1.5 });
         return;
+      case 'surfaced':
+        this.effects.burst(e.x, 0.1, e.y, DUST_COLOR, { count: 24, speed: 2, up: 2.6, size: 0.16, life: 0.8, gravity: 7 });
+        return;
       case 'strike': {
         const view = this.unitViews.get(e.unit);
         if (view) view.strike = { at: this.elapsed, ranged: e.ranged, x: e.x, y: e.y };
@@ -1624,7 +1627,8 @@ export class GameRenderer {
       const facing = view.group.rotation.y;
       view.group.position.set(u.x + ox + Math.sin(facing) * reach, bob, u.y + oz + Math.cos(facing) * reach);
       view.body.rotation.x = lean;
-      view.group.visible = !this.game.isSheltered(u);
+      view.group.visible = !this.game.isSheltered(u) && !u.burrowed;
+      if (u.burrowed && Math.random() < dt * 14) this.effects.burst(u.x, 0.05, u.y, DUST_COLOR, { count: 3, speed: 0.8, up: 1.2, size: 0.12, life: 0.6, gravity: 4 });
       view.idleTime = (u.activity === 'idle' || u.activity === 'guard') && !moving ? view.idleTime + dt : 0;
       if (u.kind === 'digling') this.animateDigling(u, view, dt, moving, shaking);
       // A hero tunnelling through rock or widening a jam swings at it.

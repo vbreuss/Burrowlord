@@ -60,6 +60,7 @@ export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'gryphon', cost: 4, from: 9 },
   { kind: 'wraith', cost: 2, from: 9 },
   { kind: 'paladin', cost: 4, from: 11 },
+  { kind: 'burrower', cost: 3, from: 11 },
   { kind: 'ram', cost: 6, from: 12 },
   { kind: 'disruptor', cost: 3, from: 12 },
   { kind: 'standardbearer', cost: 3, from: 13 },

@@ -193,6 +193,16 @@ describe('wave warnings', () => {
     expect(unhurtKinds(g, wave(['squire', 'wraith', 'spellbreaker']))).toEqual([]);
   });
 
+  it('knows a Burrower comes up only near the Core, where a tower far down the road cannot reach it', () => {
+    const g = world();
+    const far = g.addBuilding('bonetower', 40, 8, true);
+    expect(gap(g, far)).toBeLessThanOrEqual(g.towerRange(far));
+    expect(unhurtKinds(g, wave(['squire', 'burrower']))).toEqual(['burrower']);
+    const drum = g.addBuilding('drum', 36, 8, true);
+    expect(gap(g, drum)).toBeLessThanOrEqual(g.towerRange(drum));
+    expect(unhurtKinds(g, wave(['squire', 'burrower']))).toEqual([]);
+  });
+
   it('counts a creature only against heroes its hits get through to', () => {
     const g = world();
     g.spawnUnit('gnasher', g.grid.idx(4, 4));
