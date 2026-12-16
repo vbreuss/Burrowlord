@@ -151,8 +151,6 @@ const CARGO_GEOMETRY = new THREE.SphereGeometry(0.12, 10, 8);
 const CARGO_MATERIALS = Object.fromEntries(
   RESOURCES.map((r) => [r, new THREE.MeshStandardMaterial({ color: CARGO_COLORS[r], emissive: CARGO_COLORS[r], emissiveIntensity: 0.4, metalness: 0.5, roughness: 0.4 })]),
 ) as Record<Resource, THREE.MeshStandardMaterial>;
-const LINK_GEOMETRY = new THREE.CylinderGeometry(0.035, 0.035, 1, 6);
-const LINK_MATERIAL = new THREE.MeshBasicMaterial({ color: 0xd090ff, transparent: true, opacity: 0.6, depthWrite: false });
 const POWER_GEOMETRY = new THREE.CylinderGeometry(0.06, 0.06, 1, 6);
 const POWER_COLOR = new THREE.Color(0xffb030);
 const POWER_HEIGHT = 0.45;
@@ -432,7 +430,6 @@ export class GameRenderer {
   private readonly relicMeshes = new Map<number, THREE.Mesh>();
   private readonly buildingGroup = new THREE.Group();
   private readonly buildingViews = new Map<number, BuildingView>();
-  private readonly linkMeshes: THREE.Mesh[] = [];
   private readonly powerMeshes: THREE.Mesh[] = [];
   private readonly rangeRings: THREE.Group[] = [];
   private readonly rally: RallyMarker;
@@ -1496,30 +1493,7 @@ export class GameRenderer {
       this.ranks.delete(id);
       this.buildingViews.delete(id);
     }
-    this.updateTowerLinks();
     this.updatePowerLines();
-  }
-
-  /** Glowing beams between towers that reinforce each other. */
-  private updateTowerLinks(): void {
-    const drawn = new Set<string>();
-    let k = 0;
-    for (const b of this.game.buildings) {
-      if (!b.built || b.faction !== 'keeper') continue;
-      for (const o of this.game.towerLinks(b)) {
-        const key = b.id < o.id ? `${b.id}-${o.id}` : `${o.id}-${b.id}`;
-        if (drawn.has(key)) continue;
-        drawn.add(key);
-        if (k === this.linkMeshes.length) {
-          const beam = new THREE.Mesh(LINK_GEOMETRY, LINK_MATERIAL);
-          this.linkMeshes.push(beam);
-          this.board.add(beam);
-        }
-        placeBeam(this.linkMeshes[k++], this.game.center(b), this.game.center(o), 1.15);
-      }
-    }
-    for (; k < this.linkMeshes.length; k++) this.linkMeshes[k].visible = false;
-    LINK_MATERIAL.opacity = 0.55 + Math.sin(this.elapsed * 3) * 0.25;
   }
 
   /** Power lines: bright while whole, reddening as heroes hack at them, dark and thin once cut. */

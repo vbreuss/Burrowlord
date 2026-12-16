@@ -124,16 +124,6 @@ describe('power grid', () => {
     run(g, 3);
     expect(l.hp).toBe(l.maxHp);
   });
-
-  it('does not let towers without power reinforce their neighbours', () => {
-    const g = hall();
-    const near = g.addBuilding('bonetower', 18, 6, true);
-    const far = g.addBuilding('bonetower', 24, 6, true);
-    run(g, 0.1);
-    expect(g.isPowered(near)).toBe(true);
-    expect(g.isPowered(far)).toBe(false);
-    expect(g.towerLinks(near)).toHaveLength(0);
-  });
 });
 
 describe('moving buildings', () => {

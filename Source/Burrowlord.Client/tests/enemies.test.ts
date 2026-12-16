@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { mendable, moveAlongPath } from '../src/sim/ai';
 import { t } from '../src/i18n';
-import { CHAMPIONS, CONFIG } from '../src/sim/config';
+import { CHAMPIONS, CONFIG, UNIT_STATS } from '../src/sim/config';
 import type { Game } from '../src/sim/game';
 import type { Resource, Unit, UnitKind, WaveModifier } from '../src/sim/types';
 import { waveFor } from '../src/sim/waves';
@@ -108,11 +108,16 @@ const HALL = [
 ];
 
 describe('raiding heroes', () => {
-  const offRoute = (g: ReturnType<typeof makeGame>, kind: 'storage' | 'bonetower') => {
+  const offRoute = (g: ReturnType<typeof makeGame>, kind: 'storage' | 'bonetower', hero: UnitKind = 'squire') => {
     const b = g.addBuilding(kind, 24, 11, true);
     const gap = Math.min(...g.raidRoute().map((i) => g.distanceTo({ x: g.grid.x(i), y: g.grid.y(i) }, b)));
     expect(gap, 'the building stands 6 tiles off the shown route').toBeCloseTo(6, 0);
-    const squire = g.spawnUnit('squire', g.raidRoute()[0]);
+    if (kind === 'bonetower') {
+      g.addBuilding('relay', 18, 11, true);
+      g.step(0.05);
+      expect(g.isPowered(b), 'a powered tower, so it shoots').toBe(true);
+    }
+    const squire = g.spawnUnit(hero, g.raidRoute()[0]);
     squire.stance = 'aggressive';
     return { b, squire };
   };
@@ -129,10 +134,55 @@ describe('raiding heroes', () => {
     expect(fought, 'a Storage Pit is no decoy').toBe(false);
   });
 
-  it('turn on a tower off their route that shoots them', () => {
+  it('march on past a tower off their route that shoots them', () => {
     const g = makeGame(HALL, { resources: RICH, heroAI: false });
-    const { b: tower } = offRoute(g, 'bonetower');
-    expect(runUntil(g, () => tower.hp < tower.maxHp, 30), 'a tower that shot the Squire is worth fighting').not.toBeNull();
+    const { b: tower, squire } = offRoute(g, 'bonetower');
+    let fought = false;
+    const breached = runUntil(g, () => {
+      fought ||= squire.activity === 'fight';
+      return squire.escaping === true || squire.dead;
+    }, 40);
+    expect(breached).not.toBeNull();
+    expect(squire.struckBy?.has(tower.id), 'the tower did shoot it').toBe(true);
+    expect(fought, 'only sappers leave their route for a tower that shoots them').toBe(false);
+  });
+
+  it('send Dwarves, the sappers, after a tower off their route that shoots them', () => {
+    const g = makeGame(HALL, { resources: RICH, heroAI: false });
+    const { b: tower } = offRoute(g, 'bonetower', 'dwarf');
+    expect(runUntil(g, () => tower.hp < tower.maxHp - 20, 30), 'a tower that shot the Dwarf is worth tearing down').not.toBeNull();
+  });
+});
+
+describe('siege engines', () => {
+  it('go for the most tightly packed towers before a nearer lone one', () => {
+    const g = makeGame(HALL, { resources: RICH, heroAI: false });
+    const lone = g.addBuilding('bonetower', 18, 2, true);
+    const packed = [g.addBuilding('bonetower', 10, 4, true), g.addBuilding('bonetower', 10, 7, true), g.addBuilding('bonetower', 13, 7, true)];
+    const ram = g.spawnUnit('ram', g.grid.idx(20, 4));
+    ram.stance = 'aggressive';
+    ram.anchor = -1;
+    expect(g.distanceTo(ram, lone)).toBeLessThan(Math.min(...packed.map((b) => g.distanceTo(ram, b))));
+    run(g, 12);
+    expect(lone.hp, 'the lone tower is left alone').toBe(lone.maxHp);
+    expect(packed.some((b) => b.hp < b.maxHp)).toBe(true);
+  });
+
+  it('shake the buildings around the one they batter with every blow, the Ember Core aside', () => {
+    const g = makeGame(HALL, { resources: RICH, heroAI: false });
+    const target = g.addBuilding('storage', 10, 4, true);
+    const near = g.addBuilding('storage', 10, 7, true);
+    const far = g.addBuilding('storage', 18, 4, true);
+    const ram = g.spawnUnit('ram', g.grid.idx(14, 4));
+    const splash = UNIT_STATS.ram.buildingSplash!;
+    expect(g.distanceTo(g.center(target), near)).toBeLessThanOrEqual(splash.radius);
+    expect(g.distanceTo(g.center(target), far)).toBeGreaterThan(splash.radius);
+    const core = g.heart.hp;
+    g.hit(ram, target);
+    expect(target.maxHp - target.hp).toBeCloseTo(g.damageOf(ram));
+    expect(near.maxHp - near.hp).toBeCloseTo(g.damageOf(ram) * splash.share);
+    expect(far.hp).toBe(far.maxHp);
+    expect(g.heart.hp).toBe(core);
   });
 });
 
@@ -366,38 +416,39 @@ describe('sheltering diglings', () => {
 });
 
 describe('tower repair', () => {
-  it('has Diglings mend damaged towers, but only while no hero is near', () => {
-    const g = game();
-    const tower = g.addBuilding('bonetower', 16, 4, true);
-    tower.hp = tower.maxHp / 2;
-    g.spawnUnit('digling', g.grid.idx(8, 6));
-
-    const hero = g.spawnUnit('scout', g.grid.idx(26, 4));
-    hero.stance = 'guard';
-    hero.anchor = g.grid.idx(26, 4);
-    expect(g.distanceTo(hero, tower)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);
-    run(g, 3);
-    expect(tower.hp).toBe(tower.maxHp / 2);
-
-    hero.dead = true;
-    expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
-  });
-
-  it('sends only one Digling to mend a tower', () => {
+  it('leaves towers to mend themselves: Diglings never go to repair one', () => {
     const g = game();
     const tower = g.addBuilding('bonetower', 16, 4, true);
     tower.hp = tower.maxHp / 2;
     for (let k = 0; k < 4; k++) g.spawnUnit('digling', g.grid.idx(8, 6));
     run(g, 1);
-    expect(g.units.filter((u) => u.activity === 'mend' && u.target === tower.id)).toHaveLength(1);
+    expect(mendable(g, tower)).toBe(false);
+    expect(g.units.filter((u) => u.activity === 'mend')).toHaveLength(0);
   });
 
-  it('leaves a destroyed tower as a harmless, walkable ruin that Diglings rebuild to a working tower', () => {
+  it('has a powered tower mend itself slowly, heroes near or not, and an unpowered one crumble', () => {
+    const g = game();
+    const tower = g.addBuilding('bonetower', 16, 4, true);
+    tower.hp = tower.maxHp / 2;
+    const hero = g.spawnUnit('scout', g.grid.idx(26, 4));
+    hero.stance = 'guard';
+    hero.anchor = g.grid.idx(26, 4);
+    run(g, 10);
+    expect(tower.hp).toBeCloseTo(tower.maxHp * (0.5 + 10 * CONFIG.towerRegen), 0);
+    const cut = g.addBuilding('bonetower', 60, 4, true);
+    cut.hp = cut.maxHp / 2;
+    run(g, 1);
+    expect(g.isPowered(cut)).toBe(false);
+    expect(cut.hp).toBeLessThan(cut.maxHp / 2);
+  });
+
+  it('leaves a destroyed tower as a harmless, walkable ruin that rises again by itself, hitting softer until it is whole', () => {
     const g = game();
     const tower = g.addBuilding('bonetower', 16, 4, true);
     const hero = g.spawnUnit('squire', g.grid.idx(24, 4));
     hero.stance = 'guard';
     hero.anchor = g.grid.idx(24, 4);
+    const full = g.towerDamage(tower);
     g.damage(tower, 1e6);
     expect(g.buildings, 'a ruin stays on the map').toContain(tower);
     expect(tower.ruined).toBe(true);
@@ -407,26 +458,26 @@ describe('tower repair', () => {
     expect(hero.hp, 'a ruin does not shoot').toBe(hero.maxHp);
 
     hero.dead = true;
-    g.spawnUnit('digling', g.grid.idx(8, 6));
-    expect(runUntil(g, () => tower.built, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(runUntil(g, () => tower.built, CONFIG.towerReviveShare / CONFIG.towerRegen + 5)).not.toBeNull();
     expect(tower.ruined).toBe(false);
-    expect(tower.hp).toBe(tower.maxHp);
-    expect(g.grid.isWalkable(g.grid.idx(16, 4)), 'the repaired tower blocks its ground again').toBe(false);
+    expect(tower.hp).toBeCloseTo(tower.maxHp * CONFIG.towerReviveShare, 0);
+    expect(g.towerDamage(tower)).toBeCloseTo(full * (CONFIG.woundedDamageMin + (1 - CONFIG.woundedDamageMin) * CONFIG.towerReviveShare), 1);
+    expect(g.grid.isWalkable(g.grid.idx(16, 4)), 'the risen tower blocks its ground again').toBe(false);
   });
 
-  it('lets Diglings ignore heroes carrying spoils home and repair towers in their path', () => {
+  it('lets Diglings ignore heroes carrying spoils home and repair a Burrow in their path', () => {
     const g = raid();
-    const tower = g.addBuilding('bonetower', 16, 4, true);
-    tower.hp = tower.maxHp / 2;
-    const digling = g.spawnUnit('digling', g.grid.idx(12, 6));
+    const burrow = g.addBuilding('burrow', 14, 2, true);
+    burrow.hp = burrow.maxHp / 2;
+    const digling = g.spawnUnit('digling', g.grid.idx(10, 6));
     const carrier = g.spawnUnit('knight', g.grid.idx(18, 8));
     carrier.escaping = true;
     carrier.shard = 10;
-    expect(g.distanceTo(carrier, tower)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);
-    expect(mendable(g, tower), 'a carrier cannot attack, so repairs ahead of it are safe').toBe(true);
+    expect(g.distanceTo(carrier, burrow)).toBeLessThanOrEqual(CONFIG.towerRepairSafeRange);
+    expect(mendable(g, burrow), 'a carrier cannot attack, so repairs ahead of it are safe').toBe(true);
     g.step(0.05);
     expect(digling.activity, 'a carrier is no reason to run').not.toBe('flee');
-    expect(runUntil(g, () => tower.hp >= tower.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(runUntil(g, () => burrow.hp >= burrow.maxHp, CONFIG.towerRepairTime + 10)).not.toBeNull();
   });
 });
 

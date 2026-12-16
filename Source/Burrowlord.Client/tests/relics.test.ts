@@ -196,15 +196,14 @@ describe('socketed relics last', () => {
     expect(g.towerAttack(b)!.damage).toBeCloseTo(BUILDINGS.bonetower.branches![0].attack.damage! * RELICS.ember.damageMul);
   });
 
-  it('stays with a ruin and works again once it is rebuilt', () => {
+  it('stays with a ruin and works again once it has risen', () => {
     const g = game();
     const b = tower(g, 'bonetower', 'ember');
     g.damage(b, 1e6);
     expect(b.ruined).toBe(true);
     expect(b.relic).toBe('ember');
     expect(g.relics).toHaveLength(0);
-    g.spawnUnit('digling', g.grid.idx(9, 6));
-    expect(runUntil(g, () => b.built, CONFIG.towerRepairTime + 10)).not.toBeNull();
+    expect(runUntil(g, () => b.built, CONFIG.towerReviveShare / CONFIG.towerRegen + 5)).not.toBeNull();
     expect(g.towerAttack(b)!.damage).toBeCloseTo(emberDamage(b, 1));
   });
 

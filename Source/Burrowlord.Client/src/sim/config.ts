@@ -24,6 +24,10 @@ export interface UnitStats {
   flying?: boolean;
   /** Ignores creatures and only attacks buildings. */
   siege?: boolean;
+  /** Leaves its route for the towers that shoot it, as every other hero only does for creatures. */
+  sapper?: boolean;
+  /** Its blows on a building land `share` of their damage on your other buildings within `radius` tiles too. */
+  buildingSplash?: { radius: number; share: number };
   /** Size of the shard a hero tears out of the Ember Core: Core HP lost only if the shard reaches the hero portal. */
   breach?: number;
   /** How much of a tile's `CONFIG.crowdCapacity` this hero fills; 1 if unset. */
@@ -57,26 +61,26 @@ export const UNIT_STATS: Record<UnitKind, UnitStats> = {
   squire: { faction: 'hero', hp: 150, damage: 13, armor: 1, range: melee, speed: 2.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 10, souls: 3, breach: 5 },
   archer: { faction: 'hero', hp: 90, damage: 11, armor: 0, range: 9, speed: 2.5, cooldown: 2, pop: 1, cost: {}, trainTime: 12, souls: 3, breach: 5 },
   priest: { faction: 'hero', hp: 100, damage: 0, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 15, souls: 5, heal: 12, breach: 5 },
-  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, immune: ['fire'], weak: ['poison'] },
+  dwarf: { faction: 'hero', hp: 130, damage: 12, armor: 2, range: melee, speed: 2.8, cooldown: 1.4, pop: 1, cost: {}, trainTime: 12, souls: 4, digMul: 0.35, breach: 8, sapper: true, immune: ['fire'], weak: ['poison'] },
   paladin: { faction: 'hero', hp: 380, damage: 26, armor: 4, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 10, ward: 0.5, breach: 15, immune: ['poison'], weak: ['lightning'] },
   knight: { faction: 'hero', hp: 320, damage: 20, armor: 7, range: melee, speed: 1.8, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 8, breach: 10 },
   scout: { faction: 'hero', hp: 70, damage: 8, armor: 0, range: melee, speed: 4.8, cooldown: 1.3, pop: 1, cost: {}, trainTime: 8, souls: 2, breach: 3 },
   gryphon: { faction: 'hero', hp: 180, damage: 16, armor: 1, range: melee, speed: 3.4, cooldown: 1.6, pop: 1, cost: {}, trainTime: 18, souls: 7, flying: true, breach: 5, immune: ['ground'], weak: ['lightning'] },
   thief: { faction: 'hero', hp: 80, damage: 0, armor: 0, range: melee, speed: 4.2, cooldown: 1.4, pop: 1, cost: {}, trainTime: 8, souls: 3 },
   pillager: { faction: 'hero', hp: 220, damage: 18, armor: 2, range: melee, speed: 3, cooldown: 1.5, pop: 1, cost: {}, trainTime: 12, souls: 6, breach: 6 },
-  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.3, cooldown: 3.6, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
+  ram: { faction: 'hero', hp: 900, damage: 60, armor: 6, range: melee, speed: 1.3, cooldown: 3.6, pop: 1, cost: {}, trainTime: 30, souls: 12, siege: true, breach: 25, crowd: 2, buildingSplash: { radius: 3, share: 0.5 }, immune: ['stun', 'root'], weak: ['fire'], siegeCountered: true },
   shieldbearer: { faction: 'hero', hp: 300, damage: 14, armor: 5, range: melee, speed: 2, cooldown: 1.9, pop: 1, cost: {}, trainTime: 20, souls: 7, breach: 10, aura: { radius: 3, guard: 0.5 } },
   standardbearer: { faction: 'hero', hp: 110, damage: 8, armor: 0, range: melee, speed: 3.8, cooldown: 1.6, pop: 1, cost: {}, trainTime: 12, souls: 5, breach: 5, aura: { radius: 4, speed: 0.25, armor: 2 } },
   battlemage: {
-    faction: 'hero', hp: 160, damage: 14, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 18, souls: 8, magic: true, ward: 0.3, heal: 8, breach: 8,
+    faction: 'hero', hp: 160, damage: 14, armor: 0, range: 7, speed: 2.2, cooldown: 2.1, pop: 1, cost: {}, trainTime: 18, souls: 8, magic: true, ward: 0.3, heal: 8, breach: 8, buildingSplash: { radius: 2, share: 0.5 },
     immune: ['fear'], cleanse: { every: 6, radius: 4, statuses: ['slow', 'mark', 'poison', 'fire'] },
   },
-  salamander: { faction: 'hero', hp: 280, damage: 20, armor: 3, range: melee, speed: 2.1, cooldown: 1.7, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, immune: ['fire'], weak: ['poison'] },
+  salamander: { faction: 'hero', hp: 280, damage: 20, armor: 3, range: melee, speed: 2.1, cooldown: 1.7, pop: 1, cost: {}, trainTime: 18, souls: 8, breach: 10, buildingSplash: { radius: 2, share: 0.5 }, immune: ['fire'], weak: ['poison'] },
   plaguedoctor: {
     faction: 'hero', hp: 150, damage: 10, armor: 1, range: melee, speed: 2.2, cooldown: 1.7, pop: 1, cost: {}, trainTime: 15, souls: 6, breach: 6,
     immune: ['poison'], weak: ['fire'], cleanse: { every: 5, radius: 3, statuses: ['poison'] },
   },
-  golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.1, cooldown: 3.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, immune: ['stun'] },
+  golem: { faction: 'hero', hp: 1100, damage: 50, armor: 5, range: melee, speed: 1.1, cooldown: 3.4, pop: 1, cost: {}, trainTime: 30, souls: 14, siege: true, breach: 25, crowd: 2, buildingSplash: { radius: 3, share: 0.5 }, immune: ['stun'] },
 };
 
 export interface ChampionDef {
@@ -421,7 +425,7 @@ export interface BuildingDef {
   parallel?: boolean;
   /** Only one may stand at a time, ruins included. */
   unique?: boolean;
-  /** Falls into ruin like a tower instead of being destroyed, so its queue waits until Diglings rebuild it. */
+  /** Falls into ruin like a tower instead of being destroyed, so its queue waits until it has mended itself. */
   ruins?: boolean;
   attack?: TowerAttack;
   branches?: [Branch, Branch];
@@ -438,8 +442,6 @@ export interface BuildingDef {
   souls?: number;
   /** Creatures can man it, one per level it has reached. */
   garrison?: boolean;
-  /** Nearby towers of the same kind reinforce each other, so these are worth building in clusters. */
-  links?: boolean;
   /** Level 2: always +HP (`CONFIG.upgradeHpMul`), plus the optional extra housing, healing reach and healing speed. */
   /** Upgrade steps taken one after another; each raises the level by one. */
   upgrades?: UpgradeDef[];
@@ -544,7 +546,6 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 1,
     attack: { damage: 10, range: 10, cooldown: 2, air: true },
     garrison: true,
-    links: true,
     upgrades: [{ cost: { stone: 60, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'boneMastery',
     trait: { range: 2 },
@@ -563,7 +564,6 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     era: 1,
     attack: { damage: 14, range: 9, cooldown: 2.5, magic: true },
     garrison: true,
-    links: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
     masteredBy: 'arcaneMastery',
     trait: { ward: 0.1 },
@@ -990,12 +990,13 @@ export const CONFIG = {
   demolishRefund: 0.5,
   /** Share of a building's base cost, basic resources only, that moving it costs. */
   moveCostShare: 0.25,
-  /** Share of the basic resources invested in a ruined tower that rebuilding it costs. */
-  rebuildCostShare: 0.3,
 
   aggroRange: 12,
   heroAggroRange: 10,
-  /** Raiding heroes only leave their route for what stands this close, attacked them within `heroGrudgeTime` seconds, or is their own prey; otherwise any cheap building would be a decoy. */
+  /**
+   * Raiding heroes only leave their route for what stands this close, creatures that attacked them within `heroGrudgeTime` seconds, or their own prey; otherwise any cheap building would be a decoy.
+   * Towers that shoot them only draw sappers off the route, so a tower set back from the road survives and the danger is what slips past to the Core.
+   */
   heroPathAggroRange: 3,
   heroGrudgeTime: 5,
   guardRadius: 8,
@@ -1021,9 +1022,16 @@ export const CONFIG = {
   retreatThreshold: 0.3,
 
 
-  towerLinkRange: 8,
-  towerLinkBonus: 0.2,
-  towerMaxLinks: 3,
+  /** Damage share a tower adds against a hero held by one of `comboStatuses` that another tower or trap put on it, so mixed defences beat a stack of one kind. */
+  comboBonus: 0.25,
+  comboStatuses: ['slow', 'root', 'stun', 'wet', 'grounded', 'blind', 'mark', 'fear'] as StatusKind[],
+  /** Siege engines go for the tower with the most other towers within this many tiles, so a tight cluster draws them and their splash. */
+  siegeClusterRadius: 4,
+  /** Share of max HP a powered tower or Archive mends a second, also as a ruin; a ruin rises again at `towerReviveShare` of its max HP. */
+  towerRegen: 0.005,
+  towerReviveShare: 0.25,
+  /** A tower's damage share at no HP left, rising evenly to all of it at full HP, so a tower back from ruin takes a while to hit hard again. */
+  woundedDamageMin: 0.4,
   /** Share of a garrisoned creature's damage per second the tower adds to its main target, scaled to the tower's own firing rate. */
   garrisonDamageShare: 0.3,
   /** An empty tower only fires at this share of its damage: towers need a crew to be a real threat. */
@@ -1077,9 +1085,9 @@ export const CONFIG = {
   linkHp: 200,
   /** Seconds one Digling needs to repair a link from broken to whole. */
   linkRepairTime: 8,
-  /** Seconds one Digling needs to repair a tower from ruin to whole. */
+  /** Seconds one Digling needs to repair a farm, quarry, Mine or Burrow from nothing to whole. */
   towerRepairTime: 20,
-  /** Diglings only repair a tower while no hero is this close to it. */
+  /** Diglings only repair a building or re-dig a pit while no hero is this close to it. */
   towerRepairSafeRange: 12,
   /** Share of max HP an unpowered building loses per second. */
   unpoweredDecay: 0.004,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Game } from '../src/sim/game';
 import type { Building } from '../src/sim/types';
-import { makeGame, RICH, run, runUntil } from './helpers';
+import { makeGame, RICH, run } from './helpers';
 
 const MAP = [
   '###################',
@@ -27,13 +27,6 @@ describe('walking through towers', () => {
     const tile = g.grid.idx(10, 6);
     expect(g.grid.isWalkable(tile)).toBe(false);
     expect(g.grid.isWalkable(tile, true)).toBe(true);
-  });
-
-  it('has a Digling mend a tower walled in by other towers', () => {
-    const { g, inner } = enclosed();
-    inner.hp = inner.maxHp / 2;
-    g.spawnUnit('digling', g.grid.idx(22, 8));
-    expect(runUntil(g, () => inner.hp >= inner.maxHp, 60)).not.toBeNull();
   });
 
   it('lets a creature man a tower walled in by other towers', () => {
