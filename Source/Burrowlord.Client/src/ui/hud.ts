@@ -6,7 +6,7 @@ import { isCrowded } from '../sim/ai';
 import { BUILDINGS, CHAMPIONS, CONFIG, ERA_TECHS, RESOURCE_ERA, SPELLS, TECHS, UNIT_ERA, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { heroTraits, warningText, waveWarnings } from '../sim/counters';
-import { chapterOf, CHAPTERS, OBJECTIVES } from '../sim/objectives';
+import { chapterOf, CHAPTERS, OBJECTIVES, type ObjectiveId } from '../sim/objectives';
 import { nextTip, type NudgeId, type Tip, type TipsMode } from '../sim/tips';
 import { coreLostByWave, deadliest, topKills } from '../sim/stats';
 import { heroesSent, waveFor } from '../sim/waves';
@@ -50,6 +50,25 @@ const TOAST_TTL = 8;
 const SCOUT_REFRESH = 0.1;
 /** How much longer than a long-press a spell button must be held on a touch screen to empower the spell. */
 const EMPOWER_HOLD_MS = 1000;
+
+const crest = (section: number) => `[data-crest="${section}"]`;
+const trayCard = (kind: BuildingKind) => `#tray [data-tip="b:${kind}"]`;
+
+/** The HUD buttons to click, in order, to work on a goal; "Show me" rings the furthest one on screen, so the ring moves on as menus open. */
+const GOAL_CLICKS: Partial<Record<ObjectiveId, (g: Game) => string[]>> = {
+  burrow: () => [crest(0), trayCard('burrow')],
+  gnasher: () => ['#card [data-tip="u:gnasher"]'],
+  tower: () => [crest(1), trayCard('bonetower')],
+  wave: () => ['#status .raid'],
+  spell: () => ['[data-spell="0"]'],
+  economy: (g) => [crest(0), trayCard(g.buildings.some((b) => b.kind === 'farm' && !b.dead) ? 'quarry' : 'farm')],
+  brazier: () => [crest(0), trayCard('relay')],
+  hextower: () => [crest(1), trayCard('hextower')],
+  call: () => ['#status .raid', '[data-el="callNow"]'],
+  era: () => ['#card [data-tip^="t:era"]'],
+};
+/** Goals whose buttons are on the Core's card, which "Show me" opens. */
+const CORE_GOALS = new Set<ObjectiveId>(['gnasher', 'era']);
 
 function formatTime(s: number): string {
   const t = Math.max(0, Math.ceil(s));
@@ -212,6 +231,8 @@ export class Hud {
   private goalsDoneAt = -1;
   /** Whether the goal card is folded down to its current step. */
   private goalFolded = false;
+  /** The goal whose buttons "Show me" is ringing, if any. */
+  private beaconFor: number | null = null;
   private readonly codex: Codex;
   /** The Grimoire page about what the pointer rests on, which F1 opens. */
   private hoverEntry: string | null = null;
@@ -357,6 +378,7 @@ export class Hud {
         <button class="btn primary call" data-el="callNow" data-tip="r:call"></button>
       </div>
       <div id="leftcol"><div id="goal" class="stone" data-el="goal"></div><div id="advice" class="stone" data-el="advice"></div></div>
+      <div id="beacon" data-el="beacon"></div>
       <div id="asking" class="stone" data-el="asking">${icon('hint')} ${tx.guide.pointHint}</div>
       <div id="toasts" data-el="toasts"></div>
       <div id="wave-banner" data-el="waveBanner"></div>
@@ -548,6 +570,9 @@ export class Hud {
     root.addEventListener(
       'click',
       (e) => {
+        const game = getGame();
+        const last = this.beaconFor === game.objective ? GOAL_CLICKS[OBJECTIVES[game.objective].id]?.(game).at(-1) : undefined;
+        if (last && (e.target as Element).closest(last)) this.beaconFor = null;
         if (!this.swallowClick) return;
         this.swallowClick = false;
         e.stopPropagation();
@@ -623,8 +648,15 @@ export class Hud {
       const goal = OBJECTIVES[game.objective];
       if (action === 'fold') this.goalFolded = !this.goalFolded;
       if (!goal) return;
-      const spot = action === 'show' ? goal.focus(game) : null;
-      if (spot) this.renderer.focus(spot.x, spot.y);
+      if (action === 'show') {
+        const spot = goal.focus(game);
+        if (spot) this.renderer.focus(spot.x, spot.y);
+        if (CORE_GOALS.has(goal.id)) {
+          this.input.selection.clear();
+          this.input.selectedBuildingId = game.heart.id;
+        }
+        this.beaconFor = game.objective;
+      }
       if (action === 'more') this.openCodex(STEP_ENTRY[goal.id]);
     });
     const confirmed = (name: string, run: () => void) =>
@@ -839,11 +871,31 @@ export class Hud {
       const o = OBJECTIVES[k];
       const now = k === game.objective;
       const more = now
-        ? `<p class="why">${t().objectiveWhy[id]}</p><div class="row">${o.focus(game) ? `<button class="btn" data-goal="show">${tx.showMe}</button>` : ''}<button class="btn" data-goal="more">${tx.readMore}</button></div>`
+        ? `<p class="why">${t().objectiveWhy[id]}</p><div class="row">${o.focus(game) || GOAL_CLICKS[id] ? `<button class="btn" data-goal="show">${tx.showMe}</button>` : ''}<button class="btn" data-goal="more">${tx.readMore}</button></div>`
         : '';
       return `<li class="${k < game.objective ? 'done' : now ? 'now' : ''}"><span class="box"></span><div><span class="txt">${t().objectives[id]}</span><span class="reward">${resIcon(o.reward.resource)}+${o.reward.amount}</span>${more}</div></li>`;
     });
     setHtml(card, `${head}<p class="lead">${text.text}</p><ol>${steps.join('')}</ol>`);
+  }
+
+  /** Rings the furthest of the goal's buttons that is on screen, until the last is clicked or the goal is done. */
+  private updateBeacon(game: Game): void {
+    const ring = this.el.beacon;
+    const live = this.beaconFor === game.objective && game.status === 'playing' && !this.input.menuOpen && !this.input.codexOpen;
+    const steps = live ? (GOAL_CLICKS[OBJECTIVES[game.objective].id]?.(game) ?? []) : [];
+    const target = steps
+      .map((s) => this.root.querySelector(s))
+      .reverse()
+      .find((e) => e && e.getClientRects().length > 0);
+    ring.style.display = target ? '' : 'none';
+    if (!target) return;
+    const s = this.uiScale();
+    const r = target.getBoundingClientRect();
+    ring.classList.toggle('round', target instanceof SVGElement);
+    ring.style.left = `${r.left / s}px`;
+    ring.style.top = `${r.top / s}px`;
+    ring.style.width = `${r.width / s}px`;
+    ring.style.height = `${r.height / s}px`;
   }
 
   /** Opens the Grimoire over the game, at a page or where it was left. */
@@ -1052,8 +1104,10 @@ export class Hud {
       this.refused = game.shortage;
       this.bestBefore = bestScore(localStorage, game.seed, game.level());
       this.framedForStart = false;
+      this.beaconFor = null;
     }
     this.updateGoals(game);
+    this.updateBeacon(game);
     this.updateAdvice(game);
     this.game = game;
     this.paused = paused;

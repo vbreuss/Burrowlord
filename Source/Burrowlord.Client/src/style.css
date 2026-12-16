@@ -3264,6 +3264,27 @@ button {
   font-size: 12px;
 }
 
+#beacon {
+  position: absolute;
+  z-index: 2;
+  display: none;
+  border: 2px solid var(--soul);
+  border-radius: 10px;
+  pointer-events: none;
+  animation: beacon 1.2s ease-in-out infinite;
+}
+
+#beacon.round {
+  border-radius: 50%;
+}
+
+@keyframes beacon {
+  50% {
+    box-shadow: 0 0 14px 4px var(--soul-halo);
+    transform: scale(1.12);
+  }
+}
+
 #asking {
   position: absolute;
   top: 62px;
