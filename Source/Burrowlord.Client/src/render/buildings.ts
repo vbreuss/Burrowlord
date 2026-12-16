@@ -234,7 +234,7 @@ function orbMaterial(abyssal: boolean, cracked: boolean): THREE.MeshStandardMate
   const key = `${abyssal}:${cracked}`;
   let m = orbMaterials.get(key);
   if (!m) {
-    const hot = abyssal ? [255, 90, 160] : [255, 190, 80];
+    const hot = abyssal ? [255, 90, 160] : [255, 70, 50];
     const crust = cracked ? 0.52 : 0.4;
     const veins = paint(128, (u, v) => {
       const n = fbm(u, v, 4, abyssal ? 10 : 7);
@@ -243,7 +243,7 @@ function orbMaterial(abyssal: boolean, cracked: boolean): THREE.MeshStandardMate
       const g = Math.max(vein, n > crust ? 0.75 : 0.35) * (1 - crack * 0.95);
       return [hot[0] * g, hot[1] * g * (0.6 + 0.4 * vein), hot[2] * g * 0.7];
     });
-    m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: abyssal ? 0xff60a0 : 0xff6020, emissiveMap: veins, emissiveIntensity: 2, roughness: 0.35 });
+    m = new THREE.MeshStandardMaterial({ color: 0x220806, emissive: abyssal ? 0xff60a0 : 0xff2a1a, emissiveMap: veins, emissiveIntensity: 2, roughness: 0.35 });
     orbMaterials.set(key, m);
   }
   return m;
@@ -256,14 +256,69 @@ function runeRing(radius: number): THREE.BufferGeometry {
   );
 }
 
+/** Layers of fur stacked over the Core, each a little further out; every strand ends at a random layer, so the pelt thins softly towards its tips. */
+const FUR_SHELLS = 8;
+
+let furStrands: THREE.DataTexture | undefined;
+const furMaterials = new Map<string, THREE.MeshStandardMaterial>();
+
+/** Fur shell `k` of FUR_SHELLS: dark at the roots, redder and glowing at the tips, showing only the strands that reach this far. */
+function furMaterial(abyssal: boolean, k: number): THREE.MeshStandardMaterial {
+  const key = `${abyssal}:${k}`;
+  let m = furMaterials.get(key);
+  if (!m) {
+    if (!furStrands) {
+      furStrands = paint(64, (u, v) => {
+        const s = Math.sin(u * 64 * 12.9898 + v * 64 * 78.233) * 43758.5453;
+        return Array(3).fill((s - Math.floor(s)) * 255);
+      });
+      furStrands.colorSpace = THREE.NoColorSpace;
+      furStrands.repeat.set(4, 2);
+    }
+    const f = k / (FUR_SHELLS - 1);
+    const color = new THREE.Color(abyssal ? 0x3a0828 : 0x3a0606).lerp(new THREE.Color(abyssal ? 0xc02a80 : 0xc01a1a), f);
+    m = new THREE.MeshStandardMaterial({ color, emissive: abyssal ? 0x80104a : 0x900808, emissiveIntensity: 0.3 + f * 0.7, roughness: 1, alphaMap: furStrands, alphaTest: 0.25 + f * 0.7 });
+    furMaterials.set(key, m);
+  }
+  return m;
+}
+
+/** The teeth lining the inner edge of one half of the Core's split, pointing across the gap; the halves are staggered so they interlock. */
+function teeth(radius: number, side: number): THREE.BufferGeometry {
+  return merged(`teeth:${radius}:${side}`, () =>
+    Array.from({ length: 5 }, (_, k) => {
+      const a = (k - 2 + side * 0.25) * 0.42;
+      const len = radius * (0.36 - Math.abs(k - 2) * 0.04);
+      return new THREE.ConeGeometry(radius * 0.1, len, 6)
+        .rotateZ(side * Math.PI * 0.5)
+        .translate(-side * len * 0.4, radius * 0.95 * Math.cos(a), radius * 0.95 * Math.sin(a));
+    }),
+  );
+}
+
 /**
- * The Core itself, a heart rather than a ball: a veined orb beating lub-dub, faster the more it is hurt, cracked and
- * smoking once badly hurt and stuttering when nearly dead. `pulse` are the frame's glowing parts that beat along.
+ * The Core itself, a heart rather than a ball: a furry, veined orb split down the middle into two toothed halves that gape on
+ * every lub-dub, beating faster the more it is hurt, cracked and smoking once badly hurt and stuttering when nearly dead.
+ * `pulse` are the frame's glowing parts that beat along.
  * While it trains a creature, a cocoon glows hotter on the front step; while it researches the next era, rune rings turn.
  */
 function emberCore(root: THREE.Group, era: number, y: number, radius: number, ringCount: number, pulse: THREE.Material[]): (t: number, b: Building) => void {
   const abyssal = era === 3;
-  const orb = add(root, part(geo(THREE.SphereGeometry, radius, 32, 24), orbMaterial(abyssal, false), 0, y, 0));
+  const orb = add(root, new THREE.Group());
+  orb.position.y = y;
+  const throat = mat(0x3a0806, { emissive: abyssal ? 0xff40a0 : 0xff1a14, emissiveIntensity: 1.5, roughness: 0.5 });
+  ball(orb, 0, 0, 0, radius * 0.88, throat);
+  ball(orb, 0, radius * 0.8, 0, radius * 0.18, glow(abyssal ? 0xffd0f0 : 0xfff0d0, 4)).castShadow = false;
+  const toothMaterial = mat(0xeedcaa, { emissive: 0x7a4a10, emissiveIntensity: 0.5, roughness: 0.4 });
+  const jaws = [-1, 1].map((side) => {
+    const hinge = add(orb, new THREE.Group());
+    hinge.position.y = -radius;
+    const half = add(hinge, part(geo(THREE.SphereGeometry, radius, 16, 24, side > 0 ? Math.PI / 2 : Math.PI * 1.5, Math.PI), orbMaterial(abyssal, false), 0, radius, 0));
+    add(hinge, part(geo(THREE.CircleGeometry, radius * 0.99, 24), throat, 0, radius, 0)).rotation.y = -side * Math.PI / 2;
+    add(hinge, shadowless(part(teeth(radius, side), toothMaterial, 0, radius, 0)));
+    for (let k = 0; k < FUR_SHELLS; k++) add(hinge, shadowless(part(geo(THREE.SphereGeometry, radius * (1.01 + k * 0.022), 16, 24, side > 0 ? Math.PI / 2 : Math.PI * 1.5, Math.PI), furMaterial(abyssal, k), 0, radius, 0)));
+    return { side, hinge, half };
+  });
   const ringMaterial = mat(0x552222, { emissive: abyssal ? 0xb040ff : 0xff4422, emissiveIntensity: 0.9, metalness: 0.8, roughness: 0.3 });
   const rings = Array.from({ length: ringCount }, (_, k) => add(root, part(geo(THREE.TorusGeometry, radius * (1.45 + k * 0.2), 0.025, 8, 48), ringMaterial, 0, y, 0)));
   const light = add(root, new THREE.PointLight(abyssal ? 0xff5aa0 : 0xff3344, 8, 9, 1.6));
@@ -291,7 +346,10 @@ function emberCore(root: THREE.Group, era: number, y: number, radius: number, ri
     const lub = beat(phase);
     const stutter = critical && Math.sin(t * 23) < 0 ? 0.3 : 1;
     const material = orbMaterial(abyssal, share < 0.6);
-    orb.material = material;
+    jaws.forEach((j) => {
+      j.half.material = material;
+      j.hinge.rotation.z = -j.side * (0.12 + lub * (critical ? 0.14 : 0.08));
+    });
     orb.scale.setScalar(1 + lub * (critical ? 0.1 : 0.06));
     material.emissiveIntensity = (1.6 + lub * 1.6) * stutter;
     light.intensity = 6 + lub * 2.5 * stutter;
@@ -362,17 +420,26 @@ export function emberCradle(root: THREE.Group): BuildingModel {
   return { root, height: 1.4, update: core };
 }
 
-/** Lifted onto a dais; four horn-like stone claws curve in over it, red gems at their tips. */
+/** How far each Heart claw stands out from the centre (along its diagonal) and how high above the dais, base to tip. */
+const HEART_CLAW: [number, number][] = [[0.45, 0], [0.8, 0.14], [0.82, 0.55], [0.77, 1.1], [0.68, 1.5]];
+
+/** Lifted onto a ribbed drum; four dark claws bend out from it and rise around the Core, a red vein glowing up each one. */
 export function heart(root: THREE.Group): BuildingModel {
   base(root, 3, 0x3a1a1a);
-  const top = dais(root, 1, [0x3a3038, 0x4a3e46]);
-  const tip = mat(0xff2233, { emissive: 0xff2233, emissiveIntensity: 2.5, roughness: 0.4 });
+  const top = dais(root, 1, [0x2a2428, 0x3a3236]);
+  const rib = stone(0x4a4448);
+  for (const [x, z] of around(28, 1.24)) box(root, x, z, 0.06, 0.05, 0.17, 0.05, rib);
+  const claw = stone(0x2e292d);
+  const vein = mat(0x6a1010, { emissive: 0xff2233, emissiveIntensity: 1.6, roughness: 0.4 });
   for (const [x, z] of CORNERS) {
-    const pts = clawPoints(x, z, 2.3, 1.15, 0.4);
-    for (let i = 0; i < 5; i++) taper(root, pts[i], pts[i + 1], 0.13 * (1 - i / 5.5), 0.13 * (1 - (i + 1) / 5.5), stone(0x4a3e46));
-    gem(root, ...pts[5], 0.07, tip, 1.6);
+    const thick = (i: number) => 0.12 * (1 - i / 6);
+    const at = (i: number, inset: number): V3 => [x * (HEART_CLAW[i][0] - inset), top + HEART_CLAW[i][1], z * (HEART_CLAW[i][0] - inset)];
+    for (let i = 0; i < 4; i++) {
+      taper(root, at(i, 0), at(i + 1, 0), thick(i), thick(i + 1), claw);
+      shadowless(taper(root, at(i, thick(i) * 0.6), at(i + 1, thick(i + 1) * 0.6), 0.03, 0.02, vein));
+    }
   }
-  const core = emberCore(root, 1, top + 0.99, 0.44, 2, [tip]);
+  const core = emberCore(root, 1, top + 0.99, 0.44, 2, [vein]);
   return { root, height: 2.5, update: core };
 }
 
