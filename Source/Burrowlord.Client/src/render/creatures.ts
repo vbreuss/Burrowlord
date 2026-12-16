@@ -356,114 +356,153 @@ function digling(seed: number): UnitModel {
 
 // ---- Gnasher ----
 
-/** A walking bear trap with a belly: a low barrel on bowed legs, a head that is mostly underbite, one curled horn and one broken. */
+const GNASHER_HIPS = 0.3;
+
+/**
+ * A squat brute in green scale: a bald, pale, vein-webbed head with one red eye over an iron muzzle it grinds behind,
+ * glossy teal pauldrons, a slab of a tower shield in its right hand and a double-bitted axe in its left.
+ */
 function gnasher(seed: number): UnitModel {
   const root = new THREE.Group();
   root.scale.setScalar(1.1);
-  const skin = mat(0x6f8f2a, { roughness: 0.55 });
-  const dark = mat(0x4a6418, { roughness: 0.65 });
-  const bone = mat(0xe8dcc0, { roughness: 0.6 });
-  const tooth = mat(0xf0e8d0);
-  const iron = mat(0x3a3a42, { metalness: 0.7, roughness: 0.4 });
+  const scale = mat(0x1f8a3a, { roughness: 0.45 });
+  const dark = mat(0x0f5a24, { roughness: 0.6 });
+  const sheen = mat(0x5ad878, { roughness: 0.3 });
+  const teal = mat(0x167a74, { metalness: 0.45, roughness: 0.25 });
+  const tealSheen = mat(0x7aeedc, { metalness: 0.3, roughness: 0.2 });
+  const olive = mat(0x6a6030, { roughness: 0.7 });
+  const pale = mat(0xe8c8c4, { roughness: 0.5 });
+  const vein = mat(0xa01818, { roughness: 0.5 });
+  const iron = mat(0x2e2e34, { metalness: 0.7, roughness: 0.4 });
+  const steel = mat(0xc8ccd4, { metalness: 0.85, roughness: 0.25 });
+  const plate = mat(0x75757e, { metalness: 0.6, roughness: 0.45 });
+  const wood = mat(0x8a5a2a, { roughness: 0.8 });
   const legs = [-1, 1].map((side) => {
-    const leg = group(root, side * 0.13, 0.22, 0);
-    cyl(leg, dark, 0.06, 0.07, 0.18, 0, -0.1, 0);
-    ball(leg, dark, 0.08, 0, -0.2, 0.04, [1, 0.45, 1.4]);
+    const leg = group(root, side * 0.11, GNASHER_HIPS, 0);
+    limb(leg, dark, [0, 0, 0], [0, -0.26, 0.01], 0.07, 0.06);
+    ball(leg, dark, 0.075, 0, -0.27, 0.04, [1, 0.5, 1.4]);
     return leg;
   });
-  const body = group(root, 0, 0.36, 0);
-  ball(body, skin, 0.3, 0, 0.08, -0.04, [1.1, 0.95, 1]);
-  ball(body, mat(0xc8c880, { roughness: 0.7 }), 0.22, 0, 0.02, 0.12, [1, 0.95, 0.65]);
-  limb(body, mat(0x6a2a1a), [-0.08, 0.14, 0.22], [0.1, -0.06, 0.24], 0.012);
-  shape(body, 'gnasher-ridge', () => Array.from({ length: 5 }, (_, i) => at(new THREE.SphereGeometry(0.035, 6, 5), [-0.12 + i * 0.06, 0.32 - (i % 2) * 0.03, -0.18], [0, 0, 0], [1, 1.5, 1])), dark);
-  const head = group(body, 0, 0.24, 0.22);
-  ball(head, skin, 0.12, 0, 0.04, 0, [1.1, 0.85, 1]);
-  box(head, dark, 0.22, 0.05, 0.08, 0, 0.1, 0.06, 0.3);
-  const eyes = group(head, 0, 0.06, 0.1);
-  for (const side of [-1, 1]) shadowless(ball(eyes, basic({ color: 0xff5533 }), 0.024, side * 0.055, 0, 0));
-  cone(head, bone, 0.035, 0.08, -0.1, 0.16, 0, 0, 0, 0.6);
-  torus(head, bone, 0.07, 0.022, 0.15, 0.17, 0, 0, Math.PI / 2, 0, Math.PI * 1.2);
-  torus(head, iron, 0.15, 0.025, 0, -0.06, -0.06, Math.PI / 2 + 0.2);
-  shape(head, 'gnasher-collar', () => Array.from({ length: 6 }, (_, i) => {
-    const a = (i / 6) * Math.PI * 2;
-    return at(new THREE.ConeGeometry(0.015, 0.05, 5), [Math.cos(a) * 0.16, -0.06, -0.06 + Math.sin(a) * 0.16], [0, 0, -Math.cos(a) * 1.4]);
-  }), mat(0x8a8a96, { metalness: 0.7 }));
-  shape(head, 'gnasher-teeth', () => Array.from({ length: 5 }, (_, i) => at(new THREE.ConeGeometry(0.014, 0.04, 5), [-0.08 + i * 0.04, -0.03, 0.12], [Math.PI, 0, 0])), tooth);
-  const jaw = group(head, 0, -0.04, 0);
-  box(jaw, skin, 0.26, 0.06, 0.2, 0, -0.03, 0.08);
-  shape(jaw, 'gnasher-jaw-teeth', () => [0, 1, 2, 4, 5].map((i) => at(new THREE.ConeGeometry(0.016, i === 0 || i === 5 ? 0.08 : 0.05, 5), [-0.1 + i * 0.04, 0.02, 0.17])), tooth);
-  cone(jaw, mat(0xf2c94c, { metalness: 0.8, roughness: 0.3 }), 0.016, 0.05, 0.02, 0.02, 0.17);
+  const body = group(root, 0, GNASHER_HIPS, 0);
+  lathe(body, scale, [[0.16, -0.02], [0.22, 0.08], [0.25, 0.2], [0.26, 0.32], [0.22, 0.42], [0.12, 0.47], [0, 0.48]]).scale.set(1, 1, 0.8);
+  shape(body, 'gnasher-scales', () => [0.08, 0.16, 0.24, 0.32].flatMap((y, row) => {
+    const r = [0.235, 0.255, 0.262, 0.255][row];
+    return Array.from({ length: 7 }, (_, i) => {
+      const a = -1.5 + i * 0.5 + (row % 2) * 0.25;
+      return at(new THREE.SphereGeometry(0.03, 6, 4), [Math.sin(a) * r, y, Math.cos(a) * r * 0.8], [0, a, 0], [1, 1.4, 0.35]);
+    });
+  }), sheen);
+  ball(body, olive, 0.13, 0, 0.42, 0.05, [1.2, 0.55, 0.9]);
+  limb(body, olive, [0, 0.44, 0.02], [0, 0.54, 0.04], 0.06, 0.05);
+  const head = group(body, 0, 0.56, 0.05);
+  const skull: V3 = [0.95, 1.05, 0.95];
+  ball(head, pale, 0.11, 0, 0.04, 0, skull);
+  shape(head, 'gnasher-veins', () => {
+    const on = (theta: number, phi: number): V3 => [Math.sin(phi) * Math.sin(theta) * 0.111, Math.cos(phi) * 0.111, Math.sin(phi) * Math.cos(theta) * 0.111];
+    return Array.from({ length: 7 }, (_, v) => {
+      const base = (v / 7) * Math.PI * 2 + 0.3;
+      const pts = Array.from({ length: 5 }, (_, k) => on(base + (k % 2 ? 0.18 : -0.12), 0.25 + k * 0.28));
+      return [...pts.slice(1).map((p, k) => segment(pts[k], p, 0.004, 0.003)), segment(pts[2], on(base + 0.4, 1.0), 0.003, 0.002)];
+    }).flat();
+  }, vein, 0, 0.04, 0).scale.set(...skull);
+  const eye = group(head, 0, 0.045, 0.1);
+  shadowless(ball(eye, basic({ color: 0x1a0606 }), 0.032, 0, 0, -0.006, [1, 1, 0.5]));
+  shadowless(ball(eye, basic({ color: 0xff2a1a }), 0.026, 0, 0, 0.004));
+  shadowless(ball(eye, basic({ color: 0xffd8a0 }), 0.009, 0, 0, 0.026));
+  torus(head, iron, 0.104, 0.008, 0, 0, 0, Math.PI / 2);
+  const jaw = group(head);
+  box(jaw, iron, 0.17, 0.075, 0.1, 0, -0.03, 0.07);
+  shape(jaw, 'gnasher-grille', () => [
+    ...Array.from({ length: 7 }, (_, i) => at(new THREE.BoxGeometry(0.012, 0.07, 0.012), [-0.072 + i * 0.024, -0.03, 0.122])),
+    ...[0.005, -0.065].map((y) => at(new THREE.BoxGeometry(0.18, 0.014, 0.014), [0, y, 0.122])),
+  ], steel);
   const arms = [-1, 1].map((side) => {
-    const shoulder = group(body, side * 0.27, 0.18, 0.04);
-    const m = side > 0 ? skin : dark;
-    limb(shoulder, m, [0, 0, 0], [side * 0.06, -0.2, 0.04], 0.06, 0.05);
-    limb(shoulder, m, [side * 0.06, -0.2, 0.04], [side * 0.04, -0.4, 0.08], 0.05, 0.045);
-    const fist = group(shoulder, side * 0.04, -0.44, 0.08);
-    ball(fist, m, 0.075, 0, 0, 0, [1, 0.85, 1.1]);
+    const shoulder = group(body, side * 0.27, 0.38, 0.02);
+    const pauldron = group(shoulder, side * 0.03, 0.04, 0);
+    ball(pauldron, teal, 0.11, 0, 0, 0, [1, 0.7, 1.3]);
+    shape(pauldron, 'gnasher-pauldron', () => Array.from({ length: 5 }, (_, i) => at(new THREE.SphereGeometry(0.02, 6, 4), [0, 0.07, -0.1 + i * 0.05], [0, 0, 0], [1.2, 0.6, 1.6])), tealSheen);
+    limb(shoulder, scale, [0, 0, 0], [side * 0.04, -0.17, 0.03], 0.055, 0.05);
+    limb(shoulder, teal, [side * 0.04, -0.17, 0.03], [side * 0.03, -0.33, 0.08], 0.052, 0.045);
+    const fist = group(shoulder, side * 0.03, -0.36, 0.08);
+    ball(fist, dark, 0.055, 0, 0, 0, [1, 0.9, 1.1]);
     return { shoulder, fist };
   });
-  const femur = group(arms[1].fist, 0, 0.03, 0.06, 0.4, 0, 1.2);
-  shape(femur, 'gnasher-femur', () => [new THREE.CylinderGeometry(0.018, 0.018, 0.26, 6), ...[-0.13, 0.13].flatMap((y) => [-0.02, 0.02].map((x) => at(new THREE.SphereGeometry(0.028, 6, 5), [x, y, 0])))], bone);
-  femur.visible = false;
+  const shield = group(arms[0].fist, -0.03, 0.04, 0.07, 0, -0.25, 0);
+  box(shield, plate, 0.26, 0.52, 0.03, 0, 0, 0);
+  shape(shield, 'gnasher-shield-rim', () => [
+    ...[-0.13, 0.13].map((x) => at(new THREE.BoxGeometry(0.02, 0.54, 0.04), [x, 0, 0])),
+    ...[-0.26, 0.26].map((y) => at(new THREE.BoxGeometry(0.28, 0.02, 0.04), [0, y, 0])),
+  ], iron);
+  box(shield, steel, 0.03, 0.4, 0.01, -0.06, 0.02, 0.018);
+  const axe = group(arms[1].fist);
+  // Twisted about the haft first, so at rest it can turn both bits to face out.
+  axe.rotation.order = 'ZXY';
+  cyl(axe, wood, 0.014, 0.016, 0.68, 0, 0.22, 0);
+  cyl(axe, iron, 0.024, 0.024, 0.07, 0, 0.5, 0);
+  cone(axe, steel, 0.014, 0.06, 0, 0.56, 0);
+  for (const side of [-1, 1]) {
+    put(axe, part(slab('gnasher-blade', [[0, 0.07], [0.08, 0.09], [0.19, 0.16], [0.15, 0], [0.19, -0.16], [0.08, -0.09], [0, -0.07]], 0.014), steel, 0, 0.5, 0), 0, side * Math.PI / 2, 0);
+  }
   const gear = forge(arms.map((a) => a.fist), [
-    ...[-1, 1].map((side): [THREE.Object3D, number, number] => [group(arms[side > 0 ? 1 : 0].shoulder, side * 0.02, 0.04, 0, 0, side * 1.3, -side * 0.5), 0.16, 0.1]),
-    [group(body, 0, 0.16, -0.32, 0.4, Math.PI, 0), 0.24, 0.18],
-  ], 1.5);
+    ...[-1, 1].map((side): [THREE.Object3D, number, number] => [group(arms[side > 0 ? 1 : 0].shoulder, side * 0.05, 0.07, 0, 0, side * 1.3, -side * 0.5), 0.16, 0.1]),
+    [group(body, 0, 0.3, -0.21, 0.2, Math.PI, 0), 0.26, 0.2],
+  ], 1.2);
   const cooldown = UNIT_STATS.gnasher.cooldown;
 
   return {
     root,
-    height: 1.05,
+    height: 1.1,
     animate(t, pose) {
-      body.position.y = 0.36;
+      body.position.y = GNASHER_HIPS;
       body.rotation.set(0, 0, 0);
       head.rotation.set(0, 0, 0);
       jaw.rotation.x = 0;
-      for (const a of arms) a.shoulder.rotation.set(0, 0, 0);
+      arms[0].shoulder.rotation.set(-0.35, 0, 0);
+      arms[1].shoulder.rotation.set(0, 0, 0);
+      axe.rotation.set(0.35, 1.3, -0.3);
       for (const leg of legs) leg.rotation.x = 0;
-      femur.visible = false;
-      eyes.scale.y = blinking(t, 4.1, seed) ? 0.2 : 1;
+      eye.scale.y = blinking(t, 4.1, seed) ? 0.2 : 1;
       gear(pose);
+      const b = blow(pose, cooldown);
       if (pose.moving) {
-        // Knuckle-walks: fists and feet alternate, the barrel rolls, the jaw hangs.
+        // Marches behind the shield with the axe on its shoulder.
         const sw = stride(t, seed);
         legs[0].rotation.x = sw * 0.5;
         legs[1].rotation.x = -sw * 0.5;
-        arms[0].shoulder.rotation.x = -sw * 0.7 - 0.3;
-        arms[1].shoulder.rotation.x = sw * 0.7 - 0.3;
-        body.rotation.set(0.15, 0, sw * 0.08);
-        jaw.rotation.x = 0.1 + Math.abs(sw) * 0.1;
-        if (pose.activity === 'retreat') arms[0].shoulder.rotation.set(-0.9, 0, -0.5);
-      }
-      if (pose.activity === 'recover') {
-        body.position.y = 0.22;
+        arms[0].shoulder.rotation.x = -0.35 + sw * 0.1;
+        arms[1].shoulder.rotation.x = -sw * 0.3;
+        body.rotation.set(0.08, 0, sw * 0.05);
+        if (pose.activity === 'retreat') {
+          arms[0].shoulder.rotation.x = -0.9;
+          body.rotation.x = 0.25;
+        }
+      } else if (pose.activity === 'recover') {
+        body.position.y = GNASHER_HIPS - 0.12;
         for (const leg of legs) leg.rotation.x = -1.3;
-        jaw.rotation.x = 0.12 + Math.sin(t * 2) * 0.08;
-        head.rotation.x = 0.2;
-        return false;
-      }
-      const b = blow(pose, cooldown);
-      if (b !== 0) {
-        // The chomp: lean back with the jaw yawning open, then lunge and snap it shut.
+        head.rotation.x = 0.3;
+        jaw.rotation.x = 0.06 + Math.sin(t * 2) * 0.04;
+      } else if (pose.activity === 'fight' || b !== 0) {
+        // Held out past the fist so the overhead chop brings the axe down in front, the shield braced to take the reply.
         const up = Math.max(0, b);
         const snap = Math.max(0, -b);
-        jaw.rotation.x = 0.9 * up;
-        head.rotation.x = -0.35 * up + 0.3 * snap;
-        body.rotation.x = -0.2 * up + 0.35 * snap;
-        for (const a of arms) a.shoulder.rotation.x = 0.4 * up - 0.6 * snap;
-        return false;
+        axe.rotation.set(Math.PI - 0.2, 0, 0);
+        arms[1].shoulder.rotation.x = -0.8 - 2 * up - 0.4 * snap;
+        arms[0].shoulder.rotation.x = -0.5 - 0.2 * snap;
+        body.rotation.x = -0.12 * up + 0.25 * snap;
+        head.rotation.x = -0.15 * up + 0.1 * snap;
+        jaw.rotation.x = 0.15 * snap;
+      } else {
+        // Raps the axe on its shield, grinds its teeth behind the muzzle, glares about with its one eye.
+        const f = quirk(pose, 4, seed);
+        if (f > 0.12 && f < 0.45) arms[1].shoulder.rotation.set(-0.7 - Math.abs(Math.sin(t * 9)) * 0.4, 0, -0.4);
+        else if (f > 0.55 && f < 0.75) {
+          jaw.rotation.x = Math.abs(Math.sin(t * 25)) * 0.1;
+          head.rotation.z = Math.sin(t * 25) * 0.03;
+        } else if (f > 0.8) head.rotation.y = Math.sin(t * 3) * 0.45;
+        if (f >= 0) body.rotation.y = Math.sin(t * 0.7) * 0.06;
       }
-      // Gnaws a femur, lets out a huge belch, scratches its belly.
-      const f = quirk(pose, 4, seed);
-      if (f > 0.12 && f < 0.58) {
-        femur.visible = true;
-        arms[1].shoulder.rotation.set(-1.5, 0, 0.5);
-        jaw.rotation.x = 0.2 + Math.abs(Math.sin(t * 14)) * 0.25;
-      } else if (f > 0.62 && f < 0.78) {
-        jaw.rotation.x = 0.7;
-        head.rotation.x = -0.4;
-      } else if (f > 0.8) arms[0].shoulder.rotation.set(-0.5 + Math.sin(t * 18) * 0.15, 0, 0.5);
-      if (f >= 0) body.rotation.y = Math.sin(t * 0.7) * 0.08;
+      // Kept upright whatever the arm does, so it stays a wall in front of it.
+      shield.rotation.x = -arms[0].shoulder.rotation.x;
       return false;
     },
   };

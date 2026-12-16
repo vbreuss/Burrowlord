@@ -159,7 +159,7 @@ function freeze(node: THREE.Object3D, key: string): void {
 
 const GOLD = () => std(0xf2c94c, { metalness: 0.9, roughness: 0.3, emissive: 0x6a4000, emissiveIntensity: 0.4 });
 const CREW = 0x7af0c0;
-const HORNED: UnitKind[] = ['gnasher', 'fiend', 'horror'];
+const HORNED: UnitKind[] = ['fiend', 'horror'];
 const HOODED: UnitKind[] = ['warlock', 'shade'];
 
 /** How a tower's look reacts to its own state, worked out by {@link tower} each frame. */
