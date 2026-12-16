@@ -62,6 +62,23 @@ describe('walling up and fortifying', () => {
     expect(CONFIG.fillCost.stone, 'filling and digging out again must never earn stone').toBeGreaterThanOrEqual(CONFIG.digYield.rock);
   });
 
+  it('refills a dead-end tunnel from its far end outwards, never sealing itself out of the rest', () => {
+    const g = makeGame(['##############', '#Hcccc.......#', '#cccc#########', '#cccc#########', '##############'], { resources: RICH, heroAI: false });
+    const tunnel = g.grid.tilesInRect(12, 2, 25, 3);
+    g.markWallRect(12, 2, 25, 3);
+    g.spawnUnit('digling', g.grid.idx(9, 8));
+    g.spawnUnit('digling', g.grid.idx(8, 8));
+    let outOfOrder = false;
+    const filled = () => {
+      const open = tunnel.filter((i) => g.grid.tiles[i] !== Tile.Rock).map((i) => g.grid.x(i));
+      const rock = tunnel.filter((i) => g.grid.tiles[i] === Tile.Rock).map((i) => g.grid.x(i));
+      if (rock.length && open.length && Math.min(...rock) < Math.max(...open) - 1) outOfOrder = true;
+      return open.length === 0;
+    };
+    expect(runUntil(g, filled, 200), 'filling the mouth first would leave the tiles behind it out of reach').not.toBeNull();
+    expect(outOfOrder, 'no tile may be refilled while a tile deeper in the tunnel is still open').toBe(false);
+  });
+
   it('cancels the order when the same tile is dragged again', () => {
     const g = game();
     const i = wall(g, 10, 6);
