@@ -10,6 +10,7 @@ import type { Hearing } from '../audio/mix';
 import { t } from '../i18n';
 import { heroDigTime, isCrowded, silenced } from '../sim/ai';
 import { hasStatus, immunities } from '../sim/status';
+import { commandReady } from '../sim/commands';
 import { BUILDINGS, CHAMPIONS, CONFIG, UNIT_STATS } from '../sim/config';
 import type { Game } from '../sim/game';
 import { RESOURCES, Tile, type Building, type BuildingKind, type ChampionBuff, type DamageKind, type GameEffect, type Resource, type Unit, type UnitKind, type RelicDrop } from '../sim/types';
@@ -757,6 +758,11 @@ export class GameRenderer {
     this.updateUnits(dt, selection, hover);
     this.updateGems(this.game.shards, this.shardMeshes, SHARD_LOOK);
     this.updateGems(this.game.relicDrops, this.relicMeshes, RELIC_LOOK);
+    // A ready command is a choice waiting for the player: a faint shimmer marks the towers that have one, auto or not.
+    for (const b of this.game.buildings) if (b.commandCharge && Math.random() < dt * 3 && commandReady(this.game, b)) {
+      const c = this.game.center(b);
+      this.effects.burst(c.x, 1.6, c.y, COMBO_COLOR, { count: 2, speed: 0.4, up: 1.5, size: 0.06, life: 0.7, gravity: 0, glow: true });
+    }
     // A dropped relic is a reward waiting to be fetched: a column of sparks keeps it findable across the map.
     for (const r of this.game.relicDrops) if (Math.random() < dt * 8) this.effects.burst(r.x, 0.3, r.y, RELIC_GLOW, { count: 2, speed: 0.15, up: 4, size: 0.08, life: 1.1, gravity: 0, glow: true });
     this.updateBuildings(dt);
@@ -1286,6 +1292,14 @@ export class GameRenderer {
         this.flare.intensity = 30;
         this.effects.burst(e.x, 0.3, e.y, RELIC_GLOW, { count: 50, speed: 0.6, up: 7, size: 0.12, life: 1.4, gravity: 0.5, glow: true });
         this.effects.floatText(t().relicFloat, '#d8a0ff', e.x, 2.4, e.y);
+        return;
+      case 'command':
+        this.effects.floatText(t().commands[e.command].name, COMBO_TEXT, e.x, 2.6, e.y);
+        this.effects.burst(e.x, 1.2, e.y, COMBO_COLOR, { count: 30, speed: 1.5, up: 3, size: 0.1, life: 0.8, gravity: 2, glow: true });
+        if (e.radius) {
+          this.effects.ripple(e.at.x, e.at.y, e.radius, COMBO_COLOR, 0.8);
+          this.effects.burst(e.at.x, 0.4, e.at.y, COMBO_COLOR, { count: 40, speed: 1.2 * e.radius, up: 1.5, size: 0.1, life: 0.7, gravity: 3, glow: true });
+        }
         return;
       case 'jamBroken':
         this.effects.ripple(e.x, e.y, e.radius, 0xffd070, 0.8);

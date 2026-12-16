@@ -23,6 +23,7 @@ export const RETREAT_KEY = 'KeyF';
 export const LEVEL_UP_CELLS = 4;
 export const TARGET_KEY = 'KeyT';
 export const MOVE_KEY = 'KeyM';
+export const COMMAND_KEY = 'KeyY';
 export const PAGE_KEY = 'Tab';
 export const CORE_KEY = 'Home';
 export const SELECT_ALL_KEY = 'Backquote';
@@ -50,7 +51,7 @@ export type KeyCommand =
   | { type: 'trayItem'; cell: number }
   | { type: 'card'; cell: number }
   | { type: 'stance'; stance: 'aggressive' | 'guard' }
-  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'tree' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'codex' | 'demolish' };
+  | { type: 'walls' | 'idle' | 'callWave' | 'retreat' | 'target' | 'command' | 'tree' | 'move' | 'page' | 'core' | 'selectAll' | 'speed' | 'pause' | 'help' | 'codex' | 'demolish' };
 
 /** What a key press means here, or null if nothing; Esc, Enter and the camera keys are handled before. */
 export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean; shift: boolean }): KeyCommand | null {
@@ -68,6 +69,7 @@ export function keyCommand(ctx: KeyContext, code: string, mods: { ctrl: boolean;
   if (ctx.building) {
     if (code === TARGET_KEY) return { type: ctx.tree ? 'tree' : 'target' };
     if (code === MOVE_KEY) return { type: 'move' };
+    if (code === COMMAND_KEY) return { type: 'command' };
     return GRID.includes(code) ? { type: 'card', cell: GRID.indexOf(code) } : null;
   }
   if (ctx.creatures) {

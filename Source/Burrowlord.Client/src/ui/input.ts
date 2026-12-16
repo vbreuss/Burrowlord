@@ -1,6 +1,7 @@
 import type { GameRenderer, Pick } from '../render/renderer';
 import { MARK_HEX, SOULFIRE_HEX } from '../render/renderer';
 import { t } from '../i18n';
+import { commandAim, commandOf, commandProblem } from '../sim/commands';
 import { CONFIG } from '../sim/config';
 import type { Game } from '../sim/game';
 import type { Building, BuildingKind, SpellKind, Stance, UnitKind } from '../sim/types';
@@ -50,6 +51,7 @@ const PAN_KEYS: Record<string, [number, number]> = {
 };
 
 const TOOL_COLORS: Record<Tool, number> = { dig: MARK_HEX, wall: 0xffa040 };
+const COMMAND_COLOR = 0xffc23a;
 const SPELL_COLORS: Record<SpellKind, number> = { bolt: 0xff7a2a, cavein: 0xc8a070, snare: 0x8a40d0, unveil: 0x80e0ff, reclaim: 0xffb040, deluge: 0x3a8ad8, surge: 0xff9a20, upheaval: 0xa07848, heartfire: 0xff5020 };
 
 /** Why a building's slot did nothing, so a hotkey press is never silently ignored. */
@@ -71,6 +73,8 @@ export class Input {
   placing: BuildingKind | null = null;
   /** Spell waiting for a target: the next left click casts it. */
   spell: SpellKind | null = null;
+  /** The tower whose aimed command waits for a spot: the next left click uses it there. -1 when none. */
+  commanding = -1;
   /** The spell slot whose picker of known spells is open, or -1. */
   picker = -1;
   /** The page of training and research the building card shows, for the building it was turned on. */
@@ -207,6 +211,24 @@ export class Input {
     this.placing = null;
     this.spell = null;
     this.picker = -1;
+    this.commanding = -1;
+  }
+
+  /** Uses the tower's command, or for an aimed one waits for the spot; says why if it cannot be used now. */
+  useCommand(b: Building): void {
+    const game = this.getGame();
+    if (this.commanding === b.id) {
+      this.commanding = -1;
+      return;
+    }
+    const id = commandOf(b);
+    const aimed = !!id && commandAim(id) > 0;
+    const problem = commandProblem(game, b, aimed ? game.center(b) : undefined);
+    // An aimed command is only checked for a target once its spot is picked.
+    if (problem && !(aimed && problem === t().problems.commandNoTarget)) return void game.log(problem);
+    if (!aimed) return void game.towerCommand(b.id);
+    this.setTool('dig');
+    this.commanding = b.id;
   }
 
   /** Readies the spell in a slot for targeting, or puts it away if it is already readied; an empty slot opens or closes its picker instead. Heartfire needs no target and goes off at once. */
@@ -348,12 +370,20 @@ export class Input {
     }
     if (dx || dz) this.renderer.pan(Math.sign(dx) * PAN_SPEED * dt, Math.sign(dz) * PAN_SPEED * dt);
     this.hover = this.renderer.pick(this.pointer.x, this.pointer.y);
+    // A tower that fell or was deselected while aiming must not keep swallowing the clicks.
+    if (this.commanding >= 0 && (this.commanding !== this.selectedBuildingId || !game.building(this.commanding))) this.commanding = -1;
     if (this.dragStart >= 0 && this.hover.tile >= 0) this.dragEnd = this.hover.tile;
 
     this.placementProblem = null;
     const moving = this.moving;
     if (this.placing && this.movingId >= 0 && !moving) this.placing = null;
-    if (this.spell && this.hover.tile >= 0) {
+    const aiming = game.building(this.commanding);
+    if (aiming && this.hover.tile >= 0) {
+      const r = commandAim(commandOf(aiming)!);
+      const at = { x: game.grid.x(this.hover.tile), y: game.grid.y(this.hover.tile) };
+      const inRange = game.distanceTo(at, aiming) <= game.towerRange(aiming);
+      this.renderer.showSelection({ x0: at.x - r, y0: at.y - r, x1: at.x + r, y1: at.y + r }, inRange ? COMMAND_COLOR : 0xff4444, !inRange);
+    } else if (this.spell && this.hover.tile >= 0) {
       const g = game.grid;
       const r = game.spellStat(this.spell, 'radius');
       const { x, y } = this.spell === 'heartfire' ? game.center(game.heart) : { x: g.x(this.hover.tile), y: g.y(this.hover.tile) };
@@ -449,7 +479,13 @@ export class Input {
     if (button === 1) {
       this.middleDrag = { x, y };
     } else if (button === 0) {
-      if (this.spell) {
+      if (this.commanding >= 0) {
+        if (game.towerCommand(this.commanding, tile)) this.commanding = -1;
+        else {
+          const b = game.building(this.commanding);
+          if (b) game.log(commandProblem(game, b, tile >= 0 ? { x: game.grid.x(tile), y: game.grid.y(tile) } : undefined) ?? '');
+        }
+      } else if (this.spell) {
         const target = this.spell === 'bolt' ? (unit?.id ?? -1) : this.spell === 'surge' || this.spell === 'heartfire' ? (building?.id ?? -1) : tile;
         if (game.castSpell(this.spell, target)) this.setTool('dig');
       } else if (this.placing) {
@@ -461,7 +497,7 @@ export class Input {
         this.dragStart = tile;
         this.dragEnd = tile;
       }
-    } else if (button === 2 && (this.spell || this.picker >= 0)) {
+    } else if (button === 2 && (this.spell || this.picker >= 0 || this.commanding >= 0)) {
       this.setTool('dig');
     } else if (button === 2) {
       const selected = this.selectedBuilding;
@@ -551,6 +587,10 @@ export class Input {
         this.dragStart = -1;
         return;
       }
+      if (this.commanding >= 0) {
+        this.commanding = -1;
+        return;
+      }
       const busy = !!this.spell || this.picker >= 0 || !!this.placing || this.selection.size > 0 || this.selectedBuildingId >= 0 || this.trayOpen || !!this.side || this.tool !== 'dig';
       if (busy && !this.menuOpen) {
         this.reset();
@@ -598,6 +638,9 @@ export class Input {
         break;
       case 'target':
         game.cycleTargetMode(building!.id);
+        break;
+      case 'command':
+        this.useCommand(building!);
         break;
       case 'tree':
         this.treeOpen = true;

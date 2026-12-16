@@ -1,5 +1,6 @@
 import { attackElement, BUILDINGS, CHAMPIONS, CONFIG, digWorkFor, TECH_EFFECTS, UNIT_STATS, type TowerAttack, type TowerAwakening } from './config';
 import type { Game } from './game';
+import { updateCommand } from './commands';
 import { findPath, type CostFn } from './path';
 import { accepts, applyStatus, clearStatus, hasStatus, ignite, immunities, quake, regenerates, statusStrength } from './status';
 import { isBuilding, RESOURCES, Tile, type Building, type Entity, type RelicDrop, type StatusKind, type Unit, type UnitKind } from './types';
@@ -577,6 +578,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   const from = g.center(b);
   const range = g.towerRange(b);
   crewDuties(g, b, dt, range);
+  updateCommand(g, b, dt);
   if (g.jammed(b)) return;
   const enemy = (u: Unit) => !u.dead && u.faction !== b.faction && g.canHit(b, u);
   const throughRock = !!attack.pierce && !!awakening?.pierceRock;
@@ -659,6 +661,7 @@ export function updateTower(g: Game, b: Building, dt: number): void {
   };
   b.shots = (b.shots ?? 0) + 1;
   const heavy = g.heavyShotMul(b);
+  if (b.overcharge) b.overcharge--;
   if (attack.pierce) {
     const mul = surge(g, b, attack, targets[0]);
     const [target, ...rest] = g.lineHits(b, targets[0], enemy);
@@ -774,6 +777,7 @@ function pulse(g: Game, b: Building, targets: Unit[], afflict: (u: Unit) => void
   const strong = !!beat && b.shots % beat.every === 0;
   const mul = strong ? beat.mul : 1;
   const heavy = g.heavyShotMul(b);
+  if (b.overcharge) b.overcharge--;
   const from = g.center(b);
   g.effect({ type: 'pulse', ...from, radius: g.towerRange(b), strong });
   if (strong) g.effect({ type: 'awakening', tower: b.kind, ...from });

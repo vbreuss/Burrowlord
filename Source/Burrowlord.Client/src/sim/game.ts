@@ -1,10 +1,11 @@
 import { frighten, raidCost, revealed, silenced, updateBelly, updateDigling, updateFighter, updateTower, updateTrap, updateWatch, walkCost, washBack } from './ai';
 import { t, unitName, upgradeName } from '../i18n';
-import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, ERA_TECHS, leavesRuin, RELICS, SPELLS, SPELL_KINDS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type Trap, type UpgradeDef } from './config';
+import { attackElement, attackHasLine, BUILDINGS, CHAMPIONS, COMMAND, CONFIG, DIFFICULTY, ERA_TECHS, leavesRuin, RELICS, SPELLS, SPELL_KINDS, RESOURCE_ERA, TECH_EFFECTS, TECHS, THIEF_PRIORITY, TOWER_COMMANDS, UNIT_ERA, UNIT_STATS, type CrewPerk, type Mastery, type Shrine, type SpellTwist, type TowerAttack, type TowerAwakening, type TowerTrait, type Trap, type UpgradeDef } from './config';
 import type { Grid } from './grid';
 import { WaveDirector } from './waves';
 import { generateMap, type MapData } from './map';
 import { OBJECTIVES } from './objectives';
+import { useCommand } from './commands';
 import { findPath } from './path';
 import { createRng, type Rng } from './rng';
 import { emptyStats, type RunStats } from './stats';
@@ -673,6 +674,18 @@ export class Game {
     return !this.waves || this.waves.sent >= n;
   }
 
+  /** Uses the tower's command from the HUD, aimed at `tile` if it needs aiming. */
+  towerCommand(id: number, tile = -1): boolean {
+    const b = this.building(id);
+    return !!b && useCommand(this, b, tile >= 0 ? { x: this.grid.x(tile), y: this.grid.y(tile) } : undefined);
+  }
+
+  /** Switches the tower's command between used by hand and left to the tower. */
+  toggleCommandAuto(id: number): void {
+    const b = this.building(id);
+    if (b) b.commandManual = !b.commandManual;
+  }
+
   /** Whether a Disruptor stands close enough to keep the tower from firing. */
   jammed(b: Building): boolean {
     return this.units.some((h) => !h.dead && h.faction === 'hero' && !!UNIT_STATS[h.kind].jam && this.distanceTo(h, b) <= UNIT_STATS[h.kind].jam!);
@@ -710,7 +723,9 @@ export class Game {
     const frenzy = this.towerAwakening(b)?.frenzy;
     const spun = frenzy ? Math.max(1 / frenzy.max, 1 - frenzy.step * (b.frenzy ?? 0)) : 1;
     const surge = b.surge ? this.spellStat('surge', 'power') : 0;
-    return ((this.towerAttack(b)?.cooldown ?? 0) * spun) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste + surge);
+    const command = TOWER_COMMANDS[b.kind];
+    const quick = b.quickened && (command === 'volley' || command === 'breath') ? COMMAND[command].haste : 0;
+    return ((this.towerAttack(b)?.cooldown ?? 0) * spun) / (1 + this.crewPerk(b, 'haste') + this.shrineBonus(b).haste + surge + quick);
   }
 
   /** The Shrine's blessing as it stands: a specialisation, then its mastery, replace the stats they name. */
@@ -758,7 +773,7 @@ export class Game {
 
   /** Damage multiplier on the main shot about to be fired: heavy on every `fiendEvery`th shot. */
   heavyShotMul(b: Building): number {
-    return (b.shots ?? 0) % CONFIG.fiendEvery === 0 ? 1 + this.crewPerk(b, 'heavy') : 1;
+    return ((b.shots ?? 0) % CONFIG.fiendEvery === 0 ? 1 + this.crewPerk(b, 'heavy') : 1) * (b.overcharge ? COMMAND.overcharge.mul : 1);
   }
 
   /** Every creature inside shares in the tower's kills. */
@@ -2794,6 +2809,8 @@ export class Game {
         continue;
       }
       if (b.belly?.length) updateBelly(this, b, dt);
+      // Counts down with or without power, so a Volley cannot be saved up by cutting the tower off.
+      if (b.quickened) b.quickened = Math.max(0, b.quickened - dt);
       if (!this.isPowered(b)) {
         this.damage(b, b.maxHp * CONFIG.unpoweredDecay * dt);
         continue;

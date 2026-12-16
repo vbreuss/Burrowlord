@@ -1,9 +1,10 @@
 import { t } from '../i18n';
 import { BUILDINGS, CONFIG, KEEPER_BUILDINGS } from './config';
+import { commandReady } from './commands';
 import type { Game } from './game';
 import type { Building, BuildingKind, Tile } from './types';
 
-export type NudgeId = 'shard' | 'thief' | 'unmanned' | 'unpowered' | 'popFull' | 'champion' | 'modifier' | 'relic' | 'empower' | 'grimoire' | 'spellSlot';
+export type NudgeId = 'shard' | 'thief' | 'unmanned' | 'unpowered' | 'popFull' | 'champion' | 'modifier' | 'relic' | 'empower' | 'grimoire' | 'spellSlot' | 'command';
 
 /** A hint shown once, when `when` first holds; `building` makes it the introduction of that tower or trap, otherwise it is a nudge. */
 export interface Tip {
@@ -83,6 +84,13 @@ const NUDGES: Record<NudgeId, Pick<Tip, 'when' | 'focus'>> = {
   empower: { when: (g) => g.resources.souls >= CONFIG.spellEmpowerCost[0] && Object.values(g.spellLevel).every((l) => l === 1), focus: () => null },
   grimoire: { when: (g) => g.spellsCast > 0 && g.knownSpells().some((k) => !g.loadout().includes(k)), focus: () => null },
   spellSlot: { when: (g) => g.loadout().includes(null), focus: () => null },
+  command: {
+    when: (g) => g.buildings.some((b) => commandReady(g, b)),
+    focus: (g) => {
+      const b = g.buildings.find((x) => commandReady(g, x));
+      return b ? g.center(b) : null;
+    },
+  },
 };
 
 /** A finished tower creatures could man that stands empty, with no one on the way. */

@@ -1,8 +1,8 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS, type Shrine, type TowerAttack } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, COMMAND, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS, type Shrine, type TowerAttack } from '../sim/config';
 import { DIG_GOAL, type ChapterId, type ObjectiveId } from '../sim/objectives';
 import type { NudgeId, TipsMode } from '../sim/tips';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
-import { Tile, type Activity, type BuildingKind, type ChampionBuff, type ChampionId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
+import { Tile, type Activity, type BuildingKind, type ChampionBuff, type ChampionId, type CommandId, type Immunity, type RelicKind, type Resource, type SpellKind, type Stance, type StatusKind, type TechId, type TowerLine, type UnitKind, type WaveModifier } from '../sim/types';
 import type { ResearchGroup, ResearchLane } from '../ui/research';
 
 export interface BuildingText {
@@ -634,6 +634,10 @@ const nudges: Record<NudgeId, { title: string; text: string }> = {
   empower: { title: 'Empower your spells', text: 'You have souls to spare: right-click a spell button, or hold it, to empower that spell for good.' },
   grimoire: { title: 'More spells than slots', text: 'You know more spells than you have slots for. Click a spell button to choose which spell sits in it; a spell still cooling down stays in its slot. The Core grows more slots with its eras.' },
   spellSlot: { title: 'A new spell slot', text: 'Your Core has grown a new spell slot. Click the empty socket under the map to put a spell in it.' },
+  command: {
+    title: 'A tower command',
+    text: 'Since the Blaze Core, every tower has a command that charges while heroes are in its reach. It shimmers when ready. Left on auto, the tower uses it itself; select the tower to use it by hand when you like. It is a bonus: you never have to.',
+  },
 };
 
 /** Every player-facing text of the game in English; the other languages mirror its shape. */
@@ -663,6 +667,20 @@ export const en = {
   counterHints,
   champions,
   relics,
+  commands: {
+    volley: { name: 'Volley', text: `Fires ${COMMAND.volley.haste + 1}× as fast for ${COMMAND.volley.seconds}s.` },
+    bind: { name: 'Bind', text: `Roots the toughest hero in reach for ${COMMAND.bind.root}s.` },
+    barrage: { name: 'Barrage', text: `Lobs ${COMMAND.barrage.shells} shells at once onto a spot you pick, hitting every hero within ${COMMAND.barrage.aim} tiles of it.` },
+    terror: { name: 'Terror', text: `Frightens every hero in reach for ${COMMAND.terror.fear}s.` },
+    tremor: { name: 'Tremor', text: `An extra pulse reaching ${COMMAND.tremor.reach}× as far, shaking every Burrower in it up to the surface.` },
+    flood: { name: 'Flood', text: `Soaks every hero within ${COMMAND.flood.aim} tiles of a spot you pick: Wet for ${COMMAND.flood.wet}s and slowed for ${COMMAND.flood.slow}s.` },
+    eruption: { name: 'Eruption', text: `Sets the ground within ${COMMAND.eruption.aim} tiles of a spot you pick burning for ${COMMAND.eruption.seconds}s.` },
+    breath: { name: 'Long Breath', text: `Breathes ${COMMAND.breath.haste + 1}× as often for ${COMMAND.breath.seconds}s.` },
+    flash: { name: 'Flash', text: `Blinds every hero in reach for ${COMMAND.flash.blind}s.` },
+    overcharge: { name: 'Overcharge', text: `Its next ${COMMAND.overcharge.shots} throws hit ${COMMAND.overcharge.mul}× as hard.` },
+    doom: { name: 'Doom', text: `Marks the toughest hero anywhere on the map for ${COMMAND.doom.mark}s.` },
+    spew: { name: 'Spew', text: `Spits every hero it holds ${COMMAND.spew.tiles} tiles back up the road.` },
+  } as Record<CommandId, { name: string; text: string }>,
   modifiers,
   techs,
   spells,
@@ -751,6 +769,12 @@ export const en = {
     coreDemolish: (core: string): string => `The ${core} cannot be demolished.`,
     towerFull: 'No tower nearby has room for them.',
     cannotGo: 'Your creatures cannot go there.',
+    noCommand: 'This building has no command.',
+    commandIdle: 'The tower must stand, have power and not be silenced to use its command.',
+    commandCharging: (pct: number): string => `The command is charging: ${pct}%. It charges while heroes are in reach.`,
+    commandNothingToSpew: 'There is no hero in its belly to spit out.',
+    commandOutOfRange: 'Pick a spot within the tower’s range.',
+    commandNoTarget: 'No hero there for it to hit; the charge is kept.',
   },
 
   log: {
@@ -1134,6 +1158,12 @@ export const en = {
     targetHint: `Click or press ${kbd(TARGET_KEY)} to switch. Ties go to the nearest hero.`,
     socketRelic: 'Socket relic',
     relicsTitle: 'Relics',
+    commandAuto: 'Auto',
+    commandManual: 'By hand',
+    commandAim: 'Then click a spot in the tower’s range; right-click or Esc cancels.',
+    commandCharge: (seconds: number): string => `Charges over ${seconds}s while heroes are in reach. Using it is up to you: towers are just as strong without it.`,
+    commandAutoText: (heroes: number): string =>
+      `On auto, the tower uses its command itself once ${heroes} heroes or a champion are in reach; the Abyssal Eye counts every hero it can hit, and the Bog Maw also waits until its belly is full. By hand, you pick the moment, and the spot for an aimed one. Click to switch.`,
     streakTitle: 'Perfect streak',
     streakText: (gold: number, max: number, share: number): string =>
       `Waves cleared in a row without a Core shard getting away. Each pays ${gold} gold for every wave of the streak, up to ${max}, and calling a wave early pays ${share}% more for each.`,

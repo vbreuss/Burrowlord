@@ -1,4 +1,4 @@
-import { BUILDINGS, CHAMPIONS, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
+import { BUILDINGS, CHAMPIONS, COMMAND, CONFIG, DIFFICULTY, RELICS, SPELLS, STATUSES, TECH_EFFECTS, UNIT_STATS } from '../sim/config';
 import { DIG_GOAL } from '../sim/objectives';
 import { CALL_KEY, GRID, IDLE_KEY, kbd, MENU_KEYS, MOVE_KEY, RETREAT_KEY, SELECT_ALL_KEY, SPEED_KEY, SPELL_KEYS, STANCE_KEYS, TARGET_KEY, WALL_KEY } from '../ui/keys';
 import { Tile, type BuildingKind, type Resource } from '../sim/types';
@@ -416,6 +416,20 @@ export const de: Strings = {
       ability: 'Schleier der Nacht: Sobald sie fällt, ist ihre Welle wieder zu sehen.',
     },
   },
+  commands: {
+    volley: { name: 'Salve', text: `Feuert ${COMMAND.volley.seconds} s lang ${COMMAND.volley.haste + 1}-mal so schnell.` },
+    bind: { name: 'Fessel', text: `Hält den zähesten Helden in Reichweite ${COMMAND.bind.root} s lang fest.` },
+    barrage: { name: 'Trommelfeuer', text: `Wirft ${COMMAND.barrage.shells} Granaten auf einmal auf eine Stelle deiner Wahl und trifft jeden Helden im Umkreis von ${COMMAND.barrage.aim} Feldern.` },
+    terror: { name: 'Schrecken', text: `Verängstigt jeden Helden in Reichweite ${COMMAND.terror.fear} s lang.` },
+    tremor: { name: 'Erdstoß', text: `Ein zusätzlicher Puls mit ${COMMAND.tremor.reach}-facher Reichweite, der jeden Wühler darin an die Oberfläche rüttelt.` },
+    flood: { name: 'Flut', text: `Durchnässt jeden Helden im Umkreis von ${COMMAND.flood.aim} Feldern um eine Stelle deiner Wahl: ${COMMAND.flood.wet} s nass und ${COMMAND.flood.slow} s verlangsamt.` },
+    eruption: { name: 'Ausbruch', text: `Setzt den Boden im Umkreis von ${COMMAND.eruption.aim} Feldern um eine Stelle deiner Wahl ${COMMAND.eruption.seconds} s lang in Brand.` },
+    breath: { name: 'Langer Atem', text: `Speit ${COMMAND.breath.seconds} s lang ${COMMAND.breath.haste + 1}-mal so oft.` },
+    flash: { name: 'Blitzlicht', text: `Blendet jeden Helden in Reichweite ${COMMAND.flash.blind} s lang.` },
+    overcharge: { name: 'Überladung', text: `Seine nächsten ${COMMAND.overcharge.shots} Würfe treffen ${COMMAND.overcharge.mul}-mal so hart.` },
+    doom: { name: 'Verdammnis', text: `Zeichnet den zähesten Helden irgendwo auf der Karte ${COMMAND.doom.mark} s lang.` },
+    spew: { name: 'Ausspeien', text: `Speit jeden Helden, den er hält, ${COMMAND.spew.tiles} Felder die Straße zurück.` },
+  },
   relics: {
     ember: { name: 'Glutstein', text: `+${Math.round((RELICS.ember.damageMul - 1) * 100)} % Schaden.` },
     hawkeye: { name: 'Falkenauge', text: `+${RELICS.hawkeye.range} Reichweite.` },
@@ -562,6 +576,10 @@ export const de: Strings = {
     empower: { title: 'Verstärke deine Zauber', text: 'Du hast Seelen übrig: Rechtsklicke einen Zauberknopf oder halte ihn, um den Zauber dauerhaft zu verstärken.' },
     grimoire: { title: 'Mehr Zauber als Plätze', text: 'Du kennst mehr Zauber, als du Plätze hast. Klicke einen Zauberknopf, um zu wählen, welcher Zauber darin liegt; ein Zauber, der noch abklingt, bleibt in seinem Platz. Mit jedem Zeitalter wachsen dem Kern mehr Plätze.' },
     spellSlot: { title: 'Ein neuer Zauberplatz', text: 'Deinem Kern ist ein neuer Zauberplatz gewachsen. Klicke die leere Fassung unter der Karte, um einen Zauber hineinzulegen.' },
+    command: {
+      title: 'Ein Turmbefehl',
+      text: 'Seit dem Flammenkern hat jeder Turm einen Befehl, der lädt, solange Helden in seiner Reichweite sind. Er schimmert, wenn er bereit ist. Automatisch nutzt der Turm ihn selbst; wähle den Turm, um ihn von Hand zu nutzen, wann du willst. Er ist eine Zugabe: Du musst nie.',
+    },
   },
   objectives: {
     dig: `Grabe ${DIG_GOAL} Erdfelder nahe deinem Kern ab`,
@@ -670,6 +688,12 @@ export const de: Strings = {
     coreDemolish: (core) => `Der ${core} kann nicht abgerissen werden.`,
     towerFull: 'Kein Turm in der Nähe hat Platz für sie.',
     cannotGo: 'Deine Kreaturen können dort nicht hin.',
+    noCommand: 'Dieses Gebäude hat keinen Befehl.',
+    commandIdle: 'Der Turm muss stehen, Kraft haben und darf nicht zum Schweigen gebracht sein, um seinen Befehl zu nutzen.',
+    commandCharging: (pct) => `Der Befehl lädt: ${pct} %. Er lädt, solange Helden in Reichweite sind.`,
+    commandNothingToSpew: 'In seinem Bauch ist kein Held zum Ausspeien.',
+    commandOutOfRange: 'Wähle eine Stelle in der Reichweite des Turms.',
+    commandNoTarget: 'Dort ist kein Held, den er treffen könnte; die Ladung bleibt erhalten.',
   },
 
   log: {
@@ -1053,6 +1077,12 @@ export const de: Strings = {
     targetHint: `Klicken oder ${kbd(TARGET_KEY)} drücken zum Wechseln. Bei Gleichstand der nächste Held.`,
     socketRelic: 'Relikt einsetzen',
     relicsTitle: 'Relikte',
+    commandAuto: 'Automatisch',
+    commandManual: 'Von Hand',
+    commandAim: 'Klicke dann eine Stelle in der Reichweite des Turms; Rechtsklick oder Esc bricht ab.',
+    commandCharge: (seconds) => `Lädt in ${seconds} s, solange Helden in Reichweite sind. Ihn zu nutzen ist deine Wahl: Türme sind ohne ihn genauso stark.`,
+    commandAutoText: (heroes) =>
+      `Automatisch nutzt der Turm seinen Befehl selbst, sobald ${heroes} Helden oder ein Champion in Reichweite sind; das Abgrundauge zählt jeden Helden, den es treffen kann, und der Sumpfschlund wartet zudem, bis sein Bauch voll ist. Von Hand wählst du den Moment und bei gezielten Befehlen die Stelle. Klicken zum Wechseln.`,
     streakTitle: 'Perfekte Serie',
     streakText: (gold, max, share) =>
       `Wellen in Folge, bei denen kein Kernsplitter entkommen ist. Jede bringt ${gold} Gold für jede Welle der Serie, bis zu ${max}, und eine früh gerufene Welle bringt für jede ${share} % mehr.`,
