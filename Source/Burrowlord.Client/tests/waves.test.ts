@@ -7,7 +7,7 @@ import { restoreGame, serializeGame } from '../src/sim/save';
 import { hasStatus, statusStrength } from '../src/sim/status';
 import { DIFFICULTIES, type Difficulty, type UnitKind } from '../src/sim/types';
 import { heroesSent, ROSTER, waveFor } from '../src/sim/waves';
-import { run, runUntil } from './helpers';
+import { RICH, run, runUntil } from './helpers';
 
 const WORLD = [
   '########################',
@@ -43,10 +43,11 @@ describe('wave plan', () => {
 
   it('introduces each new hero type as the theme of its own wave', () => {
     expect(waveFor(1).groups.map((g) => g.kind)).toEqual(['squire']);
-    expect(waveFor(6).groups[0].kind).toBe('knight');
-    expect(waveFor(9).groups[0].kind).toBe('gryphon');
-    expect(waveFor(12).groups[0].kind).toBe('ram');
-    for (let n = 1; n <= 11; n++) expect(waveFor(n).groups.some((g) => g.kind === 'ram')).toBe(false);
+    expect(waveFor(3).groups[0].kind).toBe('archer');
+    expect(waveFor(11).groups[0].kind).toBe('knight');
+    expect(waveFor(14).groups[0].kind).toBe('gryphon');
+    expect(waveFor(17).groups[0].kind).toBe('ram');
+    for (let n = 1; n <= 16; n++) expect(waveFor(n).groups.some((g) => g.kind === 'ram')).toBe(false);
   });
 
   it('never brings a new hero type on a champion wave', () => {
@@ -55,7 +56,7 @@ describe('wave plan', () => {
 
   it('rotates its theme through every unlocked hero but the Squire, so no later wave is a squire flood', () => {
     const themes = new Set<string>();
-    for (let n = 11; n <= 40; n++) {
+    for (let n = 16; n <= 45; n++) {
       const theme = waveFor(n).groups[0].kind;
       expect(theme).not.toBe('squire');
       themes.add(theme);
@@ -70,13 +71,16 @@ describe('wave plan', () => {
     }
   });
 
-  it('climbs smoothly: no wave is more than 40% harder than the one before', () => {
-    for (let n = 2; n <= 100; n++) expect(effectiveHp(n) / effectiveHp(n - 1), `wave ${n}`).toBeLessThanOrEqual(1.4);
+  it('climbs smoothly past the opening: no wave is more than 40% harder than the one before', () => {
+    for (let n = CONFIG.openingEnd; n <= 100; n++) expect(effectiveHp(n) / effectiveHp(n - 1), `wave ${n}`).toBeLessThanOrEqual(1.4);
   });
 
-  it('starts easy: up to the first champion wave, no wave is three times as hard as the first', () => {
-    for (let n = 1; n <= CONFIG.championEvery; n++) expect(effectiveHp(n), `wave ${n}`).toBeLessThan(3 * effectiveHp(1));
-    expect(effectiveHp(CONFIG.championEvery), 'the first champion wave is no harder than the waves around it').toBeLessThan(effectiveHp(CONFIG.championEvery + 1));
+  it('opens with a lone, weakened Squire, so one Bone Tower holds wave 1, and brings the first champion where the opening ends', () => {
+    expect(waveFor(1).groups).toEqual([{ kind: 'squire', count: 1 }]);
+    expect(waveFor(1).hpMul).toBeLessThan(0.5);
+    for (let n = 1; n < CONFIG.championsFrom; n++) expect(waveFor(n).champions, `wave ${n}`).toEqual([]);
+    expect(CONFIG.championsFrom).toBe(CONFIG.openingEnd);
+    expect(effectiveHp(CONFIG.championsFrom), 'the first champion wave is no harder than the waves around it').toBeLessThan(effectiveHp(CONFIG.championsFrom + 1));
   });
 
   it('keeps climbing faster in the long run, so any defence is overrun in the end', () => {
@@ -93,7 +97,7 @@ describe('wave plan', () => {
   });
 
   it('sends more than a handful of heroes with every champion, however thick its armour', () => {
-    for (let n = CONFIG.championEvery; n <= 40; n += CONFIG.championEvery) {
+    for (let n = CONFIG.championsFrom; n <= 45; n += CONFIG.championEvery) {
       const escort = waveFor(n).groups.filter((g) => g.kind !== 'thief').reduce((s, g) => s + g.count, 0);
       expect(escort, `wave ${n}`).toBeGreaterThanOrEqual(5);
     }
@@ -112,7 +116,7 @@ describe('difficulty', () => {
     for (const d of DIFFICULTIES)
       for (let n = 2; n <= 80; n++) {
         expect(effectiveHp(n, d), `${d}, wave ${n}`).toBeGreaterThan(effectiveHp(n - 1, d));
-        expect(effectiveHp(n, d) / effectiveHp(n - 1, d), `${d}, wave ${n}`).toBeLessThanOrEqual(1.4);
+        if (n >= CONFIG.openingEnd) expect(effectiveHp(n, d) / effectiveHp(n - 1, d), `${d}, wave ${n}`).toBeLessThanOrEqual(1.4);
       }
   });
 
@@ -390,17 +394,18 @@ describe('champion waves', () => {
   };
 
   it('counts every hero sent so far, champions included', () => {
-    const { heroes } = launch(5);
+    const { heroes } = launch(CONFIG.championsFrom);
     expect(heroesSent(0)).toBe(0);
-    expect(heroesSent(5) - heroesSent(4), 'the end screen scales heroes slain against this').toBe(heroes.length);
+    expect(heroesSent(CONFIG.championsFrom) - heroesSent(CONFIG.championsFrom - 1), 'the end screen scales heroes slain against this').toBe(heroes.length);
   });
 
-  it('puts named champions into every fifth wave, one at first and one more every 25 waves, in rotation', () => {
-    expect(waveFor(4).champions).toEqual([]);
-    expect([5, 10, 15, 20, 25, 30].map((n) => waveFor(n).champions)).toEqual([['elune'], ['stormcaller'], ['kestrel'], ['warden'], ['aldric', 'beastmaster'], ['shadow', 'elune']]);
+  it('puts named champions into every fifth wave from wave 10, one at first and one more every 25 waves, in rotation', () => {
+    expect(waveFor(5).champions).toEqual([]);
+    expect([10, 15, 20, 25, 30, 35].map((n) => waveFor(n).champions)).toEqual([['elune'], ['stormcaller'], ['kestrel'], ['warden'], ['aldric', 'beastmaster'], ['shadow', 'elune']]);
     for (let n = 1; n <= 200; n++) {
       const champions = waveFor(n).champions;
-      expect(champions, `wave ${n}`).toHaveLength(n % CONFIG.championEvery ? 0 : Math.min(CHAMPION_ORDER.length, 1 + Math.floor(n / CONFIG.championMoreEvery)));
+      const count = n < CONFIG.championsFrom || n % CONFIG.championEvery ? 0 : Math.min(CHAMPION_ORDER.length, 1 + Math.floor((n - CONFIG.openingShift) / CONFIG.championMoreEvery));
+      expect(champions, `wave ${n}`).toHaveLength(count);
       expect(new Set(champions).size, `wave ${n} never brings the same champion twice`).toBe(champions.length);
     }
   });
@@ -411,7 +416,7 @@ describe('champion waves', () => {
   });
 
   it('sends every champion of a wave, each much tougher than its kind, together in the middle of the wave', () => {
-    const { plan, heroes } = launch(50);
+    const { plan, heroes } = launch(55);
     expect(plan.champions).toHaveLength(3);
     const champs = heroes.filter((h) => h.champion);
     expect(champs.map((h) => h.champion).sort()).toEqual([...plan.champions].sort());
@@ -423,7 +428,7 @@ describe('champion waves', () => {
   }, 20000);
 
   it('spawns the champion on top of the previewed wave, with three times the HP of its kind', () => {
-    const { plan, heroes } = launch(5);
+    const { plan, heroes } = launch(CONFIG.championsFrom);
     const champs = heroes.filter((h) => h.champion);
     expect(champs).toHaveLength(1);
     expect(champs[0].champion, 'the first champion is not Sir Aldric, whose armour an early defence can hardly scratch').toBe('elune');
@@ -432,7 +437,7 @@ describe('champion waves', () => {
   });
 
   it('sends the champion out in the middle of its wave, not at its head', () => {
-    const { heroes } = launch(5);
+    const { heroes } = launch(CONFIG.championsFrom);
     const order = [...heroes].sort((a, b) => a.id - b.id);
     expect(order.findIndex((h) => h.champion)).toBe(Math.floor((heroes.length - 1) / 2));
   });
@@ -468,13 +473,13 @@ describe('champion waves', () => {
   });
 
   it('Swift Kestrel speeds up her whole wave, the heroes sent out before her too', () => {
-    const { heroes } = launch(15);
+    const { heroes } = launch(20);
     expect(heroes.length).toBeGreaterThan(1);
     expect(heroes.every((h) => statusStrength(h, 'swift') === CHAMPIONS.kestrel.buff.strength)).toBe(true);
   });
 
   it('hands each wave only the buffs of its own champions', () => {
-    const { heroes } = launch(5);
+    const { heroes } = launch(CONFIG.championsFrom);
     expect(heroes.every((h) => hasStatus(h, 'mending') && !hasStatus(h, 'bulwark') && !hasStatus(h, 'swift'))).toBe(true);
   });
 
@@ -489,13 +494,13 @@ describe('champion waves', () => {
 });
 
 describe('wave modifiers', () => {
-  it('begin at wave 10 with one, and add one more every 6 waves, so a 25-wave run sees at most three', () => {
+  it('begin at wave 15 with one, and add one more every 6 waves, so a 30-wave run sees at most three', () => {
     for (let n = 1; n < CONFIG.modifiersFrom; n++) expect(waveFor(n).modifiers, `wave ${n}`).toEqual([]);
-    for (let n = CONFIG.modifiersFrom; n <= 15; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
-    expect(waveFor(16).modifiers).toHaveLength(2);
+    for (let n = CONFIG.modifiersFrom; n <= 20; n++) expect(waveFor(n).modifiers, `wave ${n}`).toHaveLength(1);
     expect(waveFor(21).modifiers).toHaveLength(2);
-    expect(waveFor(22).modifiers).toHaveLength(3);
-    expect(waveFor(25).modifiers).toHaveLength(3);
+    expect(waveFor(26).modifiers).toHaveLength(2);
+    expect(waveFor(27).modifiers).toHaveLength(3);
+    expect(waveFor(30).modifiers).toHaveLength(3);
   });
 
   it('are the same every time a wave is asked for', () => {
@@ -514,15 +519,45 @@ describe('wave modifiers', () => {
   it('go onto every hero of the wave, its champion too, and are announced when it launches', () => {
     const g = world();
     const w = g.waves!;
-    w.sent = 9;
+    w.sent = 14;
     const plan = w.next;
     expect(plan.champions).toHaveLength(1);
     expect(plan.modifiers).toHaveLength(1);
     w.callEarly(g);
     run(g, CONFIG.waveSpawnInterval * (plan.groups.reduce((s, x) => s + x.count, 0) + 3));
-    const heroes = g.heroes().filter((h) => h.wave === 10);
+    const heroes = g.heroes().filter((h) => h.wave === 15);
     expect(heroes.some((h) => h.champion)).toBe(true);
     for (const h of heroes) expect(h.modifiers).toEqual(plan.modifiers);
     expect(g.messages.some((m) => m.text.includes(t().modifiers[plan.modifiers[0]].name.toLowerCase()))).toBe(true);
   });
+});
+
+describe('the opening', () => {
+  /** Builds Bone Towers 2 to 4 tiles off the road near where the tower goal points, sends wave `n` and tells whether it fell without a Core shard getting away. */
+  function holds(seed: number, n: number, towers: number): boolean {
+    const g = Game.create(seed, { resources: RICH });
+    const route = g.raidRoute();
+    const goal = route[route.length - 16];
+    const offRoad = (x: number, y: number) => Math.min(...route.map((i) => Math.hypot(g.grid.x(i) - x - 0.5, g.grid.y(i) - y - 0.5)));
+    const spots: { x: number; y: number }[] = [];
+    for (let dy = -10; dy <= 10; dy++) for (let dx = -10; dx <= 10; dx++) spots.push({ x: g.grid.x(goal) + dx, y: g.grid.y(goal) + dy });
+    spots.sort((a, b) => Math.hypot(a.x - g.grid.x(goal), a.y - g.grid.y(goal)) - Math.hypot(b.x - g.grid.x(goal), b.y - g.grid.y(goal)));
+    let built = 0;
+    for (const s of spots) {
+      if (built === towers) break;
+      if (g.placementProblem('bonetower', s.x, s.y) !== null || offRoad(s.x, s.y) < 2 || offRoad(s.x, s.y) > 4) continue;
+      g.addBuilding('bonetower', s.x, s.y, true);
+      built++;
+    }
+    g.waves!.sent = n - 1;
+    g.waves!.callEarly(g);
+    return runUntil(g, () => g.waves!.cleared(g) === n, CONFIG.waveMaxInterval - 5) !== null && g.stats.escapes.length === 0;
+  }
+
+  it('is held by one Bone Tower beside the road on wave 1 and by two on wave 2, on every map', () => {
+    for (let seed = 1; seed <= 6; seed++) {
+      expect(holds(seed, 1, 1), `map ${seed}, wave 1, one tower`).toBe(true);
+      expect(holds(seed, 2, 2), `map ${seed}, wave 2, two towers`).toBe(true);
+    }
+  }, 60000);
 });

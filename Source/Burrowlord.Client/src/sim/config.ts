@@ -187,7 +187,7 @@ export const CHAMPIONS: Record<ChampionId, ChampionDef> = {
 };
 
 /**
- * Champions lead every `championEvery`-th wave in this order, one more at a time every `championMoreEvery` waves. Sir Aldric comes late: his Bulwark on top of
+ * Champions lead every `championEvery`-th wave from `championsFrom` on in this order, one more at a time every `championMoreEvery` waves. Sir Aldric comes late: his Bulwark on top of
  * a knight's armour would make him most of an early wave's strength.
  */
 export const CHAMPION_ORDER: ChampionId[] = ['elune', 'stormcaller', 'kestrel', 'warden', 'aldric', 'beastmaster', 'shadow'];
@@ -622,7 +622,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
     cost: { stone: 60, gold: 70 },
     buildTime: 15,
     era: 1,
-    unlockWave: 3,
+    unlockWave: 6,
     attack: { damage: 14, range: 9, cooldown: 2.5, magic: true },
     garrison: true,
     upgrades: [{ cost: { gold: 120, iron: 40 }, time: 25, era: 2 }],
@@ -825,7 +825,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
   },
   spikes: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, gold: 10 }, buildTime: 3, era: 1, trap: { damage: 120, radius: 0, rearm: 4 }, upgrades: [{ cost: { stone: 20, iron: 15 }, time: 10, era: 2, trap: { damage: 180 } }] },
   tar: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 15, fungus: 15 }, buildTime: 3, era: 1, unlockWave: 1, trap: { damage: 0, radius: 0, rearm: 0, slow: 3, slowMul: 0.5, tar: true }, upgrades: [{ cost: { fungus: 25, iron: 10 }, time: 10, era: 2, trap: { slow: 5 } }] },
-  vent: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, gold: 15 }, buildTime: 4, era: 1, unlockWave: 4, trap: { damage: 0, radius: 3, rearm: 10, ignite: true }, upgrades: [{ cost: { gold: 20, iron: 10 }, time: 10, era: 2, trap: { radius: 4 } }] },
+  vent: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, gold: 15 }, buildTime: 4, era: 1, unlockWave: 8, trap: { damage: 0, radius: 3, rearm: 10, ignite: true }, upgrades: [{ cost: { gold: 20, iron: 10 }, time: 10, era: 2, trap: { radius: 4 } }] },
   spore: { faction: 'keeper', size: 1, hp: 300, cost: { stone: 20, fungus: 20, iron: 10 }, buildTime: 4, era: 2, trap: { damage: 0, radius: 2.5, rearm: 12, poison: 3 }, upgrades: [{ cost: { fungus: 30, iron: 15 }, time: 10, era: 2, trap: { radius: 3.5 } }] },
   pitfall: {
     faction: 'keeper',
@@ -852,7 +852,7 @@ export const BUILDINGS: Record<BuildingKind, BuildingDef> = {
       { cost: { gold: 120, iron: 60 }, time: 30, era: 2, attack: {}, shrine: { haste: 0, plunder: 5 }, mastery: { cost: { souls: 80, gold: 150 }, time: 40, era: 4, shrine: { plunder: 8 } } },
     ],
   },
-  watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, unlockWave: 4, watch: { reveal: 10, rally: 15 } },
+  watch: { faction: 'keeper', size: 2, hp: 250, cost: { stone: 30, gold: 20 }, buildTime: 8, era: 1, unlockWave: 8, watch: { reveal: 10, rally: 15 } },
 };
 
 export const KEEPER_BUILDINGS: BuildingKind[] = ['burrow', 'farm', 'quarry', 'mine', 'storage', 'relay', 'watch', 'shrine', 'archive', 'bonetower', 'hextower', 'totem', 'drum', 'geyser', 'mortar', 'flue', 'magma', 'prism', 'spear', 'eye', 'maw', 'spikes', 'tar', 'vent', 'spore', 'pitfall'];
@@ -1182,9 +1182,9 @@ export const CONFIG = {
   /** Share of its own max HP a hero caught by Heartfire takes on top of the spell's power. */
   heartfireHpShare: 0.1,
   /** Wave from which thieves join the raids, and how much of each resource a thief can carry off in one trip. */
-  thievesFrom: 8,
+  thievesFrom: 13,
   /** Wave from which Pillagers join the raids, one more every `pillagersEvery` waves. */
-  pillagersFrom: 12,
+  pillagersFrom: 17,
   pillagersEvery: 6,
   /** Share of its max HP below which a farm, quarry, Mine or Burrow stops producing until Diglings mend it. */
   producerDamagedShare: 0.5,
@@ -1210,10 +1210,10 @@ export const CONFIG = {
   /** A burrowed hero comes up once it is this close to the Ember Core. */
   burrowSurfaceRange: 14,
   /** Wave from which every wave has a second theme. */
-  secondThemeFrom: 8,
+  secondThemeFrom: 13,
   /**
-   * What wave 1 is sized to, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
-   * Each later wave is `waveStrengthStep` of that bigger per wave, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
+   * The first step of the curve the waves follow after the opening, in effective HP: every hero's HP weighed up by its armour against a `waveArmorHit` blow, plus what Shielded absorbs.
+   * Each later step is `waveStrengthStep` of that bigger, times `waveStrengthGrowth` compounded, so the climb starts gently and never levels off.
    */
   waveStrength: 655,
   waveStrengthStep: 0.2,
@@ -1221,10 +1221,19 @@ export const CONFIG = {
   waveArmorHit: 14,
   /** However thick its armour, a hero never weighs more than this many times its HP in a wave's strength, so one armoured champion cannot eat a whole wave. */
   waveArmorMaxMul: 2,
-  /** Every hero of wave n has this to the power of n - 1 times its normal HP; the rest of a wave's growth is more heroes. */
+  /** Every hero of curve step s has this to the power of s - 1 times its normal HP; the rest of a wave's growth is more heroes. */
   waveHpGrowth: 1.05,
+  /**
+   * The opening, so a lone Bone Tower holds wave 1: the waves before `openingEnd` climb from `openingStrength` effective HP, their heroes from `openingHpMul` of their HP,
+   * up to curve step `openingEnd - openingShift`, which wave `openingEnd` is; from there wave n is step n - `openingShift`.
+   */
+  openingEnd: 10,
+  openingShift: 5,
+  openingStrength: 128,
+  openingHpMul: 0.4,
   /** Seconds between heroes of one wave leaving the base, so they file along the route. */
   waveSpawnInterval: 0.6,
+  championsFrom: 10,
   championEvery: 5,
   championMoreEvery: 25,
   championHpMul: 3,
@@ -1233,7 +1242,7 @@ export const CONFIG = {
   shakenSlow: 0.2,
   shakenTime: 5,
   /** Wave from which every wave gets a modifier, one more every `modifierEvery` waves. */
-  modifiersFrom: 10,
+  modifiersFrom: 15,
   modifierEvery: 6,
   armoredArmor: 3,
   wardedWard: 0.3,
