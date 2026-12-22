@@ -234,14 +234,14 @@ describe('new hero roster', () => {
     for (const kind of NEW_HEROES) expect(UNIT_STATS[kind].crowd ?? 1, kind).toBe(kind === 'golem' ? 2 : 1);
   });
 
-  it('debuts each new hero on its own wave between 8 and 20, after the original heroes', () => {
+  it('debuts each new hero on its own wave between 13 and 25, after the original heroes', () => {
     const from = (kind: UnitKind) => ROSTER.find((r) => r.kind === kind)?.from;
-    expect((['squire', 'archer', 'scout', 'priest', 'knight', 'dwarf', 'gryphon', 'paladin', 'ram'] as UnitKind[]).map(from)).toEqual([1, 2, 3, 4, 6, 7, 9, 11, 12]);
+    expect((['squire', 'archer', 'scout', 'priest', 'knight', 'dwarf', 'gryphon', 'paladin', 'ram'] as UnitKind[]).map(from)).toEqual([1, 3, 6, 8, 11, 12, 14, 16, 17]);
     const debuts = NEW_HEROES.map(from);
     for (const r of ROSTER) expect(ROSTER.filter((o) => o.from === r.from).length, `at most two heroes debut on wave ${r.from}`).toBeLessThanOrEqual(2);
     for (const [k, kind] of NEW_HEROES.entries()) {
-      expect(debuts[k], kind).toBeGreaterThanOrEqual(8);
-      expect(debuts[k], kind).toBeLessThanOrEqual(20);
+      expect(debuts[k], kind).toBeGreaterThanOrEqual(13);
+      expect(debuts[k], kind).toBeLessThanOrEqual(25);
       expect(waveFor(debuts[k]!).groups.slice(0, 2).map((g) => g.kind), `${kind} is a theme of its debut`).toContain(kind);
       for (let n = 1; n < debuts[k]!; n++) expect(waveFor(n).groups.some((g) => g.kind === kind), `${kind} before wave ${n}`).toBe(false);
     }

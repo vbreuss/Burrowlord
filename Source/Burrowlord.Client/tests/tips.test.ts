@@ -138,7 +138,7 @@ describe('nudges', () => {
   it('tell of champions, modifiers, relics and souls to spare when they first matter', () => {
     const g = quiet();
     expect(nudge('champion').when(g)).toBe(false);
-    g.waves!.sent = CONFIG.championEvery - 1;
+    g.waves!.sent = CONFIG.championsFrom - 1;
     expect(nudge('champion').when(g)).toBe(true);
     expect(nudge('modifier').when(g)).toBe(false);
     g.waves!.sent = CONFIG.modifiersFrom - 1;

@@ -21,14 +21,14 @@ describe('a gentler start', () => {
   it('opens a run with only a few buildings and unlocks the rest of the first era wave by wave', () => {
     const open = KEEPER_BUILDINGS.filter((k) => BUILDINGS[k].era === 1 && !BUILDINGS[k].unlockWave);
     expect(open.sort()).toEqual(['bonetower', 'burrow', 'farm', 'relay', 'spikes', 'storage']);
-    expect([BUILDINGS.quarry, BUILDINGS.tar, BUILDINGS.hextower, BUILDINGS.vent, BUILDINGS.watch].map((d) => d.unlockWave)).toEqual([1, 1, 3, 4, 4]);
+    expect([BUILDINGS.quarry, BUILDINGS.tar, BUILDINGS.hextower, BUILDINGS.vent, BUILDINGS.watch].map((d) => d.unlockWave)).toEqual([1, 1, 6, 8, 8]);
   });
 
   it('lets a building be placed only once its wave has marched', () => {
     const g = game();
-    expect(g.placementProblem('hextower', 10, 8)).toBe(t().problems.unlocksWithWave(3));
+    expect(g.placementProblem('hextower', 10, 8)).toBe(t().problems.unlocksWithWave(6));
     expect(g.placementProblem('bonetower', 10, 8)).toBeNull();
-    g.waves!.sent = 3;
+    g.waves!.sent = 6;
     expect(g.placementProblem('hextower', 10, 8)).toBeNull();
   });
 

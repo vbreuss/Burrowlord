@@ -40,7 +40,7 @@ function waveModifiers(n: number): WaveModifier[] {
   const count = Math.min(WAVE_MODIFIERS.length, 1 + Math.floor((n - CONFIG.modifiersFrom) / CONFIG.modifierEvery));
   const before = count === 1 ? waveModifiers(n - 1) : [];
   const pool = WAVE_MODIFIERS.filter((m) => before.length !== 1 || m !== before[0]);
-  return Array.from({ length: count }, (_, k) => pool.splice(hash(n * WAVE_MODIFIERS.length + k) % pool.length, 1)[0]);
+  return Array.from({ length: count }, (_, k) => pool.splice(hash(turn(n) * WAVE_MODIFIERS.length + k) % pool.length, 1)[0]);
 }
 
 /**
@@ -49,25 +49,25 @@ function waveModifiers(n: number): WaveModifier[] {
  */
 export const ROSTER: { kind: UnitKind; cost: number; from: number }[] = [
   { kind: 'squire', cost: 1, from: 1 },
-  { kind: 'archer', cost: 1.5, from: 2 },
-  { kind: 'scout', cost: 1.5, from: 3 },
-  { kind: 'priest', cost: 2, from: 4 },
-  { kind: 'knight', cost: 3, from: 6 },
-  { kind: 'dwarf', cost: 2, from: 7 },
-  { kind: 'shieldbearer', cost: 3, from: 8 },
-  { kind: 'gryphon', cost: 4, from: 9 },
-  { kind: 'wraith', cost: 2, from: 9 },
-  { kind: 'paladin', cost: 4, from: 11 },
-  { kind: 'spellbreaker', cost: 3, from: 11 },
-  { kind: 'ram', cost: 6, from: 12 },
-  { kind: 'standardbearer', cost: 3, from: 13 },
-  { kind: 'berserker', cost: 3, from: 13 },
-  { kind: 'battlemage', cost: 3, from: 14 },
-  { kind: 'salamander', cost: 3, from: 16 },
-  { kind: 'burrower', cost: 3, from: 16 },
-  { kind: 'plaguedoctor', cost: 2, from: 17 },
-  { kind: 'golem', cost: 6, from: 18 },
-  { kind: 'disruptor', cost: 3, from: 19 },
+  { kind: 'archer', cost: 1.5, from: 3 },
+  { kind: 'scout', cost: 1.5, from: 6 },
+  { kind: 'priest', cost: 2, from: 8 },
+  { kind: 'knight', cost: 3, from: 11 },
+  { kind: 'dwarf', cost: 2, from: 12 },
+  { kind: 'shieldbearer', cost: 3, from: 13 },
+  { kind: 'gryphon', cost: 4, from: 14 },
+  { kind: 'wraith', cost: 2, from: 14 },
+  { kind: 'paladin', cost: 4, from: 16 },
+  { kind: 'spellbreaker', cost: 3, from: 16 },
+  { kind: 'ram', cost: 6, from: 17 },
+  { kind: 'standardbearer', cost: 3, from: 18 },
+  { kind: 'berserker', cost: 3, from: 18 },
+  { kind: 'battlemage', cost: 3, from: 19 },
+  { kind: 'salamander', cost: 3, from: 21 },
+  { kind: 'burrower', cost: 3, from: 21 },
+  { kind: 'plaguedoctor', cost: 2, from: 22 },
+  { kind: 'golem', cost: 6, from: 23 },
+  { kind: 'disruptor', cost: 3, from: 24 },
 ];
 
 /** Heroes that ask for the opposite defence: a wave with one as its theme brings the other as its second theme, so no one kind of tower answers it. */
@@ -89,17 +89,30 @@ function secondTheme(n: number, theme: UnitKind, themes: (typeof ROSTER)[number]
   if (debut) return debut;
   const counterpart = themes.find((r) => r.kind === COUNTERPARTS[theme]);
   if (counterpart) return counterpart;
-  const half = themes[(n + Math.floor(themes.length / 2)) % themes.length];
-  return half.kind === theme ? themes[(n + Math.floor(themes.length / 2) + 1) % themes.length] : half;
+  const half = themes[(turn(n) + Math.floor(themes.length / 2)) % themes.length];
+  return half.kind === theme ? themes[(turn(n) + Math.floor(themes.length / 2) + 1) % themes.length] : half;
 }
+
+/** How far through the opening wave `n` is, from 0 at wave 1 to 1 where it ends (see `CONFIG.openingEnd`). */
+const opening = (n: number) => (n - 1) / (CONFIG.openingEnd - 1);
+
+/** Wave `n`'s step on the strength curve: past the opening n - `CONFIG.openingShift`, within it partway from step 1 to the step it ends on. */
+function curveStep(n: number): number {
+  return n >= CONFIG.openingEnd ? n - CONFIG.openingShift : 1 + opening(n) * (CONFIG.openingEnd - CONFIG.openingShift - 1);
+}
+
+/** Picks wave `n`'s place in the theme rotation and its modifiers, so every wave past the opening is the same as the wave it used to be. */
+const turn = (n: number) => Math.round(curveStep(n));
 
 export function waveBudget(n: number): number {
-  return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (n - 1);
+  return CONFIG.waveBudget + CONFIG.waveBudgetGrowth * (curveStep(n) - 1);
 }
 
-/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength`). */
+/** The effective HP wave `n` is sized to (see `CONFIG.waveStrength` and `CONFIG.openingStrength`). */
 export function waveTarget(n: number): number {
-  return CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (n - 1)) * CONFIG.waveStrengthGrowth ** (n - 1);
+  if (n < CONFIG.openingEnd) return CONFIG.openingStrength * (waveTarget(CONFIG.openingEnd) / CONFIG.openingStrength) ** opening(n);
+  const s = curveStep(n);
+  return CONFIG.waveStrength * (1 + CONFIG.waveStrengthStep * (s - 1)) * CONFIG.waveStrengthGrowth ** (s - 1);
 }
 
 /**
@@ -129,14 +142,14 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
   };
   const unlocked = ROSTER.filter((r) => r.from <= n);
   const themes = unlocked.length > 1 ? unlocked.slice(1) : unlocked;
-  const theme = unlocked.find((r) => r.from === n && n > 1) ?? themes[n % themes.length];
+  const theme = unlocked.find((r) => r.from === n && n > 1) ?? themes[turn(n) % themes.length];
   const themed = Math.max(1, Math.min(Math.floor(waveBudget(n) * CONFIG.waveThemeShare / theme.cost), Math.floor(rest / (n >= CONFIG.secondThemeFrom ? 3 : 2) / strength(theme.kind))));
   add(theme.kind, themed);
   const second = secondTheme(n, theme.kind, themes);
   const seconded = second ? Math.max(second.from === n ? 1 : 0, Math.min(Math.floor(waveBudget(n) * CONFIG.waveThemeShare / second.cost), Math.floor(rest / 2 / strength(second.kind)))) : 0;
   if (second) add(second.kind, seconded);
   const spent = themed * theme.cost + seconded * (second?.cost ?? 0);
-  if (n >= 2 && theme.kind !== 'archer' && second?.kind !== 'archer') add('archer', Math.min(Math.floor((waveBudget(n) - spent) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
+  if (unlocked.some((r) => r.kind === 'archer') && theme.kind !== 'archer' && second?.kind !== 'archer') add('archer', Math.min(Math.floor((waveBudget(n) - spent) / 3 / 1.5), Math.floor(rest / 3 / strength('archer'))));
   add('squire', Math.floor(rest / strength('squire')));
   add('thief', thieves);
   add('pillager', pillagers);
@@ -145,8 +158,8 @@ export function waveFor(n: number, difficulty: Difficulty = 'medium'): Wave {
 
 /** How many champions of `CHAMPION_ORDER` wave `n` brings. */
 function championCount(n: number): number {
-  if (n % CONFIG.championEvery !== 0) return 0;
-  return Math.min(CHAMPION_ORDER.length, 1 + Math.floor(n / CONFIG.championMoreEvery));
+  if (n < CONFIG.championsFrom || n % CONFIG.championEvery !== 0) return 0;
+  return Math.min(CHAMPION_ORDER.length, 1 + Math.floor(curveStep(n) / CONFIG.championMoreEvery));
 }
 
 /** The next champions in `CHAMPION_ORDER`, going on from where the champion waves before left off. */
@@ -167,7 +180,8 @@ export function heroesSent(waves: number): number {
 }
 
 function hpMulFor(n: number): number {
-  return CONFIG.waveHpGrowth ** (n - 1);
+  if (n < CONFIG.openingEnd) return CONFIG.openingHpMul * (hpMulFor(CONFIG.openingEnd) / CONFIG.openingHpMul) ** opening(n);
+  return CONFIG.waveHpGrowth ** (curveStep(n) - 1);
 }
 
 /**
